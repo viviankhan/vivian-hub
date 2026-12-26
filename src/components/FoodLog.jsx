@@ -18,6 +18,8 @@ import { FOOD_AMOUNTS, FOOD_SLOTS, calorieEstimate, localFoodTime, nutritionWord
 import { draftOf, draftTime, isStarted, newDraft, setDraft, toRecord, willCount, withPhoto, withoutPhoto } from '../lib/foodDraft.js'
 import { FOOD_AI_LINE, SLOT_WORD, pickPhoto, useFoodAi, whenWords } from './FoodPhoto.jsx'
 import { InlineIcon } from './IconPicker.jsx'
+import { MovePhoto, PhotoFace } from './PhotoFace.jsx'
+import { photoIcon } from '../lib/photoFace.js'
 import TimeField from './TimeField.jsx'
 import DateField from './DateField.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
@@ -49,6 +51,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const [resumed, setResumed] = useState(first.left)
   const [when, setWhen] = useState(first.d.at == null && !first.d.time)   // the meal and time rows are open
   const [phase, setPhase] = useState('')   // 'photo' | 'save'
+  const [moving, setMoving] = useState(false)   // the photo, in its circle on the timeline
   const [problem, setProblem] = useState('')
   const [note, setNote] = useState('')
   const [many, setMany] = useState(0)   // how many earlier foods are showing
@@ -180,7 +183,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         <div className="food-what">
           <input ref={name} aria-label="Food" value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done"
             onChange={e => set('food', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
-          {d.savedPhoto ? d.image && <img src={d.image} alt="Food photo" />
+          {d.savedPhoto ? d.image ? <button type="button" className="food-shoot" aria-label="Move photo" onClick={() => setMoving(true)}><img src={d.image} alt="Food photo" /></button> : d.face && <PhotoFace value={photoIcon(d.face)} size={36} style={{ width: 36, borderRadius: 8 }} />
             : <button type="button" className="food-shoot" aria-label={d.image ? 'Change photo' : 'Add a photo'} aria-busy={phase === 'photo'} disabled={phase === 'photo'} onClick={addPhoto}>
               {d.image ? <img src={d.image} alt="" /> : <InlineIcon id="camera" size={20} />}</button>}
         </div>
@@ -218,5 +221,6 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         <button type="button" className="food-btn" data-main="" disabled={!!phase} onClick={save}>{d.photoAt && counts && entries[d.id]?.eatenAt == null ? 'Save as eaten' : 'Save'}</button>
       </div>
     </div>
+    {moving && <MovePhoto src={d.image} crop={d.crop} onClose={() => setMoving(false)} onDone={at => { set('crop', at); setMoving(false) }} />}
   </div>
 }

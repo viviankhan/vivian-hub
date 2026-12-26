@@ -53,7 +53,10 @@ export function knownNutrition(entries, food) {
   const hit = Object.values(entries || {}).filter(r => r && !r.foodNameMissing && String(r.food).trim().toLowerCase() === key && nutritionOf(r.nutrition)).sort((a, b) => b.updatedAt - a.updatedAt)[0]
   return hit ? nutritionOf(hit.nutrition) : null
 }
+// `face` is the id of the small round picture on the timeline, `crop` the part
+// of the photo it shows (lib/photoFace.js).
 const extras = d => ({
+  ...(d?.face ? { face: String(d.face) } : {}), ...(d?.crop ? { crop: d.crop } : {}),
   ...(FOOD_AMOUNTS.some(([id]) => id === d?.amount) ? { amount: d.amount } : {}),
   ...(nutritionOf(d?.nutrition) ? { nutrition: nutritionOf(d.nutrition) } : {}),
 })

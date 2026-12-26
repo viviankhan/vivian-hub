@@ -15,6 +15,7 @@ import SavedTasks from './SavedTasks.jsx'
 import { publishInsightExclusions } from '../lib/insightSchedule.js'
 import { useInboxTasks, inboxActions, publishTakenOff, takenOffEntry, takenOffCopyId } from '../lib/inboxTasks.js'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
+import { isPhotoIcon, photoOfDay } from '../lib/photoFace.js'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
@@ -383,7 +384,7 @@ function BandIcon({ icon, color, onEdit, title = 'Edit time block', menu = null,
     <button type="button" data-testid="band-icon" onClick={e=>{ e.stopPropagation(); if (onEdit) onEdit(); else bandTap(menu, name, null) }} title={title}
       aria-label={name ? `Edit ${name}` : title}
       style={{ ...hitBox(32), cursor:(onEdit || (menu && menu.length))?'pointer':'default' }}>
-      <span style={dot(32)}><Icon value={icon || 'glyph:clock'} size={17} color={color} /></span>
+      <span style={dot(32)}><Icon value={icon || 'glyph:clock'} size={isPhotoIcon(icon) ? 28 : 17} color={color} /></span>
     </button>
   )
 }
@@ -871,7 +872,7 @@ function TaskName({ style, children }) {
 // Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, onToggle, onOpen, onTomorrow = null, spotlight = null }) {
+function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, onToggle, onOpen, onTomorrow = null, spotlight = null }) {
   if (!tasks.length) return null
   return (
     <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
@@ -886,7 +887,7 @@ function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, c
           const color    = task.color || catFound?.color || TAG_COLORS[task.tag] || '#9CA3AF'
           const catIcon  = catFound?.icon || ''
           const title    = task.title || stripTimePrefix(task.label)
-          const shownIcon = shownIconFor(title, task.icon, catIcon)
+          const shownIcon = shownIconFor(title, task.icon, catIcon, photoOfDay(task, dateKey, lifelogSnapshot().dayNotes))
           const isDone   = isDoneOf(task)
           const choose = componentTargets?.has(task.id)
           return (
@@ -895,7 +896,7 @@ function AnytimeCard({ componentTargets = null, chooseComponent = null, tasks, c
               style={{ display:'flex', alignItems:'center', gap:10, minHeight:44, cursor:onOpen?'pointer':'default', opacity:isDone?.5:1, transition:'opacity .3s' }}>
               <div style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {shownIcon
-                  ? <Icon value={shownIcon} size={17} color={iconColorOn(color)} />
+                  ? <Icon value={shownIcon} size={isPhotoIcon(shownIcon) ? 30 : 17} color={iconColorOn(color)} />
                   : <span style={{ color:iconColorOn(color), fontWeight:700, fontSize:15 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
               </div>
               <TaskName style={{ fontSize:14, fontWeight:600, color:isDone?'var(--muted)':'var(--text)', textDecoration:isDone?'line-through':'none', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{title}</TaskName>
@@ -963,7 +964,8 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   // The task's own icon wins, then its category's, then one auto-suggested from
   // the title, then (last resort) a letter — so a pill is almost never a bare
   // letter the way Structured always shows a glyph.
-  const shownIcon = shownIconFor(title, task.icon, catIcon)
+  // A photo it has for the day comes before one Bloom suggested.
+  const shownIcon = shownIconFor(title, task.icon, catIcon, photoOfDay(task, dateKey, lifelogSnapshot().dayNotes))
 
   const openTimerPending = !!task.openEndedTimer && task.openEndedTimer.endAt == null
   const isCurrent = status==='current' && !isDone
@@ -1141,7 +1143,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           })()}
           <span style={{ position:'relative', display:'flex', alignSelf:cut ? 'flex-start' : undefined, marginTop:cut ? 10 : undefined, visibility:cut && shownMins === 0 ? 'hidden' : undefined }}>
             {shownIcon
-              ? <Icon value={shownIcon} size={openTimerPending ? 17 : 24} color={pillIconColor} />
+              ? <Icon value={shownIcon} size={isPhotoIcon(shownIcon) ? (openTimerPending ? 30 : 44) : openTimerPending ? 17 : 24} color={pillIconColor} />
               : <span style={{ color:pillIconColor, fontWeight:700, fontSize:20 }}>{(title || '?').charAt(0).toUpperCase()}</span>}
           </span>
         </div>
@@ -1521,7 +1523,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -2646,7 +2648,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
       title:c.text,
       note:[c.person&&`With: ${c.person}`,c.prepMin&&`Leave ${c.prepMin} min early`].filter(Boolean).join(' · '),
       tag:c.cat||null, isCommitment:true,
-      color:c.color||null, icon:c.icon||null, _time:c.time||null, _dur:c.durationMins||null,
+      color:c.color||null, icon:c.icon||null, thoughtPhotoIds:c.thoughtPhotoIds, _time:c.time||null, _dur:c.durationMins||null,
       // A one-off commitment can now belong to a routine (film + grouping) and
       // opt into auto-complete, just like a recurring task.
       routine:c.routine||null, autoComplete:!!c.autoComplete,
@@ -5840,7 +5842,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
           media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime}
-          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} />
+          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
       <WeekStrip
@@ -5872,7 +5874,7 @@ export default function Today({ editSteps = null, moveStepTick = () => {}, offer
       {/* Unscheduled tasks — top of the day on mobile, sidebar on desktop. */}
       {hasAnytime && (
         <div className="today-split-aside">
-          <AnytimeCard componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={anytimeTasks} categories={categories}
+          <AnytimeCard dateKey={dateKey} componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={anytimeTasks} categories={categories}
             isDoneOf={effectiveDone}
             onToggle={(t)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, !effectiveDone(t))}
             onOpen={openTask} spotlight={spotlight}

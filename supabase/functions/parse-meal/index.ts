@@ -127,7 +127,7 @@ ${nutrition}
 What they typed, as a JSON string: ${JSON.stringify(food)}` :
 `You are looking at one photo a person took for their own food log. Say only what the photo shows.
 Return a single JSON object (no prose, no markdown) of exactly this shape:
-{"kind":"meal","name":"","items":[{"name":"","amount":""}],"size":"meal","fits":[],"shared":false,${shape}
+{"kind":"meal","name":"","items":[{"name":"","amount":""}],"size":"meal","fits":[],"shared":false,"box":[0,0,1000,1000],${shape}
 
 Rules:
 - "kind": "meal" for food or drink served or open and ready to eat; "package" for a closed package; "ingredients" for raw or uncooked groceries; "menu" for a menu, a sign or an advert; "shelf" for a shop display; "screenshot" for a picture of a screen, such as a delivery app; "none" if there is no food or drink.
@@ -135,6 +135,7 @@ Rules:
 - "items": up to 8 things visible, each with a rough visible amount such as "1 cup" or "2 slices". Do not list ingredients you cannot see.
 - "size": "meal", "snack" or "drink".
 - "fits": which of "breakfast", "lunch", "dinner" this food is typical of. [] if it could be any.
+- "box": where the main food or drink is in the photo, as [top, left, bottom, right], each from 0 to 1000.
 - "shared": true if it looks like dishes for several people rather than one person's portion.
 - The portion is everything in the photo as served. If a nutrition label is readable, use its own numbers for one serving, and "kind" is "package".
 - "sure": "high", "medium" or "low", for the name.
@@ -224,6 +225,7 @@ ${nutrition}`
     size: one(parsed?.size, ['meal', 'snack', 'drink'], 'meal'),
     fits: (Array.isArray(parsed?.fits) ? parsed.fits : []).filter((x: any) => ['breakfast', 'lunch', 'dinner'].includes(x)),
     shared: parsed?.shared === true,
+    ...(!food && Array.isArray(parsed?.box) && parsed.box.length === 4 && parsed.box.every((n: any) => Number.isFinite(n) && n >= 0 && n <= 1000) ? { box: parsed.box } : {}),
     portion: text(parsed?.portion, 40),
     kcalLow: lo != null && hi ? Math.min(lo, hi) : 0,
     kcalHigh: lo != null && hi ? Math.max(lo, hi) : 0,

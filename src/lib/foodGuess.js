@@ -133,7 +133,7 @@ export function guessFood({ id, read = null, facts = {}, addedAt, source = 'impo
   const clear = isFood && !!food && read.kind === 'meal' && !read.shared && ['high', 'medium'].includes(read.sure)
   return {
     id, food, slot, photoAt: at, photoSource: source, eatenAt: clear && known ? at : null, timeFrom,
-    place: place?.name || '', placeNear: !!place?.near, nutrition: nutritionFrom(read), inferred: true, checked: [],
+    place: place?.name || '', placeNear: !!place?.near, nutrition: nutritionFrom(read), box: read?.box || null, inferred: true, checked: [],
     guess: { photo: id, food: isFood ? read.name : '', slot, clues, place: place?.name || '', kind: read?.kind || '', clear },
   }
 }

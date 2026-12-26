@@ -7,6 +7,9 @@ import { useState, useRef, useEffect } from 'react'
 import { Glyph } from '../lib/glyphs.jsx'
 import { ICONS } from '../lib/iconset.js'
 import { emojiGlyphId } from '../lib/emojiGlyph.js'
+import { isPhotoIcon, photoIcon } from '../lib/photoFace.js'
+import { compressPhoto, savePhoto } from '../lib/photos.js'
+import { PhotoFace } from './PhotoFace.jsx'
 
 // Quick picks, drawn in Bloom's own icon style.
 const QUICK_ICONS = ['sun','moon','droplet','coffee','run','meditation','book','pencil','capsule','toothbrush','bath','utensils','noPhone','piano','sleepZ','sparkles','microscope','briefcase','target','heart','star','flame','pushpin','palette',
@@ -26,6 +29,8 @@ export function isGlyphIcon(v) {
 // own fill="currentColor", so we drive color via the CSS color property.
 export function Icon({ value, size = 18, color, style }) {
   if (!value) return null
+  // A photo, as a circle. Until it's there, or if it's gone, a camera.
+  if (isPhotoIcon(value)) return <PhotoFace value={value} size={size} style={style} fallback={<Icon value="glyph:camera" size={Math.min(size, 24)} color={color} />} />
   if (isGlyphIcon(value)) {
     const id = value.slice(6)
     const mdi = ICONS[id]
@@ -59,7 +64,7 @@ export function InlineIcon({ id, size = '1.05em', color, style }) {
 // hand-drawn glyph id (e.g. "brain"), so fall back to <Glyph> for those.
 export function EffectIcon({ icon, size = 16, color }) {
   if (!icon) return null
-  if (isGlyphIcon(icon) || isImageIcon(icon)) return <Icon value={icon} size={size} color={color} />
+  if (isGlyphIcon(icon) || isImageIcon(icon) || isPhotoIcon(icon)) return <Icon value={icon} size={size} color={color} />
   return <Glyph id={icon} size={size} color={color || 'currentColor'} />
 }
 
@@ -84,6 +89,20 @@ export function fileToIconDataUri(file, maxSize = 96) {
     }
     reader.readAsDataURL(file)
   })
+}
+
+// A picture picked for a task. A drawing with a see-through ground stays as it
+// is; anything else is a photo, kept whole so it can be moved in its circle.
+export async function fileToTaskIcon(file) {
+  if (/png|webp|gif|svg/.test(file.type)) {
+    const uri = await fileToIconDataUri(file), img = new Image()
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = uri })
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), x = c.getContext('2d')
+    x.drawImage(img, 0, 0)
+    const d = x.getImageData(0, 0, c.width, c.height).data
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return uri
+  }
+  return photoIcon(savePhoto(await compressPhoto(file)))
 }
 
 export function useOutsideClose(open, setOpen) {

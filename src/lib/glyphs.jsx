@@ -5,7 +5,7 @@
 // cleanly white on a colored timeline pill and dark on a light picker chip.
 
 import { EXTRA_GLYPHS, EXTRA_GROUPS } from './glyphsExtra.jsx'
-import { ICON_ALL, ICONS } from './iconset.js'
+import { ICON_ALL, ICON_GROUPS, ICONS } from './iconset.js'
 
 const P = (d) => <path d={d} />
 
@@ -395,9 +395,23 @@ export function travelFix(title, icon) {
 // label), then its label's icon, then a looser guess from the title. Putting
 // the title ahead of the label is what keeps a whole label's rows from all
 // wearing the same picture.
-export function shownIconFor(title, icon, labelIcon) {
+// photo: one the task has. It stands in for an icon Bloom picked, never for one
+// you did.
+export function shownIconFor(title, icon, labelIcon, photo = '') {
+  if (photo && (!icon || icon === suggestGlyph(title))) return photo
   if (icon) return travelFix(title, icon)
   return confidentGlyph(title) || labelIcon || suggestGlyph(title) || ''
+}
+
+// The icon for a meal with no photo: one for the food when there is one, else
+// a knife and fork.
+const FOOD_ICONS = new Set(['coffee', 'mug', 'droplet', ...(ICON_GROUPS.find(([g]) => g === 'Food & Drink')?.[1] || []).map(([id]) => id).filter(id => id !== 'restaurant')])
+const FOOD_WORDS = [[/\b(soup|stew|curry|chili|ramen|pasta|noodles?|spaghetti|cereal|oats|oatmeal|porridge|yogh?urt|bowl|dal|lentils?)\b/i, 'bowl'], [/\b(toast|bagel|croissant)\b/i, 'bread'], [/\b(burrito|quesadilla)\b/i, 'taco'], [/\b(sushi|salmon|tuna|shrimp)\b/i, 'fish'], [/\b(omelett?e)\b/i, 'egg'], [/\b(tea|cocoa|latte|matcha)\b/i, 'coffee']]
+export function foodGlyph(name) {
+  const own = FOOD_WORDS.find(([re, id]) => re.test(name || '') && ICONS[id])
+  if (own) return 'glyph:' + own[1]
+  const g = suggestGlyph(name)
+  return g && FOOD_ICONS.has(g.slice(6)) ? g : 'glyph:utensils'
 }
 
 // For tests/icons.test.mjs: the title-word map, to check every target exists.

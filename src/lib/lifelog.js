@@ -85,7 +85,8 @@ export async function getDayNote(date, taskId) {
   const all = await load('dayNotes')
   return all[noteKey(date, taskId)] || null
 }
-// Merge `patch` ({ text?, photos?, mood?, skipped?, notDone?, didntHappen? }) into one day's note.
+// Merge `patch` ({ text?, photos?, face?, mood?, skipped?, notDone?, didntHappen? }) into one day's note.
+// `face` is where a photo was moved to in its circle: { id, x, y, z }.
 // `notDone` is "I didn't get to it", and with `didntHappen` "It didn't happen" (lib/notDone.js).
 // A dose keeps one answer: `takenAt`, `skipped`, or `unavailable` (you couldn't
 // take it, with `unavailableReason` 'notWithMe' or 'other' if you gave one).

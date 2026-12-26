@@ -46,4 +46,11 @@ assert.equal(e.emojiGlyphId('🏃‍♀️'), 'run')
 assert.equal(e.emojiGlyphId('hello'), '')
 
 fs.rmSync(dir, { recursive: true, force: true })
+// A task's own photo stands in for an icon Bloom picked, not for one you did.
+assert.equal(g.shownIconFor('Coffee with Ann', null, 'glyph:heart', 'photo:p'), 'photo:p')
+assert.equal(g.shownIconFor('Coffee with Ann', g.suggestGlyph('Coffee with Ann'), '', 'photo:p'), 'photo:p')
+assert.equal(g.shownIconFor('Coffee with Ann', 'glyph:heart', '', 'photo:p'), 'glyph:heart')
+// A meal with no photo gets an icon for the food.
+for (const [food, id] of [['Lentil soup', 'bowl'], ['Toast', 'bread'], ['Pizza', 'pizza'], ['Leftover curry', 'bowl'], ['Black coffee', 'coffee'], ['Salad', 'salad'], ['Zzyzx', 'utensils'], ['Lunch', 'utensils'], ['', 'utensils']]) assert.equal(g.foodGlyph(food), 'glyph:' + id, food)
+
 console.log('icons: ok')

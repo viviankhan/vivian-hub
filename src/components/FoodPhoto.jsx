@@ -11,6 +11,8 @@ import { foodAiAsked, foodAiKnown, foodAiReady, foodAiOn, setFoodAi, setFoodAiAs
 import { removeFoodPhoto, writeFoodPhoto } from '../lib/foodPhotoCache.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { spotKind, spotName } from '../lib/placeNames.js'
+import { savePhoto } from '../lib/photos.js'
+import { cutFace } from './PhotoFace.jsx'
 import './foodPhoto.css'
 
 export const FOOD_AI_LINE = 'Uses Google Gemini'
@@ -22,6 +24,11 @@ export function useFoodAi() {
   return ok
 }
 export const SLOT_WORD = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', meal: 'Meal' }
+// The small round picture for the timeline, kept in your account with the meal
+// (the whole photo stays on this device). → { face, crop } to put on the entry.
+export async function mealFace(image, crop = null, box = null) {
+  try { const cut = await cutFace(image, crop, box); return { face: savePhoto(cut.data), crop: cut.crop } } catch { return {} }
+}
 const clockOf = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
 // The day too, when it wasn't today.
@@ -61,7 +68,9 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
   const settle = async (job, read) => {
     const draft = guessFood({ id: job.id, read, facts: job.facts, source: job.source, addedAt: job.addedAt, entries: foodsNow.current, ...context() })
     const near = draft.eatenAt != null ? ateNear(draft.eatenAt) : null
-    const record = photoRecord({ ...draft, ...(near ? { eatenAt: null, maybe: near.id } : {}), recordedAt: job.saved?.recordedAt })
+    // Cut once, and again only if the reader said where the food is.
+    const face = job.saved?.face && !draft.box ? { face: job.saved.face, crop: job.saved.crop } : await mealFace(job.image, null, draft.box)
+    const record = photoRecord({ ...draft, ...face, ...(near ? { eatenAt: null, maybe: near.id } : {}), recordedAt: job.saved?.recordedAt })
     record.updatedAt = Math.max(record.updatedAt, (job.saved?.updatedAt || 0) + 1)
     if ((await save(record.id, record, job.saved?.updatedAt ?? null)) === false) throw new Error('Write failed')
     writeFoodPhoto(job.owner, record.id, record.photoAt, job.image, allowed(job.owner)).catch(() => {})
@@ -268,7 +277,7 @@ export function FoodPhotoSettings() {
       <p className="page-sub">On: each food photo you add, or the food you type, is sent through Bloom’s server to Google Gemini, which estimates the calories and nutrients. A photo’s own time and place are taken out first. Your meal history, sleep and location aren’t sent.</p>
       <p className="page-sub">Off: nothing is sent. You can still log food, without calories or nutrients.</p>
     </>}
-    <p className="page-sub">{ok === false && !on ? '' : 'This is for this device. '}Bloom keeps the small picture on this device for up to seven days.</p>
+    <p className="page-sub">{ok === false && !on ? '' : 'This is for this device. '}Bloom keeps the small picture on this device for up to seven days. The round one on your timeline is saved in your account with the meal.</p>
     {asking && <Consent local="Keep it off" onAi={() => turn(true)} onLocal={() => setAsking(false)} onClose={() => setAsking(false)} />}
   </div>
 }

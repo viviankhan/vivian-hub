@@ -19,6 +19,9 @@ import { venueFromNotes } from '../lib/assistantDetails.js'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
+import { isPhotoIcon, photoOfDay, taskPhoto } from '../lib/photoFace.js'
+import { snapshot as lifelogSnapshot } from '../lib/lifelog.js'
+import { useLifelogVersion } from './DayNote.jsx'
 import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, setItemReminders, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
 import { SOUNDS, playSound } from '../lib/sounds.js'
@@ -1239,7 +1242,11 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const headerHair = onLight ? 'rgba(0,0,0,.28)' : 'rgba(255,255,255,.45)'
   const headerBtnBg= onLight ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.26)'
   // The task's shown icon: explicit/suggested, else the label's, else a letter.
-  const shownIcon = shownIconFor(label, effectiveIcon, primaryCat?.icon || '')
+  // Its photo, as on the timeline: this day's, or the one its thought came with.
+  // Only that one is offered in Color & Icon; a day's photo is moved beside it.
+  useLifelogVersion()
+  const shownIcon = shownIconFor(label, effectiveIcon, primaryCat?.icon || '', existing && medId ? photoOfDay({ ...existing, id: medId }, isRecEdit ? occurrenceDate : existing.date, lifelogSnapshot().dayNotes) : '')
+  const ownIcon = shownIconFor(label, effectiveIcon, '', taskPhoto(existing, null))
   const isCustomColor = !!color && !TASK_COLORS.includes(color)
   const labelNames = effectiveCats.map(id => (cats.find(c => c.id === id)?.label) || id)
   const card = { background:'white', borderRadius:16, boxShadow:'0 1px 4px rgba(60,72,88,.06)', marginBottom:16, overflow:'hidden' }
@@ -2080,7 +2087,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 )}
                 <span style={{ position:'relative', display:'flex' }}>
                   {shownIcon
-                    ? <Icon value={shownIcon} size={26} color={headerFg} />
+                    ? <Icon value={shownIcon} size={isPhotoIcon(shownIcon) ? 44 : 26} color={headerFg} />
                     : <span style={{ color:headerFg, fontSize:24, fontWeight:700 }}>{(label.trim()[0] || '?').toUpperCase()}</span>}
                 </span>
               </button>
@@ -2307,7 +2314,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
 
       {showColorIcon && (
         <ColorIconPicker
-          color={color} icon={effectiveIcon}
+          color={color} icon={isPhotoIcon(ownIcon) ? ownIcon : effectiveIcon} removable={!isPhotoIcon(ownIcon) || !!icon}
           onColor={setColor} onIcon={chooseIcon}
           onClose={() => setShowColorIcon(false)} />
       )}

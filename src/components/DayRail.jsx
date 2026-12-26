@@ -36,15 +36,17 @@ import { energyToSave } from '../lib/energy.js'
 import { applyDetails, commonEffects, draftFrom, isPoint } from '../lib/quickLog.js'
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
+import { foodGlyph, Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
-import { EffectIcon, InlineIcon } from './IconPicker.jsx'
+import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { snapMins } from '../lib/holdDrag.js'
 import { fmt12, minsToHHMM } from '../lib/importedTasks.js'
+import { PhotoFace } from './PhotoFace.jsx'
+import { photoIcon } from '../lib/photoFace.js'
 import { savePhotos, deletePhoto, photoIds } from '../lib/photos.js'
 import {
   absenceLength, whenPhrase, buildCatchUp, makeStretch, streakPhrase,
@@ -135,6 +137,7 @@ export default function DayRail({
   momentLogged = null,   // (was, next) says what one tap saved, with Undo and Add details (App.jsx)
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
+  foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
   onLogFood = null, // (day) opens Log food, set to that day when it isn't today
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
@@ -499,6 +502,8 @@ export default function DayRail({
       // A carried-in span has no start on this day's clock, so it clusters at
       // the day's own beginning rather than wherever yesterday's time lands.
       ...todayEpisodes.map(e => ({ type: 'fx', key: e.id, frac: fracInDay(e.carried ? dayStartMs : Date.parse(e.start), dayStartMs), data: e })),
+      // What you ate, at the time you had it.
+      ...Object.values(foods || {}).filter(f => f.eatenAt >= dayStartMs && f.eatenAt < dayEndMs).map(f => ({ type: 'food', key: f.id, frac: fracInDay(f.eatenAt, dayStartMs), data: f })),
     ].sort((a, b) => a.frac - b.frac)
     let cluster = -1, prev = -Infinity
     return list.map(m => {
@@ -506,11 +511,11 @@ export default function DayRail({
       prev = m.frac
       return { ...m, cluster }
     })
-  }, [todayMoments, todayEpisodes, dayStartMs])
+  }, [todayMoments, todayEpisodes, foods, dayStartMs, dayEndMs])
 
   // Everything the blob is currently holding — moods and status icons alike —
   // so each gets its own angle on the crown.
-  const markerAt = (m) => (m.type === 'fx' && m.data.carried ? dayStartMs : Date.parse(m.type === 'mood' ? m.data.ts : m.data.start))
+  const markerAt = (m) => m.type === 'food' ? m.data.eatenAt : (m.type === 'fx' && m.data.carried ? dayStartMs : Date.parse(m.type === 'mood' ? m.data.ts : m.data.start))
   const heldMarks = markers.filter(m => heldAloft(markerAt(m))).map(m => m.key)
 
   // ── Actions ──────────────────────────────────────────────
@@ -822,6 +827,16 @@ export default function DayRail({
               title={`${moodMeta(c.mood).label} · ${clockTime(c.ts)}${c.endTs ? ' – ' + clockTime(c.endTs) : ''}`} onClick={() => setMoodDetail(c)}>
               <MoodCloud v={c.mood} size={30} emotions={c.emotions} health={c.health ?? null} energy={c.energy ?? null} />
               {photoIds(c).length > 0 && <span className="rail-mark-pic"><Glyph id="camera" size={8} color="#fff" /></span>}
+            </button>
+          )
+        }
+        if (m.type === 'food') {
+          const f = m.data, say = `${f.food} · ${clockTime(f.eatenAt)}`
+          const drawn = <Icon value={foodGlyph(f.food)} size={19} color="currentColor" />
+          return (
+            <button key={m.key} type="button" className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-food" style={held ? heldStyle : restStyle}
+              title={say} aria-label={say} onClick={() => onOpenMeal?.(f.id)}>
+              {f.face ? <PhotoFace value={photoIcon(f.face)} size={34} fallback={drawn} /> : drawn}
             </button>
           )
         }
