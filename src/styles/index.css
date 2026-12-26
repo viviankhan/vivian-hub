@@ -3084,24 +3084,21 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }
 .med-check-in { z-index: 710; }
 
-/* The one small button for getting around a long page (components/JumpControl.jsx):
-   on the right edge, in reach of a thumb, just above ⋯ and +, the same place on
-   every page. A 44px target, a small disc. In front of the layers sidebar (101). */
+/* The one small button on Today that shows while you scroll (components/
+   TimelineJump.jsx). It is the top of the ⋯ stack, so the stack places it. A
+   44px target, a small disc. */
 .jump-button {
-  position:fixed; right:28px; bottom:136px; z-index:102;
-  width:44px; height:44px; padding:0;
+  width:44px; height:44px; flex:0 0 44px; margin-bottom:-5px; padding:0;
   display:grid; place-items:center; border:0; border-radius:50%;
-  background:none; color:var(--text); cursor:pointer; animation:jump-in .16s ease-out;
+  background:none; color:var(--text); cursor:pointer; touch-action:manipulation;
 }
-@keyframes jump-in { from { opacity:0; } }
 .jump-button > span {
-  width:30px; height:30px; display:grid; place-items:center; border-radius:50%;
+  width:28px; height:28px; display:grid; place-items:center; border-radius:50%;
   background:var(--cream); box-shadow:0 1px 7px rgba(0,0,0,.16);
 }
-@media (max-width: 768px) {
-  .jump-button { right:2px; bottom:calc(212px + env(safe-area-inset-bottom)); }
-  body:has(.layer-bar.open) .jump-button { right:22px; }   /* in line with the sidebar’s buttons */
-}
+/* On a phone, above the open ⋯ menu it is level with the sidebar's handle and
+   buttons, so it sits just left of them. */
+@media (max-width: 768px) { .today-fab-menu.open .jump-button { margin-right:42px; } }
 .jump-button:focus-visible { outline:2px solid var(--teal); outline-offset:-3px; }
 
 /* Evidence-first task report on Insights. */

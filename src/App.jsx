@@ -146,7 +146,7 @@ import { RECURRING_FILTER_EVENT } from './lib/viewFilter.js'
 import SeasonalEffects from './components/SeasonalEffects.jsx'
 import ScreenGuard from './components/ScreenGuard.jsx'
 import { useSwipeNav } from './lib/swipeNav.js'
-import JumpControl, { openingAnItem } from './components/JumpControl.jsx'
+import PagePlace, { openingAnItem } from './components/PagePlace.jsx'
 
 // Build id baked in at build time (see vite.config.js). Shown in Settings so
 // it's obvious on-device which version is actually running after a deploy.
@@ -3765,7 +3765,7 @@ export default function App() {
           addCategory={addCategoryFn} updateLabelMeta={saveLabelMeta} pushUndo={pushUndo} /></ScreenGuard>}
         </SongPrefs.Provider>
       </main>
-      <JumpControl page={tab} />
+      <PagePlace page={tab} />
 
       <SettingsDrawer
         open={settingsOpen} onClose={() => setSettingsOpen(false)} pushUndo={pushUndo}
