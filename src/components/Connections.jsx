@@ -195,7 +195,7 @@ export default function Connections({ music = null, focus = null }) {
 
       <div style={box} ref={refs.place} data-testid="conn-place">
         <div style={head}><span style={h}>Location &amp; phone signals</span></div>
-        <p style={sub}>Where you are and which apps you use, even with Bloom closed.</p>
+        <p style={sub}>Choose what Bloom can log from your phone, even when Bloom is closed.</p>
         {placeHooksAvailable ? <PlaceHookSetup /> : <p style={sub}>Sign in to set these up.</p>}
       </div>
 

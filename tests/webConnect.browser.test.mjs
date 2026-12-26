@@ -84,7 +84,7 @@ try {
   let { ctx, page, box } = await open(MAC)
   ok('not connected: a key is all it asks for', await box.locator('input').count() === 1 && /Not connected/.test(await box.innerText()))
   await shot(box, '1-start')
-  ok('on a computer, location says it is set up on the phone', await page.getByTestId('hook-on-phone').isVisible() && !(await page.getByTestId('setup-location').count()) && /Nothing yet/.test(await page.getByTestId('hook-location').innerText()))
+  ok('on a computer, location says it is set up on the phone', await page.getByTestId('hook-on-phone').isVisible() && !(await page.getByTestId('setup-location').count()) && /No reports yet/.test(await page.getByTestId('hook-location').innerText()))
   await page.getByTestId('dns-key').fill('wrongkey99'); await page.getByTestId('dns-save').click()
   await page.getByText('didn’t accept that key').waitFor(); ok('a wrong key says so', true)
   await page.getByTestId('dns-key').fill('goodkey123'); await page.getByTestId('dns-save').click()
@@ -113,7 +113,7 @@ try {
   await shot(box, '2-iphone')
   // Location and phone signals, on the phone.
   const place = page.getByTestId('conn-place')
-  ok('location and apps each say when they last arrived', /Seen in the last hour/.test(await page.getByTestId('hook-location').innerText()) && /Last seen 3 h ago/.test(await page.getByTestId('hook-apps').innerText()))
+  ok('location and apps each say when they last arrived', /Last report within the hour/.test(await page.getByTestId('hook-location').innerText()) && /Last report 3 h ago/.test(await page.getByTestId('hook-apps').innerText()))
   ok('and which apps report, each once', await page.getByTestId('hook-app-names').innerText() === 'Claude, YouTube')
   const link = await page.getByTestId('owntracks-setup').getAttribute('href')
   const conf = JSON.parse(Buffer.from(link.split('inline=')[1], 'base64').toString())

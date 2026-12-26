@@ -12,7 +12,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { getPlaceHookKey, owntracksUrl, signalUrl, heyBloomUrl, wakeAlarmUrl, fetchLastReceived } from '../lib/placeHooks.js'
 import { owntracksSetupLink, regionsFrom } from '../lib/owntracks.js'
 import { getSavedPlaces } from '../lib/places.js'
-import { thisDevice, lastHeard } from '../lib/web.js'
+import { thisDevice, lastHeard, lastReport } from '../lib/web.js'
 import StatusPill from './StatusPill.jsx'
 
 const btn = { display:'block', width:'100%', boxSizing:'border-box', padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'transparent', color:'var(--text)', fontWeight:600, fontSize:13, textAlign:'center', textDecoration:'none', cursor:'pointer', fontFamily:'inherit' }
@@ -45,7 +45,7 @@ export default function PlaceHookSetup() {
     try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { window.prompt('Copy this link:', text) }
   }
   const renew = () => {
-    if (window.confirm('Make a new link? OwnTracks and every shortcut that uses the old one stop until you set them up again.')) loadKey(true)
+    if (window.confirm('Replace this link? OwnTracks and shortcuts using the old link will stop until you reconnect them.')) loadKey(true)
   }
   // `what` names the button for "Copied"; `words` is what it says until then.
   const linkButton = (what, words, url) => <button type="button" style={{ ...btn, marginTop:8 }} disabled={!key} data-testid={`copy-${what}`} onClick={() => copy(what, url(key))}>{copied === what ? 'Copied' : words}</button>
@@ -55,7 +55,7 @@ export default function PlaceHookSetup() {
     return (
       <div data-testid={testid} style={{ display:'flex', alignItems:'center', gap:8, padding:'5px 0', fontSize:13, color:'var(--text)' }}>
         <span style={{ flex:1, minWidth:0 }}>{name}</span>
-        <StatusPill tone={!h ? 'off' : h.quiet ? 'wait' : 'ok'}>{h ? h.words : 'Nothing yet'}</StatusPill>
+        <StatusPill tone={!h ? 'off' : h.quiet ? 'wait' : 'ok'}>{h ? lastReport(at) : 'No reports yet'}</StatusPill>
       </div>
     )
   }
@@ -74,13 +74,14 @@ export default function PlaceHookSetup() {
         <div style={part} data-testid="setup-location">
           <div style={head}>Location</div>
           <ol className="mind-steps">
-            <li>Install <a href="https://apps.apple.com/app/id692424691" target="_blank" rel="noreferrer">OwnTracks</a>. When it asks for your location, allow it <b>Always</b>.</li>
-            <li>Come back here and tap this.</li>
+            <li>Install <a href="https://apps.apple.com/app/id692424691" target="_blank" rel="noreferrer">OwnTracks</a>. To log arrivals and departures in the background, choose <b>Always</b> when asked for location access.</li>
+            <li>Return here, then tap <b>Set up OwnTracks</b>.</li>
           </ol>
           {key && <a href={owntracksSetupLink(owntracksUrl(key), places)} data-testid="owntracks-setup" style={btn}>Set up OwnTracks</a>}
-          <p style={small}>{regions ? `It fills in the settings and adds your saved places (${regions}), so Bloom hears when you get to each one and leave. Tap it again after you save a new place.` : 'It fills in the settings for you. OwnTracks also reports the battery and when you charge.'}</p>
+          {regions > 0 && <p style={small}>Adds {regions} saved {regions === 1 ? 'place' : 'places'} to OwnTracks so Bloom can record arrivals and departures. Set it up again after adding a place. Deleted places also need to be removed in OwnTracks.</p>}
+          <p style={small}>OwnTracks can also report battery level and charging status.</p>
           <details className="ms-steps" style={{ marginTop:6 }}>
-            <summary>If the button does nothing</summary>
+            <summary>Manual setup</summary>
             <p style={small}>In OwnTracks’ settings, set the mode to <b>HTTP</b> and paste this as the URL.</p>
             {linkButton('owntracks', 'Copy the URL', owntracksUrl)}
           </details>
@@ -95,7 +96,7 @@ export default function PlaceHookSetup() {
           <input type="text" value={app} onChange={e => setApp(e.target.value)} placeholder="App name, like YouTube" aria-label="App name" maxLength={40} data-testid="app-name"
             style={{ width:'100%', boxSizing:'border-box', padding:'8px 10px', border:'1px solid var(--border)', borderRadius:10, fontFamily:'inherit', fontSize:16, background:'transparent', color:'var(--text)' }} />
           <button type="button" style={{ ...btn, marginTop:8 }} disabled={!key || !app.trim()} data-testid="copy-app" onClick={() => copy('app', signalUrl(key, 'toggle', app))}>{copied === 'app' ? 'Copied' : `Copy the link${app.trim() ? ` for ${app.trim()}` : ''}`}</button>
-          <p style={small}>Do this once for each app you want. Bloom learns when you open and leave it, not what you do in it.</p>
+          <p style={small}>Do this once for each app you want. Bloom records when you open and close the apps you choose, not what you do in them.</p>
         </div>
 
         <details className="ms-steps" style={part}>
@@ -109,7 +110,7 @@ export default function PlaceHookSetup() {
           {linkButton('asleep', 'Copy the going to bed link', k => signalUrl(k, 'asleep'))}
         </details>
 
-        <p style={{ ...small, marginTop:12 }}>These links are private: anyone with one can send Bloom check-ins as you.{key && <> <button type="button" className="mind-link inline" data-testid="hook-renew" onClick={renew}>Make a new link</button></>}</p>
+        <p style={{ ...small, marginTop:12 }}>Keep these links private. Anyone with one can submit check-ins as you.{key && <> <button type="button" className="mind-link inline" data-testid="hook-renew" onClick={renew}>Replace link</button></>}</p>
         {err && <p role="alert" style={{ ...small, color:'#A63A2B' }}>{err}</p>}
       </>}
     </div>
