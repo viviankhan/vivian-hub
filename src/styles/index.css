@@ -3247,8 +3247,11 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 /* One card about a dose at a time: the one you just unticked is asked first. */
 .content:has([data-testid="med-unticked"]) [data-testid="med-due"] { display: none; }
 
-/* The weather is two boxes: a wash over the page, and what falls. */
-.motion { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; } .motion:has(> .wash) { overflow: visible; z-index: auto; position: static; } .motion:has(> .wash) > * { position: fixed !important; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; } .wash { mix-blend-mode: multiply; }
+/* The weather is at the top of the page and scrolls away with it: a wash over the page, and what falls. */
+.motion { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; } .motion[data-motion=weather] { position: static; overflow: visible; z-index: auto; }
+.motion[data-motion=weather] > * { position: absolute !important; inset: 0 0 auto !important; height: 78vh !important; z-index: 40; overflow: hidden; pointer-events: none; -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); } .wash { mix-blend-mode: multiply; }
+/* What it left on the ground: below everything on Today, found by scrolling to the very end. */
+.has-ground .app-page { position: relative; box-sizing: border-box; min-height: calc(100vh + 170px); padding-bottom: 170px; } .ground { position: absolute; left: 0; bottom: 0; width: 100%; display: block; z-index: 1; touch-action: pan-y; }
 /* The motions you can pick, numbered back to front */
 .motion-tile { display: grid; justify-items: center; gap: 7px; border: 0; background: none; padding: 0; cursor: pointer; font: 600 13px/1.2 'DM Sans', sans-serif; color: var(--muted); }
 .motion-tile > span { position: relative; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 20px; color: var(--forest); background: color-mix(in srgb, var(--teal) 12%, var(--cream)); transition: background .25s; }

@@ -1,4 +1,5 @@
-// The weather outside, drifting lightly over the app: one of the motions you can
+// The weather outside, at the top of the page, where you can scroll away from it,
+// and what it left on the ground at the very bottom (Ground.jsx). One of the motions you can
 // pick in Settings → Look (lib/motion.js). Clouds, mist and sunlight are painted
 // small and scaled up, a few times a second, so it is easy on the battery; rain,
 // snow and stars are drifting pieces like the petals (SeasonalEffects.jsx).
@@ -9,13 +10,15 @@ import { useWeather } from '../lib/weatherStore.js'
 import { skyNow } from '../lib/nightSky.js'
 import { skyLook } from '../lib/skyLook.js'
 import { themeRgb } from './LiveSky.jsx'
+import { groundNow, hasGround } from '../lib/ground.js'
+import Ground from './Ground.jsx'
 import { Drift } from './SeasonalEffects.jsx'
 
 const FRAG = `precision highp float;
 uniform vec2 R; uniform float T, cover, fog, sunOn, wind, dusk; uniform vec3 teal, lav, peach;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= .5; } return s; }
+float fbm(vec2 p){ float a = .5, s = 0.; p = mat2(.8, .6, -.6, .8) * p; for (int i = 0; i < 5; i++) { s += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= .5; } return s; }
 void main(){
   // A wash the page is multiplied by, like watercolour: white leaves it as it is, so words stay dark.
   vec2 uv = gl_FragCoord.xy / R, q = vec2(uv.x * R.x / R.y, uv.y); vec3 c = vec3(1.);
@@ -55,6 +58,16 @@ function Clouds({ look }) {
     return () => { cancelAnimationFrame(raf); see.disconnect() }
   }, [])
   return <canvas ref={box} className="wash" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+}
+
+// What's on the ground, for the bottom of Today (Ground.jsx).
+export function WeatherGround() {
+  const wx = useWeather(), now = Date.now(), w = wx.spot && nowWeather(wx.fc, now), g = w && groundNow(wx.fc, now, wx.spot.lat), on = !!w && hasGround(g)
+  // The page gets room for it past everything else, so it's only there if you go looking.
+  useEffect(() => { document.documentElement.classList.toggle('has-ground', on); return () => document.documentElement.classList.remove('has-ground') }, [on])
+  if (!on) return null
+  const wet = ['rain', 'storm', 'ice'].includes(w.kind)
+  return <Ground ground={g} rain={wet ? (w.heavy ? 1 : .6) : 0} snowing={w.kind === 'snow' ? (w.heavy ? 1 : .7) : 0} wind={w.windy ? 1 : .3} />
 }
 
 export default function AppWeather() {

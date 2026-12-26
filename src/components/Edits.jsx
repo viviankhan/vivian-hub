@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Something to find at the very bottom of Today',
+    changes: [
+      'The weather stays at the top of the page now, so you can scroll away from it.',
+      'At the very bottom of Today is what really fell where you are: snow that piles up and melts, or rain that makes a puddle and drains.',
+      'It splashes when you scroll into it, and sloshes or slides when you tilt your phone. On an iPhone, tap it once first so it can ask to feel the tilt.',
+      'In spring, flowers come up there in the hours after a shower.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The mood clouds and feelings are glass too',
     changes: [
       'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',
