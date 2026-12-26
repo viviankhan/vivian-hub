@@ -75,7 +75,7 @@ import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
-import { asleepNow, campOpen, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { asleepNow, campOpen, morningReady, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import { coinsFrom, jarOf, totalOf, usualTotal, worthKey } from '../lib/coinJar.js'
@@ -775,17 +775,39 @@ export function useMindWatch({
   const night = mind && ready && sleeps ? { now: Math.max(now, Date.now()), answered: mind.answered, mornings: mind.mornings, askAt,
     wakeOn: (date) => wakeFor({ date, morning: scheduledRef.current ? scheduledRef.current(date) : [], wake: rules.wakeTime, readyMins: rules.readyMins })?.at ?? null } : null
   const asleep = night && asleepNow(night)
-  // The campfire can also be visited from the blob at night. It says nothing about
-  // whether you're asleep, and it goes with the night (lib/goodnight.js campOpen).
-  const camp = night && campOpen(night), [visiting, setVisiting] = useState(false)
-  const campGone = !camp; useEffect(() => { if (campGone) setVisiting(false) }, [campGone])
+  // Going to the campfire from the blob is the same sleep mode, and it's only there at night (campOpen).
+  const camp = night && campOpen(night)
   const [tapped, setTapped] = useState(false)
   useEffect(() => {
     const onMsg = (e) => { if (e.data?.type === 'notification-click') setTapped(true) }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
-  const wakeUp = () => { setVisiting(false); if (asleep) markAnswered([`awake:${asleep.date}`]) }
+  const wakeUp = () => { if (asleep) markAnswered([`awake:${asleep.date}`]) }
+  // Opening Bloom after a night at the campfire (lib/goodnight.js morningReady). Past the
+  // waking time, good morning starts by itself. Before it, the fire asks "Good morning?",
+  // and Yes starts it. A tapped notification opens what it's about instead.
+  const arrived = useRef(null), [arrivals, setArrivals] = useState(0), [asking, setAsking] = useState(false), [bye, setBye] = useState(null)
+  if (arrived.current === null) { try { const q = new URLSearchParams(window.location.search); arrived.current = !['checkin', 'care', 'morning'].some(k => q.has(k)) } catch { arrived.current = true } }
+  useEffect(() => {
+    const seen = () => { if (document.visibilityState === 'visible') { arrived.current = true; setArrivals(n => n + 1) } else setAsking(false) }
+    document.addEventListener('visibilitychange', seen)
+    return () => document.removeEventListener('visibilitychange', seen)
+  }, [])
+  const morn = night && rules.morning ? morningReady(night) : null, fireAt = asleep ? asleep.date : null, wasAt = useRef(null)
+  // The fire stays a moment longer and fades, so the morning comes up through it.
+  const leaveFire = (date) => { setAsking(false); setBye({ date, since: mind.answered[`asleep:${date}`] }) }
+  useEffect(() => { if (!bye) return; const t = setTimeout(() => setBye(null), 2300); return () => clearTimeout(t) }, [bye])
+  useEffect(() => {
+    const was = wasAt.current; if (night) wasAt.current = fireAt
+    if (tapped) { arrived.current = false; return }
+    if (!night || today !== dayKeyOf(Date.now())) return
+    // Just opened, or the waking time came while the fire was on the screen.
+    if (morn === today && (arrived.current || (was && !fireAt))) { if (was) leaveFire(was); if (!morningOpen) setMorningOpen('auto') }
+    else if (arrived.current && fireAt && fireAt < today && rules.morning) setAsking(true)
+    arrived.current = false
+  }, [!!night, arrivals, morn, fireAt, today, tapped])   // eslint-disable-line react-hooks/exhaustive-deps
+  const upEarly = () => { leaveFire(asleep.date); wakeUp(); morningSaid(); setMorningOpen(true) }
   useEffect(() => { if (tapped && mind) { setTapped(false); wakeUp() } }, [tapped, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
   // The day in pictures, from the same records the lines come from.
   const picturesFor = (date) => {
@@ -1009,8 +1031,8 @@ export function useMindWatch({
       onEdit={() => { closeBedtime(); openDaybreak?.() }} onDone={closeBedtime} onClose={() => { if (nightOpen) wakeUp(); closeBedtime() }} />
   }
   else if (mind && morningOpen) {
-    const rows = scheduledRef.current ? scheduledRef.current(today) : [], close = () => setMorningOpen(false)
-    overlay = <MorningSheet date={today} now={now} parts={partsOf(rules.parts, 'morning')} ahead={aheadFor({ rows, now, day: wxDay(today) })} beads={dayBeads(rows, now)}
+    const rows = scheduledRef.current ? scheduledRef.current(today) : [], close = () => { if (morningOpen === 'auto') morningSaid(); setMorningOpen(false) }
+    overlay = <MorningSheet key="morning" date={today} now={now} parts={partsOf(rules.parts, 'morning')} ahead={aheadFor({ rows, now, day: wxDay(today) })} beads={dayBeads(rows, now)}
       signals={{ open: rows.filter(t => !t.block && !t.done).map(t => t.title) }}
       sleep={lastNight && !lastNight.noSleep && Number.isFinite(lastNight.bedMs) && Number.isFinite(lastNight.wakeMs) ? `${fmtClock(lastNight.bedMs)} to ${fmtClock(lastNight.wakeMs)}, from ${srcWord(lastNight.wakeSrc)}.` : ''}
       prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
@@ -1187,8 +1209,9 @@ export function useMindWatch({
   useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
   const opened = openKey ? offers.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
   if (!overlay && opened) overlay = opened.sheet
-  const fire = asleep ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : visiting && camp
-  if (!overlay && fire) overlay = <SleepMode now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={wakeUp} />
+  const fire = bye || (asleep && !overlay ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : null)
+  if (fire && (!overlay || morningOpen)) overlay = [overlay, <SleepMode key="fire" leaving={!!bye} ask={asking && !bye} onYes={upEarly} onNo={() => setAsking(false)} now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={wakeUp} />]
+  else if (overlay && morningOpen) overlay = [overlay]   // kept in the same place, so the fire can go without the morning starting over
   // Every page that draws an outfit can reach your own clothes.
   if (overlay) overlay = <Closet.Provider value={closet}>{overlay}</Closet.Provider>
   // Answered or put away: closed for good, so it can't come back open later.
@@ -1287,7 +1310,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => setVisiting(true) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
