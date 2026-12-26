@@ -182,7 +182,7 @@ function itemOf(m, now) {
   if (m.place) bits.push(m.place)
   if (m.mood) bits.push(MOOD_LABEL[m.mood] || '')
   if (m.intensity) bits.push(`intensity ${m.intensity}/10`)
-  if (m.skipped) bits.push('skipped')
+  if (m.skipped) bits.push('missed')
   if (m.unavailable) bits.push('couldn’t take it')
   return { when: cap(fmtDay(m.at, now)), title: m.title, meta: bits.filter(Boolean).join(' · '), text: m.text, photos: m.photos || [] }
 }

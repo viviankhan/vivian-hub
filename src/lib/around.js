@@ -32,7 +32,7 @@ export const AROUND = { shuffles: 600, maxP: .2, each: 5 }
 const LEFT_OUT = ['done']
 const has = (v) => v != null && Number.isFinite(v)
 export const NAMES = { bed: 'Late phone use', quiet: 'Longer overnight phone inactivity', wake: 'Later start', phone: 'More time on phone', video: 'More time watching video', work: 'Longer at work', mood: 'Better mood', energy: 'More energy',
-  moved: 'Exercise', people: 'People', done: 'More done that day', wrote: 'Journal', dose: 'Skipped dose', 'did:helping': 'Helping others', 'did:learning': 'Learning', 'did:making': 'Creative work', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
+  moved: 'Exercise', people: 'People', done: 'More done that day', wrote: 'Journal', dose: 'Missed dose', 'did:helping': 'Helping others', 'did:learning': 'Learning', 'did:making': 'Creative work', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 // A thing you did, wrote about or were at, and the small words over its name.
 const KIND = { said: 'You wrote about', task: 'You did', at: 'You were at', goal: 'Progress on', since: '3+ days with no record of', med: 'You took', before: 'The week before', wait: 'Waiting to hear about', after: 'The week after finding out' }

@@ -3223,13 +3223,16 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .med-due button.yes { background: var(--forest); color: var(--cream); }
 .med-due .med-answers button.quiet { background: none; font-size: 13.5px; }
 
-/* Four answers, two to a row, so none is left alone on a line. */
+/* Two to a row; with an odd number the first takes a whole row, so none is left alone. */
 .med-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px auto 0; max-width: 420px; }
+.med-due .med-answers > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 .med-due .med-answers button, .dose-taken .med-answers button { padding: 0 8px; }
 .med-due [role="group"].work-off-actions button { padding: 0 12px; }
 .med-due button[aria-pressed="true"], .dose-taken button[aria-pressed="true"] { background: var(--forest); color: var(--cream); }
 .med-due .dose-unsure, .dose-taken .dose-unsure { margin-top: 10px; font-size: 13px; }
 
+.med-due .rail-note { margin-top: 8px; width: 100%; min-height: 64px; height: 64px; box-sizing: border-box; font-size: 16px; background: color-mix(in srgb, var(--cream) 72%, transparent); }
+.dose-clue { margin-top: 10px; font-size: 13.5px; } .dose-clue button { margin-top: 6px; }
 .dose-when { display: grid; gap: 8px; margin-top: 10px; }
 .dose-when input { width: 100%; max-width: 280px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; border: 1px solid var(--border); background: white; color: var(--text); font: 500 16px 'DM Sans', sans-serif; }
 .dose-when .work-off-actions { margin-top: 0; }

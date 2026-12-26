@@ -227,7 +227,7 @@ const DRIVERS = [
   { key: 'moved', logs: true, lags: [0, 1], did: 'you logged exercise', do: 'you log exercise', other: 'other days you logged something' },
   { key: 'people', logs: true, lags: [0, 1], did: 'someone came up in what you logged or wrote', do: 'someone comes up in what you log or write', other: 'days no one did' },
   { key: 'wrote', logs: true, lags: [0, 1], did: 'you wrote in your thought journal', do: 'you write in your thought journal', other: 'days with no entry' },
-  { key: 'dose', logs: true, lags: [0, 1], did: 'you marked a dose skipped', do: 'you mark a dose skipped', other: 'days you didn’t' },
+  { key: 'dose', logs: true, lags: [0, 1], did: 'you marked a dose missed', do: 'you mark a dose missed', other: 'days you didn’t' },
   ...THEMES.filter(t => !['people', 'body'].includes(t.id)).map(t => ({ key: 'did:' + t.id, logs: true, lags: [0, 1], did: MENTIONS[t.id]?.[0] || `your activity records mentioned ${t.name.toLowerCase()}`, do: MENTIONS[t.id]?.[1] || `your activity records mention ${t.name.toLowerCase()}`, other: 'other days you logged something' })),
 ]
 const genreDriver = (key) => ({ key, lags: [0, 1], did: `${key.slice(6)} showed up in your music`, do: `${key.slice(6)} shows up in your music`, other: 'days with other music' })

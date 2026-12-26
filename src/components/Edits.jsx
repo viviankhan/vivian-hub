@@ -21,6 +21,18 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Start now and Reschedule for a medication',
+    changes: [
+      'The medication card has four buttons now: Taken, Missed, Start now and Reschedule. They take the place of Not yet, Skipped and Can’t take it.',
+      'Start now works on last night’s too, after midnight, but not once the next one is due. The card stays until you say Taken or Missed.',
+      'Reschedule takes a day and time, up to the next one of the same medication. The card goes away and comes back then, with a reminder if yours are on. It still counts for the day it was planned.',
+      'What said “skipped” about a medication says “missed” now, and the ones you marked before are kept.',
+      'After Missed you can say Skipped or Couldn’t take it, and why, in your own words. Not with me is still there under Couldn’t take it. You can leave all of it blank.',
+      'If something you wrote lately sounds like the reason, such as a refill, the pharmacy or a hard time with a doctor, the card shows your words and the date. Tap That’s why if it is.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Today, around the campfire',
     changes: [
       'In sleep mode, the clothes you logged today are folded on a log by the fire. Today’s medal hangs on a stick beside them and moves with the weather: a slow sway, a twist in the snow, flying in the wind.',

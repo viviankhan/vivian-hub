@@ -28,6 +28,6 @@ t('"It didn’t happen" has its own words; an older mark keeps its own', () => {
 })
 t('a dose says what was recorded, never that you didn’t get to it', () => {
   const on = (answer, o = { pastDay: true }) => { const s = notDoneState({ ...o, dose: { answer } }); return s && notDoneLabel(s) }
-  assert.deepEqual([on('skipped'), on('unavailable'), on('unavailable', { today: true }), on(null), on(null, { today: true, hasRecord: true, endMins: 1, now: 2 })], ['Skipped', 'Couldn’t take it', 'Can’t take it', 'No answer yet', null])
+  assert.deepEqual([on('skipped'), on('unavailable'), on('unavailable', { today: true }), on(null), on(null, { today: true, hasRecord: true, endMins: 1, now: 2 })], ['Missed', 'Couldn’t take it', 'Can’t take it', 'No answer yet', null])
 })
 console.log(`notDone: ${n} passed`)

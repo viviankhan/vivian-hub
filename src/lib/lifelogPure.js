@@ -3,10 +3,14 @@
 
 export function noteKey(date, taskId) { return `${date}_${taskId}` }
 
-// What you said about a dose, as its note keeps it. A new answer takes the
+// What you said about a dose, as its note keeps it. `skipped` is a missed dose;
+// `saidSkipped` beside it means you said you skipped it. A new answer takes the
 // place of the one before. Why you couldn't take it at first stays beside a
 // time you add later. A note with no such answer is left as it is.
-export const doseMarks = (n) => ({ takenAt: n?.takenAt || null, skipped: !!n?.skipped, unavailable: !!n?.unavailable, unavailableReason: n?.unavailableReason || null })
+export const doseMarks = (n) => ({ takenAt: n?.takenAt || null, skipped: !!n?.skipped, unavailable: !!n?.unavailable, unavailableReason: n?.unavailableReason || null, saidSkipped: !!n?.saidSkipped })
+// A dose you started or moved to another time (lib/medCheck.js). It says when
+// to ask, never that it was taken.
+export const dosePlan = (n) => ({ movedTo: n?.movedTo || null, startedAt: n?.startedAt || null })
 export function oneAnswer(prev, patch) {
   if (patch?.unavailable) return { ...(prev?.skipped ? { skipped: false } : {}), ...(prev?.takenAt ? { takenAt: null } : {}), ...patch }
   const was = prev?.unavailable || prev?.unavailableReason
@@ -26,7 +30,7 @@ export function medAlerts({ dayNotes = {}, journal = [], medIds = {}, cleared = 
   const out = []
   for (const [key, n] of Object.entries(dayNotes || {})) {
     if (!n || !n.text || cleared[key]) continue
-    if (medIds[n.taskId] && isMedAlert(n.text)) out.push({ id: key, at: n.updatedAt || n.at, text: n.text, title: n.title || 'Medication', source: 'med' })
+    if (medIds[String(n.taskId).split('~')[0]] && isMedAlert(n.text)) out.push({ id: key, at: n.updatedAt || n.at, text: n.text, title: n.title || 'Medication', source: 'med' })
   }
   for (const j of journal || []) {
     if (!j || cleared[j.id] || !isMedAlert(j.text)) continue

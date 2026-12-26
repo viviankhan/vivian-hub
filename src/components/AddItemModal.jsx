@@ -1817,7 +1817,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         <IconCircle color={ROW_ACCENT}><InlineIcon id="capsule" size={15} /></IconCircle>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:15, fontWeight:500, color:'var(--text)' }}>Medication</div>
-          <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Not ticked a little after its time, Bloom asks “Did you take it?”. Skipping asks how you’re doing, and notes like “ran out” stay on Today until you clear them. List each med as a checklist item below.</div>
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Not ticked a little after its time, Bloom asks “Did you take it?”. If you un-tick it, Bloom asks whether you missed it, and notes like “ran out” stay on Today until you clear them. List each med as a checklist item below.</div>
         </div>
         <button type="button" onClick={toggleMed} aria-pressed={isMed} data-testid="med-toggle"
           style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isMed ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: isMed ? 'flex-end' : 'flex-start' }}>
