@@ -47,7 +47,7 @@ const open = async (width) => {
   return { ctx, page, row }
 }
 const subRow = (page, text) => page.getByTestId('focus-substep').filter({ hasText:text })
-const box = (page, name) => page.getByRole('checkbox', { name, exact:true })
+const box = (page, name) => page.locator('.fs-check').and(page.getByRole('checkbox', { name, exact:true }))
 const ticked = async (b) => await b.getAttribute('aria-checked') === 'true' && (await b.innerText()).trim() === '✓'
 const white = (b) => b.locator('[data-circle]').evaluate(e => getComputedStyle(e).backgroundColor === 'rgb(255, 255, 255)')
 const dim = (b) => b.evaluate(e => { let o = 1; for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o < 1 })
@@ -161,7 +161,7 @@ if (part(2)) {
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   await startFocus(page)
   await page.clock.runFor(16000)
-  await page.getByRole('checkbox', { name:'Make bed', exact:true }).tap()
+  await page.locator('.fs-check').and(page.getByRole('checkbox', { name:'Make bed', exact:true })).tap()
   await page.clock.runFor(500)
   await leave(page)
   // On Today only a ticked step is crossed out.

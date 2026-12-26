@@ -44,7 +44,7 @@ console.log('\n— Friday —')
   ok('one task, not three', await has(page, 'Take meds') && !(await has(page, 'RA meds')))
   ok('its note says which meds', await has(page, 'zentrol Fridays'))
   ok('all three boxes, already open', await has(page, 'Calovan') && await has(page, 'Bexarin') && await has(page, 'Zentrol'))
-  for (const t of ['Calovan', 'Bexarin']) { await page.getByText(t, { exact: true }).click(); await page.waitForTimeout(250) }
+  for (const t of ['Calovan', 'Bexarin']) { await page.getByText(t, { exact: true }).click(); await page.waitForTimeout(500) }
   let done = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
   ok('each box is ticked for today', done['2026-11-06_r-meds~s-sulfa'] === true && done['2026-11-06_r-meds~s-hcq'] === true, JSON.stringify(done))
   ok('two of three: the task is not done yet', !done['2026-11-06_r-meds'])

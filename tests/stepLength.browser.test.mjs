@@ -89,7 +89,7 @@ try {
   await row.getByText('Rise and Shine', { exact:true }).first().tap()
   const item = page.getByTestId('editor-nested-item').filter({ hasText:'Make bed' })
   await item.waitFor()
-  ok('the editor lists Floss, ticked', (await page.getByTestId('editor-nested-item').filter({ hasText:FLOSS }).getAttribute('aria-pressed')) === 'true')
+  ok('the editor lists Floss, ticked', (await page.getByTestId('editor-nested-item').filter({ hasText:FLOSS }).getByRole('checkbox').getAttribute('aria-checked')) === 'true')
   await item.tap(); await page.waitForTimeout(300)
   const ticks2 = await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_completions') || '{}'))
   ok('ticking Make bed in the editor ticks it for the day', ticks2[`2026-12-17_${C17}~s-water/ss-mxhmc6ka`] === true, JSON.stringify(ticks2))

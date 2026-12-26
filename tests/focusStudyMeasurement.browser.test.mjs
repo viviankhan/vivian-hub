@@ -47,7 +47,7 @@ try {
   for (let i=0;i<4&&await page.locator('.mind-scrim').isVisible();i++) await page.locator('.mind-scrim .mind-link').last().tap()
   await page.locator('[data-task-row="r-host"]').getByRole('button',{name:'Focus Now',exact:true}).tap()
   await startFocus(page)
-  const done=page.getByRole('checkbox',{name:'Practice reading',exact:true})
+  const done=page.locator('.fs-check').and(page.getByRole('checkbox',{name:'Practice reading',exact:true}))
   await done.waitFor()
   await page.clock.fastForward(10*60000)
   await page.getByRole('button',{name:/Pause/}).tap()

@@ -1,4 +1,6 @@
-import TaskCheck, { DoneMark } from './TaskCheck.jsx'
+import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
+import { missedBelow } from '../lib/notDone.js'
+import { isMedSync } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { placedPartClock } from '../lib/containerParts.js'
 import ShiftChooser from './ShiftChooser.jsx'
@@ -370,21 +372,24 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
     const shownRec = new Set(recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).map(o => o.id))
     return [
       ...occs.filter(o => (o.block ? shownRec.has(o.id) : auto.has(o.id)) && o._dur)
-        .map(o => windows(o.id, o._time, o._dur)),
+        .map(o => ({ id:o.id, ...windows(o.id, o._time, o._dur) })),
       ...dayCs.filter(c => (c.block || auto.has(c.id)) && c.durationMins)
-        .map(c => windows(c.id, c.time, c.durationMins)),
+        .map(c => ({ id:c.id, ...windows(c.id, c.time, c.durationMins) })),
     ]
   }
   // The done-state actually shown: an explicit record (or a commitment's own
   // stored done) wins; otherwise a block/routine/autoComplete task ticks once
   // its window has passed (today) or the whole day is over (a past day).
+  // Said of it, or of the block it is in when nothing was said of it.
+  const missedOn = (e, dateStr, dayBlocks) => !!isNotDone?.(e.id, dateStr) || (e._mins != null && !e.isBlock && !e.raw?.block && !isMedSync(e.id)
+    && (dayBlocks || []).some(b => b.id !== e.id && e._mins >= b.start && e._mins < b.end && isNotDone?.(b.id, dateStr)))
   const effectiveDone = (e, dateStr, dayBlocks) => {
     const key = e.isRecurring ? `${dateStr}_${e.id}` : e.id
     const timer = currentOpenTimer(e.raw)
     if (timer && timer.endAt == null) return false
     if (todos && key in todos) return !!todos[key]
     if (!e.isRecurring && e.done) return true
-    if (isNotDone?.(e.id, dateStr)) return false
+    if (missedOn(e, dateStr, dayBlocks)) return false
     const autoRoutine = e.routine && routineIdSet.has(e.routine)
     const inBlock = e._mins != null && (dayBlocks || []).some(b => e._mins >= b.start && e._mins < b.end)
     if ((e.autoComplete === true || autoRoutine || inBlock) && e._mins != null) {
@@ -680,12 +685,12 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
             </div>
           )})}
           {selectedEvents.map((e, i) => {
-            const done = effectiveDone(e, selected, selectedBlocks)
+            const done = effectiveDone(e, selected, selectedBlocks), missed = !done && missedOn(e, selected, selectedBlocks)
             return (
             <div key={i} {...rowPress(selected, e.id, () => setEditing(e.raw))}
               style={{ padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${e.color}14`, border:`1px solid ${e.color}44`, opacity: done ? .6 : 1, cursor:'pointer' }}>
               <div style={{ display:'flex', gap:10, alignItems:'center' }}>
-                <span {...stopRow}><TaskCheck name={e.text} done={done} missed={!done && !!isNotDone?.(e.id, selected)} color={e.color} size={20}
+                <span {...stopRow}><TaskCheck name={e.text} done={done} missed={missed} held={!isNotDone?.(e.id, selected)} color={e.color} size={20}
                   onDone={next => syncToggle?.(e.id, e.text, e.raw.cat, null, next)} onMissed={e.raw.block ? null : missOn({ id:e.id, once:true, title:e.text, cat:e.raw.cat, time:e.raw.time, mins:e._dur || e.raw.durationMins || null })} /></span>
                 <span style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, letterSpacing:1, textTransform:'uppercase', color:e.color, minWidth:70, fontWeight:600 }}>
                   {e.icon && <Icon value={e.icon} size={12} />}{e.catLabel}
@@ -700,11 +705,10 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
               {e.subtasks.length > 0 && (
                 <div style={{ marginTop:6, paddingLeft:2 }}>
                   {e.subtasks.map(s => (
-                    <div key={s.id} {...stopRow} onClick={(ev) => { ev.stopPropagation(); toggleSubtask(e.raw, s.id) }}
+                    <div key={s.id} {...stopRow} className="step-tap" onClick={tapBox}
                       style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4, cursor:'pointer' }}>
-                      <div style={{ width:15, height:15, borderRadius:4, flexShrink:0, border: s.done ? 'none' : `2px solid ${e.color}`, background: s.done ? e.color : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                        {s.done && <DoneMark size={9} color="white" />}
-                      </div>
+                      <StepBox done={!!s.done} name={s.text} missed={!!isNotDone?.(`${e.id}~${s.id}`, selected) || missedBelow(missed, s)} held={!isNotDone?.(`${e.id}~${s.id}`, selected)} color={e.color} size={15} radius={4} mark={9}
+                        onDone={() => toggleSubtask(e.raw, s.id)} onMissed={missOn({ id:`${e.id}~${s.id}`, title:s.text, cat:e.raw.cat })} />
                       <span style={{ fontSize:12.5, color: s.done ? 'var(--muted)' : 'var(--text)', textDecoration: s.done ? 'line-through' : 'none' }}>{s.text}</span>
                     </div>
                   ))}
@@ -715,11 +719,11 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
           {/* Recurring instances on this day — same items shown on Today/Week.
               The ✕ skips just this occurrence (synced to every view). */}
           {selectedRecurring.map((e, i) => {
-            const done = effectiveDone(e, selected, selectedBlocks)
+            const done = effectiveDone(e, selected, selectedBlocks), missed = !done && missedOn(e, selected, selectedBlocks)
             return (
             <div key={'rec'+i} {...rowPress(selected, e.id, () => e.isPart ? openInToday?.(selected, e.id) : openRecurring(e.id, selected))}
               style={{ display:'flex', gap:10, alignItems:'center', padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${e.color}14`, border:`1px solid ${e.color}44`, opacity: done ? .6 : 1, cursor:'pointer' }}>
-              <span {...stopRow}><TaskCheck name={splitTimePrefix(e.label || e.text || '').title} done={done} missed={!done && !!isNotDone?.(e.id, selected)} color={e.color} size={20}
+              <span {...stopRow}><TaskCheck name={splitTimePrefix(e.label || e.text || '').title} done={done} missed={missed} held={!isNotDone?.(e.id, selected)} color={e.color} size={20}
                 onDone={next => syncToggle?.(e.id, e.text, e.cat, selected, next)} onMissed={missOn({ id:e.id, title:splitTimePrefix(e.label || e.text || '').title, cat:e.cat, mins:e._dur || null })} /></span>
               <span style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, letterSpacing:1, textTransform:'uppercase', color:e.color, minWidth:70, fontWeight:600 }}>
                 {e.icon && <Icon value={e.icon} size={12} />}{e.catLabel}

@@ -101,6 +101,7 @@ be considered the same way", in wording "soft and non punishing but clear": "Did
 
 - One component, `TaskCheck.jsx`; the words and rules are in `src/lib/notDone.js`. Don't add another word or another circle for this.
 - `saidNotDone` reads every old note (`notDone`, `didntHappen`, `skipped`) as the same thing. The medication card says "Missed" because she named its buttons (Taken, Missed, Start now, Reschedule); it is kept and counted as the same thing. A med's "Couldn't take it" is separate: the dose stays open.
+- Vivian (2026-12-26): the minus "should obviously populate anything below it that isn't already marked some how", and "Anything double tapped gets that". So steps and steps inside them take two taps too (`StepBox`), and a dash is read down from what holds it (`missedBelow`), never saved on each one. A medication never takes it from what holds it.
 - An empty circle is never counted as missed.
 
 ## The Focus page

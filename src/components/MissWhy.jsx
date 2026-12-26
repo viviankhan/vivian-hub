@@ -8,6 +8,7 @@ import { dbGet, dbSet } from '../lib/storage.js'
 import { addJournalEntry, isMedSync, setDayNote, snapshot, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { guessWhy, MISS, nextWhy, told, WHY } from '../lib/missWhy.js'
 import { saidNotDone } from '../lib/notDone.js'
+import { isStepTickId } from '../lib/blockPartsPure.js'
 import { isTiring } from '../lib/care.js'
 import { tripMode } from '../lib/ride.js'
 import { DEFAULT_EFFECTS } from '../lib/wellness.js'
@@ -52,7 +53,7 @@ export function useMissWhy({ on = true, planOf, stops, sessions, texts, checkins
     if (!asked) return null
     const today = day(now), yesterday = day(new Date(now).setHours(12) - 86400000), from = day(now - DAYS * 86400000)
     const plan = { [today]: planOf(today), [yesterday]: planOf(yesterday) }
-    const misses = Object.values(snapshot().dayNotes || {}).filter(n => n && n.date >= from && n.date <= today && saidNotDone(n)).map(n => {
+    const misses = Object.values(snapshot().dayNotes || {}).filter(n => n && n.date >= from && n.date <= today && saidNotDone(n) && !isStepTickId(n.taskId)).map(n => {
       const row = plan[n.date]?.find(p => p.id === n.taskId), startMs = row?.startMs ?? at(n.date, n.time)
       return { id: n.taskId, date: n.date, title: n.title || row?.title || 'Task', dose: isMedSync(String(n.taskId).split('~')[0]), startMs, endMs: row?.endMs ?? startMs + (n.durationMins || 30) * 60000, note: n }
     })

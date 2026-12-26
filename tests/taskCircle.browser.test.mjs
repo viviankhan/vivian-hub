@@ -24,10 +24,10 @@ const same = (n, got, want) => ok(n, JSON.stringify(got) === JSON.stringify(want
 const DAY = '2026-12-16', YESTERDAY = '2026-12-15', TOMORROW = '2026-12-17'
 const task = (id, text, date, time, o = {}) => ({ id, text, date, time, durationMins:20, cat:'', done:false, ...o })
 const seed = {
-  commitments: [task('c-a', 'Email the lab', DAY, '14:00'), task('c-done', 'Water plants', DAY, '09:20', { done:true }), task('c-any', 'Buy stamps', DAY, null), task('c-old', 'Read a chapter', YESTERDAY, '10:00'), task('c-next', 'Pack slides', TOMORROW, '10:00')],
-  commitment_meta: {}, recurring_tasks_v2: [{ id:'r-walk', label:'18:00 — Walk', days:[], startDate:null }, { id:'r-med', label:'19:10 — Vitamin D', days:[], startDate:null }],
-  recurring_meta: { 'r-walk':{ freq:'daily', durationMins:20 }, 'r-med':{ freq:'daily', durationMins:5 } },
-  recurring_exceptions: {}, completions: { 'c-done':true }, log: [], med_tasks: { 'r-med':true },
+  commitments: [task('c-a', 'Email the lab', DAY, '14:00'), task('c-done', 'Water plants', DAY, '09:20', { done:true }), task('c-any', 'Buy stamps', DAY, null), task('c-old', 'Read a chapter', YESTERDAY, '10:00'), task('c-big', 'Conference', YESTERDAY, '13:00', { durationMins:180 }), task('c-in1', 'Poster talk', YESTERDAY, '13:30'), task('c-in2', 'Panel', YESTERDAY, '14:40'), task('c-list', 'Get ready', DAY, '15:00'), task('c-next', 'Pack slides', TOMORROW, '10:00')],
+  commitment_meta: { 'c-list':{ subtasks:[{ id:'p', text:'Pyjamas', done:true }, { id:'f', text:'Face', done:false }] } }, recurring_tasks_v2: [{ id:'r-wind', label:'20:00 — Wind down', days:[], startDate:null }, { id:'r-walk', label:'18:00 — Walk', days:[], startDate:null }, { id:'r-med', label:'19:10 — Vitamin D', days:[], startDate:null }],
+  recurring_meta: { 'r-wind':{ freq:'daily', durationMins:30, subtasks:[{ id:'t', text:'Brush teeth' }, { id:'w', text:'Wash up' }, { id:'c', text:'Clothes' }] }, 'r-walk':{ freq:'daily', durationMins:20 }, 'r-med':{ freq:'daily', durationMins:5 } },
+  recurring_exceptions: {}, step_times: { runs:[], subs:{ 'r-wind':{ t:[{ id:'fl', text:'Floss' }] } } }, completions: { 'c-done':true }, log: [], med_tasks: { 'r-med':true },
   day_notes: { [`${YESTERDAY}_r-walk`]:{ notDone:true, didntHappen:true, title:'Walk', date:YESTERDAY, taskId:'r-walk' } },
   wellness_mind: { since:Date.now(), rules:{ morning:false, goodnight:false, care:false, askMissed:false, askCheckins:false, askLateNights:false, askBody:false } },
 }
@@ -89,10 +89,55 @@ await circle('c-a').evaluate(el => el.scrollIntoView({ block:'center' })); await
 ok('a tap just before leaving is kept', await state('c-a') === 'done')
 ok('kept after a reload', await state('c-any') === 'missed' && await state('r-walk') === 'missed')
 
+console.log('\n— steps, and what is below —')
+const boxes = (id) => page.locator(`[data-task-row="${id}"]`).first().locator('.step-box').evaluateAll(l => l.map(x => x.dataset.state).join())
+const line = async (id, text, n) => { const r = page.locator(`[data-task-row="${id}"]`).first().locator('.step-tap').filter({ hasText:text }).first(); await r.evaluate(el => el.scrollIntoView({ block:'center' })); for (let i = 0; i < n; i++) await r.getByText(text, { exact:true }).tap(); await page.waitForTimeout(700) }
+same('they start empty', await boxes('r-wind'), 'empty,empty,empty,empty')
+await line('r-wind', 'Clothes', 1)
+same('one tap on a step: done', await boxes('r-wind'), 'empty,empty,empty,done')
+await line('r-wind', 'Brush teeth', 2)
+same('two taps on a step: the minus, and on the step inside it', await boxes('r-wind'), 'missed,missed,empty,done')
+ok('…kept for that step', (await note('r-wind~t'))?.notDone === true && await state('r-wind') === 'empty')
+await undo()
+same('one Undo', await boxes('r-wind'), 'empty,empty,empty,done')
+await hit(circle('r-wind'), 2)
+same('two taps on the task: everything not ticked', await boxes('r-wind'), 'missed,missed,missed,done')
+if (SHOTS) await page.screenshot({ path:SHOTS + '/steps.png' })
+await line('r-wind', 'Wash up', 1)
+same('a tap on one of those: done', await boxes('r-wind'), 'missed,missed,done,done')
+await hit(circle('r-wind'), 2)
+same('taken off the task, off those too', await boxes('r-wind'), 'empty,empty,done,done')
+await line('r-wind', 'Wash up', 2)
+same('two taps on a ticked step', await boxes('r-wind'), 'empty,empty,missed,done')
+await line('r-wind', 'Wash up', 1); await line('r-wind', 'Wash up', 1)
+ok('ticked, then un-ticked: nothing said', await boxes('r-wind') === 'empty,empty,empty,done' && !(await note('r-wind~w')))
+await line('c-list', 'Pyjamas', 2)
+same('a one-off’s ticked step', await boxes('c-list'), 'missed,empty')
+ok('…is un-ticked where it is kept', (await read('commitment_meta'))['c-list'].subtasks[0].done === false)
+await undo()
+same('one Undo puts both back', await boxes('c-list'), 'done,empty')
+await hit(circle('c-list'), 2)
+same('the task', await boxes('c-list'), 'done,missed')
+await load()
+same('kept after a reload', await boxes('c-list'), 'done,missed')
+await page.locator('[data-task-row="c-list"]').first().getByText('Get ready', { exact:true }).tap(); await page.waitForTimeout(700)
+const sheet = page.locator('.subtask-editor-row .step-box')
+same('its sheet shows the same', await sheet.evaluateAll(l => l.map(x => x.dataset.state).join()), 'done,missed')
+await sheet.first().tap(); await sheet.first().tap(); await page.waitForTimeout(700)
+ok('two taps count there too', await sheet.first().getAttribute('data-state') === 'missed' && (await note('c-list~p'))?.notDone === true)
+await load()
+
 console.log('\n— other days —')
 await load(YESTERDAY)
 ok('a past one nobody answered is only empty', await state('c-old') === 'empty' && !/didn’t get|missed/i.test(await page.locator('[data-task-row="c-old"]').first().innerText()))
 ok('an old “Cancel task” reads the same as the rest', await state('r-walk') === 'missed' && /Didn’t get to it/.test(await page.locator('[data-task-row="r-walk"]').first().innerText()))
+const band = page.getByTestId('band-check').first()
+await hit(band, 2)
+ok('two taps on an event holding others: they get it too', await band.getAttribute('data-state') === 'missed' && await state('c-in1') === 'missed' && await state('c-in2') === 'missed' && !(await note('c-in1', YESTERDAY)))
+await hit(circle('c-in1'), 1)
+ok('…one of them can still be ticked', await state('c-in1') === 'done' && await state('c-in2') === 'missed')
+await hit(band, 2)
+ok('…and it comes off with it', await state('c-in2') !== 'missed')
 await load(TOMORROW)
 await hit(circle('c-next'), 1)
 ok('a day that hasn’t come has only the one tap', await state('c-next') === 'done')
@@ -103,6 +148,7 @@ await page.evaluate(() => { localStorage.setItem('vivian_tab', 'calendar') })
 await page.locator('.nav-btn', { hasText:'Calendar' }).first().dispatchEvent('click'); await page.waitForTimeout(700)
 await page.locator('.cal-day, .cal-cell').filter({ hasText:/^16/ }).first().click(); await page.waitForTimeout(500)
 const cal = page.locator('.task-check[aria-label^="Email the lab"]').first()
+same('and its steps', await page.locator('.step-box').evaluateAll(l => l.map(x => x.dataset.state).join()), 'missed,missed')
 ok('the Calendar shows the same', await cal.getAttribute('data-state') === 'done')
 await hit(cal, 2)
 ok('and two taps there count everywhere', await cal.getAttribute('data-state') === 'missed' && (await note('c-a'))?.notDone === true && await ticked('c-a') === false)
