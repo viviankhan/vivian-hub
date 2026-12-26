@@ -125,8 +125,10 @@ registerHooks({ load: (url, ctx, next) => url.endsWith('?url')
   ? { format: 'module', source: `export default ${JSON.stringify(url.slice(0, -4))}`, shortCircuit: true } : next(url, ctx) })
 const fromPdf = await D.readDocument(fileOf(pdfOf('Quiz 1 is Sep 15'), 'agenda.pdf', 'application/pdf'))
 eq('a PDF goes as its text, never the file', [fromPdf.kind, fromPdf.text, 'data' in fromPdf], ['pdf', 'Quiz 1 is Sep 15', false])
-eq('a scanned PDF says to add photos', await err(fileOf(pdfOf(''), 'scan.pdf', 'application/pdf')),
-  '“scan.pdf” has no text to read (it may be a scan). Add photos or screenshots of the pages instead.')
+const scanned = { name: 'scan.pdf', text: '(Page 1 is a scan. Read it from its picture.)', scans: [{ page: 1, part: 'top', url: 'A' }, { page: 1, part: 'bottom', url: 'B' }] }
+const going = D.docsToSend([{ name: 'a.txt', text: 'Hi' }, scanned, { ...scanned, scans: [{ page: 4, part: '', url: 'C' }] }], 2)
+eq('scanned pages go as pictures, after the photos', going.pictures, ['A', 'B', 'C'])
+eq('each scanned file says which pictures are its pages', [going.documents[0].text, going.documents[1].text.includes('picture 3: page 1, top half; picture 4: page 1, bottom half.'), going.documents[2].text.includes('picture 5: page 4.')], ['Hi', true, true])
 eq('a broken PDF says so', await err(fileOf(Buffer.from('nope'), 'broken.pdf', 'application/pdf')), '“broken.pdf” couldn’t be opened as a PDF.')
 eq('an old .doc is turned away with what to do', await err(fileOf(Buffer.from('x'), 'syllabus.doc')),
   '“syllabus.doc” is an older Word file (.doc). Open it and save it as .docx or PDF, then add it again.')
