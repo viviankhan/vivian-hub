@@ -24,7 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
 import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, coverFallbackColor, songTimeline, songSets, appBreakdown } from '../lib/dayLanes.js'
-import { skyFor, skyWords } from '../lib/nightSky.js'
+import { skyFor, skyWords, skyNote } from '../lib/nightSky.js'
 import { dayPath } from '../lib/dayPath.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { spotName } from '../lib/placeNames.js'
@@ -290,7 +290,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }).map(z => ({ ...z, sky: skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)) })) : []), [layers.open, sessions, stops, from])   // eslint-disable-line react-hooks/exhaustive-deps
   const moods = useMemo(() => (layers.open ? moodRuns(ribbonPieces(moodStops(checkins, { from, to }), sleeps, until)) : []), [layers.open, checkins, sleeps, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), 5000); return () => clearTimeout(t) }, [tip])
+  useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), tip.note ? 10000 : 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
   // The lanes live in the side tab: closed, there is nothing on the day.
   if (!layers.open || !width) return null
@@ -340,7 +340,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         return (
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
             style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW }}
-            onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, 60), right: panelW + 6, text: [`Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m`, ...skyWords(z.sky, clock)].join('\n') }) }}>
+            onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, skyNote(z.sky) ? 110 : 60), right: panelW + 6, text: [`Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m`, ...skyWords(z.sky, clock)].join('\n'), note: skyNote(z.sky) }) }}>
             <NightSky sky={z.sky} />
           </button>
         )
@@ -357,7 +357,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         return <SpotMap key={m.s} mark={m} top={spot.top} right={right} width={Math.min(240, width - right)} onClose={closeSpot}
           when={`${clock(m.s)} – ${m.ongoing ? 'now' : clock(m.e)} · ${mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)}h ${mins % 60}m`}`} />
       })()}
-      {tip && <button type="button" className="layer-tip" style={{ top: tip.top, right: tip.right }} onClick={() => setTip(null)}>{tip.text}</button>}
+      {tip && <button type="button" className="layer-tip" style={{ top: tip.top, right: tip.right, maxWidth: Math.min(230, width - tip.right) }} onClick={() => setTip(null)}>{tip.text}{tip.note && <small>{tip.note}</small>}</button>}
     </div>
   )
 }

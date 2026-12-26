@@ -2150,7 +2150,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .tr-none { margin: 0; padding: 6px 16px 8px; color: var(--muted); font-size: 13px; }
 /* A place's map, to the left of its line, in front of the moods and the blob
    on the left line while it is open. */
-.day-rail > .rail-layers:has(.spot-card) { z-index: 30; }
+.day-rail > .rail-layers:has(.spot-card, .layer-tip) { z-index: 30; }
 .spot-card { position: absolute; z-index: 6; pointer-events: auto; box-sizing: border-box; overflow: hidden; border-radius: 16px; background: var(--card, #fff); color: var(--text); box-shadow: 0 8px 26px rgba(20,30,40,.28); font: 400 12px/1.35 'DM Sans', sans-serif; }
 .spot-words { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px 9px; }
 .spot-words b { font-weight: 650; font-size: 13.5px; }
@@ -2163,6 +2163,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .spot-credit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; border-radius: 6px 0 0 0; background: rgba(255,255,255,.82); color: #4a5560; font-size: 9.5px; text-decoration: none; }
 .spot-open { display: block; padding: 12px; text-align: center; color: var(--forest); font-weight: 650; text-decoration: none; }
 .layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.35 'DM Sans', sans-serif; color: var(--forest); background: color-mix(in srgb, var(--teal) 28%, #fff); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
+.layer-tip small { display: block; margin-top: 4px; font-size: 10.5px; font-weight: 500; opacity: .8; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
    with room under it for the jump button and then ⋯ and +. Open, the three
    layers stack up above it, so the handle itself stays put. */
