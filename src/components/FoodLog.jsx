@@ -204,7 +204,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
             onChange={e => set('food', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
           {d.savedPhoto ? d.image && <img src={d.image} alt="Food photo" />
             : <button type="button" className="food-shoot" aria-label={d.image ? 'Change photo' : 'Add a photo'} aria-busy={phase === 'photo'} disabled={phase === 'photo'} onClick={addPhoto}>
-              {d.image ? <img src={d.image} alt="" /> : <InlineIcon id="camera" size={24} />}</button>}
+              {d.image ? <img src={d.image} alt="" /> : <InlineIcon id="camera" size={20} />}</button>}
         </div>
         {note ? aside(note)
           : resumed ? aside('This isn’t saved yet.', 'Start over', () => { drop(d); show(start()) })
