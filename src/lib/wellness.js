@@ -518,15 +518,16 @@ export function addEpisode(episodes, effectId, { start, end = null, note = '', p
   return [ep, ...(episodes || [])].sort((a, b) => String(b.start).localeCompare(String(a.start)))
 }
 // Save one check-in, whether it came from a prompt or was logged directly.
-export function checkInRecords({ mood, condition, episodes = [], checkins = [], game, now = new Date(),
+export function checkInRecords({ mood, conditions = [], episodes = [], checkins = [], game, now = new Date(),
   aboutAt, via, about, eventKey, savePhotos = photos => photos || [] }) {
   const out = {}
   const retrospective = Number.isFinite(aboutAt)
   const at = retrospective ? new Date(aboutAt) : now
   const ts = at.toISOString()
   const date = dayKey(at)
-  if (condition?.effectId && (retrospective || !isActive(episodes, condition.effectId))) {
-    out.episodes = addEpisode(episodes, condition.effectId, {
+  for (const condition of conditions) {
+    if (!retrospective && isActive(episodes, condition.effectId)) continue
+    out.episodes = addEpisode(out.episodes || episodes, condition.effectId, {
       start: ts, end: retrospective ? ts : null, intensity: condition.intensity,
       note: String(condition.note || '').trim(), photos: savePhotos(condition.photos),
     })
