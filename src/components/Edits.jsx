@@ -8,9 +8,9 @@ const EDIT_LOG = [
     summary: 'A shorter side menu you can swipe, food fills itself in, and a private AI for the Assistant and receipts',
     changes: [
       'The side menu is shorter: Today, Calendar, Thoughts, Wellness and Insights, then Papers and MCAT, then Settings. The dots, the drag handles and the help box are gone.',
-      'Swipe right anywhere on a page to bring the menu in, and swipe left to put it away.',
+      'Swipe right anywhere on a page to bring the menu in, and swipe left to put it away. A swipe that starts on your dates, or on a list or chart that moves sideways, moves that instead.',
       'Recurring, Events and Records are in Settings, under More. Everything in them is as it was, and search still opens them. Saved tasks is in + on Today.',
-      'To put a page on your bottom bar, hold it in the menu and drag it down.',
+      'Hold and drag a page in the menu to your bottom bar.',
       'Log food is one box now. Take a photo or type a word, then Save. Bloom fills in the calories, protein, fiber and the rest for a usual portion of that food, and caffeine or alcohol if there’s any. If you type an amount, like “half a bagel”, it uses that. The numbers are estimates.',
       'The package label form and everything else that was under More are gone. To fix the meal or time, tap it. Earlier opens foods you’ve already logged.',
       'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',

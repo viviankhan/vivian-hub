@@ -107,6 +107,35 @@ for (const [width, height] of [[320, 568], [402, 874]]) {
     await page.getByTestId('settings-more').locator('button').filter({ hasText: name }).first().click(); await page.waitForTimeout(300)
     ok(`${name} opens from Settings → More`, await page.locator('.page-title', { hasText: name }).first().isVisible() && await page.getByTestId('settings-more').count() === 0 && await page.evaluate(() => localStorage.getItem('vivian_last_tab')) === id)
   }
+
+  // What already moves sideways under the finger keeps that touch.
+  await page.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v)), d = new Date(), key = t => { const x = new Date(t); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}` }
+    set('commitments', [{ id:'c-1', text:'Write', date:key(d), time:'12:00', durationMins:120, cat:'', done:false }])
+    set('wellness_checkins', Array.from({ length: 12 }, (_, i) => { const t = d.getTime() - i * 86400000; return { id:'w' + i, ts:new Date(t).toISOString(), date:key(t), mood:1 + i % 5, emotions:[] } }))
+    localStorage.setItem('vivian_last_tab', 'today')
+  })
+  await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  for (let i = 0; i < 6 && await page.locator('.mind-scrim:not([data-testid])').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(300) }
+  const wheel = page.locator('.day-wheel').first(); await wheel.evaluate(el => { el.style.scrollBehavior = 'auto'; el.scrollLeft = 0 }); await page.waitForTimeout(200)
+  const wb = await wheel.boundingBox()
+  await swipe(width * .2, wb.y + wb.height / 2, width * .9, wb.y + wb.height / 2)
+  ok('a swipe on the dates never brings the menu in, even at their start', await shut(), await left())
+  const task = page.locator('[data-task-row="c-1"]').first(); await task.scrollIntoViewIfNeeded(); await page.waitForTimeout(300)
+  const tb = await task.boundingBox(), ty = Math.min(tb.y + 20, height - 120)
+  await touch('touchStart', width * .4, ty); await page.waitForTimeout(600)
+  for (let i = 1; i <= 8; i++) { await touch('touchMove', width * .4 + i * width * .06, ty); await page.waitForTimeout(16) }
+  await touch('touchEnd'); await page.waitForTimeout(450)
+  ok('nor does a task that is held and dragged sideways', await shut(), await left())
+  await page.evaluate(() => localStorage.setItem('vivian_last_tab', 'wellness')); await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1200)
+  await page.getByRole('group', { name:'Wellness view' }).or(page.getByRole('tablist', { name:'Wellness view' })).getByText('Journal').first().click(); await page.waitForTimeout(500)
+  const chart = page.locator('.mc-svg').first()
+  ok('the mood chart is there to try', await chart.count() === 1)
+  if (await chart.count()) {
+    await chart.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); const cb = await chart.boundingBox()
+    await swipe(cb.x + cb.width * .2, cb.y + cb.height / 2, cb.x + cb.width * .95, cb.y + cb.height / 2)
+    ok('nor does a finger moved along the mood chart', await shut(), await left())
+  }
   await ctx.close()
 }
 ok('no errors', !errors.length, errors.join('\n'))

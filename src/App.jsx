@@ -277,9 +277,9 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
   ]
   // The first three are whole pages: tapping one leaves Settings for it.
   const MORE = [
-    ['recurring','Recurring','Every repeating task in one list, and your routines.', true],
-    ['events','Events','Trips and time off that last more than a day.', true],
-    ['records','Records','Folders for money, hours and mileage.', true],
+    ['recurring','Recurring','Repeating tasks and routines.', true],
+    ['events','Events','Multi-day trips and time off.', true],
+    ['records','Records','Money, hours and mileage.', true],
     ['history','Undo history','Things you changed, with a way to take each one back.'],
     ['versions','Saved versions','Earlier copies of your planner to restore from.'],
     ['foodphotos','Food','Whether Bloom may use AI to fill in calories and nutrients.'],
@@ -310,7 +310,6 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
             {settingsTab==='more' && (
               <div data-testid="settings-more">
                 <div className="page-title" style={{ marginBottom:4 }}>More</div>
-                <div className="page-sub">Things you rarely need.</div>
                 <div style={{ display:'flex', flexDirection:'column', gap:8, marginTop:12 }}>
                   {MORE.map(([id, label, hint, page]) => (
                     <button key={id} type="button" onClick={() => page ? onOpenPage(id) : setSettingsTab(id)}
@@ -432,7 +431,7 @@ function MobileNav({ open, onOpen, onClose, tab, setTab, onOpenSettings, bind, d
             <span className="mobile-nav-label">Settings</span>
           </button>
         </div>
-        <div className="mobile-nav-tip">Hold a page to drag it to the bottom bar.</div>
+        <div className="mobile-nav-tip">Hold and drag a page to your bottom bar.</div>
       </aside>
     </>
   )
