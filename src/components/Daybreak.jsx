@@ -17,7 +17,6 @@ import { Garment, Outfit } from './Clothes.jsx'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
 import { skyHeight, skyLook } from '../lib/skyLook.js'
-import { called } from '../lib/callYou.js'
 import { shownIconFor } from '../lib/glyphs.jsx'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { goodnightCoin, shortcutLink, shortcutRunLink } from '../lib/goodnight.js'
@@ -137,7 +136,7 @@ function NoWeather({ state, onSpot }) {
 
 // The temperature, the clothes laid out, and one line. A tap says more: the
 // day in words, and what each piece is. What you picked last night comes first.
-function WearPage({ wx, date, now, prefs, outfits, nick, ahead = false, plain = false, first = '', onSpot }) {
+function WearPage({ wx, date, now, prefs, outfits, ahead = false, plain = false, first = '', onSpot }) {
   const [more, setMore] = useState(false)
   const day = useMemo(() => dayWeather(wx.fc, ...dayHours(date, now)), [wx.fc, date, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!day) return <><NoWeather state={wx.state} onSpot={onSpot} />{first && <p className="db-line" data-testid="tomorrow-first">{first}</p>}</>
@@ -145,7 +144,7 @@ function WearPage({ wx, date, now, prefs, outfits, nick, ahead = false, plain = 
   const suits = whatToWear(day, { lean: prefs.lean, f: prefs.f, never: neverPicked(outfits) }).map(p => p.id)
   // Yours, then only what the weather asks for that you'd carry or put on over it.
   const ids = picked ? [...mine.items, ...suits.filter(id => !mine.items.includes(id) && ['boots', 'rainboots', 'umbrella', 'hat', 'gloves', 'scarf', 'sunglasses', 'sunscreen'].includes(id))] : suits
-  const line = picked && mine.note ? mine.note : `${called(wearLine(day, { lean: prefs.lean, ahead: ahead && !plain }), nick)}.`
+  const line = picked && mine.note ? mine.note : `${wearLine(day, { lean: prefs.lean, ahead: ahead && !plain })}.`
   return <div className="wx" data-testid="wx" data-picked={picked ? '1' : undefined}>
     <strong className="wx-temp" data-testid="wx-temp">{degrees(cur ? cur.temp : day.hi, prefs.f)}</strong>
     <button type="button" className="wx-art" data-testid="wx-art" aria-expanded={more} aria-label={`What to wear: ${ids.map(id => PIECES[id]).filter(Boolean).join(', ')}. More about the weather`} onClick={() => setMore(!more)}>
@@ -188,7 +187,7 @@ export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, p
   const pages = [
     { id: 'hello', auto: sees ? 6200 : 2600, tap: true, node: <Big text="Good morning" nick={nick} outside={sees ? outside : {}} /> },
     has('quote') && { id: 'quote', tap: true, node: <Quote quote={quote} testId="morning-quote" /> },
-    has('weather') && { id: 'weather', node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} nick={nick} onSpot={onSpot} /> },
+    has('weather') && { id: 'weather', node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} onSpot={onSpot} /> },
     has('ahead') && { id: 'ahead', node: <DayPath beads={beads} said={ahead.map(x => x.text).join(' ')} /> },
     has('sleep') && { id: 'sleep', node: <p className="db-line" data-testid="morning-sleep">{sleep || 'No sleep times for last night.'}</p> },
   ].filter(Boolean)
@@ -200,10 +199,10 @@ export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, p
 }
 
 // ── A day's weather, on its own ───────────────────────────────
-export function WeatherSheet({ date, today, now, prefs, nick, outfits, onSpot, onClose }) {
+export function WeatherSheet({ date, today, now, prefs, outfits, onSpot, onClose }) {
   const wx = useWeather(), outside = useSky(wx, now), cur = date === today ? nowWeather(wx.fc, now) : null, day = dayWeather(wx.fc, ...dayHours(date, now)), look = lookOf(outside, cur || day)
   return <Flow label={() => 'Weather'} testId="weather-sheet" closeLabel="Close weather" onClose={onClose} cls={() => (look.ink === 'light' ? 'dark' : '')}
-    pages={[{ id: 'weather', late: true, next: { label: 'Done', testId: 'weather-done', onClick: onClose }, node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} nick={date === today ? nick : ''} ahead={date !== today} plain={date !== today} onSpot={onSpot} /> }]}
+    pages={[{ id: 'weather', late: true, next: { label: 'Done', testId: 'weather-done', onClick: onClose }, node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} ahead={date !== today} plain={date !== today} onSpot={onSpot} /> }]}
     sky={() => <Outside outside={outside} look={look} />} />
 }
 
@@ -287,7 +286,7 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
       {recap.lines.length > 0 && <ul className="vh" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       <p className="db-line">{pictures.length || recap.lines.length ? weekday(recap.date) : 'Nothing logged today.'}</p>
     </> },
-    next && has('tomorrow') && { id: 'tomorrow', node: <WearPage wx={wx} date={next.date} now={now} prefs={prefs} outfits={outfits} nick={nick} ahead first={next.first ? next.first.text.replace(' is first, at ', ', ').replace(/\.$/, '') : ''} onSpot={onSpot} /> },
+    next && has('tomorrow') && { id: 'tomorrow', node: <WearPage wx={wx} date={next.date} now={now} prefs={prefs} outfits={outfits} ahead first={next.first ? next.first.text.replace(' is first, at ', ', ').replace(/\.$/, '') : ''} onSpot={onSpot} /> },
     next && has('outfit') && { id: 'outfit', node: <OutfitPart date={next.date} day={day} prefs={prefs} outfits={outfits} onOutfit={onOutfit} /> },
     says && { id: 'quote', node: says },
   ].filter(Boolean)
