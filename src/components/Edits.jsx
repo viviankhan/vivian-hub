@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'A late start moves the day, and nothing disappears',
+    changes: [
+      'When you open Bloom late, everything after Rise and Shine moves later by the same amount, not just the morning. Things with a fixed time stay, and so does bedtime (9 PM on), so Wind down doesn’t land on Sleep.',
+      'It uses where you are. If you aren’t at work yet, Work moves too, and once you get there it goes by when you arrived. If you’re already there, nothing moves.',
+      'If something lands on a fixed time, like a meeting, it goes right after it. Bloom used to take a walk or breakfast off the day for that.',
+      'When Work runs late and your evening tasks wait until you’re home, you can see them on Today as faded pills, and so are ones that don’t fit before bed. Tap one to put it back. Repeating ones clear when the day ends; one-offs stay in Saved tasks.',
+      'Rise and Shine is back on Dec 20 to 23, and Walk Prince on Dec 21 to 23.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The blob asks about the little good things',
     changes: [
       'Something happy in your journal, on a sticky note, in a mood check-in or in a task’s note, a photo you kept, or a song you gave 5 stars: the blob may ask about it a few hours to ten days later, with your words or picture right there.',

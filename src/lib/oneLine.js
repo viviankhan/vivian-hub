@@ -24,7 +24,6 @@
 export const URGENT = [
   'fit-back',    // you tapped Undo and something is at the old time
   'fit-ask',     // two things overlap and there was no room
-  'cut',         // these need a new time
   'bus',         // on your way home
   'fit-note',    // what Bloom just moved, while Undo still works
 ]
@@ -38,7 +37,7 @@ export const ORDER = [
   'work',        // what Bloom changed about work today, with a tap to correct it
   'do-now',
   'earlier',     // an earlier time tomorrow
-  'did', 'miss', 'cut-later', 'inbox', // from earlier, still open
+  'did', 'miss', 'inbox', // from earlier, still open
   'away', 'late', 'pattern', 'insight', 'app', 'night',   // looking back
   'changes', 'taken-off',                      // records
 ]

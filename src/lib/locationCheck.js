@@ -11,8 +11,8 @@
 //   • elsewhere — Bloom saw you somewhere else during it: a check-in or app
 //                 sighting away from the place, or a stop at another named
 //                 place (Home) that covers the whole window. The task stays where
-//                 it is, and Bloom doesn't ask about it. Where you are never moves
-//                 anything. Vivian (2026-12-26): "idk why it's need to change where
+//                 it is, and Bloom doesn't ask about it. Nothing comes
+//                 off the day for it. Vivian (2026-12-26): "idk why it's need to change where
 //                 events show up".
 //   • unknown   — no sighting either way (phone off, a place with no
 //                 automation). Bloom asks "Did you do it?" instead of guessing.

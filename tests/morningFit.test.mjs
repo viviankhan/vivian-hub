@@ -52,11 +52,16 @@ const planned = [
   { id: 'blk', title: 'Morning routine', base: 420, at: 420, dur: 90, isBlock: true }, { id: 'rise', title: 'Rise and Shine', base: 420, at: 420, dur: 30 },
   { id: 'walk', title: 'Walk Prince', base: 435, at: 435, dur: 30 }, { id: 'night', title: 'Night routine', base: 1290, at: 1290, dur: 80, isBlock: true },
 ]
-eq('opened at 8:49: the wake-up, the walk and their block start then; the evening stays', M.morningOpenShifts(planned, [529, 560]), { rise: 530, walk: 545, blk: 530 })
+eq('opened at 8:49: the wake-up, the walk and their block start then; the evening stays', M.morningOpenShifts(planned, [529, 560]), { blk: 530, rise: 530, walk: 545 })
 eq('opened early, or not at all: as planned', [M.morningOpenShifts(planned, [405, 529]), M.morningOpenShifts(planned, [])], [{}, {}])
 eq('a look in the small hours does not count as opening it', M.morningOpenShifts(planned, [250, 529]).rise, 530)
 eq('already slid by a late waking: nothing more', M.morningOpenShifts(planned.map(t => ({ ...t, at: t.base + 110 })), [529]), {})
-eq('Work had already started: left alone', M.morningOpenShifts([...planned, { id: 'work', title: 'Work', base: 510, at: 510, dur: 500, isBlock: true }], [529]), {})
+const work = { id: 'work', title: 'Work', base: 510, at: 510, dur: 500, isBlock: true }, thaw = { id: 'thaw', title: 'Thaw', base: 520, at: 520, dur: 60 }, lab = { id: 'lab', title: 'Lab meeting', base: 780, at: 780, dur: 60, fixed: true }, read = { id: 'read', title: 'Read papers', base: 660, at: 660, dur: 30 }
+eq('Work due by then, and where you were isn’t known: left alone', M.morningOpenShifts([...planned, { ...work, away: () => false }], [529]), {})
+eq('already at Work: left alone', M.morningOpenShifts([...planned, { ...work, away: () => false, begun: 505 }], [529]), {})
+eq('not at Work yet: the whole day moves together, but not the meeting or bedtime', M.morningOpenShifts([...planned, { ...work, away: () => true }, thaw, lab, read], [529]), { blk: 530, rise: 530, walk: 545, work: 620, thaw: 630, read: 770 })
+eq('got to Work later: it goes by when you got there', M.morningOpenShifts([...planned, { ...work, away: () => true, begun: 585 }, read], [529]), { blk: 530, rise: 530, walk: 545, read: 770 })
+eq('started or ticked after opening: it doesn’t jump back', M.morningOpenShifts(planned.map(t => ({ ...t, begun: t.id === 'rise' ? 532 : null, done: t.id === 'rise' })), [529]), { blk: 530, rise: 530, walk: 545 })
 eq('you moved it yourself: left alone', M.morningOpenShifts(planned.map(t => ({ ...t, moved: t.id === 'rise' })), [529]), {})
 
 console.log('— the overlap fix stays clear of an event —')

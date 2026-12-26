@@ -17,6 +17,8 @@
 //   isBlock:   a time block; auto: an event that only became a block because
 //              something sits inside it
 
+import { BEDTIME_FROM } from './fixed.js'
+
 export const MORNING_FROM = 4 * 60     // nothing before 4 AM counts as the morning
 export const MORNING_UNTIL = 12 * 60   // the wake-up starts before noon
 export const CHAIN_GAP = 15            // a task this close after the last one is part of the run
@@ -109,12 +111,18 @@ export function morningRunIn(items) {
   }
 }
 
-// The morning starts when you open Bloom. Vivian (2026-12-26): "My morning should
-// start when I open bloom". Up for a while on your phone first, the wake-up task,
-// what runs on from it and the block it sits in begin at that opening instead.
-// Not when something else on the day had already begun by then (Work, a class).
-//   items: [{ id, title, base, at, dur, moved, fixed, isBlock, done }]
+// The day starts when you open Bloom. Vivian (2026-12-26): "My morning should start
+// when I open bloom", and of a late one, "everything is supposed to shift based on
+// where I am". Up for a while on your phone first, the wake-up task and what comes
+// after it begin at that opening instead, all later by the same amount. What keeps
+// its time stays, and so does bedtime (lib/fixed.js BEDTIME_FROM).
+// Not when something else on the day had already begun by then (a class, or Work).
+// Work that was due to start hasn't begun if you were somewhere else.
+//   items: [{ id, title, base, at, dur, moved, fixed, isBlock, done, begun, away }]
 //          base: the time planned; at: where it sits now (slid by a late waking)
+//          begun: the minute you started it or got there, if you have
+//          away(m): were you somewhere other than its place at that minute?
+//                   true, or false when that isn't known. Left out: it has no place
 //   opens: when Bloom was opened today, minutes from midnight
 // → { id: newStart }, empty when nothing moves.
 export function morningOpenShifts(items, opens) {
@@ -125,16 +133,15 @@ export function morningOpenShifts(items, opens) {
   const open = Math.min(...(opens || []).filter(m => m >= wake.base - 60 && m < MORNING_UNTIL))
   const delta = Math.ceil((open - wake.at) / 5) * 5
   if (!Number.isFinite(delta) || delta < 5 || delta > 240) return {}
-  const run = [wake]
-  let end = wake.at + (wake.dur || 0)
-  for (const t of list) {
-    if (t === wake || t.isBlock || t.at < wake.at || !can(t)) continue
-    if (t.at > end + CHAIN_GAP) break
-    run.push(t); end = Math.max(end, t.at + (t.dur || 0))
-  }
-  for (const b of list) if (b.isBlock && can(b) && b.at <= wake.at + CHAIN_GAP && b.at + (b.dur || 0) > wake.at) run.push(b)
-  if (list.some(x => !run.includes(x) && !x.done && x.at >= wake.at && x.at < open)) return {}
-  return Object.fromEntries(run.map(t => [t.id, t.at + delta]))
+  // The block the wake-up sits in comes along, though it may open before it.
+  // Somewhere you have since got to (Work) goes by when you got there instead.
+  const before = (x) => Number.isFinite(x.begun) && x.begun < open
+  const later = list.filter(x => can(x) && !before(x) && !(x.isBlock && x.away && Number.isFinite(x.begun)) && (x === wake
+    || (x.at >= wake.at && x.base < BEDTIME_FROM)
+    || (x.isBlock && x.at < wake.at && x.at + (x.dur || 0) > wake.at)))
+  const hadBegun = (x) => !x.done && x.at >= wake.at && x.at < open && (before(x) || !can(x) || (x.away && !x.away(open)))
+  if (list.some(hadBegun)) return {}
+  return Object.fromEntries(later.map(t => [t.id, t.at + delta]))
 }
 
 // "Keep as is" is remembered for that morning at those times. If the wake-up

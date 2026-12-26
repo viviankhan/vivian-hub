@@ -34,10 +34,10 @@ const morning = [
 ]
 eq('woke at 7:57: the day slides an hour, class and hand-ticked things stay', F.wakeShiftPlan(morning, 477), { pivotId: 'rise', delta: 60, ids: ['rise', 'walk', 'bfast', 'clock', 'work'] })
 eq('up on time, or barely late: nothing moves', [F.wakeShiftPlan(morning, 415), F.wakeShiftPlan(morning, 432)], [null, null])
-eq('worked out fresh: woke 7:57, everything movable is an hour later; class, hand-moved and nothing-before stay', [
+eq('worked out fresh: woke 7:57, everything movable is an hour later; bedtime, class, hand-moved and nothing-before stay', [
   F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }, { id: 'bfast', base: 455, dur: 15 }, { id: 'work', base: 510, dur: 550, isBlock: true }, { id: 'class', base: 840, dur: 120, tag: 'class' }, { id: 'walk', base: 1110, dur: 20, moved: true }, { id: 'sleep', base: 1350, dur: 0 }], 477),
   F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], 425), F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], 800), F.wakeShifts([{ id: 'rise', base: 420, dur: 15 }], null),
-], [{ rise: 480, bfast: 515, work: 570, sleep: 1410 }, {}, {}, {}])
+], [{ rise: 480, bfast: 515, work: 570 }, {}, {}, {}])
 eq('moved times that cannot be true are dropped: before waking, Work after you arrived, a work task before you got there', F.saneMoves(
   { bfast: 455, work: 644, thaw: 570, stain: 750, sleep: 1410 },
   [{ id: 'bfast', base: 455, dur: 15 }, { id: 'work', base: 510, dur: 550, isBlock: true, arrived: 584 }, { id: 'thaw', base: 510, dur: 180 }, { id: 'stain', base: 690, dur: 150 }, { id: 'sleep', base: 1350, dur: 0 }], 477),
@@ -144,13 +144,11 @@ console.log('— running behind, with something fixed ahead —')
   ]
   const fixed = [{ start: 600, end: 660 }, { start: 660, end: 900 }]
   const slid = { rise: 480, walk: 495, bfast: 515, comps: 570, email: 630, meds: 640, work: 570 }
-  const plan = F.behindPlan(slid, tasks, fixed)
-  eq('work that lands on the seminar steps to after the fixed things; nothing that fits is touched', [plan.shifts.rise, plan.shifts.walk, plan.shifts.bfast, plan.shifts.comps, plan.shifts.email, plan.shifts.meds, plan.shifts.work, plan.cut], [480, 495, 515, 900, 900, 900, 570, []])
+  const plan = F.stepAround(slid, tasks, fixed)
+  eq('what lands on the seminar goes to after the fixed things, one after another; nothing that fits is touched', plan, { rise: 480, walk: 495, bfast: 515, comps: 900, email: 960, meds: 975, work: 570 })
   // Woke at 9:30: the morning itself now lands on the seminar.
-  const later = F.behindPlan({ rise: 570, walk: 585, bfast: 605 }, tasks, fixed)
-  eq('a walk and breakfast that would land on it are cut; what fits before it stays', [later.cut, later.shifts], [['walk', 'bfast'], { rise: 570 }])
-  eq('one you said to keep is not cut: it steps around instead', F.behindPlan({ bfast: 605 }, [{ id: 'bfast', dur: 15, tag: 'personal', keep: true }], fixed), { shifts: { bfast: 900 }, cut: [] })
-  eq('nothing fixed that day: nothing changes', F.behindPlan(slid, tasks, []), { shifts: slid, cut: [] })
+  eq('a walk and breakfast that land on it move to after it, in order, and none is taken off', F.stepAround({ rise: 570, walk: 585, bfast: 605 }, tasks, fixed), { rise: 570, walk: 900, bfast: 920 })
+  eq('nothing fixed that day: nothing changes', F.stepAround(slid, tasks, []), slid)
 }
 // Generic nudge, Mind & Body and notification entry share the same offer state.
 {
