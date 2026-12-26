@@ -2123,7 +2123,8 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
     radial-gradient(circle at 41px 16px, rgba(255,255,255,.8) .8px, transparent 1.4px) 0 0 / 58px 74px,
     radial-gradient(circle at 30px 60px, rgba(255,240,200,.9) 1.2px, transparent 1.9px) 0 0 / 83px 97px,
     linear-gradient(#2F3A66, #4B4A86 55%, #8C7FB8); }
-.layer-night-moon { position: absolute; left: 6px; top: 6px; line-height: 1; color: #F3E9C8; }
+/* On the right, over the buttons' column, where no lane's icon can sit on it. */
+.layer-night-moon { position: absolute; right: 20px; top: 6px; line-height: 1; color: #F3E9C8; }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
 .layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: #fff; background: rgba(40,52,64,.92); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
