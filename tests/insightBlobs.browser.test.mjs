@@ -144,7 +144,8 @@ for (const size of WIDTHS) {
       await toFront(p); await p.getByTestId('ins-first').click(); ok(`${what}: the first thing opens the blob it is from`, await p.locator('[data-testid=ins-goals], [data-testid=ins-mind]').count() === 1)
       await shot(p, `${w}-${name}-first`)
     }
-    if (name === 'long') { await openArea(p, 'body'); await p.getByTestId('ins-back').click() }
+    if (name === 'long') { const g = await p.getByTestId('lv-go-goals').innerText(); ok(`${what}: Goals still names the goal and how much, never only that there was progress`, /Organic/.test(g) && /\dh/.test(g) && !/^Progress/m.test(g), g)
+      await openArea(p, 'body'); await p.getByTestId('ins-back').click() }
     await p.context().close()
   }
   ok(`${w}px: the blobs keep their places, and an empty one is smaller than a little, which is smaller than a lot`, places.full.every((x, i) => Math.abs(x - places.empty[i]) <= 14) && places.emptyR.every((r, i) => r < places.fullR[i]) && places.thinR[1] < places.fullR[1] && places.thinR[1] > places.thinR[0], JSON.stringify(places))

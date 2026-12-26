@@ -1,6 +1,6 @@
 // What each blob says: counts and averages of made-up records, and nothing without one.
 import assert from 'node:assert/strict'
-import { areaFacts, firstThing, glanceOf } from '../src/lib/areaFacts.js'
+import { areaFacts, firstThing, glanceOf, goalGlance } from '../src/lib/areaFacts.js'
 const today = '2026-12-20', key = (i) => { const d = new Date(2026, 11, 20 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const table = (row) => Array.from({ length: 60 }, (_, k) => ({ date: key(59 - k), ...row(59 - k) }))
 const portrait = (row, more = {}) => ({ table: table(row), theories: [], changes: [], strata: { rows: [] }, body: [], values: { rows: [] }, helped: { rows: [] }, mood: null, lead: null, ...more })
@@ -64,6 +64,9 @@ assert.deepEqual(glanceOf([{ glance: ['A very long name', '3h'] }, { glance: ['M
 assert.equal(glanceOf([{ glance: null }], 10), null)
 assert.deepEqual([glanceOf([{ glance: ['Laundry', '3h', 'this week'] }], 12), glanceOf([{ glance: ['Laundry', '12h 30m', 'this week'] }], 12), glanceOf([{ glance: ['Laundry', '12h 30m', 'this week'] }], 9)], [['Laundry', '3h this week'], ['Laundry', '12h 30m', 'this week'], null], 'the time it covers is always said, on its own line when there is no room beside the number')
 assert.deepEqual([18, 11, 8].map(n => glanceOf([{ glance: ['Grant application form', '3h', 'this week'] }], n)), [['Grant application', 'form', '3h this week'], null, null], 'a long name goes over two lines, or isn’t used')
+// Goals always names what the progress was on, cut short when it has to be.
+assert.deepEqual([18, 14, 10].map(n => goalGlance([{ glance: ['Duet development', '4h 12m', 'this week'] }], n)), [['Duet development', '4h 12m this week'], ['Duet developm…', '4h 12m', 'this week'], ['Duet deve…', '4h 12m', 'this week']])
+assert.deepEqual([goalGlance([{ glance: ['Chemistry', '3h', 'this week'] }], 10), goalGlance([{ glance: ['At work', '3 of 7 days'], aside: true }], 10), goalGlance([], 10)], [['Chemistry', '3h', 'this week'], null, null])
 // Every one of them says over what time.
 for (const x of ['body', 'mind', 'goals'].flatMap(k => [...seen[k]])) if (x.glance) assert.match(x.glance.join(' '), /this week$|in (28|60) days$|of (7|28) days$/, x.id)
 console.log('What each blob says: all passed')

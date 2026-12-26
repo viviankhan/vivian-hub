@@ -158,3 +158,10 @@ export function glanceOf(items, room) {
   }
   return null
 }
+// The same for Goals when no name fits whole: the first goal's own name, cut
+// short, with its amount. A blob never says there was progress without on what.
+export function goalGlance(items, room) {
+  const whole = glanceOf(items, room), g = items.find(x => x.glance && !x.aside)?.glance
+  if (whole || !g) return whole
+  return [g[0].length > room ? `${g[0].slice(0, room - 1).trim()}…` : g[0], ...g.slice(1)]
+}

@@ -12,7 +12,7 @@
 // here, so a richer kind of finding needs nothing new on this side.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SPAN, cell, layout, membrane, share, threads } from '../lib/organism.js'
-import { glanceOf } from '../lib/areaFacts.js'
+import { glanceOf, goalGlance } from '../lib/areaFacts.js'
 import { NO_PROGRESS } from '../lib/goalProgress.js'
 import { DayCells } from './LivingInsights.jsx'
 import { Fold, Marks, Theory } from './StudyPortrait.jsx'
@@ -79,7 +79,7 @@ export function BlobField({ org, facts, goalsKnown, onArea, onLinks, fitKey }) {
   useRipple(box, m?.blobs)
   // With days recorded and nothing toward a goal, Goals says that and not a count.
   const some = facts.goals.some(x => !x.aside), quiet = (b) => b.id === 'goals' && goalsKnown && b.recorded > 0 && !some
-  const label = (b) => { const room = Math.floor(b.r * 1.6 / 7.4), g = glanceOf(facts[b.id], room); return quiet(b) ? (room >= 16 ? ['No goal progress', 'recorded', 'this week'] : ['No progress', 'recorded', 'this week']) : g || (b.id === 'goals' && some ? ['Progress', 'recorded', 'this week'] : b.recorded ? [`${b.recorded} of ${SPAN}`, 'days'] : b.recorded == null ? null : ['Nothing', 'recorded']) }
+  const label = (b) => { const room = Math.floor(b.r * 1.6 / 7.4), g = (b.id === 'goals' ? goalGlance : glanceOf)(facts[b.id], room); return quiet(b) ? (room >= 16 ? ['No goal progress', 'recorded', 'this week'] : ['No progress', 'recorded', 'this week']) : g || (b.recorded ? [`${b.recorded} of ${SPAN}`, 'days'] : b.recorded == null ? null : ['Nothing', 'recorded']) }
   return <section className="bl-field" ref={box} data-testid="lv-map" aria-label="Body, Mind and Goals" style={{ minHeight: size?.h || 300 }}>
     {m && <div className="bl-stage" style={{ width: m.width, height: m.height }}>
       <svg width={m.width} height={m.height} viewBox={`0 0 ${m.width} ${m.height}`} aria-hidden="true">

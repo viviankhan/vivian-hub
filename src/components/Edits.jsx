@@ -7,6 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'On Insights, the Goals blob always names the goal. A long name is cut short instead of just saying “Progress recorded”.',
       'Search and Ask now find the steps inside a step, on the days you ticked them.',
       'Insights opens on one thing you recorded, in large words, and three blobs: Body, Mind and Goals. Tap a blob for the main things recorded there, and More for the rest. Goals names a goal you saved, or something set you finished, with what was recorded this week. With neither, it says “No goal progress recorded this week”. Something you repeat, like laundry, isn’t a goal just because of the time it took. Tap Synthesize, in the middle, for what goes together. A pattern Bloom is still checking is only there, with its dates and how many days it’s from. It can’t be the headline until it has held up on later days. A blob is bigger the more days it has something recorded. This replaces the map.',
       'The personality letters are gone from your profile, with the question that went with them. What you answered before is still saved.',
