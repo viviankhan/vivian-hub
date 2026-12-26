@@ -62,13 +62,14 @@ export function useMissWhy({ on = true, planOf, stops, sessions, texts, checkins
   const it = useMemo(() => (on && ctx ? nextWhy(ctx) : null), [on, ctx])
   // A place to vent takes the place of "How are you feeling?" about the same low mood.
   const vented = asked?.[`vent:${day(now)}`], quietMood = it?.kind === 'vent' || (!!vented && now - vented.at < MISS.low)
-  if (!it) return { line: null, quietMood }
+  const askedToday = Object.values(asked || {}).some(r => r?.at && day(r.at) === day(now))
+  if (!it) return { line: null, quietMood, askedToday }
   const put = (patch) => { const next = { ...asked, [it.key]: { ...asked[it.key], ...patch } }; setAsked(next); return dbSet(STORE, next).catch(() => {}) }
   const failed = () => pushUndo?.('That didn’t save. Check your connection.', null, { sentence: true })
   const m = it.miss, vent = it.kind === 'vent'
   const save = async (text) => { try { if (vent) await addJournalEntry({ text }); else await setDayNote(m.date, m.id, { text }, { title: m.title }); await put({ at: asked[it.key]?.at || now, done: true }) } catch { failed() } }
   const when = m && `${m.date === day(now) ? 'Today' : 'Yesterday'}${Number.isFinite(m.startMs) ? `, ${new Date(m.startMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
-  return { quietMood, line: {
+  return { quietMood, askedToday, line: {
     key: it.key, about: m ? [`${m.date}_${m.id}`] : [], think: vent ? 'Want to vent?' : 'What happened?',
     say: vent ? 'Want to vent?' : `What got in the way of ${m.title}?`, sub: vent ? 'It goes in your Thought journal.' : when,
     onSave: ({ text }) => save(text), onClose: () => { put({ at: asked[it.key]?.at || now, done: true }) },

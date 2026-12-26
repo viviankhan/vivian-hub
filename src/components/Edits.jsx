@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The blob asks about the little good things',
+    changes: [
+      'Something happy in your journal, on a sticky note, in a mood check-in or in a task’s note, a photo you kept, or a song you gave 5 stars: the blob may ask about it a few hours to ten days later, with your words or picture right there.',
+      'What you say is kept with that thing. It asks about each one once, at most every other day, and less often if you leave them alone.',
+      'It leaves out anything with a hard word or a low mood in it, to-dos, and photos that look like a page or a screenshot, and it waits if you’ve been low in the last few hours.',
+      'Bloom can’t see what’s in a photo. It only tells a colorful picture from a page, and that happens on your phone.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The real sky over the campfire',
     changes: [
       'The stars over the campfire are the ones really above you: every star is in its true place for the minute and where you are, and they move through the night. The Milky Way is where it really runs.',

@@ -5,8 +5,11 @@
 // Insights reads it.
 import { useEffect, useMemo, useState } from 'react'
 import { dbGet, dbSet, getThoughts } from '../lib/storage.js'
-import { getJournal, LIFELOG_EVENT, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
+import { addToJournalEntry, getJournal, isMedSync, LIFELOG_EVENT, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { FOLLOW, isScored, nextFollowUp } from '../lib/followUp.js'
+import { nextJoy, pictureLike, toLook } from '../lib/joy.js'
+import { loadPhoto } from '../lib/photos.js'
+import { patchCheckin } from '../lib/wellness.js'
 import { writings } from '../lib/scientist.js'
 
 const STORE = 'follow_ups'
@@ -21,15 +24,25 @@ export function eventsFor(commitments, spans) {
   return [...(commitments || []).filter(c => c.date && c.text).map(c => ({ id: c.id, date: c.date, title: c.text, end: at(c.date, c.time) + (c.time ? (c.durationMins || 60) * 60000 : 0), off: !!(c.canceled || c.cancelled) })),
     ...(spans || []).filter(s => s.startDate && s.label).map(s => ({ id: 'ext:' + (s.uid || s.label), date: s.endDate || s.startDate, title: s.label, end: at(s.endDate || s.startDate, s.allDay ? '' : s.endTime || s.startTime) }))]
 }
-export function useFollowUp({ events, repeats, checkins, episodes, planOf, now, pushUndo }) {
+// Whether a photo looks like a picture, not a page or a screenshot (lib/joy.js). Worked out here on the phone.
+async function lookAt(id) {
+  try {
+    const img = new Image(); img.src = await loadPhoto(id); await img.decode()
+    const c = document.createElement('canvas'); c.width = c.height = 48
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 48, 48)
+    return pictureLike(g.getImageData(0, 0, 48, 48).data)
+  } catch { return false }
+}
+export function useFollowUp({ events, repeats, checkins, persistCheckins, episodes, feels, rateSong, quiet = false, planOf, now, pushUndo }) {
   const [thoughts, setThoughts] = useState([])
   const [asked, setAsked] = useState(null), [journal, setJournal] = useState(null), [tick, setTick] = useState(0)
   useEffect(() => {
     let on = true
     const read = () => { getThoughts().then(v => { if (on && Array.isArray(v)) setThoughts(v) }).catch(() => {}); getJournal().then(j => { if (on) setJournal(j || []) }).catch(() => {}); setTick(n => n + 1) }
     dbGet(STORE).then(v => { if (on) setAsked(v && typeof v === 'object' ? v : {}) }).catch(() => {})
-    read(); window.addEventListener(LIFELOG_EVENT, read)
-    return () => { on = false; window.removeEventListener(LIFELOG_EVENT, read) }
+    const back = () => { if (document.visibilityState === 'visible') read() }
+    read(); window.addEventListener(LIFELOG_EVENT, read); document.addEventListener('visibilitychange', back)
+    return () => { on = false; window.removeEventListener(LIFELOG_EVENT, read); document.removeEventListener('visibilitychange', back) }
   }, [])
   const minute = Math.floor(now / 300000)
   const it = useMemo(() => {
@@ -37,6 +50,17 @@ export function useFollowUp({ events, repeats, checkins, episodes, planOf, now, 
     if (!asked || !journal || !notes) return null
     return nextFollowUp({ events, repeats, texts: writings({ journal, checkins, episodes, dayNotes: notes, thoughts }).map(t => ({ ...t, date: day(t.at) })), notes, asked, checkins, plan: planOf(day(now)), now })
   }, [events, repeats, checkins, episodes, thoughts, journal, asked, tick, minute])   // eslint-disable-line react-hooks/exhaustive-deps
+  // With nothing like that to ask, one of the small good things.
+  const [looks, setLooks] = useState({})
+  const good = useMemo(() => {
+    const notes = lifelogSnapshot().dayNotes
+    if (!asked || !journal || !notes) return null
+    return { journal, thoughts, checkins, feels, notes: Object.fromEntries(Object.entries(notes).filter(([, n]) => !isMedSync(String(n?.taskId || '').split('~')[0]))) }
+  }, [checkins, thoughts, journal, asked, feels, tick])   // eslint-disable-line react-hooks/exhaustive-deps
+  const joy = useMemo(() => (!it && !quiet && good ? nextJoy({ ...good, asked, looks, plan: planOf(day(now)), now }) : null), [it, quiet, good, looks, minute])   // eslint-disable-line react-hooks/exhaustive-deps
+  const unseen = good && !it ? toLook(good, now).find(id => !(id in looks)) : null
+  useEffect(() => { if (!unseen) return; let on = true; lookAt(unseen).then(v => { if (on) setLooks(l => ({ ...l, [unseen]: v })) }); return () => { on = false } }, [unseen])
+  if (!it && joy) return askJoy(joy, { asked, setAsked, checkins, persistCheckins, feels, rateSong, now, pushUndo })
   if (!it) return null
   const today = day(now), rec = asked[it.key] || {}
   const put = (patch) => { const next = { ...asked, [it.key]: { ...rec, ...patch } }; setAsked(next); return dbSet(STORE, next) }
@@ -55,5 +79,30 @@ export function useFollowUp({ events, repeats, checkins, episodes, planOf, now, 
     onSave: save, onClose: () => { put({ closed: now }).catch(() => {}) },
     // Up beside the blob: it has been asked, so the next time needs more of an opening.
     onSeen: () => { if (!(now - rec.at < FOLLOW.open)) put({ at: now, asks: (rec.asks || 0) + 1, later: false }).catch(() => {}) },
+  }
+}
+
+// "How was this?", with her own words or picture. What she says goes with the thing it's about.
+function askJoy(x, { asked, setAsked, checkins, persistCheckins, feels, rateSong, now, pushUndo }) {
+  const rec = asked[x.key] || {}, put = (patch) => { const next = { ...asked, [x.key]: { ...rec, ...patch } }; setAsked(next); return dbSet(STORE, next) }
+  const date = x.from === 'task' ? x.id.slice(0, 10) : day(x.at), taskId = x.id.slice(11), when = said(date, day(now)), song = x.from === 'song'
+  const save = async ({ text, mood }) => {
+    try {
+      let back = null
+      if (x.from === 'task') { const was = lifelogSnapshot().dayNotes?.[x.id]; await setDayNote(date, taskId, { text: [was?.text, text].filter(Boolean).join('\n'), ...(mood ? { mood } : {}) }); back = () => setDayNote(date, taskId, { text: was?.text || '', mood: was?.mood || null }) }
+      else if (song) { const f = (feels || []).find(y => y.key === x.id && y.at === x.at); if (f) rateSong(f, { ...f, note: [f.note, text].filter(Boolean).join(' ') }) }
+      else if (x.from === 'mood') persistCheckins(patchCheckin(checkins, x.id, { note: [x.note, text].filter(Boolean).join('\n') }))
+      else if (x.rated) await addToJournalEntry(x.id, text)
+      await put({ at: rec.at || now, answered: now })
+      return async () => { await back?.(); await put({ answered: undefined }) }
+    } catch { pushUndo?.('That didn’t save. Check your connection.', null, { sentence: true }) }
+  }
+  return {
+    key: x.key, joy: true, about: x.from === 'task' ? [x.id] : [], think: song ? '5 stars?' : x.rated ? 'Tell me more?' : 'How was this?',
+    say: song ? `Why 5 stars for “${x.title}”?` : x.rated ? 'Tell me more?' : x.title ? `How was ${x.title}?` : 'How was this?',
+    sub: song ? x.artist : x.quote ? `${when} you wrote “${x.quote}”` : when, photos: x.photos,
+    clouds: !x.rated, title: x.title || (x.quote ? `“${x.quote}”` : 'a picture'), at: x.at, keepNote: x.from !== 'task',
+    onSave: save, onClose: () => { put({ closed: now }).catch(() => {}) },
+    onSeen: () => { if (!rec.at) put({ at: now, asks: 1 }).catch(() => {}) },
   }
 }

@@ -3646,8 +3646,8 @@ export default function App() {
   // in order with its own and shows one (lib/oneLine.js).
   const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
   const repeats = useMemo(() => recurringTaskRows.map(r => String(r?.label || '').replace(/^\d\d?:\d\d\s*—\s*/, '')), [recurringTaskRows])
-  const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, episodes: wlEpisodes, now: medNow, pushUndo })
   const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
+  const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, persistCheckins: persistWlCheckins, feels: mindWatch.songFeels, rateSong: mindWatch.rateSong, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo })
   const quietOffers = [...(mindWatch.offers || []).filter(o => !(missWhy.quietMood && o.kind === 'mood')),
     didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo }),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)

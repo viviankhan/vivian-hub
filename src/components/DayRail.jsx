@@ -737,7 +737,7 @@ export default function DayRail({
   // It's a mood about that thing, and that thing's own note.
   const logAsked = ({ mood: m }) => {
     const { note, ...mood } = m, saved = said.onSave({ text: String(note || '').trim(), mood: m.mood })
-    const next = checkInRecords({ mood, checkins, episodes, game, savePhotos, aboutAt: said.at, via: 'event', about: said.title, eventKey: said.key })
+    const next = checkInRecords({ mood: said.keepNote ? m : mood, checkins, episodes, game, savePhotos, aboutAt: said.at, via: 'event', about: said.title, eventKey: said.key })
     persistCheckins?.(next.checkins); if (next.game) persistGame?.(next.game)
     hush(); momentLogged?.({ checkins, episodes, game }, next, () => saved.then(undo => undo?.()))
   }
@@ -911,7 +911,7 @@ export default function DayRail({
 
       {heard && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
         {heard.clouds
-          ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly timed={false} isToday saveLabel="Save"
+          ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} pics={heard.photos} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly timed={false} isToday saveLabel="Save"
               emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} />
           : <WordsSheet key={heard.key} ask={heard} onClose={() => { said.onClose(); hush() }} onSave={(v) => { said.onSave(v); hush() }} />}</div>}
 
@@ -1104,6 +1104,7 @@ function WordsSheet({ ask, onSave, onClose }) {
     <div className="rail-sheet" ref={ref} style={aboveKeys} role="dialog" aria-label={ask.say} tabIndex={-1}>
       <div className="rail-sheet-head"><div className="rail-sheet-title">{ask.say}</div>
         <button type="button" className="rail-sheet-close" aria-label="Close" data-testid="moment-close" onClick={onClose}>×</button></div>
+      {ask.photos?.length > 0 && <PhotoStrip ids={ask.photos} className={ask.photos.length > 1 ? 'ask-pics' : 'ask-pics one'} />}
       {ask.sub && <div className="mind-sub">{ask.sub}</div>}
       {ask.score ? <input className="rail-note" data-testid="ask-text" aria-label={ask.say} value={text} onChange={e => setText(e.target.value)} />
         : <textarea className="rail-note" data-testid="ask-text" aria-label={ask.say} rows={3} value={text} onChange={e => setText(e.target.value)} />}
@@ -1115,7 +1116,7 @@ function WordsSheet({ ask, onSave, onClose }) {
 
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
   effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
-  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '' }) {
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [] }) {
   const sheetRef = useRef(null)
   const aboveKeys = useAboveKeyboard(sheetRef)
   useEffect(() => { if (!inSheet) sheetRef.current?.focus({ preventScroll: true }) }, [inSheet])
@@ -1174,6 +1175,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
   return (
     <div {...frame} onClick={(e) => { setArmed(null); e.stopPropagation() }}>
       {head}
+      {pics.length > 0 && <PhotoStrip ids={pics} className={pics.length > 1 ? 'ask-pics' : 'ask-pics one'} />}
       {sub && <div className="mind-sub">{sub}</div>}
       <div className="rail-moods">
         {MOODS.map(m => (

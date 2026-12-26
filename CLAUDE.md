@@ -108,6 +108,10 @@ one; existing "returns to the day page with the tasks there pulsing". On 2026-12
 under way can still be arranged: what's done or started keeps its time, the rest go from now (`packRunning` in `src/lib/containerParts.js`). The same day: "I should see
 components as the icon of those tasks in little circles that I can move up and down to shuffle their order" (`RoutineComponents.jsx`).
 
+What it asks about (2026-12-26): not what she does regularly ("nothing unique or impactful"), but "ordinary things that inspire joy. Like a positive journal
+thought or a picture of something pretty or a positive sticky note anything like that across all instances of bloom". That is `src/lib/joy.js`. A new place she
+can write or keep a photo goes in `joyful` there.
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),
