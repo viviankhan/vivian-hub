@@ -18,6 +18,7 @@
 // and persists through the callbacks App.jsx hands it.
 // ─────────────────────────────────────────────────────────────
 import { useState, useMemo, useRef, useEffect } from 'react'
+import { useJumpPage } from './JumpControl.jsx'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { Companion, MoodCloud, DayCloud, AlienSky } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
@@ -520,6 +521,7 @@ export default function BloomWellness({
 }) {
   const today = dayKey()
   const [view, setView] = useRememberedView('bloom_wellness_view', 'today', VIEWS.map(v => v.id))
+  useJumpPage({ view })
   const tf = useTimeframe()
 
   // Live "now" tick so active-effect timers (and the day cloud's proportions)

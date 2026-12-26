@@ -1,0 +1,60 @@
+// What Goals on Insights may name as progress this week.
+//
+// The rule, from what Bloom already keeps and never from a list of chores:
+//
+//   Routine   something from a repeating task, something with the same name as
+//             one, or something finished or logged on 3 or more different days
+//             in the last 28.
+//   A goal    one you saved. What counts toward it is what its own words or
+//             project match, and your hours at work for the work-day goal.
+//             Something that only shares a label with it counts when it isn't
+//             routine: a chore can carry the same label as a goal.
+//   A commitment   finished, planned once, not routine, and either marked
+//             Fixed time or labelled as a class, meeting, deadline or urgent
+//             (lib/fixed.js). One that counted toward a goal is said there.
+//
+// Time alone never makes something a goal. With neither of these there is no
+// progress to say, and NO_PROGRESS is said instead.
+//
+//   goalProgress(input) → [{ id, head, sub, glance }], best first
+//     week      this week's entries          all      every entry (lib/insights.js computeEntries)
+//     rank      lib/compass.js rankTime()    goals    the saved goals, [] when none are saved
+//
+// Pure: tests/goalProgress.test.mjs.
+import { matchGoal } from './compass.js'
+import { fmtHours } from './insights.js'
+import { dayKey } from './study.js'
+
+export const NO_PROGRESS = 'No goal progress recorded this week'
+const ROUTINE_DAYS = 3
+const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
+const day = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+
+export function routineTest({ all = [], recurringTasks = [], today }) {
+  const names = new Set((recurringTasks || []).map(t => norm(t?.title || t?.text)).filter(Boolean)), days = new Map()
+  const from = dayKey(new Date(today + 'T12:00:00').getTime() - 27 * 86400000)
+  for (const e of all || []) if (e?.date >= from && e.date <= today) { const n = norm(e.title); days.set(n, (days.get(n) || new Set()).add(e.date)) }
+  return (e) => !!e.repeats || names.has(norm(e.title)) || (days.get(norm(e.title))?.size || 0) >= ROUTINE_DAYS
+}
+
+export function goalProgress({ week = [], all = week, rank = null, goals = [], recurringTasks = [], today }) {
+  const routine = routineTest({ all, recurringTasks, today }), used = new Set(), out = []
+  const byName = (e, g) => e.goal === g.id || matchGoal({ ...e, cat: '' }, goals) === g.id
+  const rows = goals.map(g => {
+    // Time is matched in lib/compass.js; something finished with no time on it is matched here.
+    const found = [...(rank?.rows.find(r => r.id === g.id)?.entries || []), ...week.filter(e => !(Number(e.mins) > 0) && matchGoal(e, goals) === g.id)]
+    const es = found.filter(e => byName(e, g) || !routine(e))
+    es.forEach(e => used.add(e))
+    return { g, es, mins: es.reduce((a, e) => a + (Number(e.mins) || 0), 0) }
+  }).filter(r => r.es.length).sort((a, b) => b.mins - a.mins)
+  for (const { g, es, mins } of rows) {
+    const by = new Map(); for (const e of es) by.set(e.title, (by.get(e.title) || 0) + (Number(e.mins) || 0))
+    const what = [...by].sort((a, b) => b[1] - a[1]).map(([t]) => t), days = new Set(es.map(e => e.date)).size
+    out.push({ id: 'goal:' + g.id, head: mins ? `You recorded ${fmtHours(mins)} toward ${g.name}.` : `You finished ${what.length === 1 ? `“${what[0]}”` : `${what.length} things`} toward ${g.name}.`,
+      sub: `${what.slice(0, 2).join(', ')}${what.length > 2 ? `, and ${what.length - 2} more` : ''}. On ${days} of the last 7 days.`,
+      glance: [g.name, mins ? fmtHours(mins) : `${es.length} finished`, 'this week'] })
+  }
+  const kept = week.filter(e => e.once && e.set && !used.has(e) && !routine(e)).sort((a, b) => (a.date < b.date ? 1 : -1))
+  for (const e of kept) out.push({ id: `kept:${e.date}:${norm(e.title)}`, head: `You finished “${e.title}”.`, sub: `On ${day(e.date)}${Number(e.mins) > 0 ? `, ${fmtHours(e.mins)}` : ''}.`, glance: [e.title, 'this week'] })
+  return out
+}

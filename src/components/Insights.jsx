@@ -7,6 +7,7 @@
 // Exports to PDF and editable CSV. Self-contained per-user data.
 // ─────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
+import { useJumpPage } from './JumpControl.jsx'
 import { InlineIcon } from './IconPicker.jsx'
 import { HoldRow } from './PickerRemove.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -33,6 +34,7 @@ export default function Insights({
   commitments = [], categories = [], labelMeta = {}, addCategory, updateLabelMeta, pushUndo = null,
 }) {
   const [openId, setOpenId] = useState(null)
+  useJumpPage({ sub: openId || '' })
   const [preset, setPreset] = useState('this-month')
   const [custom, setCustom] = useState({ start: '', end: '' })
   const [newOpen, setNewOpen] = useState(false)

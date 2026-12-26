@@ -9,7 +9,8 @@
 //             clue is shown. It is a guess from records, not the test. Only
 //             your own answers and picks settle a letter. What's recorded is
 //             shown beside it. Bloom asks one question at a time, inside the
-//             profile, and each only once.
+//             profile, and each only once. Since Dec 26 none of it is shown;
+//             what was answered or picked stays saved.
 //   SECTIONS  what you go for, your body, your habits, and how much a day
 //             holds. Each line says what was recorded and what it rests on.
 //             "Usual" is always your own usual.

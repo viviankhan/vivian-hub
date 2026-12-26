@@ -22,8 +22,7 @@ concurrency:
 
 jobs:
   # Vivian (2026-12-25) had the tests taken out of here, so an update goes live
-  # as soon as it builds. tests.yml still runs them on the other branches, and
-  # they don't hold an update up.
+  # as soon as it builds. tests.yml runs them when it is started by hand.
   deploy:
     environment:
       name: github-pages

@@ -59,8 +59,8 @@ const ROW_HEIGHT = { 320:91, 390:62, 430:62 }
 // Scrolls until none of a step's buttons is under anything that floats.
 const uncovered = (row, t) => step(row, t).evaluate(e => [...e.querySelectorAll('button')].every(b => { const r = b.getBoundingClientRect(); return [[4, .5], [r.width - 4, .5], [r.width / 2, .5]].every(([x, y]) => b.contains(document.elementFromPoint(r.x + x, r.y + r.height * y))) }))
 // How much of a step's ⋯ a finger can reach at the best place to scroll to, and
-// where that part is. On a very short day the page can't scroll far enough to
-// clear it of the round buttons; the + that was there before was covered too.
+// where that part is. A short day must scroll far enough to clear
+// the entire menu target from the floating Today buttons.
 const reach = async (page, row, t) => {
   let best = { part:0 }
   for (let y = 0; y < 1600; y += 20) {
@@ -72,9 +72,10 @@ const reach = async (page, row, t) => {
       return { part:hit.length, x:mid[0], y:mid[1] }
     })
     if (at.part > best.part) best = { ...at, scroll:y }
+    if (best.part === 100) break
   }
   await page.evaluate(y => window.scrollTo(0, y), best.scroll); await page.waitForTimeout(100)
-  if (best.part < 95) console.log(`OPEN ${t}: only ${best.part}% of its ⋯ can be scrolled clear on this short day`)
+  if (best.part < 100) console.log(`OPEN ${t}: only ${best.part}% of its ⋯ can be scrolled clear on this short day`)
   return best
 }
 const middle = (row, t) => step(row, t).evaluate(e => e.scrollIntoView({ block:'center' }))
@@ -173,8 +174,13 @@ for (const width of [320, 390, 430]) {
   await step(row, 'Drink water').locator('span').first().tap()
   await page.clock.runFor(500)
   ok('ticking it goes on to Make bed, by itself', await row.locator('[data-now="1"]').count() === 1 && await step(row, 'Make bed').getAttribute('data-now') === '1' && await now() === 'Do this now|Make bed|Rise and Shine · step 2 of 6|›', await now())
-  // The + in this place: 64% at 390 and 430 on 0830a1c.
-  ok('the last step’s ⋯ is no more covered than the + was', (await reach(page, row, 'Pack bag')).part >= 64)
+  const last = await reach(page, row, 'Pack bag')
+  ok('the entire last routine step menu is reachable', last.part === 100, String(last.part))
+  if (last.part === 100) {
+    await page.touchscreen.tap(last.x, last.y)
+    ok('an actual tap opens the last step’s own menu', await step(row, 'Pack bag').getByTestId('nested-step-menu').getByRole('button', {name:'Remove',exact:true}).isVisible())
+    await page.keyboard.press('Escape')
+  }
   await ctx.close()
 }
 
@@ -250,10 +256,15 @@ console.log('\n— the same in Focus Now, and on a task for one day —')
   const { ctx, page } = await open(390, { commitments:[{ id:'c-trip', text:'Get ready for the trip', date:'2026-12-16', time:'09:00', durationMins:6 }], meta:{ 'c-trip':{ subtasks:one } } })
   const trip = page.locator('[data-task-row="c-trip"]')
   await step(trip, 'Take shower').waitFor()
-  // The + in this place on 0830a1c: 59% and 70%.
-  ok('the last step’s ⋯ is no more covered than the + was', (await reach(page, trip, 'Get dressed')).part >= 59)
+  const last = await reach(page, trip, 'Get dressed')
+  ok('the entire last one-off step menu is reachable', last.part === 100, String(last.part))
+  if (last.part === 100) {
+    await page.touchscreen.tap(last.x, last.y)
+    ok('an actual tap opens the one-off step’s own menu', await step(trip, 'Get dressed').getByTestId('nested-step-menu').getByRole('button', {name:'Remove',exact:true}).isVisible())
+    await page.keyboard.press('Escape')
+  }
   const at = await reach(page, trip, 'Take shower')
-  ok('nor is the one above it', at.part >= 70, String(at.part))
+  ok('the entire menu above it is reachable too', at.part === 100, String(at.part))
   await shot(page, 'trip')
   await page.touchscreen.tap(at.x, at.y)
   await page.getByTestId('nested-step-menu').getByRole('button', { name:'Remove', exact:true }).tap()

@@ -1,4 +1,5 @@
-// The profile at the top of Insights → You (YouCard.jsx). Made-up records only.
+// The profile in Insights → Mind → What Bloom knows about you (YouCard.jsx). Made-up records only.
+import { openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -42,7 +43,7 @@ const seed = (extra = {}) => {
 const openYou = async (p) => {
   await p.reload({ waitUntil:'networkidle' }); await p.waitForTimeout(1200)
   for (let i = 0; i < 6 && await p.locator('.mind-scrim').isVisible(); i++) { await p.locator('.mind-scrim .mind-link').last().click(); await p.waitForTimeout(400) }
-  await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.waitForTimeout(1200)
+  await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await openView(p, 'study'); await p.waitForTimeout(600)
 }
 const start = async (width, height, extra, opts = {}) => {
   const p = await (await browser.newContext({ viewport:{width,height}, serviceWorkers:'block', deviceScaleFactor: 2, hasTouch: true, ...opts })).newPage()
@@ -76,11 +77,11 @@ const page = await start(390, 844), who = page.getByTestId('you-who')
 ok('the profile is there, once', await who.count() === 1)
 const view = async (p, v) => { await p.getByTestId('who-form').selectOption(v); await p.waitForTimeout(300) }
 const more = who.getByTestId('who-more')
-ok('starts closed: two parts, no letters, nothing asked', !await more.evaluate(e => e.open) && await who.locator('.you-type').count() === 1 && !await who.locator('.you-type').isVisible() && !await who.getByTestId('you-question').isVisible() && await page.locator('.mind-scrim').count() === 0)
+ok('starts closed: two parts, nothing asked', !await more.evaluate(e => e.open) && await page.locator('.mind-scrim').count() === 0)
 ok('quick facts to start', await who.getAttribute('data-form') === 'short' && await who.locator('.you-tile').count() > 1)
 await shot(page, 'who-390', false)
 await more.locator('summary').first().click(); await page.waitForTimeout(2000)
-ok('type is optional, with no letters shown for it', /Personality type \(optional\)[\s\S]*Explore if you’re interested/.test(await more.innerText()) && !/[EI?][SN?][TF?][JP?] so far/.test(await who.innerText()))
+ok('nothing about personality type, wherever you look in it', await (async () => { await openAll(page); const t = await page.getByTestId('study').innerText(); await page.getByTestId('study').evaluate(e => e.querySelectorAll('.you-who details:not([data-testid=who-more])').forEach(d => { d.open = false })); return !/personality|\bMBTI\b|\b[EI][NS][TF][JP]\b/i.test(t) && await who.locator('.you-type, [data-testid=who-type], [data-testid=type-back], [data-testid=you-question], [data-testid^=axis-]').count() === 0 })())
 ok('it says why this view', await (async () => { await who.getByTestId('who-why').locator('summary').click(); return /I’m starting with quick facts/.test(await who.getByTestId('who-why').innerText()) })())
 await view(page, 'pictures')
 ok('charts', await who.getAttribute('data-form') === 'pictures' && await who.locator('.you-bar').count() > 1 && /You chose charts/.test(await who.getByTestId('who-why').innerText()))
@@ -90,37 +91,24 @@ await view(page, 'auto')
 ok('Let Bloom adapt lets go of the choice', await who.getAttribute('data-form') === 'short' && !(await saved(page)).told?.form)
 await view(page, 'words')
 ok('or short summaries, and it is kept', await who.getAttribute('data-form') === 'words' && (await saved(page)).told?.form === 'words')
-await who.getByTestId('who-type').locator('summary').click(); await page.waitForTimeout(300)
-ok('opening a part is noted under the view it was in', !!(await seenBlob(page))['2026-12-20']?.forms?.words?.o?.type, JSON.stringify(await seenBlob(page)))
-ok('four letters, all open until answered', (await who.locator('.you-type b').allTextContents()).join('') === '????')
-ok('it says it is no test', /not a personality test/.test(await who.innerText()))
-const q1 = await who.getByTestId('you-question').locator('p').innerText()
-await who.getByTestId('you-question').getByRole('button').nth(1).click(); await page.waitForTimeout(400)
-ok('answering moves on and is kept', Object.values((await saved(page)).told?.answers || {}).join() === 'b' && (await who.getByTestId('you-question').count() === 0 || await who.getByTestId('you-question').locator('p').innerText() !== q1))
-await who.getByTestId('axis-EI').click()
-await who.getByRole('button', { name: 'I’m an E' }).click(); await page.waitForTimeout(400)
-ok('a letter you pick wins, and says so', await who.getByTestId('axis-EI').locator('b').innerText() === 'E' && /your pick/.test(await who.getByTestId('you-axis').innerText()))
-await shot(page, 'who-axis', false)
-await who.getByTestId('axis-EI').click()
-const part = who.getByTestId('who-likes'); await part.locator('summary').click()
+const part = who.getByTestId('who-likes'); await part.locator('summary').click(); await page.waitForTimeout(300)
+ok('opening a part is noted under the view it was in', !!(await seenBlob(page))['2026-12-20']?.forms?.words?.o?.likes, JSON.stringify(await seenBlob(page)))
 ok('a line opens to what it is based on', /The number is days/.test(await part.innerText()), await part.innerText())
 const before = await part.locator('.you-part-first').innerText()   // sentences, so the first line is a sentence
 await part.getByRole('button', { name: /^Hide this/ }).first().click(); await page.waitForTimeout(400)
 ok('Hide this puts it away', !(await part.innerText()).includes(before) && /Put back 1 hidden/.test(await part.innerText()))
 await part.getByRole('button', { name: /Put back/ }).click(); await page.waitForTimeout(400)
 ok('and it can be put back', (await part.innerText()).includes(before))
-await openYou(page); await more.locator('summary').first().click()
-ok('answered it, so next time it leads', await who.getByTestId('who-type').evaluate(e => e.tagName) === 'DIV')
-ok('all of it is remembered', await who.getByTestId('axis-EI').locator('b').innerText() === 'E')
-await who.getByTestId('type-away').click(); await page.waitForTimeout(300)
-ok('Not for me puts it away', await who.getByTestId('who-type').count() === 0 && (await saved(page)).told?.type === 'off')
-await who.getByTestId('type-back').click(); await page.waitForTimeout(300)
-ok('and it can come back', await who.getByTestId('who-type').count() === 1)
+// What was answered and picked for it before stays saved, letters and all, and still isn’t shown.
+{ const told = { answers: { 'q-ei': 'b' }, picks: { EI: 'I', NS: 'N', TF: 'F', JP: 'P' }, type: 'lead' }, p2 = await start(390, 844, { study: { told } }), w2 = p2.getByTestId('you-who')
+  await openAll(p2); const t = await p2.getByTestId('study').innerText()
+  ok('with letters picked before, none is shown', !/\bINFP\b|I\s+N\s+F\s+P|your pick|personality/i.test(t) && await w2.locator('.you-type').count() === 0, t.slice(0, 300))
+  await w2.getByTestId('who-form').selectOption('words'); await p2.waitForTimeout(300); const now = (await saved(p2)).told
+  ok('and they are kept as they were, also when something else is changed', JSON.stringify([now.answers, now.picks, now.type]) === JSON.stringify([told.answers, told.picks, told.type]) && now.form === 'words', JSON.stringify(now)); await p2.context().close() }
 { const d = (o) => ({ forms: { short: { s: 5, o } }, v: { type: 1 } }), p2 = await start(390, 844, { you_seen: Object.fromEntries([10, 11, 12, 13, 14].map(n => ['2026-12-' + n, d({})])) }), w2 = p2.getByTestId('you-who')
   ok('quick facts viewed five days and never used: charts next', await w2.getAttribute('data-form') === 'pictures')
   await w2.getByTestId('who-more').locator('summary').first().click(); await w2.getByTestId('who-why').locator('summary').click()
   ok('and it says so', /I’m trying charts for a change/.test(await w2.getByTestId('who-why').innerText()), await w2.innerText())
-  ok('a type row in view that often and never opened is tucked away', await w2.getByTestId('who-type').count() === 0 && await w2.getByTestId('type-back').isVisible())
   await shot(p2, 'who-learned', false); await p2.context().close() }
 for (const v of ['short', 'pictures', 'words']) { await view(page, v); await openAll(page); await page.waitForTimeout(200); const g = await faint(page), n = await who.getAttribute('data-form'); ok('readable colours as ' + n, g.length === 0, g.join(' | '))
   for (const w of [320, 390]) { await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(150); ok(`${n}: nothing runs off the side at ${w}`, await who.evaluate(e => e.scrollWidth <= e.clientWidth + 1)) } }

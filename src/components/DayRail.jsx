@@ -872,7 +872,7 @@ export default function DayRail({
           <div className="rail-film" onClick={closeAll} />
           {menu && !sheet && !moodDetail && anchor && (
             <BlobMenu anchor={anchor} items={[
-              { id: 'mood', icon: 'smiley', testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
+              { id: 'mood', cloud: todayMoments.length ? todayMoments[todayMoments.length - 1].mood : 4, testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
               // Go to sleep now, without waiting for the blob to think of it.
               isToday && bedtime && { id: 'sleep', icon: 'moon', testId: 'rail-sleep-now', label: 'Go to sleep now. Start goodnight.', onClick: () => { closeAll(); bedtime.start() } },
               // A meal.
@@ -907,8 +907,9 @@ export default function DayRail({
 // ── The blob's buttons ──────────────────────────────────────────
 // Two or three of the same round button, close around the blob's right side so
 // they stay off the day itself. Near the top or the foot of the screen they
-// turn away from the edge. Each carries its own word.
-const BUB = 54
+// turn away from the edge. Sleep and food carry their own word.
+// Mood is Vivian's cloud, wearing the last mood logged that day, with no word.
+const BUB = 54, CLOUD_BUB = 58
 function BlobMenu({ anchor, items }) {
   const first = useRef(null)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
@@ -921,11 +922,11 @@ function BlobMenu({ anchor, items }) {
     <div className="rail-anchor" role="group" aria-label="Log" style={{ left: anchor.left, top: anchor.top }}>
       <div className="rail-anchor-blob" aria-hidden="true"><GuideBlob size={54} tint="#8FB0D8" speaking /></div>
       {items.map((it, i) => {
-        const a = (from + step * i) * Math.PI / 180
+        const a = (from + step * i) * Math.PI / 180, size = it.cloud ? CLOUD_BUB : BUB
         return (
-          <button key={it.id} type="button" ref={i ? undefined : first} className="rail-bub" data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
-            style={{ left: Math.round(Math.cos(a) * r - BUB / 2), top: Math.round(Math.sin(a) * r - BUB / 2), animationDelay: `${i * .04}s` }}>
-            <InlineIcon id={it.icon} size={22} /><span>{it.id}</span>
+          <button key={it.id} type="button" ref={i ? undefined : first} className={`rail-bub ${it.cloud ? 'rail-bub-cloud' : ''}`} data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
+            style={{ left: Math.round(Math.cos(a) * r - size / 2), top: Math.round(Math.sin(a) * r - size / 2), animationDelay: `${i * .04}s` }}>
+            {it.cloud ? <MoodCloud v={it.cloud} size={40} /> : <><InlineIcon id={it.icon} size={22} /><span>{it.id}</span></>}
           </button>
         )
       })}

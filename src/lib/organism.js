@@ -1,33 +1,25 @@
-// The living map at the top of Insights: what was recorded about you, drawn as
-// one cross-section. Nothing in the drawing is made up or random:
+// The three blobs at the top of Insights: Body, Mind and Goals. Their size and
+// outline come only from what was recorded in the last 28 days:
 //
-//   a lobe        one part of life. Its edge is the last 28 days, clockwise from
-//                 the top, oldest first. A day with more recorded pushes the
-//                 edge out. A day with nothing recorded is a gap in the edge.
-//   strand        two lobes joined by something Bloom has noticed in both.
-//                 Solid kept showing up on newer days, dashed is still early,
-//                 and thicker is more days behind it. It never means a cause.
-//                 One the last 28 days don't back up isn't drawn.
-//   outer skin    follows the lobes; a lobe with fewer days recorded sits closer in
+//   size       how many of those days have something recorded
+//   outline    the days run clockwise from the top, oldest first. It reaches out
+//              where more was recorded and dips where nothing was.
+//   specks     one for each recorded day, on that day's side
+//   threads    two blobs joined through Synthesize by something noticed in both.
+//              A line is solid once it has shown up again on newer days, dashed
+//              before that, and it never means a cause.
 //
+// The slow movement on screen is a ripple of about 1% (InsightBlobs.jsx).
 // Pure: tests/organism.test.mjs.
 
 export const SPAN = 28
-export const AREAS = [
-  { id: 'body', name: 'Mind & body', lines: ['Mind &', 'body'] },
-  { id: 'rhythms', name: 'Rhythms', lines: ['Rhythms'] },
-  { id: 'people', name: 'People & places', lines: ['People', '& places'] },
-  { id: 'do', name: 'What you do', lines: ['What', 'you do'] },
-  { id: 'love', name: 'What you return to', lines: ['What you', 'return to'], says: 'Interests and music' },
-]
-// Which part of life something recorded belongs to.
+export const AREAS = [{ id: 'body', name: 'Body' }, { id: 'mind', name: 'Mind' }, { id: 'goals', name: 'Goals' }]
+// Which of the three something recorded belongs to.
 export function areaOf(key) {
   const k = String(key || '')
-  if (['wake', 'bed', 'quiet', 'phone', 'video'].includes(k)) return 'rhythms'
-  if (k === 'work' || k === 'people' || k === 'did:people') return 'people'
-  if (k.startsWith('genre:')) return 'love'
-  if (['done', 'moved', 'wrote'].includes(k) || k.startsWith('did:')) return 'do'
-  return 'body'
+  if (['wake', 'bed', 'quiet', 'energy', 'body', 'dose', 'moved', 'did:body'].includes(k) || k.startsWith('meal:')) return 'body'
+  if (['done', 'work', 'did:learning', 'did:making', 'did:achieve', 'did:helping'].includes(k)) return 'goals'
+  return 'mind'
 }
 
 const has = (v) => v != null && Number.isFinite(v)
@@ -38,50 +30,38 @@ const localDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${
 // the day it ended when that's under 20 hours later, like a night. The days in
 // between a longer one are not known.
 const daysAt = (s) => s.days || [...new Set([localDay(s.start), ...(Number.isFinite(s.end) && s.end > s.start && s.end - s.start < 20 * 3600000 ? [localDay(s.end - 1)] : [])])]
-// How much was recorded in each part of life on one day. 0 is nothing.
+// How much was recorded for each of the three on one day. 0 is nothing.
 function amounts(row, { symptoms, stops, genres }) {
-  const by = genres?.[row.date]?.by || {}
   return {
-    body: n([has(row.mood), has(row.energy), has(row.body), has(row.dose), symptoms.has(row.date)]) + n(Object.keys(row).filter(k => k.startsWith('meal:') && row[k] === 1)),
-    rhythms: n(['wake', 'bed', 'phone', 'video'].map(k => has(row[k]))),
-    people: (stops.get(row.date)?.size || 0) + (row.people === 1 ? 1 : 0),
-    do: (row.done || 0) + (row.wrote === 1 ? 1 : 0),
-    love: Object.values(by).reduce((a, b) => a + (Number(b) || 0), 0),
+    body: n([has(row.energy), has(row.body), has(row.dose), has(row.wake) || has(row.bed), row.moved === 1, symptoms.has(row.date)]) + n(Object.keys(row).map(k => k.startsWith('meal:') && row[k] === 1)),
+    mind: n([has(row.mood), row.wrote === 1, has(row.phone), genres?.[row.date]?.total > 0]),
+    goals: (row.done || 0) + n([row.work > 0, stops.has(row.date)]),
   }
 }
+// A finding that joins two different blobs, or null. One the last 28 days don't
+// back up, one that didn't hold up, and one you put away are never a link.
+export const linkOf = (t, hidden = () => false) => {
+  if (t.verdict === 'dropped' || hidden(t.id) || (t.lately && t.lately.state !== 'holds')) return null
+  const from = areaOf(t.driver), to = areaOf(t.outcome)
+  return from === to ? null : { id: t.id, from, to, held: t.verdict === 'held', days: (t.evidence?.withDates?.length || 0) + (t.evidence?.withoutDates?.length || 0), head: t.head }
+}
 
-// → { days: [date], any, areas: [{ id, name, lines, recorded, cells: [{ date, level }], }], links }
-//   level is 0..1 of that part's own fullest day, or null when nothing was recorded.
-// The same shape before anything has loaded: the parts, and nothing said about
-// how much is in them.
-export const resting = () => ({ days: [], any: 0, links: [], areas: AREAS.filter(a => a.id !== 'love').map(a => ({ ...a, cells: Array.from({ length: SPAN }, () => ({ date: null, level: null })), recorded: null })) })
+// Before anything has loaded: three blobs, and nothing said about what is in them.
+export const resting = () => ({ days: [], any: 0, links: [], areas: AREAS.map(a => ({ ...a, cells: Array.from({ length: SPAN }, () => ({ date: null, level: null })), recorded: null })) })
 
+// → { days: [date], any, areas: [{ id, name, recorded, cells: [{ date, level }] }], links }
+//   level is 0..1 of that blob's own fullest day, or null when nothing was recorded.
 export function organism({ table = [], symptomDays = [], stops = [], genres = {}, theories = [], hidden = () => false } = {}) {
-  const last = table.slice(-SPAN), places = new Map()
-  for (const s of stops || []) {
-    if (!s || !Number.isFinite(s.start)) continue
-    // A place you haven't named (or the way somewhere) counts once a day, as
-    // somewhere. Its position is never passed on.
-    for (const k of daysAt(s)) places.set(k, (places.get(k) || new Set()).add(s.name || ''))
-  }
-  const ctx = { symptoms: new Set(symptomDays), stops: places, genres }
-  const now = last.map(r => amounts(r, ctx))
+  const last = table.slice(-SPAN), out = new Set()
+  // Only that you were somewhere: which place, and where it is, is never passed on.
+  for (const s of stops || []) if (s && Number.isFinite(s.start)) for (const k of daysAt(s)) out.add(k)
+  const ctx = { symptoms: new Set(symptomDays), stops: out, genres }, now = last.map(r => amounts(r, ctx))
   const areas = AREAS.map(a => {
     const most = Math.max(...now.map(x => x[a.id]), 1)
-    const level = (x) => (x[a.id] > 0 ? Math.sqrt(x[a.id] / most) : null)
-    const cells = last.map((r, i) => ({ date: r.date, level: level(now[i]) }))
+    const cells = last.map((r, i) => ({ date: r.date, level: now[i][a.id] > 0 ? Math.sqrt(now[i][a.id] / most) : null }))
     return { ...a, cells, recorded: cells.filter(c => c.level != null).length }
-    // Something you return to needs days behind it before it is a part of the map.
-  }).filter(a => a.id !== 'love' || a.recorded >= 5)
-  const on = new Set(areas.filter(a => a.recorded).map(a => a.id)), pairs = new Set()
-  // The map is about these days, so a line needs them to go that way too
-  // (`lately`, lib/scientist.js), however well it held up before.
-  const links = theories.filter(t => t.verdict !== 'dropped' && !hidden(t.id) && (!t.lately || t.lately.state === 'holds'))
-    .map(t => ({ id: t.id, from: areaOf(t.driver), to: areaOf(t.outcome), held: t.verdict === 'held', days: (t.evidence?.withDates?.length || 0) + (t.evidence?.withoutDates?.length || 0), head: t.head }))
-    .filter(l => l.from !== l.to && on.has(l.from) && on.has(l.to))
-    .sort((a, b) => b.held - a.held || b.days - a.days)
-    .filter(l => { const p = [l.from, l.to].sort().join(); if (pairs.has(p)) return false; pairs.add(p); return true })
-    .slice(0, 3).map((l, i) => ({ ...l, n: i + 1 }))
+  })
+  const links = theories.map(t => linkOf(t, hidden)).filter(Boolean).sort((a, b) => b.held - a.held || b.days - a.days)
   return { days: last.map(r => r.date), any: now.filter(x => Object.values(x).some(Boolean)).length, areas, links }
 }
 
@@ -99,101 +79,102 @@ export function smooth(ps, closed = false) {
   }
   return d + (closed ? 'Z' : '')
 }
-// The same closed line as `smooth`, as 8 points between each pair.
-function trace(ps, step = 8) {
-  const n = ps.length, out = []
-  for (let i = 0; i < n; i++) {
-    const [a, b, c, e] = [-1, 0, 1, 2].map(k => ps[(i + k + n) % n]), p1 = [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6], p2 = [c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6]
-    for (let k = 0; k < step; k++) { const s = k / step, q = 1 - s; out.push([0, 1].map(d => q ** 3 * b[d] + 3 * q * q * s * p1[d] + 3 * q * s * s * p2[d] + s ** 3 * c[d])) }
-  }
-  return out
+const POINTS = 72, TAU = Math.PI * 2
+const angle = (i, count) => -Math.PI / 2 + ((i + 0.5) / count) * TAU
+// How far out the outline is at each of 72 angles, 0.8 to 1 of the blob's size.
+// Each day pushes on its own side and a little on its neighbours'. With every
+// day the same, or none, it is a circle.
+export function outline(cells) {
+  const count = cells.length || 1, levels = cells.map(c => c.level ?? 0)
+  const at = Array.from({ length: POINTS }, (_, i) => {
+    let sum = 0, all = 0
+    for (let d = 0; d < count; d++) { let gap = Math.abs(i / POINTS * count - (d + .5)); gap = Math.min(gap, count - gap); const w = Math.exp(-((gap / 1.25) ** 2)); sum += w * levels[d]; all += w }
+    return all ? sum / all : 0
+  })
+  const hi = Math.max(...at), lo = Math.min(...at)
+  return at.map(v => 1 - Math.min(.2, (hi - v) * .36) * (hi > lo ? 1 : 0))
 }
-const angle = (i, count) => -Math.PI / 2 + ((i + 0.5) / count) * Math.PI * 2
-const around = (c, r, a) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]
+// The outline as a path. `t` is the ripple's time in seconds, or null for still.
+export function membrane(shape, c, r, t = null, seed = 0) {
+  return smooth(shape.map((v, i) => {
+    const a = -Math.PI / 2 + (i / POINTS) * TAU, ripple = t == null ? 0 : .007 * Math.sin(3 * a + t * .9 + seed) + .005 * Math.sin(5 * a - t * .7 + seed * 2)
+    return [c[0] + Math.cos(a) * r * (v * .988 + ripple), c[1] + Math.sin(a) * r * (v * .988 + ripple)]
+  }), true)
+}
+// Bigger with more days recorded: two days is about two thirds of a full one, and
+// an empty one is the smallest, still big enough to read and tap.
+export const share = (n) => (n == null ? .8 : n ? .68 + .32 * Math.sqrt(n / SPAN) : .58)
+const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
 
-// Where everything sits for a given width. Labels get the room first.
-export function layout(org, width) {
-  const R = Math.min(72, width * 0.2), w = width, love = org.areas.some(a => a.id === 'love'), side = R + 3, gap = 2 * R + 8
-  const top = R + 10, xs = [side, w - side], sag = 9, low = top + gap
-  // The fifth sits in the hollow under the other two, as high as it fits.
-  const cx = w * 0.5 - 4, under = Math.max(low + Math.sqrt(Math.max(0, gap ** 2 - (cx - xs[0]) ** 2)), low + sag + Math.sqrt(Math.max(0, gap ** 2 - (xs[1] - cx) ** 2)))
-  const spots = { body: [xs[0], top], rhythms: [xs[1], top + sag], people: [xs[0], low], do: [xs[1], low + sag], love: [cx, under] }
-  const you = [w * 0.5, top + gap / 2 + sag / 2], height = (love ? under : low + sag) + R + 20
-  const lobes = org.areas.map(a => {
-    const c = spots[a.id], base = R * 0.8, span = R * 0.2, count = a.cells.length || 1
-    const edge = (levels) => levels.map((v, i) => around(c, base + (v ?? 0) * span, angle(i, count)))
-    const outer = edge(a.cells.map(x => x.level))
-    // The edge is drawn only along recorded days, so a missing one leaves a gap.
-    const curve = trace(outer), step = 8, runs = []
-    a.cells.forEach((x, i) => { if (x.level == null) return; if (i && a.cells[i - 1].level != null) runs.at(-1).push(i); else runs.push([i]) })
-    const whole = runs.length === 1 && runs[0].length === a.cells.length
-    const along = (from, to) => { const n = curve.length, ps = []; for (let k = Math.round(from * step); k <= Math.round(to * step); k++) ps.push(curve[((k % n) + n) % n]); return 'M' + ps.map(pt).join('L') }
-    return { ...a, c, R, base,
-      fill: a.recorded ? smooth(outer, true) : '',
-      edge: whole ? [smooth(outer, true)] : runs.map(r => along(r[0] - 0.3, r.at(-1) + 0.3)),
-      dots: a.cells.map((x, i) => x.level == null ? null : { p: around(c, base + x.level * span - 5.5, angle(i, count)), r: 1.4 + x.level * 1.5, today: i === count - 1 }).filter(Boolean),
-    }
-  })
-  const at = Object.fromEntries(lobes.map(l => [l.id, l]))
-  // The words in each lobe, which nothing else may cover.
-  const label = (l) => ({ c: l.c, w: 46, h: l.lines?.length > 1 ? 34 : 25 })
-  const over = (p, b, by) => Math.min(b.w + by - Math.abs(p[0] - b.c[0]), b.h + by - Math.abs(p[1] - b.c[1]))   // above 0 is on it
-  const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
-  const strands = org.links.map(l => {
-    const a = at[l.from].c, b = at[l.to].c, turn = Math.atan2(b[1] - a[1], b[0] - a[0]), u = [Math.cos(turn), Math.sin(turn)]
-    const w = 2.5 + Math.min(1, l.days / 60) * 4
-    // Of the ways it could bend, the straightest that is clear of "You", of every
-    // label, and of the parts it isn't about: it is between two parts, not from you.
-    const others = lobes.filter(x => x.id !== l.from && x.id !== l.to)
-    const ways = []
-    for (const lean of [0, -0.45, 0.45]) for (const reach of [0, -0.45, 0.45]) for (let push = -120; push <= 120; push += 5) {
-      // Where it leaves one part and meets the other can shift a little round the edge.
-      const p = around(a, R * 0.86, turn + lean), q = around(b, R * 0.86, turn + Math.PI + reach)
-      const m = [(p[0] + q[0]) / 2 - u[1] * push, (p[1] + q[1]) / 2 + u[0] * push]
-      const line = Array.from({ length: 25 }, (_, i) => { const t = i / 24, k = 1 - t; return [0, 1].map(d => k * k * p[d] + 2 * k * t * m[d] + t * t * q[d]) })
-      const hits = line.reduce((sum, x) => sum + 30 * Math.max(0, 27 + w / 2 - far(x, you))
-        + lobes.reduce((z, o) => z + 30 * Math.max(0, over(x, label(o), w / 2 + 2)), 0) + others.reduce((z, o) => z + 6 * Math.max(0, o.base + 4 - far(x, o.c)), 0), 0)
-      ways.push({ cost: Math.abs(push) * 0.2 + (lean ? 4 : 0) + (reach ? 4 : 0) + hits, hits, line, d: `M${pt(p)}Q${pt(m)} ${pt(q)}` })
-    }
-    ways.sort((x, y) => x.cost - y.cost)
-    // Any other bend that is as clear may be used, if it leaves room for the number.
-    return { ...l, w: f1(w), ways: ways.filter(x => x.hits <= ways[0].hits + 1).slice(0, 24) }
-  })
-  // Each line's number goes where nothing is under it, as near the middle as it
-  // can. `half` is half the room it needs, to be tapped (22) or only read (12).
-  const place = (half, clear) => {
-    const spots = strands.map(s => s.ways.flatMap(way => way.line.map((p, i) => ({ p, way, off: Math.abs(i - 12) + way.cost - s.ways[0].cost }))).filter(({ p }) =>
-      Math.hypot(Math.max(0, Math.abs(p[0] - you[0]) - half), Math.max(0, Math.abs(p[1] - you[1]) - half)) >= 24
-      && lobes.every(l => over(p, label(l), half) <= 0 && far(p, l.c) >= clear)).sort((x, y) => x.off - y.off))
+// Where the three and Synthesize sit in a space of this size: as big as fits
+// with all three full, none touching another. The places and the scale are the
+// same whatever is recorded, so a small blob is small because little was.
+export function layout(org, width, height) {
+  const gap = 6, edge = 4
+  for (let R = Math.min(124, width / 2); R > 30; R -= 1) {
+    const hub = Math.max(41, Math.min(56, R * .52))
     let best = null
-    const pick = (i, taken, off) => {
-      if (best && off >= best.off) return
-      if (i === strands.length) { best = { off, at: taken }; return }
-      for (const s of spots[i]) {
-        if (best && off + s.off >= best.off) return
-        if (taken.every(k => Math.max(Math.abs(k.p[0] - s.p[0]), Math.abs(k.p[1] - s.p[1])) >= half * 2)) pick(i + 1, [...taken, s], off + s.off)
-      }
+    for (let drop = 0; drop <= 5; drop++) for (const lean of [-.06, 0, .06]) {
+      const spots = [[edge + R, edge + R + drop * height * .035], [width - edge - R, edge + R], [width * (.5 + lean), height - edge - R]], [body, mind, goals] = spots
+      if (goals[1] < R || body[1] + R > height || [[body, mind], [body, goals], [mind, goals]].some(([p, q]) => far(p, q) < R * 2 + gap)) continue
+      // The middle: the point as far from all three.
+      const [[ax, ay], [bx, by], [cx, cy]] = spots, D = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by)), A = ax * ax + ay * ay, B = bx * bx + by * by, C = cx * cx + cy * cy
+      const c = [(A * (by - cy) + B * (cy - ay) + C * (ay - by)) / D, (A * (cx - bx) + B * (ax - cx) + C * (bx - ax)) / D], spare = far(c, body) - R - hub - gap
+      if (spare >= 0 && (!best || spare > best.spare)) best = { spare, spots, hub: { c, r: hub } }
     }
-    pick(0, [], 0)
-    return best?.at
+    if (!best) continue
+    const blobs = org.areas.map((a, i) => cell(a, best.spots[i], Math.max(44, R * share(a.recorded)))), linked = new Map()
+    for (const l of org.links) for (const id of [l.from, l.to]) linked.set(id, linked.get(id) || l.held)
+    return { width, height, R, hub: best.hub, blobs, tissue: tissue(blobs, best.hub),
+      // A blob is joined to Synthesize only when something links it to another.
+      necks: blobs.filter(b => linked.has(b.id)).map(b => ({ id: b.id, held: linked.get(b.id), d: neck(b, best.hub) })) }
   }
-  // Too little room for every number to be tapped: they are marks, and the map
-  // has a list of its lines under it instead.
-  const tap = place(22, R), marks = tap || place(12, 0) || strands.map(s => ({ p: s.ways[0].line[12], way: s.ways[0] }))
-  strands.forEach((s, i) => { s.knot = marks[i].p; s.d = marks[i].way.d; delete s.ways })
-  // The skin: the outermost line around the lobes at three depths.
-  // Tissue also runs in to You, so it stays one body.
-  const ties = lobes.flatMap(l => [.3, .62].map(k => ({ c: [you[0] + (l.c[0] - you[0]) * k, you[1] + (l.c[1] - you[1]) * k], r: R * .5 }))).concat({ c: you, r: R * .55 })
-  const mid = [w / 2, height / 2], size = (l) => R * (0.8 + 0.2 * (l.recorded / SPAN))
-  const field = (x, y) => [...lobes.map(l => ({ c: l.c, r: size(l) })), ...ties].reduce((s, l) => s + (l.r / Math.max(1, Math.hypot(x - l.c[0], y - l.c[1]))) ** 4, 0)
-  const skin = [0.3, 0.48, 0.74].map(level => smooth(Array.from({ length: 60 }, (_, i) => {
-    const a = (i / 60) * Math.PI * 2
-    let r = Math.max(w, height)
-    while (r > 20 && field(mid[0] + Math.cos(a) * r, mid[1] + Math.sin(a) * r) < level) r -= 2
-    return [Math.max(-13, Math.min(w + 13, mid[0] + Math.cos(a) * r)), mid[1] + Math.sin(a) * r]
-  }), true))
-  return { width: w, height, R, you, lobes, strands, tap: !!tap, skin }
+  return null
 }
+// The bridge between a blob and the middle, wide where it meets each and narrow between.
+function neck(b, hub) {
+  const turn = Math.atan2(hub.c[1] - b.c[1], hub.c[0] - b.c[0]), on = (c, r, a) => [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r]
+  const p = [on(b.c, b.r * .86, turn - .42), on(b.c, b.r * .86, turn + .42)], q = [on(hub.c, hub.r * .9, turn + Math.PI + .62), on(hub.c, hub.r * .9, turn + Math.PI - .62)]
+  const mid = on(b.c, (b.r + far(b.c, hub.c) - hub.r) / 2, turn), pull = (u, v) => { const m = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2]; return [mid[0] + (m[0] - mid[0]) * .3, mid[1] + (m[1] - mid[1]) * .3] }
+  return `M${pt(p[0])}Q${pt(pull(p[0], q[0]))} ${pt(q[0])}L${pt(q[1])}Q${pt(pull(p[1], q[1]))} ${pt(p[1])}Z`
+}
+// One blob, placed.
+export function cell(a, c, r) {
+  const shape = outline(a.cells), count = a.cells.length || 1
+  return { ...a, c, r, shape, d: membrane(shape, c, r),
+    // Inside the edge, clear of the words, at depths and sizes that repeat every seven
+    // days so they don't sit in a row. Among those, more recorded is bigger.
+    specks: a.cells.map((x, i) => {
+      if (x.level == null) return null
+      const t = angle(i, count), depth = r * (shape[Math.round((i + .5) / count * POINTS) % POINTS] - [.1, .2, .13, .24, .08, .17, .22][i % 7])
+      return { p: [f1(c[0] + Math.cos(t) * depth), f1(c[1] + Math.sin(t) * depth)], r: f1((1.4 + x.level * [2.2, 4, 1.6, 3, 4.6, 2, 3.4][i % 7]) * r / 90) }
+    }).filter(Boolean) }
+}
+// Each pair of blobs that something links, once: from one, through the middle, to the other.
+export function threads(links, at, via) {
+  const seen = new Map()
+  for (const l of links) { const k = [l.from, l.to].sort().join(), old = seen.get(k); if (!old || (l.held && !old.held)) seen.set(k, { ...l, k }) }
+  return [...seen.values()].map(l => ({ k: l.k, from: l.from, to: l.to, held: l.held, w: f1(2.5 + Math.min(1, l.days / 60) * 3.5), d: smooth([at[l.from], via, at[l.to]]) }))
+}
+// The soft sheet they all sit in: a line followed around them, close in.
+function tissue(blobs, hub) {
+  // Small beads between each blob and the middle keep it one piece.
+  const balls = [...blobs.map(b => ({ c: b.c, r: b.r })), hub, ...blobs.flatMap(b => [.4, .6, .8].map(k => ({ c: [0, 1].map(i => b.c[i] + (hub.c[i] - b.c[i]) * k), r: hub.r * .62 })))]
+  const field = (x, y) => balls.reduce((s, b) => s + (b.r / Math.max(1, Math.hypot(x - b.c[0], y - b.c[1]))) ** 6, 0)
+  const slope = (x, y) => [field(x + .5, y) - field(x - .5, y), field(x, y + .5) - field(x, y - .5)]
+  return [.5, .8].map(level => {
+    let [x, y] = [blobs[0].c[0], blobs[0].c[1] - blobs[0].r]
+    const ps = [], onto = (times = 6) => { for (let i = 0; i < times; i++) { const g = slope(x, y), n = g[0] ** 2 + g[1] ** 2 || 1, k = Math.max(-9, Math.min(9, (level - field(x, y)) / n)); const far = Math.hypot(k * g[0], k * g[1]), cap = far > 6 ? 6 / far : 1; x += k * g[0] * cap; y += k * g[1] * cap } }
+    onto(60)
+    for (let i = 0; i < 900; i++) {
+      onto(); ps.push([x, y])
+      if (i > 20 && Math.hypot(x - ps[0][0], y - ps[0][1]) < 3.2) break
+      const g = slope(x, y), n = Math.hypot(...g) || 1; x += g[1] / n * 4; y -= g[0] / n * 4
+    }
+    return smooth(ps.filter((_, i) => i % 2 === 0 && i < ps.length - 2), true)
+  })
+}
+
 // The values behind a small picture: one cell a day, null when nothing was recorded.
 export function cellsOf(table, key, days = 35) {
   const rows = table.slice(-days), vals = rows.map(r => r[key]).filter(has), lo = Math.min(...vals), hi = Math.max(...vals)
