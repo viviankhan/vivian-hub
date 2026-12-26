@@ -1512,7 +1512,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ nameAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ campfire = null, nameAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -4289,6 +4289,15 @@ export default function Today({ nameAsk = null, weatherChip = null, foods = null
     beginTask(task, () => applyTimeShift(row, delta, [row.id], { [row.id]:to }, { strictSelection:true }))
   }
 
+  // Start now on the medication card starts the dose's row here as well.
+  const startDose = useRef(null)
+  startDose.current = (id) => { const t = tasksWithStatus.find(x => x.id === id); if (t && isToday && !effectiveDone(t)) handleShiftToNow(t) }
+  useEffect(() => {
+    const h = (e) => startDose.current?.(e.detail.id)
+    window.addEventListener('bloom-start-dose', h)
+    return () => window.removeEventListener('bloom-start-dose', h)
+  }, [])
+
   // ── Reschedule the rest after a time edit ────────────────────
   // Slide the chosen later tasks by the SAME amount the edited task moved
   // (keeping their spacing), instead of packing them to "now" like the Start-now
@@ -5821,7 +5830,7 @@ export default function Today({ nameAsk = null, weatherChip = null, foods = null
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
-          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} nameAsk={nameAsk}
+          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} campfire={campfire} nameAsk={nameAsk}
           dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}

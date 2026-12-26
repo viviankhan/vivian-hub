@@ -121,9 +121,11 @@ function Doses({ date, taskId, meta }) {
   return doses.map(d => <DoseLine key={`${date}_${d.id}`} dose={d} named={doses.length > 1} meta={d.stepId ? { title: d.title } : meta} />)
 }
 
-// You tapped Not yet for this dose (App.jsx keeps when to ask again).
-function saidLater({ id, date }) {
-  try { return `${date}_${id}` in JSON.parse(localStorage.getItem('bloom_med_snooze') || '{}') } catch { return false }
+// You started this dose, or moved it (App.jsx, answerMedCheck).
+function movedLine(note) {
+  const at = Date.parse(note?.movedTo || note?.startedAt || '')
+  if (!Number.isFinite(at)) return ''
+  return `You ${note.movedTo ? 'moved this dose to' : 'started this dose'} ${new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.`
 }
 
 // What is recorded for one dose, and the way to change it, any day later. A
@@ -137,6 +139,8 @@ function DoseLine({ dose, named, meta }) {
   const save = (at) => { setError(''); setDayNote(date, id, { takenAt: at }, meta).then(() => setEditing(false)).catch(() => setError('Couldn’t save that. Try again.')) }
   const say = (what, reason) => sendDoseAnswer({ id, date, title: dose.title || 'Your medication' }, what, reason)
   const took = () => { say('took'); setEditing(true) }
+  // Said on the card about a dose that is a step; the task's own shows below.
+  const why = String(id).includes('~') && note?.text ? <p data-testid="dose-why">“{note.text}”</p> : null
   const back = <>
     <button type="button" data-testid="dose-took" onClick={took}>I took it</button>
     <button type="button" data-testid="dose-unanswer" onClick={() => say('clear')}>Clear answer</button>
@@ -154,11 +158,13 @@ function DoseLine({ dose, named, meta }) {
   if (answer === 'unavailable') return (
     <div className="dose-taken" data-testid="dose-cant">
       <DoseCant dose={dose} reason={note?.unavailableReason} onReason={r => say('reason', r)} inPairs>{back}</DoseCant>
+      {why}
     </div>
   )
   return (
     <div className="dose-taken" data-testid={answer ? 'dose-skipped' : 'dose-open'}>
-      <p>{name}{answer ? `${NOT_DONE_LABEL}.` : saidLater(dose) ? 'You marked this dose for later.' : 'No answer yet'}</p>
+      <p>{name}{answer ? `${NOT_DONE_LABEL}${note?.saidSkipped ? ': skipped' : ''}.` : movedLine(note) || 'No answer yet'}</p>
+      {why}
       <div className="work-off-actions">{answer ? back : <button type="button" data-testid="dose-cant-take" onClick={() => say('cant')}>Can’t take it</button>}</div>
     </div>
   )

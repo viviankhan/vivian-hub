@@ -598,8 +598,8 @@ const night = new Date(2026, 11, 10, 23, 5)
 const tickOf = (id) => table('task_completions').find(r => r.storage_key === id)?.done
 const until = async (test) => { for (let i = 0; i < 40 && !test(); i++) await new Promise(r => setTimeout(r, 200)); return !!test() }
 const one = await openAt(night, {}, { keep: true })
-// Yesterday's dose comes first; it is left for later so today's is the one on screen.
-for (let i = 0; i < 3 && /yesterday/.test(await one.page.getByTestId('med-due').innerText().catch(() => '')); i++) { await one.page.getByTestId('med-later').click(); await one.page.waitForTimeout(300) }
+// Yesterday's dose comes first; it is answered so today's is the one on screen.
+for (let i = 0; i < 3 && /yesterday/.test(await one.page.getByTestId('med-due').innerText().catch(() => '')); i++) { await one.page.getByTestId('med-skip').click(); await one.page.getByTestId('med-missed-done').click(); await one.page.waitForTimeout(300) }
 await one.page.getByTestId('med-took').click()
 ok('Taken reaches the cloud on its own, with no time', await until(() => tickOf('2026-12-10_r-meds') === true) && !kv('day_notes')?.['2026-12-10_r-meds']?.takenAt)
 await one.page.getByTestId('dose-earlier').click(); await one.page.getByTestId('dose-when').fill('2026-12-10T22:40'); await one.page.getByTestId('dose-save').click()

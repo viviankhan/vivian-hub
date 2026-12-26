@@ -100,7 +100,7 @@ export async function setDayNote(date, taskId, patch, meta = {}) {
   const next = { ...prev, ...oneAnswer(prev, patch), taskId, date, updatedAt: now }
   if (!prev.at) { next.at = now; const p = placeNow(); if (p) next.place = p }
   for (const k of ['title', 'time', 'durationMins']) if (meta[k] != null && meta[k] !== '') next[k] = meta[k]
-  const empty = !(next.text || '').trim() && !(next.photos || []).length && !next.mood && !next.skipped && !next.takenAt && !next.unavailable && !next.unavailableReason && !next.notDone
+  const empty = !(next.text || '').trim() && !(next.photos || []).length && !next.mood && !next.skipped && !next.takenAt && !next.unavailable && !next.unavailableReason && !next.notDone && !next.movedTo && !next.startedAt
   const copy = { ...all }
   if (empty) delete copy[key]; else copy[key] = next
   await save('dayNotes', copy)

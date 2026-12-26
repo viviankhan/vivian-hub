@@ -163,6 +163,20 @@ export function asleepNow({ now = Date.now(), answered = {}, mornings = {}, wake
   return null
 }
 
+// The campfire can be visited from the blob at night, and by day it isn't there.
+// Night is from bedtime, or goodnight if that was sooner, until you wake or open
+// good morning. With no waking time it lasts as long as Bloom's own night.
+// → { date, since } or null
+export function campOpen({ now = Date.now(), askAt = () => null, answered = {}, mornings = {}, wakeOn = () => null } = {}) {
+  const today = dayKeyOf(now)
+  for (const date of [today, shiftDay(today, -1)]) {
+    const said = Number(answered[`asleep:${date}`]) || Infinity, bed = askAt(date), since = Math.min(said, Number.isFinite(bed) && bed != null ? bed : Infinity), next = shiftDay(date, 1), wake = wakeOn(next)
+    if (!(since <= now) || Number(mornings[next]?.at) >= since) continue
+    if (now < Math.min(wake > since ? wake : since + SLEEP_BEFORE_WAKE_MIN * MIN, since + SLEEP_MAX_H * 60 * MIN)) return { date, since }
+  }
+  return null
+}
+
 // What goes in the notification queue around each night (sent by
 // supabase/functions/send-reminders, which adds the app you're in):
 //   half an hour before   "Bedtime is in 30 minutes", and your meds if they're not checked off

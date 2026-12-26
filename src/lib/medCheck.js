@@ -2,8 +2,8 @@
 // ─────────────────────────────────────────────────────────────
 // A dose you haven't checked off isn't assumed taken. Once its time has gone
 // by (plus a little grace), Bloom asks. Taken ticks it, and you can add when
-// (lib/doseTime.js); Didn't get to it is kept as skipped; Can't take it leaves it open
-// and stops the asking. Yesterday's unanswered doses are asked about too, so a night you
+// (lib/doseTime.js); Missed marks it missed; Start now and Reschedule leave it
+// open (below). Yesterday's unanswered doses are asked about too, so a night you
 // forgot doesn't quietly count either way; older days are left alone.
 //
 // Pure: tested in tests/medCheck.test.mjs.
@@ -25,12 +25,20 @@ const toMs = (date, time) => {
 //        yesterday and today.
 // answered(date, id) → true when you said something about the dose: taken,
 //        skipped or couldn't take it (lib/doseRecords.js).
-// snoozed: { 'date_id': untilMs } — "ask me later".
+// snoozed: { 'date_id': untilMs } — just un-ticked, so another line is asking.
+// A dose you started or moved carries startedMs or movedMs: it stays that day's
+// dose, and is asked about from then on, a day after the new time too.
 // Returns the doses to ask about, oldest first.
 
-// How long "Not yet" waits: an hour. A weekly dose whose task is already
-// ticked comes back once, then not again.
-export const askAgainAt = (dose, askedBefore, now = Date.now()) => dose?.taskTicked && askedBefore ? Number.MAX_SAFE_INTEGER : now + 60 * 60000
+// How long the card waits after you un-tick a dose: an hour.
+export const askAgainAt = (now = Date.now()) => now + 60 * 60000
+
+// The latest a dose can be moved to: a minute before the next one of the same
+// medication, or the end of tomorrow when the days between aren't even.
+export function latestMove(dose, now = Date.now()) {
+  if (!dose?.intervalDays || !Number.isFinite(dose.dueMs)) { const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(23, 59, 0, 0); return d.getTime() }
+  const d = new Date(dose.dueMs); d.setDate(d.getDate() + dose.intervalDays); return d.getTime() - 60000
+}
 
 // ── "Please take your meds" ───────────────────────────────────
 // Vivian (2026-12-26): Bloom should know she hasn't taken them, and move them to
@@ -66,13 +74,15 @@ export function takeNow(dose, now = Date.now()) {
 export function pendingMedChecks({ doses = [], answered = () => false, snoozed = {}, now = Date.now(), graceMin = MED_CHECK_GRACE_MIN }) {
   const today = dayKey(now)
   const yesterday = dayKey(new Date(now).setHours(12) - 86400000)
+  const near = (ms) => Number.isFinite(ms) && [today, yesterday].includes(dayKey(ms))
   return doses
-    .filter(d => d && d.id && (d.date === today || d.date === yesterday))
+    .filter(d => d && d.id && (d.date === today || d.date === yesterday || near(d.movedMs) || near(d.startedMs)))
     .filter(d => !answered(d.date, d.id))
-    .filter(d => !(snoozed[`${d.date}_${d.id}`] > now))
+    .filter(d => !(d.movedMs > now))
+    .filter(d => d.movedMs || d.startedMs || !(snoozed[`${d.date}_${d.id}`] > now))
     // Today: once its time + grace has passed. An untimed dose is asked
     // about the next day, as yesterday's.
-    .filter(d => d.date === yesterday || (d.time && now >= toMs(d.date, d.time) + Math.max(graceMin, d.away ? AWAY_WAIT_MIN : 0) * 60000))
+    .filter(d => d.movedMs || d.startedMs || d.date === yesterday || (d.time && now >= toMs(d.date, d.time) + Math.max(graceMin, d.away ? AWAY_WAIT_MIN : 0) * 60000))
     .map(d => ({ ...d, dueMs: toMs(d.date, d.time), yesterday: d.date === yesterday }))
     .sort((a, b) => a.dueMs - b.dueMs)
 }

@@ -49,6 +49,7 @@
 @keyframes cl-twist { from { transform: rotate(-3deg) scaleX(1); } 35% { transform: rotate(2deg) scaleX(.45); } 65% { transform: rotate(4deg) scaleX(.95); } to { transform: rotate(-1deg) scaleX(.6); } }
 @keyframes cl-fly { 0%, 100% { transform: rotate(-24deg); } 22% { transform: rotate(-52deg) scaleX(.86); } 40% { transform: rotate(-38deg); } 58% { transform: rotate(-60deg) scaleX(.8); } 80% { transform: rotate(-34deg) scaleX(.95); } }
 .slp-dim { position: absolute; inset: 0; background: #04061a; opacity: .42; transition: opacity 8s ease; pointer-events: none; } .slp.up .slp-dim { opacity: 0; transition-duration: .8s; }
+.slp > .slp-sound { position: absolute; left: calc(50% + 76px); bottom: calc(env(safe-area-inset-bottom) + 28px); width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; color: #FBF5E9; background: #0a0e2a80; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 1.6s ease; } .slp.up > .slp-sound { opacity: 1; pointer-events: auto; transition-duration: .4s; }
 .slp > .fl-word { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 28px); translate: -50% 0; color: #FBF5E9; background: #0a0e2a80; opacity: 0; pointer-events: none; transition: opacity 1.6s ease; } .slp.up > .fl-word { opacity: 1; pointer-events: auto; transition-duration: .4s; }
 
 /* The clothes, laid out */
