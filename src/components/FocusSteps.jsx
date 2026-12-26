@@ -12,7 +12,9 @@
 import { InlineIcon } from './IconPicker.jsx'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
+import { DoneMark, useTaps, useTwoTaps } from './TaskCheck.jsx'
 import FocusRing from './FocusRing.jsx'
+import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { ringPieces } from '../lib/focusRing.js'
 import FocusShelf from './FocusShelf.jsx'
 import { StepScope } from './NestedStepControls.jsx'
@@ -55,7 +57,17 @@ function shade(color, i, n) {
   return css(mix(dark, light, n > 1 ? i / (n - 1) : 0.5))
 }
 
-export default function FocusSteps({ shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
+// The circle on a step: the same taps as everywhere (TaskCheck.jsx), with this
+// screen's own look.
+function FocusCheck({ done, missed, held, name, testId, onDone, onMissed }) {
+  const { state, tap, el } = useTaps({ done, missed, held, burst: false, onDone, onMissed })
+  return <button ref={el} type="button" className="fs-check" role="checkbox" data-state={state} aria-checked={state === 'done' ? true : state === 'missed' ? 'mixed' : false}
+    aria-label={name} title={state === 'missed' ? NOT_DONE_LABEL : undefined} data-testid={testId} onClick={tap}>
+    <span aria-hidden="true" data-circle>{state === 'done' && <DoneMark size={testId === 'focus-substep-check' ? 12 : 15} />}</span>
+  </button>
+}
+
+export default function FocusSteps({ markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -69,11 +81,17 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
   // only the times, and writes every tick and untick back to that record.
   const list = useMemo(() => steps.filter(s => (s.text || '').trim()).map(s => ({ ...s, done: !!s.done, subs: (subSteps[s.id] || []).filter(c => (c.text || '').trim()).map(c => ({ ...c, done: !!c.done })) })), [steps, subSteps])
 
+  // The steps still to do: one you didn't get to is answered, so the clock
+  // passes it like a ticked one.
+  const gone = (path, done, stepDone) => !done && !!markAt?.(path, false, stepDone)?.missed
+  const left = list.map(s => ({ ...s, done: s.done || gone(s.id, s.done), subs: s.subs.map(c => ({ ...c, done: c.done || gone(subKey(s.id, c.id), c.done, s.done) })) }))
+  const leftKeys = left.flatMap(s => [s.done && s.id, ...s.subs.map(c => c.done && subKey(s.id, c.id))]).filter(Boolean).join()
+
   const openSession = () => {
     const saved = loadSession(sessionKey)
     if (saved) return preview ? pause(saved, Date.now()) : paused ? saved : resume(saved, Date.now())
     const s0 = { ...emptySession(), synced: true }
-    return switchTo(s0, nextKey(s0, list), Date.now(), paused)
+    return switchTo(s0, nextKey(s0, left), Date.now(), paused)
   }
   const [sess, setSess] = useState(openSession)
   useEffect(() => { if (!preview) saveSession(sessionKey, sess) }, [sessionKey, sess, preview])
@@ -124,7 +142,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
       const done = { ...s0.done }
       for (const k of stale) delete done[k]
       const s = { ...s0, done }
-      return s.cur && done[s.cur] == null ? s : switchTo(s, nextKey(s, list), at, paused)
+      return s.cur && done[s.cur] == null ? s : switchTo(s, nextKey(s, left), at, paused)
     })
   }, [])
   // After that, the day's record leads: a box ticked or unticked on the day
@@ -149,7 +167,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
     if (!changed) return
     const cur = s.cur
     const curOpen = cur && s.done[cur] == null && !(nowMap[cur]) && !(cur.includes('/') && (s.done[cur.split('/')[0]] != null || nowMap[cur.split('/')[0]]))
-    setSess(curOpen ? s : switchTo(s, nextKey(s, list), at, paused))
+    setSess(curOpen ? s : switchTo(s, nextKey(s, left), at, paused))
   }, [list])
 
   // The one being timed was taken off, or made a step of its own (it keeps its
@@ -169,10 +187,26 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
       if (s.cur === k) s = s.done[id] == null ? switchTo({ ...s, cur: null, since: null }, id, at, paused) : { ...s, cur: null, since: null }
       changed = true
     }
-    if (s.cur && !has(s.cur)) { s = switchTo({ ...s, cur: null, since: null }, nextKey(s, list), at, paused); changed = true }
-    else if (!s.cur && changed) s = switchTo(s, nextKey(s, list), at, paused)
+    if (s.cur && !has(s.cur)) { s = switchTo({ ...s, cur: null, since: null }, nextKey(s, left), at, paused); changed = true }
+    else if (!s.cur && changed) s = switchTo(s, nextKey(s, left), at, paused)
     if (changed) setSess(s)
   }, [list])
+
+  // The one being timed was marked, or one was opened again with nothing on.
+  useEffect(() => {
+    setSess(s => {
+      const [sid, cid] = String(s.cur || '').split('/'), st = left.find(x => x.id === sid)
+      if (st && !st.done && !(cid && st.subs.find(c => c.id === cid)?.done)) return s
+      const next = nextKey(s, left)
+      return next === s.cur ? s : switchTo(s, next, Date.now(), paused)
+    })
+  }, [leftKeys])
+  // Two taps on a step: its time so far is kept in the session, nothing is
+  // recorded as done.
+  const miss = (key, text, on) => {
+    if (on) setSess(s => { if (s.done[key] == null) return s; const done = { ...s.done }; delete done[key]; return { ...s, done } })
+    markAt(key, false)?.set(text, on)
+  }
 
   const curStep = sess.cur ? sess.cur.split('/')[0] : null
   const curRan = curStep ? stepTime(sess, curStep, (list.find(x => x.id === curStep)?.subs || []).map(c => c.id), clock) : 0
@@ -196,7 +230,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
     const usual = usualTime(record, { task: taskKey, step: s.id, text: s.text })
     return usual && usual.n >= ENOUGH_RUNS ? (sess.timerAllotments || {})[s.id] ?? usual.ms : null
   }
-  const allDone = list.length > 0 && list.every(s => sess.done[s.id] != null || s.done)
+  const allDone = list.length > 0 && left.every(s => sess.done[s.id] != null || s.done)
 
   // The ring: each step's part of it, from what it takes (lib/focusRing.js).
   const { plan: shares, own: timedSteps } = useMemo(() => stepPlans(record, taskKey, list, { setMins: totalMins, plannedMins }), [record, taskKey, list, totalMins, plannedMins])
@@ -252,7 +286,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
       // Ticking a sub-step never ticks its step: once its sub-steps are done the
       // clock moves on to the step itself, and the step is ticked on its own.
     } else finishStep()
-    const next = nextKey(s, list)
+    const next = nextKey(s, left)
     s = switchTo(s, next, at, paused)
     if (!next && onAllDone) onAllDone()
     setSess(s)
@@ -262,8 +296,6 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
   // Only that one: its step, if ticked, stays ticked and the clock stays put.
   const reopen = (key) => {
     const at = Date.now()
-    // The second half of a double tap, not a wish to untick what was just ticked.
-    if (at - (sess.doneAt?.[key] || 0) < 900) return
     let s = bank(sess, at)
     const [stepId, subId] = key.split('/')
     const st = list.find(x => x.id === stepId)
@@ -275,7 +307,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
     if (!subId && onStepUndo) onStepUndo(stepId)
     setSess(subId && stepWasDone ? s : switchTo(s, key, at, paused))
   }
-  const pick = (key) => { if (key !== sess.cur && sess.done[key] == null) setSess(s => switchTo(s, key, Date.now(), paused)) }
+  const pick = (key) => { if (!leftKeys.split(',').includes(key) && key !== sess.cur && sess.done[key] == null) setSess(s => switchTo(s, key, Date.now(), paused)) }
 
   const centre = (() => {
     if (allDone || !sess.cur) return null
@@ -310,17 +342,18 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
     Object.fromEntries(list.map(s => [s.id, s.subs.map(c => ({ ...c, done: c.done || sess.done[subKey(s.id, c.id)] != null }))])),
     completedTimes)
   const est = (ms) => ms >= 60000 ? `${Math.round(ms / 60000)} min est.` : ''
-  const left = centre && centre.of != null ? centre.of - centre.ran : null
+  const togo = centre && centre.of != null ? centre.of - centre.ran : null
 
+  const tapDone = useTwoTaps(() => onFinish(count), onMissed)
   // One row: name, its time, then the circle.
-  const row = ({ key, text, done, cur, inside = null, side, note = '', dot = null }) => (
+  const row = ({ key, text, done, cur, stepDone = false, inside = null, side, note = '', dot = null }) => (
     <div className="fs-row" data-testid="focus-row" data-now={cur ? '' : undefined} data-done={done ? '' : undefined}>
       {dot && <span className="fs-dot" style={{ background: dot }} />}
       <button type="button" className="fs-label" data-testid="focus-step-name" data-text={text} aria-label={text} aria-current={cur ? 'step' : undefined} onClick={() => { if (!done) pick(key) }}><span>{inside && cur ? '▸ ' : ''}{text}</span></button>
       <span className="fs-side">{done ? (completedTimes[key] > 0 ? `✓ ${fmtLeft(completedTimes[key])}` : '✓') : side}{!done && note && <small>{note}</small>}</span>
-      <button type="button" className="fs-check" role="checkbox" aria-checked={done} aria-label={text} data-testid={inside ? 'focus-substep-check' : 'focus-step-check'} onClick={() => done ? reopen(key) : tick(key)}>
-        <span aria-hidden="true" data-circle>✓</span>
-      </button>
+      {(() => { const mark = markAt?.(key, done, stepDone)
+        return <FocusCheck done={done} missed={!done && !!mark?.missed} held={!!mark?.held} name={text} testId={inside ? 'focus-substep-check' : 'focus-step-check'}
+          onDone={next => next ? tick(key) : reopen(key)} onMissed={mark ? on => miss(key, text, on) : null} /> })()}
     </div>
   )
 
@@ -332,8 +365,8 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
           {centre ? <>
             {centre.parent && <div className="fs-parent" data-testid="focus-parent-label" title={centre.parent}>Subtask of {centre.parent}</div>}
             <div className="fs-name" data-testid="focus-current-name" title={centre.name}>{centre.name}</div>
-            <div className="fs-time" data-testid="step-countdown" style={{ opacity: onBreak ? .55 : 1 }}>{fmtLeft(Math.abs(left ?? centre.ran))}</div>
-            <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : left == null ? 'so far' : left < 0 ? 'over' : 'left'}</div>
+            <div className="fs-time" data-testid="step-countdown" style={{ opacity: onBreak ? .55 : 1 }}>{fmtLeft(Math.abs(togo ?? centre.ran))}</div>
+            <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : togo == null ? 'so far' : togo < 0 ? 'over' : 'left'}</div>
           </> : allDone && <>
             <div className="fs-end" data-testid="focus-current-name" role="status">{!openCount ? 'All done' : repeating ? 'Routine finished' : 'Task finished'}</div>
             {openCount > 0 && <div className="fs-word" data-testid="focus-parent-label">{count.ticked} of {count.total} steps ticked</div>}
@@ -365,7 +398,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
                     const k = subKey(s.id, c.id), cCur = sess.cur === k && !allDone, cDone = sess.done[k] != null || c.done
                     return (
                       <div key={c.id} className="fs-sub" data-testid="focus-substep" data-done={cDone ? '' : undefined}>
-                        {row({ key: k, text: c.text, done: cDone, cur: cCur, inside: s.text,
+                        {row({ key: k, text: c.text, done: cDone, cur: cCur, stepDone: isDone, inside: s.text,
                           side: cCur ? fmtLeft(subTarget != null ? subTarget - subUsed : subUsed) : est(ownSubMs(s.id, c)),
                           note: !cCur ? '' : subTarget == null ? 'so far' : subTarget < subUsed ? 'subtask over' : 'subtask left' })}
                       </div>
@@ -389,7 +422,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
 
       {planned && <div className="fs-planned" data-testid="focus-planned-window">Planned: {planned}</div>}
       <div className="fs-buttons">
-        {onFinish && !taskDone && <button type="button" data-solid={preview ? undefined : ''} onClick={() => onFinish(count)}><span aria-hidden="true">✓ </span>Mark done</button>}
+        {onFinish && !taskDone && <button type="button" data-solid={preview ? undefined : ''} onClick={tapDone}><span aria-hidden="true">✓ </span>Mark done</button>}
         {onEndNow && !preview && !taskDone && <button type="button" onClick={() => onEndNow(count)}><InlineIcon id="stop" /> End now</button>}
         {!preview && !allDone && (paused ? <button type="button" data-solid="" onClick={onResume}><InlineIcon id="play" /> Resume</button>
           : onPause && <button type="button" onClick={onPause}><span aria-hidden="true">❚❚ </span>Pause</button>)}

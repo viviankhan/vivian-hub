@@ -21,6 +21,23 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Focus circles stay empty until you finish a step',
+    changes: [
+      'On the Focus page, a step’s circle is empty until you tap it. Before, every circle already had a check mark, and the one you were on was filled in, so it looked done when it wasn’t.',
+      'When you tap it, it fills in with your done icon and the step is crossed off.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Two taps work everywhere',
+    changes: [
+      'Two taps mean “Didn’t get to it” on every circle and box that belongs to a day: in Focus, on days that haven’t come yet, on time blocks and Work, and in a task’s own page opened from anywhere.',
+      'In Focus, a step you mark that way gets the minus and the clock moves on to the next one. Two taps on Mark done there say it about the whole task.',
+      'Do this now skips those steps too.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Bloom only asks how something went when it was a real event',
     changes: [
       'Things you do regularly, like Bloom dev, are never asked about. Bloom can tell because they repeat, show up on other days, or come up in your writing all the time.',
