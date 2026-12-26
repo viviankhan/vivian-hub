@@ -5898,7 +5898,7 @@ export default function Today({ nameAsk = null, weatherChip = null, foods = null
         <div style={{textAlign:'center',padding: showRail ? '40px 20px 40px 64px' : '40px 20px',color:'var(--muted)',fontSize:13}}>
           No schedule yet.{' '}
           <button onClick={()=>setAddingTask(true)} style={{color:'var(--teal)',background:'none',border:'none',cursor:'pointer',fontSize:13,fontFamily:'DM Sans,sans-serif',textDecoration:'underline'}}>Add a task</button>
-          {' '}or set up recurring tasks in Settings → More → Recurring.
+          {' '}or set up recurring tasks in Settings → Recurring.
         </div>
         )
       ) : (

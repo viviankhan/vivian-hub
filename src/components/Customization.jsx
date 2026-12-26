@@ -16,7 +16,7 @@ const card = { background:'white', borderRadius:16, border:'1px solid var(--bord
 const help = { fontSize:12.5, color:'var(--muted)', lineHeight:1.55, margin:'0 2px 22px' }
 
 // Why the weather isn't moving, when it's picked.
-const WX_WHY = { off: 'Weather is off in More, Morning & night.', nowhere: 'Bloom needs a location for the weather. Tap Weather for where I am in Good morning.', failed: 'No forecast right now.' }
+const WX_WHY = { off: 'Weather is off in Settings, Morning & night.', nowhere: 'Bloom needs a location for the weather. Tap Weather for where I am in Good morning.', failed: 'No forecast right now.' }
 // The app's own line icons for each look (no colored emoji).
 const SEASON_ICON = { bloom:'glyph:flower', spring:'glyph:sprout', summer:'glyph:sun', fall:'glyph:leaf', winter:'glyph:snow', auto:'glyph:calendar' }
 const gradOf = (s) => `linear-gradient(135deg, ${s.banner.join(', ')})`

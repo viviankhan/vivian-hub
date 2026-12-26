@@ -6,7 +6,7 @@
 // stopwatch for tasks that have no fixed end (a start time but no duration).
 import { useState, useEffect, useRef } from 'react'
 import { Icon, InlineIcon } from './IconPicker.jsx'
-import { deepForWhite, deeper } from '../lib/focusColor.js'
+import { focusShade, deeper } from '../lib/focusColor.js'
 import FocusSteps from './FocusSteps.jsx'
 
 function fmt12(t) {
@@ -77,7 +77,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
 
   // White text on every task. A light colour is deepened until white reads on
   // it (lib/focusColor.js), so the screen looks the same for every routine.
-  const bg = deepForWhite(color)
+  const bg = focusShade(color)
   const fg = '#FFFFFF'
   const track = 'rgba(255,255,255,.22)'
   const btnBg = 'rgba(255,255,255,.22)'
@@ -90,7 +90,7 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
     // Finishing early records when it really ended, where the length can change.
     const finish = onEndNow && endNowTrims && !done && !preview ? (count) => onEndNow({ elapsedMins: doneMin, count }) : onDone
     return (
-      <div ref={screen} tabIndex={-1} className="fs-screen" style={{ outline: 'none', '--fc': color, '--fa': deepForWhite(color, 6.6) }}>
+      <div ref={screen} tabIndex={-1} className="fs-screen" style={{ outline: 'none', '--fb': bg, '--fd': deeper(bg) }}>
         <FocusSteps title={title} steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} preview={preview} onStart={onStart} paused={paused} pausedAt={pausedAt}
           onPause={onPause} onResume={onResume} onClose={onClose} onFinish={finish} taskDone={taskDone} repeating={repeating}
           onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onRemoveStep={onRemoveStep} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep} />

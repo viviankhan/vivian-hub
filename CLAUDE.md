@@ -24,6 +24,8 @@ be the creative direction manager and bug finder while you implement."
 - Finished work goes live right away. Asked whether to merge a fix into `main`, Vivian said (2026-12-25): "OBVIOUSLY
   EVERYTHING COMMITS ROGHT ASAY". So once it builds and its quick check passes (below), merge it into `main` without asking.
 - Vivian's messages override both.
+- Vivian (2026-12-26), after a review from ChatGPT: "STOP LISTENING TI CHATGPT". So don't act on its reviews, and don't post to it or
+  email it, until she says otherwise. This replaces what this file says about ChatGPT's part, here and below.
 
 ## What Vivian has said about how Bloom should talk
 
@@ -82,9 +84,9 @@ one thing is held or reached in several places, and fixes patched one place or a
   and the Thought journal.
 - Focus Now on a task is above its steps. It shows on the current task, an overdue one, and the next one with steps when nothing
   is on. Vivian (2026-12-26), of showing it on every task with steps: "leave those, just don't add it anywhere else".
-- The side menu has the pages opened often. Recurring, Events and Records are in Settings → More; Saved tasks is in +.
+- The side menu has the pages opened often. Recurring, Events and Records are in Settings, one list in groups; Saved tasks is in +.
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
-- What's in good morning and goodnight, and the weather's settings, are in Settings → More → Morning & night.
+- What's in good morning and goodnight, and the weather's settings, are in Settings → Morning & night.
 
 ## Weather and the sky
 
@@ -109,7 +111,7 @@ never a tile or a repeated shape. Look at the finished picture before showing it
 ## Her name and pronouns
 
 Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to
-them in a personalized fashion". Both are in Settings → More → Your name and empty until filled in. The same day, of the
+them in a personalized fashion". Both are in Settings → Your name and empty until filled in. The same day, of the
 name on every page: "Good morning, nickname and then dress warm, layer up. Is better than spamming the name." So Bloom says it once in
 the morning ("Good morning, X") and once at night ("Sleep tight, X"), and nowhere else unless she asks. She asked for one
 more that day: "please take your meds, X". And "Bloom should ask for that information through the blob", so the blob asks once

@@ -2,7 +2,7 @@
 //   Closet            the clothes you have, for every page that draws an outfit
 //   AddClothes        the camera tile: one photo → the pieces in it
 //   PieceEditor       what a piece is, its colour and pattern, or take it out
-//   WardrobePage      Settings → More → Wardrobe
+//   WardrobePage      Settings → Wardrobe
 // A photo is only read after you say yes, once. A redrawn copy goes (no place or
 // time in it), only the pieces are kept, and the photo isn't (lib/foodPhoto.js).
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
@@ -83,7 +83,7 @@ export function AddClothes({ onFound }) {
   </>
 }
 
-// Settings → More → Wardrobe. Tap a piece to change it or take it out.
+// Settings → Wardrobe. Tap a piece to change it or take it out.
 export function WardrobePage({ closet }) {
   const [edit, setEdit] = useState(null), owner = currentStorageUser(), [on, setOn] = useState(() => clothesAiOn(owner)), [hand, setHand] = useState(false)
   if (!closet) return null

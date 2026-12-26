@@ -36,6 +36,16 @@ export function deepForWhite(hex, ratio = 4.5) {
   return '#000000'
 }
 
+// The Focus page's background. A pale colour (Wind down's blue) has so little of
+// its hue that darkening it gave grey, so it gets more of that hue first. Every
+// other colour, and a real grey, is as deepForWhite has it.
+const richness = (c) => { const hi = Math.max(...c); return hi ? (hi - Math.min(...c)) / hi : 0 }
+export function focusShade(hex) {
+  const base = rgbOf(hex), hi = Math.max(...base), s = richness(base)
+  if (s <= 0.06 || s >= 0.4) return deepForWhite(hex)
+  return deepForWhite(toHex(base.map(x => hi - (hi - x) * 0.62 / s)))
+}
+
 // A slightly deeper shade, for the far end of the screen's gradient.
 export function deeper(hex, amt = 0.3) {
   return toHex(rgbOf(hex).map(x => x * (1 - amt)))

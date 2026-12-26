@@ -77,12 +77,12 @@ async function open(width, { page:tab = 'today', short = false, height = 780, mo
   await p.goto(site + BASE, { waitUntil:'networkidle' }); await p.locator('main.content').waitFor(); await p.waitForTimeout(500)
   return { ctx, p }
 }
-const go = async (p, label) => {   // from the side menu, or Settings → More for the pages kept there
+const go = async (p, label) => {   // from the side menu, or Settings for the pages kept there
   const row = p.locator('.mobile-nav-item-main', { hasText:label })
   if (await row.count()) await row.first().dispatchEvent('click')
   else {
-    await p.locator('.icon-btn[aria-label="Settings"]').dispatchEvent('click'); await p.getByRole('button', { name:'More', exact:true }).last().dispatchEvent('click')
-    await p.getByTestId('settings-more').locator('button', { hasText:label }).first().dispatchEvent('click')
+    await p.locator('.icon-btn[aria-label="Settings"]').dispatchEvent('click');
+    await p.getByTestId('settings-list').locator('button', { hasText:label }).first().dispatchEvent('click')
   }
   await p.waitForTimeout(350)
 }
@@ -236,7 +236,7 @@ const SAVED = '[data-testid="saved-tasks"]', SETTINGS = 'button[aria-label="Clos
 const settingsBox = '[data-jump-settings]'
 const openSettings = async (p, tab) => {
   await p.getByRole('button', { name:'Settings', exact:true }).first().click(); await p.waitForTimeout(250)
-  if (tab === 'edits') { await p.locator('nav button', { hasText:'More' }).last().click(); await p.getByText('What changed in Bloom').click(); await p.waitForTimeout(250) }
+  if (tab === 'edits') { await p.getByText('What changed in Bloom').click(); await p.waitForTimeout(250) }
   await p.evaluate(s => document.querySelector(s).closest('nav').parentElement.setAttribute('data-jump-settings', ''), SETTINGS)
 }
 const openSaved = async (p) => { await p.locator('.today-fab').click(); await p.getByTestId('saved-open').click(); await p.locator(SAVED).waitFor(); await p.waitForTimeout(250) }

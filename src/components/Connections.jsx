@@ -201,7 +201,7 @@ export default function Connections({ music = null, focus = null }) {
         <VisitMemory />
       </div>
 
-      <p style={{ ...sub, marginTop: 14 }}>Calendars from Google, Apple or Outlook are under <b>Calendars</b>, in the bar below.</p>
+      <p style={{ ...sub, marginTop: 14 }}>Calendars from Google, Apple or Outlook are in Settings, under <b>Calendars</b>.</p>
     </div>
   )
 }

@@ -17,8 +17,29 @@ const EDIT_LOG = [
       'After “Sleep tight” and the day’s coin, Done leaves you with only the night sky, as it really is outside, over a campfire that crackles slowly. It dims after a few seconds. There’s no sound.',
       'What grows around the fire goes with the season: bare branches, blossom and new grass, full green with fireflies on warm nights, or turning leaves. Rain and snow fall on it when they’re falling where you are, what’s already fallen stays on the ground, and rain keeps the fire low.',
       'It’s there if you open Bloom during the night too, and it goes when it’s time to wake up. Tap the sky and “Open Bloom” to leave sooner. Closing goodnight with the × skips it.',
-      'To turn it off: Settings → More → Morning & night → Sleep mode.',
+      'To turn it off: Settings → Morning & night → Sleep mode.',
     ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'The meds card looks like Bloom',
+    changes: [
+      'The meds card on Today is in your theme’s colors, with no outline. Taken is the main button, Not yet is beside it, and Skipped and Can’t take it are quieter below.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Settings is one list',
+    changes: [
+      'Everything in Settings is in one list with four groups: You, Planner, App and Looking back. The row of tabs along the bottom and the long “More” page are gone.',
+      'Your name and pronouns are at the very top.',
+      'The gear always opens the list. “‹ Settings” at the bottom takes you back to it.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Focus is filled with the task’s color again',
+    changes: ['The page is the color of your task with white on it, like your morning used to be, instead of cream. Wind down is blue. A pale task no longer comes out grey.'],
   },
   {
     date: '2026-12-26',

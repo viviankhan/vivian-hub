@@ -1,6 +1,6 @@
 // Good morning and goodnight, and today's weather on its own (from the reading
 // by the date). What each is made of is lib/daybreak.js PARTS, chosen in
-// Settings → More → Morning & night (DaybreakSettings.jsx).
+// Settings → Morning & night (DaybreakSettings.jsx).
 //
 // One picture and at most one short line a page; the rest is a tap away.
 // Both are pages that fade one into the next, over a sky. The sky is the real one

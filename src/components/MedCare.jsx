@@ -142,15 +142,14 @@ export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [
   const due = `${dose.yesterday ? 'yesterday' : 'today'}${dose.time ? ` at ${clock12(dose.dueMs)}` : ''}`
   return (
     <section className="med-due" data-testid="med-due" aria-label="Medication reminder">
-      {takeNow(dose) ? <>
-        <p><InlineIcon id="capsule" size={16} /> <strong data-testid="med-please">{called('Please take your meds.', nick)}</strong></p>
-        <p className="med-plan">{dose.title || 'Your meds'}, planned {due}{moved != null ? `, moved to ${clock12(moved)}` : ''}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}{moved != null && <> <button type="button" className="mind-link inline" data-testid="med-put-back" onClick={() => onPutBack(dose)}>Put it back</button></>}</p>
-      </> : <p><InlineIcon id="capsule" size={16} /> <strong>{dose.title || 'Your meds'}</strong>, planned {due}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}</p>}
+      <span className="med-orb" aria-hidden="true"><InlineIcon id="capsule" size={22} /></span>
+      <h2 className="med-ask" data-testid="med-please">{takeNow(dose) ? called('Please take your meds.', nick) : dose.title || 'Your meds'}</h2>
+      <p className="med-plan">{takeNow(dose) ? `${dose.title || 'Your meds'}, planned` : 'Planned'} <span className="nb">{due}</span>{moved != null && <>, <span className="nb">moved to {clock12(moved)}</span></>}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}{moved != null && <> <button type="button" className="mind-link inline nb" data-testid="med-put-back" onClick={() => onPutBack(dose)}>Put it back</button></>}</p>
       <div className="med-answers">
-        <button type="button" data-testid="med-took" onClick={() => { setError(''); setWhen(dose); onAnswer(dose, 'took') }}>Taken</button>
+        <button type="button" className="yes" data-testid="med-took" onClick={() => { setError(''); setWhen(dose); onAnswer(dose, 'took') }}>Taken</button>
         <button type="button" data-testid="med-later" onClick={() => onLater(dose)}>Not yet</button>
-        <button type="button" data-testid="med-skip" onClick={() => onAnswer(dose, 'skip')}>Skipped</button>
-        <button type="button" data-testid="med-cant" onClick={() => { onAnswer(dose, 'cant'); setCant(dose) }}>{dose.yesterday ? 'Couldn’t take it' : 'Can’t take it'}</button>
+        <button type="button" className="quiet" data-testid="med-skip" onClick={() => onAnswer(dose, 'skip')}>Skipped</button>
+        <button type="button" className="quiet" data-testid="med-cant" onClick={() => { onAnswer(dose, 'cant'); setCant(dose) }}>{dose.yesterday ? 'Couldn’t take it' : 'Can’t take it'}</button>
       </div>
     </section>
   )

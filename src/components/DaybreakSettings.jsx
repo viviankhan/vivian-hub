@@ -1,4 +1,4 @@
-// Settings → More → Morning & night. The one place that says what's in good
+// Settings → Morning & night. The one place that says what's in good
 // morning and goodnight, whether each is on, and whether Bloom uses the weather.
 import { PARTS, partsOf, togglePart } from '../lib/daybreak.js'
 import { CREDIT } from '../lib/weather.js'

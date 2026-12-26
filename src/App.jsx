@@ -180,7 +180,7 @@ const LEGACY_ROUTINE_TINTS = { morning: '#F9C9D9' }
 // Every page. The menu (the side menu on a phone, the row of tabs on a computer)
 // lists the ones without `off`, in this order, with a gap before `gap`. The
 // others are reached where their job is done: Saved tasks from + on Today, and
-// the rest from Settings → More. They stay pages, so search and a bottom bar
+// the rest from Settings. They stay pages, so search and a bottom bar
 // button kept from before still open them.
 const TABS = [
   { id:'today',       label:'Today',       glyph:'list' },
@@ -282,37 +282,40 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
   // Each section opens at its top, not as far down as the last one was.
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0 }, [settingsTab])
   if (!open) return null
-  // The bar holds what gets used. Everything else (never customised, or only
-  // there for looking back) is one tap further in, under More, so nothing is
-  // gone and the whole bar fits without sliding sideways.
-  const SECTIONS = [
-    ['customize','Look','sun'],
-    ['reminders','Reminders','bell'],
-    ['calendars','Calendars','calendar'],
-    ['connections','Connections','wifi'],
-    ...(authEnabled ? [['account','Account','idcard']] : []),
-    ['more','More','sparkle'],
+  // One list, in groups. Everything is one tap from it, and "Settings" at the
+  // bottom comes back to it. A `true` at the end is a whole page: tapping it
+  // leaves Settings for that page.
+  const GROUPS = [
+    ['You', [
+      ['you','Your name','and pronouns'],
+      ['daybreak','Morning & night','and weather'],
+      ['wardrobe','Wardrobe','your clothes'],
+      ['foodphotos','Food','AI for calories'],
+    ]],
+    ['Planner', [
+      ['reminders','Reminders','and saved places'],
+      ['calendars','Calendars','Google, Apple, Outlook'],
+      ['recurring','Recurring','repeating tasks', true],
+      ['events','Events','trips, time off', true],
+      ['records','Records','money, hours, miles', true],
+      ['taskmenu','Task editor rows',''],
+    ]],
+    ['App', [
+      ['customize','Look','theme, motion, font'],
+      ['connections','Connections','music, websites, phone'],
+      ...(authEnabled ? [['account','Account','']] : []),
+      // Owner-only: upload custom art to replace the code-drawn creatures/props.
+      ...(admin ? [['artstudio','Art studio','']] : []),
+    ]],
+    ['Looking back', [
+      ['history','Undo history',''],
+      ['versions','Saved versions','backups'],
+      ['edits','What changed in Bloom',''],
+      // The old scratch page (Thoughts took over): only while there is still writing on it.
+      ...(notes?.trim() ? [['notes','Notes','old scratch page']] : []),
+    ]],
   ]
-  // The first three are whole pages: tapping one leaves Settings for it.
-  const MORE = [
-    ['recurring','Recurring','Repeating tasks and routines.', true],
-    ['events','Events','Multi-day trips and time off.', true],
-    ['records','Records','Money, hours and mileage.', true],
-    ['wardrobe','Wardrobe','Your clothes, for planning what to wear.'],
-    ['you','Your name','What Bloom calls you, and your pronouns.'],
-    ['daybreak','Morning & night','What’s in good morning and goodnight, and the weather.'],
-    ['history','Undo history','Things you changed, with a way to take each one back.'],
-    ['versions','Saved versions','Earlier copies of your planner to restore from.'],
-    ['foodphotos','Food','Whether Bloom may use AI to fill in calories and nutrients.'],
-    ['edits','What changed in Bloom','The list of updates to the app.'],
-    ['taskmenu','Task editor rows','Which rows show when you add or edit a task.'],
-    // The old scratch page (Thoughts took over): only while there is still writing on it.
-    ...(notes?.trim() ? [['notes','Notes','Your old scratch page.']] : []),
-    // Owner-only: upload custom art to replace the code-drawn creatures/props.
-    ...(admin ? [['artstudio','Art studio','Replace the drawn creatures with your own art.']] : []),
-  ]
-  const inMore = MORE.some(m => m[0] === settingsTab)
-  const activeLabel = inMore ? MORE.find(m => m[0] === settingsTab)[1] : (SECTIONS.find(s => s[0] === settingsTab) || SECTIONS[0])[1]
+  const here = GROUPS.flatMap(g => g[1]).find(x => x[0] === settingsTab)
   return (
     <>
       <div onClick={onClose} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.45)', zIndex:400 }} />
@@ -320,31 +323,26 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
         {/* Header — title only; you leave via the bottom bar, not a top ✕. */}
         <div style={{ background:'var(--forest)', padding:'max(18px, calc(env(safe-area-inset-top) + 14px)) 22px 16px', flexShrink:0 }}>
           <div className="serif" style={{ color:'var(--green-light)', fontSize:23, fontWeight:600, lineHeight:1.1 }}>Settings</div>
-          <div style={{ color:'var(--green-light)', opacity:.65, fontSize:12.5, marginTop:3 }}>{activeLabel}</div>
+          {here && <div style={{ color:'var(--green-light)', opacity:.65, fontSize:12.5, marginTop:3 }}>{here[1]}</div>}
         </div>
         {/* Scrollable content */}
         <ScrollJump key={settingsTab} box={scroller} alone />
         <div ref={scroller} data-testid="settings-scroll" style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain', WebkitOverflowScrolling:'touch' }}>
           <div style={{ padding:'20px 24px' }}>
-            {inMore && (
-              <button type="button" data-testid="settings-back" onClick={() => setSettingsTab('more')}
-                style={{ border:'none', background:'none', padding:'0 0 12px', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:13, fontWeight:600, color:'var(--teal)' }}>‹ More</button>
-            )}
-            {settingsTab==='more' && (
-              <div data-testid="settings-more">
-                <div className="page-title" style={{ marginBottom:4 }}>More</div>
-                <div style={{ display:'flex', flexDirection:'column', gap:8, marginTop:12 }}>
-                  {MORE.map(([id, label, hint, page]) => (
-                    <button key={id} type="button" onClick={() => page ? onOpenPage(id) : setSettingsTab(id)}
-                      style={{ textAlign:'left', border:'1px solid var(--border)', background:'white', borderRadius:14, padding:'12px 14px', cursor:'pointer', fontFamily:'DM Sans,sans-serif', display:'flex', alignItems:'center', gap:10 }}>
-                      <span style={{ flex:1, minWidth:0 }}>
-                        <span style={{ display:'block', fontSize:14.5, fontWeight:600, color:'var(--text)' }}>{label}</span>
-                        <span style={{ display:'block', fontSize:12, color:'var(--muted)', marginTop:2 }}>{hint}</span>
-                      </span>
-                      <span style={{ color:'var(--muted)', fontSize:18 }}>›</span>
-                    </button>
-                  ))}
-                </div>
+            {!here && (
+              <div data-testid="settings-list" className="set-list">
+                {GROUPS.map(([name, rows]) => (
+                  <section key={name}>
+                    {name && <h3>{name}</h3>}
+                    <div className="set-group">
+                      {rows.map(([id, label, hint, page]) => (
+                        <button key={id} type="button" onClick={() => page ? onOpenPage(id) : setSettingsTab(id)}>
+                          <b>{label}</b><span>{hint}</span><i aria-hidden="true">›</i>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
               </div>
             )}
             {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} motions={motions} onMotions={pickMotions} />}
@@ -368,22 +366,10 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
             Bloom · build {BUILD_ID}
           </div>
         </div>
-        {/* Bottom selection bar — pick a section, or Done to leave. Mirrors the
-            app's own bottom nav so Settings doesn't break the immersion. */}
+{/* Bottom bar: back to the list, or Done to leave. */}
         <nav style={{ flexShrink:0, display:'flex', alignItems:'stretch', gap:6, background:'white', borderTop:'1px solid var(--border)', boxShadow:'0 -6px 20px rgba(60,72,88,.06)', padding:'8px 8px calc(8px + env(safe-area-inset-bottom))' }}>
-          <div data-testid="settings-bar" style={{ flex:1, minWidth:0, display:'flex', gap:2, overflowX:'auto' }}>
-            {SECTIONS.map(([id,label,icon]) => {
-              const on = settingsTab === id || (id === 'more' && inMore)
-              return (
-                <button key={id} onClick={()=>setSettingsTab(id)}
-                  style={{ flex:'1 0 auto', border:'none', cursor:'pointer', borderRadius:12, padding:'7px 3px 6px',
-                    background: on ? 'var(--green-light)' : 'transparent', color: on ? 'var(--teal)' : 'var(--muted)',
-                    display:'flex', flexDirection:'column', alignItems:'center', gap:3, fontFamily:'DM Sans,sans-serif' }}>
-                  <Glyph id={icon} size={20} />
-                  <span style={{ fontSize:10, fontWeight:600, whiteSpace:'nowrap' }}>{label}</span>
-                </button>
-              )
-            })}
+          <div style={{ flex:1, minWidth:0 }}>
+            {here && <button type="button" className="set-back" data-testid="settings-back" onClick={() => setSettingsTab('home')}>‹ Settings</button>}
           </div>
           <button onClick={onClose} aria-label="Close settings"
             style={{ flexShrink:0, border:'none', cursor:'pointer', borderRadius:12, padding:'7px 14px 6px', background:'var(--forest)', color:'var(--green-light)',
@@ -489,7 +475,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsFocus, setSettingsFocus] = useState(null)   // a part of a Settings section to bring into view
   const [insightsNonce, setInsightsNonce] = useState(0)      // remounts Insights so it opens on a view search picked
-  const [settingsTab,  setSettingsTab]  = useState('customize')
+  const [settingsTab,  setSettingsTab]  = useState('home')
+  const openSettings = () => { setSettingsFocus(null); setSettingsTab('home'); setSettingsOpen(true) }   // the gear always starts at the list
   // Owner-only art-upload gate (see lib/art.js). `?admin=1` in the URL turns it
   // on for this device; read once at mount so the Art Studio section only shows
   // for the owner. Read-only for everyone else — the rendering path is identical.
@@ -658,7 +645,7 @@ export default function App() {
     setTimeout(() => window.removeEventListener('click', eat, true), 400)
   }
   const onTapItem = (id, source) => {
-    if (id === 'settings') { if (source === 'menu') setNavOpen(false); setSettingsOpen(true); return }
+    if (id === 'settings') { if (source === 'menu') setNavOpen(false); openSettings(); return }
     // The bar acts as the finger lifts, and the list opens over it: without this
     // the same tap's click would land on the list's own bottom button.
     if (id === 'taskmenu') eatClick()
@@ -3793,7 +3780,7 @@ export default function App() {
               title="Search" aria-label="Search">
               <SearchIcon />
             </button>
-            <button className="icon-btn" onClick={() => setSettingsOpen(true)}
+            <button className="icon-btn" onClick={openSettings}
               title="Settings" aria-label="Settings">
               <GearIcon />
             </button>
@@ -3918,7 +3905,7 @@ export default function App() {
       {/* Mobile side-nav drawer (phones only; CSS hides it on desktop). Its
           rows are drag sources: hold one and drag it onto the bottom bar. */}
       <MobileNav open={navOpen} onOpen={() => setNavOpen(true)} onClose={() => setNavOpen(false)}
-        tab={tab} setTab={setTab} onOpenSettings={() => setSettingsOpen(true)}
+        tab={tab} setTab={setTab} onOpenSettings={openSettings}
         bind={bindDrag} dragging={() => !!dragLive.current} />
 
       {/* Mobile bottom tab bar (phones only) — a user-arranged set of
