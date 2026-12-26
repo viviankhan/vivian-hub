@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Coins that act like coins',
+    changes: [
+      'The coins in your jar are thin and heavy now, not little balls. They tumble in, clatter, lie flat, lean on the glass and stack up. Tilt your phone and they slide. In rainwater they sink.',
+      'The medal that sat next to the jar is gone, so nothing looks like a coin that missed. Tap the glass to see the medal you can buy so far and what’s next.',
+      'The jar sits in the middle and higher on the snow, so snow doesn’t bury the coins.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The blob asks how things went',
     changes: [
       '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it, then tap a cloud, or say it in words.',
