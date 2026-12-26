@@ -27,6 +27,8 @@ writeFileSync(storageShim, readFileSync(resolve(REPO, 'src/lib/storage.js'), 'ut
   .replace("from '@supabase/supabase-js'", `from ${JSON.stringify(resolve(here, 'mock-supabase.mjs'))}`)
   .replace("from './offline.js'", `from ${JSON.stringify(resolve(REPO, 'src/lib/offline.js'))}`)
   .replace("from './merge3.js'", `from ${JSON.stringify(resolve(REPO, 'src/lib/merge3.js'))}`)
+  .replace("from './paging.js'", `from ${JSON.stringify(resolve(REPO, 'src/lib/paging.js'))}`)
+  .replace("from './coverage.js'", `from ${JSON.stringify(resolve(REPO, 'src/lib/coverage.js'))}`)
   .replace('import.meta.env.VITE_SUPABASE_URL', JSON.stringify('https://proj.supabase.co'))
   .replace('import.meta.env.VITE_SUPABASE_ANON_KEY', JSON.stringify('anon-key')))
 const versionsShim = resolve(here, '.versions.shim.mjs')

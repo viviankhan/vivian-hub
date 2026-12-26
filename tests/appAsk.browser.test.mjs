@@ -50,7 +50,7 @@ function filterRows(rows, params) {
 }
 function restApi(req, res, url, body) {
   const name = url.pathname.split('/')[3]
-  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '0-0/*' }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
+  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '*/' + (Array.isArray(payload) ? payload.length : 0) }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
   const wantsObject = (req.headers.accept || '').includes('vnd.pgrst.object')
   const returns = (req.headers.prefer || '').includes('return=representation')
   const reply = (status, rows) => {

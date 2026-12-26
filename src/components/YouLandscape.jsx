@@ -45,7 +45,7 @@ export function LastDays({ waves, strata, currents = null }) {
   const path = (pts) => pts.map((p, i) => { if (!i) return `M${x(p.at)} ${y(p.v)}`; const q = pts[i - 1], m = (x(q.at) + x(p.at)) / 2; return `C${m} ${y(q.v)} ${m} ${y(p.v)} ${x(p.at)} ${y(p.v)}` }).join('')
   const all = [...mood.points.map(p => ({ ...p, name: 'Mood' })), ...energy.points.map(p => ({ ...p, name: 'Energy' }))]
   const music = currents?.rows || []
-  if (!all.length && !strata.rows.length && !music.length) return null
+  if (!all.length && !strata.rows.length && !music.length) return <p className="you-quiet">No mood, energy, symptoms or music recorded in the last 28 days.</p>
   const find = (e) => {
     const b = e.currentTarget.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W, py = (e.clientY - b.top) / b.width * W
     const best = all.map(p => ({ p, d: Math.abs(x(p.at) - px) + Math.abs(y(p.v) - py) / 3 })).sort((a, z) => a.d - z.d)[0]

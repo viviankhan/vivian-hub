@@ -11,6 +11,8 @@
 // What goes in (data, all optional):
 //   commitments   tasks and one-off events, with description, subtasks, person, place
 //   recurring     repeating tasks, with note and subtasks
+//   stepTimes     steps inside a step (with completions, their ticks): each its
+//                 own row, on the day it was ticked (lib/nestedRecords.js)
 //   events        multi-day events
 //   log           what you finished
 //   journal       thought-journal entries
@@ -28,6 +30,8 @@
 //
 // Pure: tests/searchIndex.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { nestedRecords } from './nestedRecords.js'
+
 const day = (iso) => (typeof iso === 'string' && iso.length >= 10 ? iso.slice(0, 10) : '')
 const localDay = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '' }
 const str = (v) => (typeof v === 'string' ? v : '')
@@ -44,6 +48,7 @@ export function buildIndex(d = {}) {
     join(c.description, c.note, subs(c.subtasks), c.person && `with ${c.person}`, c.location?.name, catName.get(c.cat) || c.cat, (c.cats || []).map(x => catName.get(x) || x)), Number(c.durationMins) || 0)
   for (const r of d.recurring || []) add('Repeating', 'recurring', '', str(r.label).replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*(?:—\s*)?/i, ''),
     join(r.label, r.note, subs(r.subtasks), r.location?.name, catName.get(r.cat) || r.cat))
+  for (const s of nestedRecords(d)) rows.push({ kind: s.done ? 'Done' : 'Step', tab: s.date ? 'calendar' : 'recurring', date: s.date, title: s.text, body: s.note, within: s.within, done: s.done, taskId: s.taskId, stepId: s.stepId, id: s.id })
   for (const e of d.events || []) add('Event', 'calendar', e.startDate || '', e.label, join(e.note, e.description))
   for (const e of d.log || []) add('Done', 'calendar', e.date || day(e.ts), e.label, join(e.note))
   for (const j of d.journal || []) add('Thought journal', 'journal', localDay(j.at), '', join(j.text, j.place && `at ${j.place}`))

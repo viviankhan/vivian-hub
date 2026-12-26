@@ -1,6 +1,8 @@
 // src/lib/storage.js
 import { createClient } from '@supabase/supabase-js'
 import { merge3 } from './merge3.js'
+import { readTable, joinCopy } from './paging.js'
+import { setCoverage, coverageOf, clearCoverage, coverageOnDevice } from './coverage.js'
 import {
   ready as offlineReady, cacheRead, cacheWrite, cacheClear,
   enqueue, hasPending, isOnline, isBrowserOnline, noteFailure, noteSuccess, isAuthError, requestReauth,
@@ -10,6 +12,7 @@ import {
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 const USE_SUPABASE = !!(SUPABASE_URL && SUPABASE_KEY)
+coverageOnDevice(!USE_SUPABASE)
 
 // Force every request to bypass HTTP caching — a cached GET response for a
 // kv_store row would silently show stale (pre-delete) data after a real write
@@ -115,6 +118,7 @@ const kvNs = () => (kvUid ? kvUid + ':' : '')
 export const storageUserSet = () => !!kvUid
 
 export function setStorageUser(uid) {
+  if ((uid || (USE_SUPABASE ? null : 'local')) !== kvUid) clearCoverage()
   kvUid = uid || (USE_SUPABASE ? null : 'local')
   // The outbox is shared by every account that has used this device, so it has
   // to know whose writes it may replay — sending A's queued edits while B is
@@ -214,10 +218,11 @@ const same = (a, b) => { try { return JSON.stringify(a) === JSON.stringify(b) } 
 // moved on since (a local edit made while we waited is newer than this), or an
 // edit is still queued for it. Returns true when it differs from what the app
 // was shown, i.e. when the screen is now out of date.
-async function landLate(key, value, served, pending) {
+async function landLate(key, value, served, pending, join = null) {
   if (pending()) return false
   const now = await cacheRead(key)
   if (now !== undefined && !same(now, served)) return false
+  if (join) value = join(value, now)
   await cacheWrite(key, value)
   return !same(value, served)
 }
@@ -228,25 +233,49 @@ function announceLateRead() {
 // Read from the cloud, keeping the mirror fresh; fall back to the mirror when
 // the network is gone, when a request fails, or when this key still has an
 // unsent local edit (which must beat whatever the cloud is still showing).
-async function cloudRead({ mirror, table, id, run, fallback, label }) {
+//
+// Everything read here is a whole list, read to its end by lib/paging.js:
+//   columns, order   what to ask for. `order` ends in something unique.
+//   where            narrows the query
+//   shape            the rows → what the app keeps (a list with ids, or a map)
+// Whether it came in whole is kept beside the copy and in lib/coverage.js. A
+// list cut short is added to the copy and never replaces it.
+async function cloudRead({ mirror, table, columns = '*', order = ['id'], where = (q) => q, shape = (rows) => rows, fallback, label }) {
+  const copyKey = mirrorKey(mirror), coverKey = mirrorKey('coverage:' + mirror), owner = kvUid, tell = (c) => { if (owner === kvUid) setCoverage(mirror, c) }
+  const fromCopy = async () => tell({ ...((await cacheRead(coverKey)) || { status: 'unknown' }), from: 'copy' })
   await offlineReady()
-  const cached = await cacheRead(mirrorKey(mirror))
+  const cached = await cacheRead(copyKey)
   const local = cached === undefined ? fallback : cached
-  if (!isOnline() || (table && hasPending(table, id))) return local
+  if (!isOnline() || hasPending(table)) { await fromCopy(); return local }
+  let got = null
+  const join = (value, now) => (got.status === 'complete' && got.requests === 1 ? value : joinCopy(value, { now, before: cached, complete: got.status === 'complete' }))
+  const settled = async () => {
+    const c = { status: got.status, rows: got.rows.length, total: got.total, at: Date.now() }
+    tell(c)
+    // The copy is still as whole as it was if this one only added to it.
+    if (c.status === 'complete' || cached === undefined) await cacheWrite(coverKey, c)
+    if (got.error) { if (isAuthError(got.error)) requestReauth(); else if (!noteFailure(got.error)) console.error(`[storage] ${label} was cut short:`, got.error.message || got.error) }
+    else noteSuccess()
+  }
   try {
-    const request = Promise.resolve().then(run)
+    const request = Promise.resolve().then(async () => {
+      got = await readTable(supabase, table, { columns, order, where, key: order[order.length - 1] })
+      if (got.error && !got.rows.length) throw got.error
+      return shape(got.rows)
+    })
     const r = cached === undefined ? { value: await request } : await withDeadline(request, READ_DEADLINE_MS)
     if (r.late) {
+      await fromCopy()
       r.late.then(async value => {
-        noteSuccess()
-        if (await landLate(mirrorKey(mirror), value, cached, () => !!(table && hasPending(table, id)))) announceLateRead()
+        await settled()
+        if (await landLate(copyKey, value, cached, () => hasPending(table), join)) announceLateRead()
       }).catch(() => {})
       return local
     }
     if (r.error) throw r.error
-    const value = r.value
-    noteSuccess()
-    await cacheWrite(mirrorKey(mirror), value)
+    const value = got.status === 'complete' && got.requests === 1 ? r.value : join(r.value, await cacheRead(copyKey))
+    await cacheWrite(copyKey, value)
+    await settled()
     return value
   } catch (e) {
     // A dropped connection is not an error worth shouting about — that is
@@ -254,9 +283,13 @@ async function cloudRead({ mirror, table, id, run, fallback, label }) {
     // the mirror covers the read while the session renews itself.
     if (isAuthError(e)) requestReauth()
     else if (!noteFailure(e)) console.error(`[storage] ${label} failed:`, (e && e.message) || e)
+    await fromCopy()
     return local
   }
 }
+
+// Put back in the order they're shown in, after being read by id. Blanks last.
+const by = (c) => (a, b) => (a[c] == null) - (b[c] == null) || (a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0)
 
 // Send a write, or park it in the outbox when there's no network. A rejection
 // that is NOT a transport failure (bad data, a permission problem) is rethrown
@@ -393,8 +426,12 @@ function kvBatchRead(key) {
 async function runKvBatch(batch) {
   const keys = [...batch.keys]
   const local = new Map()
-  const done = new Set()
-  const settle = (key, value) => {
+  const done = new Set(), held = new Set(), owner = kvUid
+  // One that couldn't be read and has no copy here looks just like an empty one,
+  // so that is noted, until it is read (lib/coverage.js).
+  const heard = (key, ok) => { if (owner === kvUid && (!ok || coverageOf('kv:' + key))) setCoverage('kv:' + key, { status: ok ? 'complete' : 'unknown' }) }
+  const settle = (key, value, read = held.has(key)) => {
+    if (!done.has(key)) heard(key, read)
     if (done.has(key)) return
     done.add(key)
     for (const fn of batch.waiters.get(key) || []) { try { fn(value) } catch {} }
@@ -405,6 +442,7 @@ async function runKvBatch(batch) {
     const savedSince = (k) => kvBusy(k) || (kvWriteGen.get(k) || 0) !== gens.get(k)
     const cached = await Promise.all(keys.map(k => cacheRead(kvMirrorKey(k))))
     keys.forEach((k, i) => local.set(k, cached[i] === undefined ? null : cached[i]))
+    keys.forEach((k, i) => { if (cached[i] !== undefined) held.add(k) })
 
     // A key with an edit still in the outbox is answered from the mirror: the
     // cloud is still showing the value that edit replaced.
@@ -447,13 +485,13 @@ async function runKvBatch(batch) {
           // A save this device made while the read was out wins: keep showing it.
           if (hasPending('kv_store', k) || savedSince(k)) {
             const mine = await cacheRead(kvMirrorKey(k))
-            settle(k, mine === undefined ? local.get(k) : mine)
+            settle(k, mine === undefined ? local.get(k) : mine, true)
             return
           }
           const value = got.has(k) ? got.get(k) : null
           await cacheWrite(kvMirrorKey(k), value)
           wsigSeen(k, value)
-          settle(k, value)
+          settle(k, value, true)
         }))
       } catch (e) {
         // Same three outcomes as every other read: a stale session renews
@@ -673,13 +711,9 @@ export async function getCompletions() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'completions', table: 'task_completions', fallback: {}, label: 'getCompletions',
-      run: async () => {
-        const { data, error } = await supabase.from('task_completions').select('storage_key, done')
-        if (error) throw error
-        const out = {}
-        ;(data || []).forEach(r => { out[r.storage_key] = !!r.done })
-        return out
-      },
+      // Newest last, so a tick saved elsewhere while this reads is read too.
+      columns: 'storage_key, done, updated_at', order: ['updated_at', 'storage_key'],
+      shape: rows => Object.fromEntries(rows.map(r => [r.storage_key, !!r.done])),
     })
   }
   return (await lsGet('completions')) ?? {}
@@ -736,23 +770,11 @@ export async function getLogEntries() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'log', table: 'log_entries', fallback: [], label: 'getLogEntries',
-      run: async () => {
-        const { data, error } = await supabase.from('log_entries').select('*').order('ts', { ascending: true })
-        if (error) throw error
-        return (data || []).map(r => ({ id:r.id, date:r.date, dateLabel:r.date_label, label:r.label, tag:r.tag, storageKey:r.storage_key, ts:r.ts }))
-      },
+      order: ['ts', 'id'],
+      shape: rows => rows.map(r => ({ id:r.id, date:r.date, dateLabel:r.date_label, label:r.label, tag:r.tag, storageKey:r.storage_key, ts:r.ts })),
     })
   }
   return (await lsGet('log')) ?? []
-}
-// The log, for telling a tapped dose from one ticked along with its medication.
-// One read brings back 1,000 lines at most, oldest first, so past that the
-// steps of these medications are asked for by name.
-export async function getDoseTaps(medIds = []) {
-  const all = await getLogEntries() || []
-  if (!USE_SUPABASE || all.length < 1000 || !isOnline()) return all
-  const more = await Promise.all(medIds.map(id => supabase.from('log_entries').select('storage_key').like('storage_key', `%_${id}~%`).order('ts', { ascending: false })))
-  return [...all, ...more.flatMap(r => (r.data || []).map(x => ({ storageKey: x.storage_key })))]
 }
 export async function addLogEntry(entry) {
   if (USE_SUPABASE) {
@@ -1049,11 +1071,11 @@ export async function getSavedRepeats() {
   if (!USE_SUPABASE) return localRepeatRows()
   if (!kvUid || !isOnline() || !isBrowserOnline()) return null
   const owner = kvUid
-  const { data, error } = await supabase.from('kv_store').select('value')
-    .eq('user_id', owner).like('key', AUTO_SAVED_PREFIX + '%')
+  const { rows, error } = await readTable(supabase, 'kv_store', { columns: 'key, value', order: ['key'],
+    where: q => q.eq('user_id', owner).like('key', AUTO_SAVED_PREFIX + '%') })
   if (owner !== kvUid) return null
   if (error) throw failed('Could not read saved repeating tasks', error)
-  return (data || []).map(r => r.value).filter(v => v?.source && (v.status === 'saved' || v.status === 'dismissed'))
+  return rows.map(r => r.value).filter(v => v?.source && (v.status === 'saved' || v.status === 'dismissed'))
 }
 export async function confirmedRepeatChecks(candidates) {
   const owner = checkRepeatWrite()
@@ -1243,11 +1265,7 @@ export async function getClasses() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'classes', table: 'classes', fallback: [], label: 'getClasses',
-      run: async () => {
-        const { data, error } = await supabase.from('classes').select('*').order('sort_order')
-        if (error) throw error
-        return data ?? []
-      },
+      shape: rows => rows.sort(by('sort_order')),
     })
   }
   return (await lsGet('classes')) ?? []
@@ -1297,18 +1315,9 @@ export async function getWeeks(classId, parentId = null) {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: weekMirror(classId, parentId), table: 'study_weeks', fallback: [], label: 'getWeeks',
-      run: async () => {
-        let q = supabase.from('study_weeks').select('*').eq('class_id', classId).order('sort_order')
-        // parentId null = top-level, parentId = UUID = sub-folders
-        if (parentId === null) {
-          q = q.is('parent_id', null)
-        } else {
-          q = q.eq('parent_id', parentId)
-        }
-        const { data, error } = await q
-        if (error) throw error
-        return data ?? []
-      },
+      // parentId null = top-level, parentId = UUID = sub-folders
+      where: q => (parentId === null ? q.eq('class_id', classId).is('parent_id', null) : q.eq('class_id', classId).eq('parent_id', parentId)),
+      shape: rows => rows.sort(by('sort_order')),
     })
   }
   // localStorage: key encodes both classId and parentId
@@ -1359,11 +1368,7 @@ export async function getCards(weekId) {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'cards:' + weekId, table: 'flashcards', fallback: [], label: 'getCards',
-      run: async () => {
-        const { data, error } = await supabase.from('flashcards').select('*').eq('week_id', weekId).order('created_at')
-        if (error) throw error
-        return data ?? []
-      },
+      where: q => q.eq('week_id', weekId), shape: rows => rows.sort(by('created_at')),
     })
   }
   return (await lsGet('cards_'+weekId)) ?? []
@@ -1455,11 +1460,7 @@ export async function getFiles(weekId) {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'files:' + weekId, table: 'study_files', fallback: [], label: 'getFiles',
-      run: async () => {
-        const { data, error } = await supabase.from('study_files').select('*').eq('week_id', weekId).order('created_at')
-        if (error) throw error
-        return data ?? []
-      },
+      where: q => q.eq('week_id', weekId), shape: rows => rows.sort(by('created_at')),
     })
   }
   return (await lsGet('files_'+weekId)) ?? []
@@ -1561,11 +1562,7 @@ export async function getCommitments() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'commitments', table: 'commitments', fallback: [], label: 'getCommitments',
-      run: async () => {
-        const { data, error } = await supabase.from('commitments').select('*')
-        if (error) throw error
-        return (data || []).map(commitmentFromDb)
-      },
+      shape: rows => rows.map(commitmentFromDb),
     })
   }
   return (await lsGet('commitments')) ?? []
@@ -1664,11 +1661,7 @@ export async function getVacations() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'vacations', table: 'vacations', fallback: [], label: 'getVacations',
-      run: async () => {
-        const { data, error } = await supabase.from('vacations').select('*')
-        if (error) throw error
-        return (data || []).map(vacationFromDb)
-      },
+      shape: rows => rows.map(vacationFromDb),
     })
   }
   return (await lsGet('vacations')) ?? []
@@ -1725,11 +1718,7 @@ export async function getEvents() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'events', table: 'events', fallback: [], label: 'getEvents',
-      run: async () => {
-        const { data, error } = await supabase.from('events').select('*')
-        if (error) throw error
-        return (data || []).map(eventFromDb)
-      },
+      shape: rows => rows.map(eventFromDb),
     })
   }
   return (await lsGet('events')) ?? []
@@ -1817,11 +1806,7 @@ export async function getRecurringTasks() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'recurring_tasks', table: 'recurring_tasks', fallback: [], label: 'getRecurringTasks',
-      run: async () => {
-        const { data, error } = await supabase.from('recurring_tasks').select('*')
-        if (error) throw error
-        return (data || []).map(recurringTaskFromDb)
-      },
+      shape: rows => rows.map(recurringTaskFromDb),
     })
   }
   return (await lsGet('recurring_tasks_v2')) ?? []
@@ -1915,11 +1900,7 @@ export async function getCategories() {
   if (USE_SUPABASE) {
     return cloudRead({
       mirror: 'categories', table: 'categories', fallback: [], label: 'getCategories',
-      run: async () => {
-        const { data, error } = await supabase.from('categories').select('*').order('sort_order')
-        if (error) throw error
-        return (data || []).map(categoryFromDb)
-      },
+      shape: rows => rows.sort(by('sort_order')).map(categoryFromDb),
     })
   }
   return (await lsGet('categories')) ?? []

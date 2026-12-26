@@ -1,8 +1,8 @@
 // src/components/StudyPortrait.jsx
 // ─────────────────────────────────────────────────────────────
-// What Insights → You shows from lib/scientist.js, in two parts:
+// What Insights shows from lib/scientist.js, in two parts:
 //
-//   PortraitLead   the one thing to read first, under the painted water
+//   PortraitLead   the one thing to read first, on its own page
 //   StudyPortrait  the last 28 days as you logged them, then folded sections:
 //                  patterns and their checks, what is different lately, what
 //                  you write about beside what you log, your own words, low
@@ -14,6 +14,7 @@
 // some are hard to meet again without asking to.
 // ─────────────────────────────────────────────────────────────
 import { emotionMeta } from '../lib/wellness.js'
+import { MISSING_TITLE, MISSING_LINE } from '../lib/useCoverage.js'
 import { fmtHours } from '../lib/insights.js'
 import { RULES, TURN, putAway } from '../lib/scientist.js'
 import { LastDays } from './YouLandscape.jsx'
@@ -37,6 +38,8 @@ export function Marks({ id, fb, mark, hide = true }) {
 }
 
 const status = (t) => (t.past ? TURN[t.lately.state].replace(/\.$/, '') : t.verdict === 'held' ? 'This keeps showing up' : t.verdict === 'dropped' ? 'This didn’t hold up' : 'I’m still seeing whether this holds up')
+// What one still being checked is from: its dates, and how many of those days had both things recorded.
+const early = ({ evidence: d, nWith, nWithout }) => (d?.from && d.withDates ? `. ${key(d.from)} to ${key(d.to)}: ${d.eligible} of ${plural(d.total, 'day')} could be compared, ${d.withDates.length} with it and ${d.withoutDates.length} without.` : `. ${nWith} days with it and ${nWithout} without.`)
 
 // One set of days: each side, the exceptions, and how many could be compared.
 function Days({ d, t }) {
@@ -116,14 +119,14 @@ export function Theory({ t, fb, mark, table = null, n = null, open = false, onTo
     <div id={'lv-' + t.id} className="lv-finding" data-testid="portrait-theory">
       <button type="button" className="lv-row" aria-expanded={open} onClick={onToggle}>
         {n && <i className={t.verdict === 'held' ? '' : 'early'}>{n}</i>}
-        <span>{t.head}{(t.verdict !== 'held' || t.past) && <small>{status(t)}</small>}</span>
+        <span>{t.head}{(t.verdict !== 'held' || t.past) && <small>{status(t)}{!t.verdict && !t.past && early(t)}</small>}</span>
       </button>
       {open && <div className="lv-finding-in">{t.past ? <Turned t={t} turn={false} /> : <p>{t.line}</p>}<Evidence t={t} table={table} open foot={<Marks id={t.id} fb={fb} mark={mark} />} /></div>}
     </div>
   )
 }
 
-export function PortraitLead({ s, ready, since, recorded, fb, mark, table = null, n = null, picture = null }) {
+export function PortraitLead({ s, ready, cutOff = false, since, recorded, fb, mark, table = null, n = null, picture = null }) {
   const lead = s?.lead, t = lead?.theory && s.theories.find(x => x.id === lead.theory), c = lead?.change
   const joined = !!(t && c)   // a change this week that a pattern is about
   const id = lead?.theory || (lead?.value ? 'value:' + lead.value : null)
@@ -131,8 +134,8 @@ export function PortraitLead({ s, ready, since, recorded, fb, mark, table = null
     <section className="you-lead" data-testid="portrait-lead" aria-labelledby="you-lead-title">
       <div className="you-lead-in">
         {(lead?.label || n) && <div className="you-kicker">{n && <i className={t?.verdict === 'held' ? '' : 'early'}>{n}</i>}{lead.label || 'Different this week'}</div>}
-        <h2 id="you-lead-title">{lead ? lead.title : ready ? 'Nothing stands out yet.' : 'One moment…'}</h2>
-        {t?.past ? <Turned t={t} /> : lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : ready && <p className="you-say">I’m getting to know your days.</p>}
+        <h2 id="you-lead-title">{lead ? lead.title : cutOff ? MISSING_TITLE : ready ? 'Nothing stands out yet.' : 'One moment…'}</h2>
+        {t?.past ? <Turned t={t} /> : lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : cutOff ? <p className="you-say" data-testid="cut-off">{MISSING_LINE}</p> : ready && <p className="you-say">I’m getting to know your days.</p>}
         {id && <div className="you-under">
           {t && <Evidence t={t} table={table} first={joined && <><div className="you-status">{status(t)}</div><p>{t.head}</p><p>{t.line}</p></>} foot={<Marks id={id} fb={fb} mark={mark} />} />}
           {!t && <Marks id={id} fb={fb} mark={mark} />}

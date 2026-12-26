@@ -34,7 +34,8 @@
 // ─────────────────────────────────────────────────────────────
 import { energyToSave } from '../lib/energy.js'
 import { applyDetails, commonEffects, draftFrom, isPoint } from '../lib/quickLog.js'
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
@@ -167,6 +168,7 @@ export default function DayRail({
   const [hostW, setHostW] = useState(0)   // the timeline's width, for the layers on its right
   const [hostEdge, setHostEdge] = useState(0)   // gap between the timeline's right edge and the screen's
   const dayLayers = useDayLayers()
+  const measureRef = useRef(null), dotAt = useRef(null)
   useEffect(() => {
     const measure = () => {
       const rail = railRef.current
@@ -203,6 +205,7 @@ export default function DayRail({
           anchors.push(nodAt)
         }
       }
+      dotAt.current = nodAt ? nodAt.frac : null
       setNodFrac(nodAt ? Math.max(0, Math.min(1, nodAt.frac)) : null)
       // Pin the rail's ends to the waking-day window so moments outside the
       // scheduled range still land sensibly. It starts where the timeline does:
@@ -227,7 +230,9 @@ export default function DayRail({
       setTimeMap(clean)
     }
     measure()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    measureRef.current = measure
+    // Drawn before the screen is, so the blob is never seen away from the dot.
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => flushSync(measure)) : null
     const host = railRef.current?.parentElement
     if (ro && host) ro.observe(host)
     window.addEventListener('resize', measure)
@@ -236,6 +241,16 @@ export default function DayRail({
     const t = setInterval(measure, 2000)
     return () => { ro && ro.disconnect(); window.removeEventListener('resize', measure); clearInterval(t) }
   }, [isToday, nowMs, dayStartMs, checkins, episodes])
+  // When the day is drawn again (tasks moved, something checked off) and the now
+  // dot has shifted, measure at once instead of at the next two-second look.
+  useLayoutEffect(() => {
+    const rail = railRef.current, nod = isToday && document.querySelector('[data-now-nodule]')
+    if (!rail || !nod || !measureRef.current) return
+    const rr = rail.getBoundingClientRect(), nr = nod.getBoundingClientRect()
+    if (!rr.height || !nr.height) return
+    const frac = (nr.top + nr.height / 2 - rr.top) / rr.height
+    if (dotAt.current == null || Math.abs(frac - dotAt.current) * rr.height > 0.5) measureRef.current()
+  })
 
   // Interpolate a minute-of-day onto the rail through the measured map; null
   // until it is ready, so callers fall back to the fractional day scale.
@@ -872,7 +887,7 @@ export default function DayRail({
           <div className="rail-film" onClick={closeAll} />
           {menu && !sheet && !moodDetail && anchor && (
             <BlobMenu anchor={anchor} items={[
-              { id: 'mood', icon: 'smiley', testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
+              { id: 'mood', cloud: todayMoments.length ? todayMoments[todayMoments.length - 1].mood : 4, testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
               // Go to sleep now, without waiting for the blob to think of it.
               isToday && bedtime && { id: 'sleep', icon: 'moon', testId: 'rail-sleep-now', label: 'Go to sleep now. Start goodnight.', onClick: () => { closeAll(); bedtime.start() } },
               // A meal.
@@ -907,8 +922,9 @@ export default function DayRail({
 // ── The blob's buttons ──────────────────────────────────────────
 // Two or three of the same round button, close around the blob's right side so
 // they stay off the day itself. Near the top or the foot of the screen they
-// turn away from the edge. Each carries its own word.
-const BUB = 54
+// turn away from the edge. Sleep and food carry their own word.
+// Mood is Vivian's cloud, wearing the last mood logged that day, with no word.
+const BUB = 54, CLOUD_BUB = 58
 function BlobMenu({ anchor, items }) {
   const first = useRef(null)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
@@ -921,11 +937,11 @@ function BlobMenu({ anchor, items }) {
     <div className="rail-anchor" role="group" aria-label="Log" style={{ left: anchor.left, top: anchor.top }}>
       <div className="rail-anchor-blob" aria-hidden="true"><GuideBlob size={54} tint="#8FB0D8" speaking /></div>
       {items.map((it, i) => {
-        const a = (from + step * i) * Math.PI / 180
+        const a = (from + step * i) * Math.PI / 180, size = it.cloud ? CLOUD_BUB : BUB
         return (
-          <button key={it.id} type="button" ref={i ? undefined : first} className="rail-bub" data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
-            style={{ left: Math.round(Math.cos(a) * r - BUB / 2), top: Math.round(Math.sin(a) * r - BUB / 2), animationDelay: `${i * .04}s` }}>
-            <InlineIcon id={it.icon} size={22} /><span>{it.id}</span>
+          <button key={it.id} type="button" ref={i ? undefined : first} className={`rail-bub ${it.cloud ? 'rail-bub-cloud' : ''}`} data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
+            style={{ left: Math.round(Math.cos(a) * r - size / 2), top: Math.round(Math.sin(a) * r - size / 2), animationDelay: `${i * .04}s` }}>
+            {it.cloud ? <MoodCloud v={it.cloud} size={40} /> : <><InlineIcon id={it.icon} size={22} /><span>{it.id}</span></>}
           </button>
         )
       })}

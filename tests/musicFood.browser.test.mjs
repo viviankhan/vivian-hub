@@ -1,5 +1,5 @@
 // Genres and food, end to end: a made-up listening record with genres, and a meal logged, detailed and listed.
-import { openView } from './insightsView.mjs'
+import { openArea, openMore, openView } from './insightsView.mjs'
 import { openOffer, offered } from './_offers.mjs'
 import { openBlobMenu, moreHasNoFood } from './_blobMenu.mjs'
 import { chromium } from 'playwright'
@@ -88,7 +88,8 @@ ok('genres that kept turning up are drawn, with the days they rest on', /shoegaz
 ok('beside the mood logged on them', /On \d+ days with shoegaze and a mood entry, the average was 2\/5, compared with 4\/5 on \d+ days with other music recorded/.test(said), said)
 ok('and how many plays have a genre', /known for 132 of 132 plays/.test(said), said)
 await cur.scrollIntoViewIfNeeded(); await shot(page, 'currents')
-{ const row = page.locator('.lv-row', { hasText: /shoegaze/i }).first(); if (await row.count()) await row.click() }
+await openArea(page, 'mind'); await openMore(page)
+await page.locator('.lv-row', { hasText: /shoegaze tends/i }).first().click()
 const you = await page.getByTestId('study').evaluate(e => { e.querySelectorAll('details').forEach(d => { d.open = true }); return e.innerText })
 ok('the pattern is one being checked, not a claim', /Shoegaze tends to show up on your lower-mood days\./i.test(you) && /shoegaze showed up in your music, you rated your mood 2\/5/.test(you) && !/can’t compare genres/.test(you), you.slice(0, 600))
 ok('nothing runs off the side', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

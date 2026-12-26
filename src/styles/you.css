@@ -93,19 +93,6 @@
 
 /* Who you are so far (YouCard.jsx) */
 .you-who { padding-bottom: 12px; }
-.you-type { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
-.you-type button { min-width: 0; min-height: 84px; padding: 8px 2px; border: 1px solid var(--edge); border-radius: 18px; background: var(--paper); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.you-type button[aria-expanded="true"] { border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
-.you-type b { font: 500 38px/1 Georgia, serif; color: #24463b; }
-.you-type .open b { color: var(--soft); }
-.you-type small { font: 600 11px/1.2 'DM Sans', sans-serif; color: var(--soft); max-width: 100%; overflow-wrap: anywhere; }
-.you-axis { padding: 6px 0 4px; }
-.you-axis ul { margin: 8px 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
-.you-axis li { margin-bottom: 6px; }
-.you-side { font-weight: 700; color: var(--leaf); }
-.you-q { margin: 10px 0 12px; padding: 12px 14px; border-radius: 18px; background: var(--paper); border: 1px solid var(--edge); }
-.you-q p { margin: 0 0 8px; }
-.you .you-q .study-opts button { min-height: 44px; }
 .you-part { border-top: 1px solid var(--edge); }
 .you-part > summary { list-style: none; cursor: pointer; padding: 12px 22px 12px 0; position: relative; }
 .you-part > summary::-webkit-details-marker { display: none; }

@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { gatherRecallData } from '../lib/recallData.js'
 import { doseSentence } from '../lib/recall.js'
+import { useMissing, MISSING_TITLE, MISSING_LINE } from '../lib/useCoverage.js'
 import { healthProfile, profileExport } from '../lib/healthProfile.js'
 import { fmtDuration, moodMeta } from '../lib/wellness.js'
 import { EffectIcon } from './IconPicker.jsx'
@@ -73,8 +74,12 @@ export default function HealthProfile({ from, to, phrase }) {
   const [allFood, setAllFood] = useState(false)
   const [data, setData] = useState(null)
   useEffect(() => { let live = true; gatherRecallData().then(d => { if (live) setData(d) }).catch(() => {}); return () => { live = false } }, [v])
-  const p = useMemo(() => (data ? healthProfile(data, { from, to, now: Date.now() }) : null), [data, from, to])
-  if (!p) return null
+  // A dose or meal that didn't load would look like a missed one.
+  const loaded = useMissing('completions', 'log', 'commitments', 'recurring_tasks')
+  const all = useMemo(() => (data ? healthProfile(data, { from, to, now: Date.now() }) : null), [data, from, to])
+  if (!all) return null
+  const whole = loaded === 'no', bare = (l) => l.map(c => ({ ...c, with: [] }))
+  const p = whole ? all : { ...all, physical: bare(all.physical), mental: bare(all.mental), meds: [], meals: [] }
 
   return (
     <section className="in-card hp" data-testid="health-profile">
@@ -119,7 +124,8 @@ export default function HealthProfile({ from, to, phrase }) {
               <span><b>{m.title}</b>: {doseSentence(m, shortDay)}</span>
             </div>
           ))}
-          {!p.meds.length && <p className="hp-empty">{p.hasMeds ? `Nothing recorded for your medications ${phrase}.` : 'No medications set up. Open a med’s daily task → More options → turn on “Medication”.'}</p>}
+          {!whole && <p className="hp-empty" data-testid="cut-off">{MISSING_TITLE} {MISSING_LINE}</p>}
+          {whole && !p.meds.length && <p className="hp-empty">{p.hasMeds ? `Nothing recorded for your medications ${phrase}.` : 'No medications set up. Open a med’s daily task → More options → turn on “Medication”.'}</p>}
           {p.newMeds.length > 0 && (<>
             <div className="hp-sub">Written about, not on your med list</div>
             {p.newMeds.map(m => (
@@ -156,7 +162,7 @@ export default function HealthProfile({ from, to, phrase }) {
       </>)}
       <div className="in-card-foot">
         “What came with it” is a count of the times two things were logged on the same day. It doesn’t say one caused the other.
-        {!p.empty && <> <button type="button" className="hp-more" data-testid="hp-download" onClick={() => download(data, from, to)}>Download this as a file</button></>}
+        {!p.empty && whole && <> <button type="button" className="hp-more" data-testid="hp-download" onClick={() => download(data, from, to)}>Download this as a file</button></>}
       </div>
     </section>
   )

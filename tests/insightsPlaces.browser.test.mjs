@@ -2,6 +2,7 @@
 // account's own check-ins: four weeks of them, though the rest of Bloom reads two.
 // Every request to the stand-in server is answered here; nothing leaves the machine.
 import { chromium } from 'playwright'
+import { listAnswer } from './rest.mjs'
 import http from 'node:http'
 import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -30,9 +31,9 @@ const user = { id: UID, aud: 'authenticated', role: 'authenticated', email: EMAI
 const session = { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, role: 'authenticated', exp })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user }
 const NOW = new Date(2026, 11, 20, 23, 30), spot = { home: [45.3941, -87.8429], work: [45.4263, -87.8751] }
 // An hour apart, day and night. `where(d, h)` is a place, or null for no check-in.
-const pings = (where) => { const out = []; for (let i = 27; i >= 0; i--) for (let h = 0; h < 24; h++) { const d = new Date(2026, 11, 20 - i, h), at = where(d, h, i); if (at) out.push({ task_id: '', kind: 'ping', lat: spot[at][0], lng: spot[at][1], at: d.toISOString() }) } return out }
-const open = async (w, h, events) => {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' }), asked = []
+const pings = (where) => { const out = []; for (let i = 27; i >= 0; i--) for (let h = 0; h < 24; h++) { const d = new Date(2026, 11, 20 - i, h), at = where(d, h, i); if (at) out.push({ id: out.length + 1, task_id: '', kind: 'ping', lat: spot[at][0], lng: spot[at][1], at: d.toISOString() }) } return out }
+const open = async (w, h, events, cut = () => false) => {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' }), asked = [], saved = []
   await ctx.route('**/*', async (route) => {
     const req = route.request(), url = new URL(req.url())
     if (url.origin === ORIGIN) return route.continue()
@@ -42,7 +43,9 @@ const open = async (w, h, events) => {
     if (url.pathname === '/auth/v1/user') return json(200, user)
     if (url.pathname === '/auth/v1/token') return json(200, session)
     if (url.pathname === '/rest/v1/place_events') { const by = url.searchParams.getAll('at'); asked.push(by)
-      return json(200, events.filter(e => by.every(x => { const t = Date.parse(e.at), b = Date.parse(x.slice(x.indexOf('.') + 1)); return x.startsWith('lt.') ? t < b : t >= b }))) }
+      if (cut(url)) return json(503, { message: 'busy' })
+      const a = listAnswer(url, req.headers(), events); return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json', ...a.headers }, body: JSON.stringify(a.body) }) }
+    if (req.method() !== 'GET') saved.push(req.postData() || '')
     if (url.pathname.startsWith('/rest/v1/')) return (req.headers().accept || '').includes('pgrst.object') ? json(406, { code: 'PGRST116', message: 'no rows' }) : json(200, [])
     return json(404, {})
   })
@@ -53,22 +56,41 @@ const open = async (w, h, events) => {
     localStorage.setItem('bloom_saved_places', JSON.stringify([{ id: 'a', name: 'Home', lat: spot.home[0], lng: spot.home[1], radius: 100 }]))
   }, { session, UID, EMAIL, spot })
   await p.goto(ORIGIN + BASE); await p.waitForSelector('.nav-btn', { state: 'attached' }); await p.waitForTimeout(2500)
-  await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.getByTestId('lv-go-people').waitFor()
+  await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.getByTestId('lv-go-goals').waitFor()
   await p.waitForTimeout(2500)
-  return { p, asked, says: () => p.getByTestId('lv-go-people').getAttribute('aria-label'), dots: () => p.locator('.lv-lobe.people .cell').count() }
+  return { p, asked, saved, says: () => p.getByTestId('lv-go-goals').getAttribute('aria-label'), dots: () => p.locator('.bl-blob.goals .speck').count() }
 }
 const weekday = (d) => ![0, 6].includes(d.getDay())
 for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
   // Work isn't a saved place here, so half of every weekday is somewhere with no name.
   const a = await open(w, h, pings((d, hr) => (weekday(d) && hr > 8 && hr < 17 ? 'work' : 'home')))
   ok(`${w}px: hourly check-ins for 28 days are 28 of 28 days`, /28 of 28 days recorded/.test(await a.says()) && await a.dots() === 28, `${await a.says()} ${await a.dots()} ${JSON.stringify(a.asked)}`)
-  ok(`${w}px: no position is on the page`, !/44\.0[25]|92\.4[69]/.test(await a.p.locator('[data-testid=lv-map]').evaluate(e => e.outerHTML)))
+  const page = await a.p.getByTestId('study').evaluate(e => e.outerHTML.replace(/<svg.*?<\/svg>/gs, ''))
+  ok(`${w}px: no position is on the page`, !Object.values(spot).flat().some(n => page.includes(String(Math.abs(n)).slice(0, 5))))
   if (process.env.SHOT_DIR) await a.p.screenshot({ path: `${process.env.SHOT_DIR}/places-${w}.png` })
   await a.p.context().close()
 }
 const g = await open(390, 844, pings((d, hr, i) => ([5, 6, 20].includes(i) ? null : 'home')))
 ok('three days with no check-in are three gaps', /25 of 28 days recorded/.test(await g.says()) && await g.dots() === 25, await g.says())
 await g.p.context().close()
+// Four check-ins an hour: more than one page. The second page never comes.
+const many = pings(() => 'home').flatMap(e => [0, 15, 30, 45].map(m => ({ ...e, id: e.id * 100 + m, at: new Date(Date.parse(e.at) + m * 60000).toISOString() }))).filter(e => Date.parse(e.at) < NOW)
+const later = (url) => url.searchParams.has('or')
+const c = await open(320, 640, many, later), CUT = /^\s*Some records haven’t loaded yet\.\s+Bloom will wait before looking for patterns\.\s*$/
+ok('a history that was cut off: Insights says so and names no pattern', await c.p.getByTestId('cut-off').count() > 0 && CUT.test(await c.p.getByTestId('ins-first').innerText()) && !/\d/.test(await c.p.getByTestId('lv-map').innerText()), `${await c.p.getByTestId('ins-first').innerText()} ${await c.p.getByTestId('lv-map').innerText()}`)
+ok('and nothing about it is saved to the account', !c.saved.some(x => /"key":"study"/.test(x)), c.saved.filter(x => /study/.test(x))[0])
+ok('it fits at 320 px', await c.p.evaluate(() => document.documentElement.scrollWidth <= 320))
+if (process.env.SHOT_DIR) await c.p.screenshot({ path: `${process.env.SHOT_DIR}/cut-off-320.png` })
+for (const [go, page] of [['lv-go-body', 'ins-body'], ['lv-go-mind', 'ins-mind'], ['lv-go-goals', 'ins-goals'], ['lv-synth', 'ins-links']]) {
+  await c.p.getByTestId(go).click()
+  const says = await c.p.getByTestId(page).locator('.bl-list').innerText()
+  ok(`${page} says so too, and nothing else`, CUT.test(says), says)
+  await c.p.getByTestId('ins-back').click(); await c.p.getByTestId('lv-map').waitFor()
+}
+await c.p.context().close()
+const d = await open(390, 844, many)
+ok('the same history whole: 28 of 28 days, and no such line', /28 of 28 days recorded/.test(await d.says()) && await d.p.getByTestId('cut-off').count() === 0, await d.says())
+await d.p.context().close()
 ok('no errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close(); rmSync(DIST, { recursive: true, force: true })
 console.log(`\n${pass} passed, ${fail} failed`)

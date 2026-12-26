@@ -611,23 +611,21 @@ export function strata(episodes = [], effects = [], { today, days = 28, now = Da
 }
 
 // ── The one thing worth saying first ──────────────────────────
-// A change this week joined to a theory about it says the most; then a theory
+// A change this week joined to a pattern about it says the most; then a pattern
 // that held up and still does; then one that did and lately doesn't; then a
-// change alone; then a gap between words and time.
+// change alone; then a gap between words and time. A pattern that hasn't passed
+// its check never leads, alone or beside a change: it waits under Synthesize.
 export function leadOf({ changed = [], theories = [], values = null, feedback = {} }) {
-  const shown = theories.filter(t => t.verdict !== 'dropped' && !putAway(feedback, t.id)), usable = shown.filter(t => !isPast(t)).sort((a, b) => (b.verdict === 'held') - (a.verdict === 'held'))
+  const shown = theories.filter(t => t.verdict !== 'dropped' && !putAway(feedback, t.id)), held = shown.filter(t => t.verdict === 'held' && !isPast(t))
   for (const c of changed) {
-    const t = usable.find(x => x.driver === c.key && x.cut != null && (c.now > x.cut) !== (c.before > x.cut))
+    const t = held.find(x => x.driver === c.key && x.cut != null && (c.now > x.cut) !== (c.before > x.cut))
     if (t) return { kind: 'joined', title: c.head, lines: [c.text, theoryText(t)], theory: t.id, change: c }
   }
-  const held = usable.find(t => t.verdict === 'held')
-  if (held) return { kind: 'held', title: theoryHead(held, held.check || held), label: 'This keeps showing up', lines: [theoryText(held, held.check)], theory: held.id }
+  const [best] = held
+  if (best) return { kind: 'held', title: theoryHead(best, best.check || best), label: 'This keeps showing up', lines: [theoryText(best, best.check)], theory: best.id }
   const turned = shown.find(t => isPast(t) && t.lately.state !== 'thin')
   if (turned) return { kind: 'past', title: theoryHead(turned, turned.check || turned, true), turn: TURN[turned.lately.state], lines: [turned.lately.text], theory: turned.id }
   if (changed.length) return { kind: 'change', title: changed[0].head, lines: [changed[0].text], change: changed[0] }
-  // One not checked yet can lead only when it cleared the bar for the number of pairs looked at.
-  const early = usable.find(t => t.strength === 'early pattern')
-  if (early) return { kind: 'theory', title: theoryHead(early), label: 'I’m still seeing whether this holds up', lines: [theoryText(early)], theory: early.id }
   const gap = values?.rows.find(r => r.gap && !putAway(feedback, 'value:' + r.id))
   if (gap) return { kind: 'gap', title: gap.name, lines: [gap.gap], value: gap.id }
   return null

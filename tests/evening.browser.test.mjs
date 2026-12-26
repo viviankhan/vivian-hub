@@ -140,7 +140,7 @@ function filterRows(rows, params) {
 let failInboxWalk = false, inboxWalkAttempts = 0
 function restApi(req, res, url, body) {
   const name = url.pathname.split('/')[3]
-  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '0-0/*' }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
+  const send = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Range': '*/' + (Array.isArray(payload) ? payload.length : 0) }); res.end(payload === undefined ? '' : JSON.stringify(payload)) }
   const wantsObject = (req.headers.accept || '').includes('vnd.pgrst.object')
   const returns = (req.headers.prefer || '').includes('return=representation')
   const reply = (status, rows) => {
@@ -465,6 +465,37 @@ for (const [h, m] of [[7, 20], [9, 30], [12, 5], [16, 30], [18, 17], [21, 45], [
   const label = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
   { const w = await nowDotWhere(page, hm(h, m)); ok(`the now dot is in its place at ${label}`, w.ok, w.why) }
   { const w = await blobOnDot(page); ok(`the mood blob sits on the now dot at ${label}`, w.ok, w.why) }
+  await ctx.close()
+}
+// Tasks leave the evening while Bloom is open, so the now dot moves. The blob
+// moves with it, and is never drawn away from it in between.
+db.tables = seed({})
+{
+  const ctx = await browser.newContext({ viewport: { width: 430, height: 1600 }, serviceWorkers: 'block' }), page = await ctx.newPage()
+  await ctx.route('https://nominatim.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }))
+  await page.clock.install({ time: new Date(2026, 11, 10, 18, 17) })
+  await page.goto(ORIGIN + BASE + '__seed')
+  await page.evaluate(({ session, UID, EMAIL }) => {
+    localStorage.setItem('sb-localhost-auth-token', JSON.stringify(session))
+    localStorage.setItem('bloom_last_account', JSON.stringify({ id: UID, email: EMAIL, at: Date.now() }))
+  }, { session, UID, EMAIL })
+  await page.goto(ORIGIN + BASE); await page.waitForSelector('.rail-blob')
+  await page.evaluate(() => {
+    // A frame's own clock and timer: the test's clock has replaced the page's.
+    const f = document.createElement('iframe'); f.style.display = 'none'; document.body.append(f)
+    const mid = q => { const r = document.querySelector(q)?.getBoundingClientRect(); return r?.height ? r.top + r.height / 2 : null }
+    window.__blob = { most: 0, dots: [] }
+    f.contentWindow.setInterval(() => {
+      const d = mid('[data-now-nodule]'), b = mid('.rail-blob'), y = Math.round(d + scrollY)
+      if (d == null || b == null) return
+      window.__blob.most = Math.max(window.__blob.most, Math.round(Math.abs(b - d)))
+      if (window.__blob.dots.at(-1) !== y) window.__blob.dots.push(y)
+    }, 16)
+  })
+  await waitForPersisted('the evening to move', eveningParked); await page.waitForTimeout(2500)
+  const seen = await page.evaluate(() => window.__blob)
+  ok('the evening moves while Bloom is open, and the now dot with it', seen.dots.length > 1, JSON.stringify(seen))
+  ok('the mood blob is never drawn away from the dot while that happens', seen.most <= 6, JSON.stringify(seen))
   await ctx.close()
 }
 // Left open over midnight: at 12:03 AM it is the new day, and the blob is on its dot.

@@ -1,5 +1,5 @@
 // The study page: findings from the records, predictions written down, scored, and your marks kept.
-import { openView, openAsk } from './insightsView.mjs'
+import { openAsk, openView } from './insightsView.mjs'
 import { chromium } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import http from 'node:http'
@@ -69,16 +69,18 @@ await page.evaluate(() => {
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1500)
 for (let i = 0; i < 6 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').last().click(); await page.waitForTimeout(400) }
 await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(900)
-// The older notebook is in a fold, and the dated records are a view of their own.
-const unfold = async () => { await openView(page, 'records'); await page.evaluate(() => { document.querySelector('[data-testid="study-more"]').open = true }) }
+// The older notebook is a fold on the page about you, and the dated records are a view of their own.
+ok('Insights opens on the three blobs', await page.locator('[data-testid="study"]').count() === 1 && await page.getByTestId('lv-map').isVisible())
+const unfold = async () => { await openView(page, 'study'); await page.evaluate(() => { document.querySelector('[data-testid="study-more"]').open = true }) }
+await openView(page, 'study')
 ok('the older notebook starts folded', !(await page.locator('[data-testid="study-finding"]').first().isVisible()))
 await unfold()
 const text = async () => page.locator('[data-testid="study"]').innerText()
-ok('Insights opens on the study of you', await page.locator('[data-testid="study"]').count() === 1 && await page.getByTestId('lv-map').isVisible() && /Nov 11 to Dec 8\. Each dot = a recorded day\. Gaps = no record\./.test(await text()), (await text().catch(() => 'none')).slice(0, 200))
 const found = await page.$$eval('[data-testid="study-finding"]', e => e.map(x => x.innerText))
 ok('it states your mood, with what it rests on', found.some(t => /Your mood ratings have averaged 3\.\d\/5 lately/.test(t) && /From 12 days/.test(t)), JSON.stringify(found).slice(0, 400))
 ok('and, with a week of records, when in the day it dips', found.some(t => /give your evenings the highest mood ratings and your mornings the lowest[\s\S]*4\.1\/5 across \d+ check-ins, compared with 2\.2\/5/.test(t)), JSON.stringify(found).slice(0, 600))
 ok('does not render old task guesses', !found.some(t => /plan that slips most|of what you plan/i.test(t)) && !/Old guess/.test(await text()))
+await openView(page, 'records')
 const pattern = page.getByTestId('task-pattern')
 ok('4 ended misses including unchecked, excluding canceled/deferred dates', await pattern.count() === 1 && /Breakfast.*4 of 5 ended occurrences not checked off/s.test(await pattern.innerText()), await pattern.allInnerTexts())
 await pattern.locator('summary').click()
@@ -96,6 +98,7 @@ ok('narrower dates with two misses do not show a repeated pattern', await patter
 await page.getByRole('tab', { name: '7 days' }).click()
 ok('restoring the timeframe restores the evidence', await pattern.count() === 1)
 ok('no horizontal overflow at phone width', await page.locator('.task-patterns').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+await unfold()
 ok('tomorrow\'s predictions are written down', await page.locator('[data-testid="study-prediction"]').count() >= 1 && Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).predictions).includes('2026-12-09'))
 ok('yesterday\'s were checked: the mood one came true, the wake one had nothing to check', /1 of 1 guesses landed in the range/.test(await text()) && /I couldn’t check this one/.test(await text()), (await page.locator('[data-testid="study-score"]').innerText().catch(() => 'no score')))
 await page.locator('[data-testid="study-finding"]').first().getByRole('button', { name: 'This is wrong' }).click(); await page.waitForTimeout(400)
@@ -107,14 +110,16 @@ await page.locator('[data-testid="study-ask-input"]').fill('How was my mood the 
 ok('it answers a question from the records', /Your mood the last 3 days averaged 3\.\d of 5 over 3 days/.test(await page.locator('[data-testid="study-answer"]').innerText().catch(() => '')), await page.locator('[data-testid="study-answer"]').innerText().catch(() => 'none'))
 await page.locator('[data-testid="study-ask-input"]').fill('breakfast'); await page.locator('[data-testid="study-ask-go"]').click(); await page.waitForTimeout(400)
 ok('and finds things by name, showing what it rests on', /“breakfast” appears 1 time/.test(await page.locator('[data-testid="study-answer"]').innerText()) && await page.locator('[data-testid="study-answer"] .study-ev').count() === 1, await page.locator('[data-testid="study-answer"]').innerText().catch(() => 'none'))
+await unfold()
 const qn = page.locator('[data-testid="study-question"]').first()
 ok('Bloom asks you something', await qn.count() === 1, await text())
 const asked = await qn.locator('p').innerText()
 await qn.locator('.study-opts button').first().click(); await page.waitForTimeout(400)
 ok('your answer is kept and shown', /things you’ve told me/i.test(await text()) && Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('vivian_study'))).answers || {}).length === 1 && !(await page.locator('[data-testid="study-question"] p').allInnerTexts()).includes(asked))
+await openView(page, 'records')
 // Crossing the scheduled end while this same screen remains open refreshes the outcome.
 await page.clock.fastForward(13 * 60 * 1000)
-const liveOneOff = page.getByTestId('task-one-offs')
+const liveOneOff = page.getByTestId('task-one-offs'); await liveOneOff.evaluate(e => { e.open = true })
 ok('unchecked active task becomes missed only after its scheduled end without a reload',
   (await liveOneOff.locator('li').allTextContents()).some(line => /Still in progress.*unchecked/.test(line)), await liveOneOff.innerText())
 await page.evaluate(() => {
@@ -147,7 +152,7 @@ await page.evaluate(() => {
 })
 await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(1000)
 await page.locator('.nav-btn', { hasText:'Insights' }).first().dispatchEvent('click')
-await page.waitForTimeout(600); await unfold()
+await page.waitForTimeout(600); await openView(page, 'records')
 const compare = page.getByTestId('task-mood-pattern')
 await page.getByRole('tab', { name:'7 days', exact:true }).click()
 ok('no task/mood association in a range without enough matched days', await compare.count() === 0)
@@ -174,7 +179,7 @@ await page.locator('.nav-btn', { hasText:'Today' }).first().dispatchEvent('click
 const stepClock = await page.locator('[data-task-row="step-clock"]').innerText()
 ok('Timeline renders the observed five-minute window', /2:45 – 2:50 PM \(5 min\)/.test(stepClock), stepClock)
 await page.locator('.nav-btn', { hasText:'Insights' }).first().dispatchEvent('click')
-await page.waitForTimeout(600); await unfold()
+await page.waitForTimeout(600); await openView(page, 'records')
 ok('Insights uses that shortened window instead of the old nominal hour',
   (await page.getByTestId('task-one-offs').locator('li').allTextContents()).some(line => /Step-adjusted appointment.*unchecked/.test(line)))
 await ctx.close(); await browser.close(); server.close()
