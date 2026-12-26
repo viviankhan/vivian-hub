@@ -119,9 +119,9 @@ pills=await getPills()
 eq('upcoming source remains an ordinary task row', await page.locator('[data-task-row="c-drive"]').count(),1)
 eq('upcoming ordinary source also uses the broad pill',pills.length > 0 && pills.every(keptStyle),true)
 
-// A task that holds another and runs into a separate block. Its own pill is
-// faded only when it is ticked. A ticked one inside is see-through, so the two
-// colours mix; one that isn't ticked is only its own colour.
+// A task that holds another is a block and nothing else, even where it runs
+// into a separate block. Vivian (2026-12-26): "Either driving is a container
+// block or a pill. Not both." The one inside is see-through once it's ticked.
 await page.evaluate(() => localStorage.setItem('bloom_effects', 'off'))
 const rgbAt = async (x, y) => page.evaluate(async ({ png, x, y }) => {
   const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode()
@@ -144,16 +144,16 @@ for (const width of [320, 390, 430]) {
     }`))
     const tag = `${width}: holder ${holder ? 'ticked' : 'open'}, inside ${inside ? 'ticked' : 'open'}`
     if (process.env.SHOTS) await page.screenshot({ path:`${process.env.SHOTS}/${width}-${holder ? 'ticked' : 'open'}-${inside ? 'ticked' : 'open'}.png` })
-    const faded = await page.getByTestId('layered-task-pill').evaluateAll(els => els.map(e => {
-      let o = 1; for (let n = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity)
-      return Math.round(o * 100) / 100 }))
-    eq(`${tag}: the holder’s pill is ${holder ? 'see-through' : 'solid'}`, faded, [holder ? .5 : 1])
+    eq(`${tag}: the holder is a block`, await page.getByRole('button', { name:'Drive Home — more actions', exact:true }).count(), 1)
+    eq(`${tag}: and not a pill too`, [await page.getByTestId('layered-task-pill').count(), await page.locator('[data-task-row="c-drive"]').count()], [0, 0])
+    eq(`${tag}: its whole time still shows`, /6:00 – 8:00 PM/.test(await page.getByTestId('band-head').first().innerText()), true)
     const box = await page.locator('[data-task-row="c-call"]').getByTestId('task-pill').boundingBox()
     const seen = await rgbAt(box.x + 6, box.y + 30)
-    const mix = (p, q) => p.map((v, i) => (v + q[i]) / 2)
-    const own = [74, 158, 181], cream = [248, 244, 241], under = holder ? mix([216, 135, 98], cream) : [216, 135, 98]
-    eq(`${tag}: the one inside is ${inside ? 'mixed with the holder’s colour' : 'only its own colour'} ${seen}`, near(seen, inside ? mix(own, under) : own), true)
-    looks[tag] = [box, await page.getByTestId('layered-task-pill').first().boundingBox()].map(b => [b.x, b.width, b.height])
+    const want = inside ? [161, 201, 211] : [74, 158, 181]
+    eq(`${tag}: the one inside is ${inside ? 'see-through' : 'only its own colour'} ${seen}`, near(seen, want), true)
+    looks[tag] = [box.x, box.width, box.height]
+    await page.getByRole('button', { name:'Collapse time block', exact:true }).first().tap()
+    eq(`${tag}: folded, it is still only a block`, await page.getByTestId('layered-task-pill').count(), 0)
   }
   eq(`${width}: ticking changes no pill’s place or size`, new Set(Object.values(looks).map(x => JSON.stringify(x))).size, 1)
 }
