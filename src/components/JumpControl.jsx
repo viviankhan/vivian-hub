@@ -4,7 +4,7 @@
 // shows it once, and it follows whatever is being scrolled: the page, or the
 // sheet or list open over it. No screen has its own.
 //
-// It comes up when a scroll stops, and goes again soon after:
+// It comes up as soon as you scroll, stays while you do, and goes soon after:
 //   • scrolling up, away from the top   → Scroll to top
 //   • scrolling down on Today           → Jump to now
 //   • after Scroll to top               → Back to where you were
@@ -17,8 +17,9 @@
 // the same on every page. Over a sheet it belongs to that sheet's own list and
 // stays inside the sheet. It never takes a tap from anything else: if a small
 // button (a tick circle, ⋯, ×) or a message is right there, it sits a little
-// higher or to the left, and if there's no clear spot it doesn't show. It isn't
-// there while things are moving, so its place is settled before you can tap it.
+// higher or to the left, and if there's no clear spot it goes. While the page is
+// moving it only keeps clear of what is fixed on the screen, since the rest is
+// going past under it; it looks again once the scroll stops.
 //
 // It stays away when there is hardly anything to scroll, while you type, and
 // from the page while a sheet covers it.
@@ -104,6 +105,7 @@ const typing = () => {
 // fine: the row still opens from everywhere else, its middle included. How strict:
 // 'clear' is off every label and name too, 'taps' may lie on words, and 'tight' is
 // for a screen packed with tiles, where it may lie on the corner of a big one.
+// 'moving' is mid-scroll: only what doesn't scroll away counts.
 const pointed = (el) => /pointer|grab/.test(getComputedStyle(el).cursor)
 const onLabel = (h, r) => {
   const box = h.getBoundingClientRect()
@@ -125,6 +127,7 @@ function inTheWay(r, inside, how) {
     if (seen.has(h)) continue
     seen.add(h)
     if (inside ? !inside.contains(h) : fixedOver(h) || h.closest('.bloom-feedback-stack, header.header')) return true
+    if (how === 'moving') { if (h.closest('.layer-bar')) return true; continue }
     if (how === 'clear' && onLabel(h, r)) return true
     let c = h.closest(CONTROLS)
     if (!c && pointed(h)) for (c = h; c.parentElement && pointed(c.parentElement);) c = c.parentElement
@@ -189,26 +192,31 @@ const readKept = () => { try { return JSON.parse(sessionStorage.getItem(KEPT)) |
 const keep = (all) => { try { sessionStorage.setItem(KEPT, JSON.stringify(all)) } catch { /* private mode */ } }
 
 export default function JumpControl({ page }) {
-  const [shown, setShown] = useState(null)      // { act, box }
+  const [shown, setShown] = useState(null)      // { act, box, moving }
   const [version, bump] = useReducer(n => n + 1, 0)
   const button = useRef(null)
   const live = useRef(null)
   if (live.current) live.current.shown = shown
-  else live.current = { kept: readKept(), open: null, area: null, back: null, landing: null, quietUntil: 0, lastScroll: 0, touchedAt: -1e9, held: false, next: null, settle: 0, seen: new WeakMap() }
+  else live.current = { kept: readKept(), open: null, area: null, back: null, landing: null, quietUntil: 0, lastScroll: 0, touchedAt: -1e9, held: false, pressed: null, next: null, settle: 0, seen: new WeakMap() }
 
-  const hide = useCallback(() => { const s = live.current; clearTimeout(s.idle); clearTimeout(s.settle); s.next = null; setShown(null) }, [])
-  // Shows it once nothing has moved for a moment. Each further scroll waits again.
-  const whenStill = useCallback((next) => {
+  const hide = useCallback(() => { const s = live.current; clearTimeout(s.idle); clearTimeout(s.settle); s.next = null; s.pressed = null; setShown(null) }, [])
+  // Shows it right away, and settles its place once nothing has moved for a
+  // moment. Each further scroll waits again. Under a finger it stays put.
+  const showWhile = useCallback((next) => {
     const s = live.current
     s.next = next
     clearTimeout(s.idle); clearTimeout(s.settle)
-    setShown(s.held ? next : null)          // held with the keyboard, it stays put
-    s.settle = setTimeout(() => { s.next = null; setShown(next); hideSoon(next.stay) }, STILL_MS)
+    setShown(was => (was?.moving && was.act === next.act && was.box === next.box ? was : { ...next, moving: true }))
+    const settle = () => {
+      if (s.pressed) { s.settle = setTimeout(settle, STILL_MS); return }
+      s.next = null; setShown({ ...next, moving: false }); hideSoon(next.stay)
+    }
+    s.settle = setTimeout(settle, STILL_MS)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const hideSoon = useCallback((ms = IDLE_MS) => {
     const s = live.current
     clearTimeout(s.idle)
-    s.idle = setTimeout(() => { if (!s.held) setShown(null) }, ms)
+    s.idle = setTimeout(() => { if (!s.held && !s.pressed) setShown(null) }, ms)
   }, [])
 
   // ── Landing on a remembered place ────────────────────────────
@@ -270,7 +278,7 @@ export default function JumpControl({ page }) {
     const onScroll = (e) => {
       const box = e.target === document ? null : e.target
       if (box && !isList(box)) return
-      if (s.next?.box === box) whenStill(s.next)
+      if (s.next?.box === box) showWhile(s.next)
       const id = box || document, t = performance.now(), y = at(box), most = mostOf(box)
       s.lastScroll = t
       const was = s.seen.get(id) || { y: 0, most, travel: 0 }   // nothing starts out scrolled
@@ -284,13 +292,13 @@ export default function JumpControl({ page }) {
       if (!delta || (most !== was.most && t - s.touchedAt > 1000)) { now.travel = was.travel; return }
       if (s.held) return
       now.travel = delta * was.travel < 0 ? delta : was.travel + delta
-      if (Math.abs(now.travel) < 12) { if (s.shown?.box === box) whenStill(s.shown); return }
+      if (Math.abs(now.travel) < 12) { if (s.shown?.box === box) showWhile(s.shown); return }
       const up = now.travel < 0, view = viewOf(box)
       now.travel = 0
       if (s.back?.box === box && y > view.height) s.back = null
       const act = s.back?.box === box ? 'back' : up ? (y > farFrom(view) ? 'top' : null) : (!box && here.now ? 'now' : null)
       if (!act || most < farFrom(view) || typing() || covered(box)) return hide()
-      whenStill({ act, box })
+      showWhile({ act, box })
     }
     // A finger or a wheel on the screen means you are choosing where to be.
     const mine = () => { s.quietUntil = 0; s.touchedAt = performance.now(); stopLanding() }
@@ -318,13 +326,14 @@ export default function JumpControl({ page }) {
       window.removeEventListener('pagehide', save)
       clearTimeout(s.idle); clearTimeout(s.settle); clearTimeout(s.saving); stopLanding()
     }
-  }, [hide, whenStill])
+  }, [hide, showWhile])
 
   // ── Where it sits ────────────────────────────────────────────
   useLayoutEffect(() => {
     const el = button.current
     if (!el || !shown) return
-    const { box } = shown, sheet = box && sheetOf(box)
+    const { box, moving } = shown, sheet = box && sheetOf(box)
+    const was = moving && el.style.left ? { left: parseFloat(el.style.left), top: parseFloat(el.style.top) } : null
     el.style.cssText = ''
     let home = el.getBoundingClientRect(), low = 0, side = home.left
     if (box) {
@@ -347,7 +356,8 @@ export default function JumpControl({ page }) {
     const across = Array.from({ length: box ? 20 : 8 }, (_, i) => home.left - 24 - 4 * i).concat(bar ? bar.left - 46 : [])
     let spot = null
     const tryAt = (left, top, how) => { if (!spot && !inTheWay({ left, top }, sheet, how)) spot = { left, top, how } }
-    for (const how of ['clear', 'taps', 'tight']) {
+    if (was) tryAt(was.left, was.top, 'moving')      // already up: it doesn't hop as you scroll on
+    for (const how of moving ? ['moving'] : ['clear', 'taps', 'tight']) {
       if (box && low >= 50) for (const left of [home.left, side]) tryAt(left, home.top + 52, how)
       for (let up = 0; up <= HIGHER; up += 4) tryAt(home.left, home.top - up, how)
       for (let down = 4; down <= low; down += 4) tryAt(home.left, home.top + down, how)
@@ -360,6 +370,7 @@ export default function JumpControl({ page }) {
     Object.assign(el.style, { left: `${spot.left}px`, top: `${spot.top}px`, right: 'auto', bottom: 'auto' })
     // Looked at again while it's up, in case a message or a sheet comes over it.
     const t = setInterval(() => {
+      if (live.current.pressed) return
       el.style.pointerEvents = 'none'
       const gone = covered(box) || inTheWay(spot, sheet, spot.how)
       el.style.pointerEvents = ''
@@ -378,7 +389,7 @@ export default function JumpControl({ page }) {
       s.back = { box, place }
       s.quietUntil = performance.now() + 600
       scrollTo(box, 0, smooth())
-      whenStill({ act: 'back', box, stay: BACK_MS })
+      showWhile({ act: 'back', box, stay: BACK_MS })
       return
     }
     if (act === 'back') {
@@ -395,6 +406,17 @@ export default function JumpControl({ page }) {
     <button ref={button} type="button" className="jump-button" data-testid="jump-button" aria-label={NAMES[act]} title={NAMES[act]}
       onFocus={e => { live.current.held = e.currentTarget.matches(':focus-visible') }}
       onBlur={() => { live.current.held = false; hideSoon() }}
+      // A tap while the page is still gliding can stop it without a click, so the
+      // lift of the finger is what counts. preventDefault drops the click after it.
+      onTouchStart={e => { const q = e.touches[0]; live.current.pressed = e.touches.length === 1 ? { x: q.clientX, y: q.clientY } : null }}
+      onTouchCancel={() => { live.current.pressed = null }}
+      onTouchEnd={e => {
+        const from = live.current.pressed, q = e.changedTouches[0]
+        live.current.pressed = null
+        if (!from) return
+        e.preventDefault()
+        if (Math.hypot(q.clientX - from.x, q.clientY - from.y) < 24) press()
+      }}
       onClick={press}>
       <span aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         {act === 'now' ? <><circle cx="10" cy="10" r="6.5" /><path d="M10 6.5V10l2.5 1.5" /></>
