@@ -1,7 +1,7 @@
 // src/components/Customization.jsx
 // Look & feel — Font, Season (the seasonal skin: banner + ambient motion +
 // accent), Accent color (follow the season, a preset, or a custom color),
-// Layout, Summary display, and in-app sound. All applied live by App and
+// Layout, and in-app sound. All applied live by App and
 // persisted per-device.
 import { useState, useRef } from 'react'
 import { THEMES, FONTS, LAYOUTS, tileBackground, SEASONS, BLOOM_LOOK, resolveSeason,
@@ -68,7 +68,6 @@ function Switch({ on, onClick }) {
   )
 }
 
-const FlameGlyph = () => (<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M12 3c1 3 4.8 4.3 4.8 8.6A4.8 4.8 0 0 1 7.2 12c0-2 1-3.2 2-4.2.5 2 1.6 2 2 1 .5-1.2-1.2-3.2-1.2-5.8Z"/></svg>)
 
 // A background-illustration swatch — previews the scene over a light card.
 function BgTile({ label, css, selected, empty, onClick }) {
@@ -88,8 +87,8 @@ function BgTile({ label, css, selected, empty, onClick }) {
   )
 }
 
-export default function Customization({ font, onFont, theme, onTheme, season, onSeason, customColor, onCustomColor, background, onBackground, customBackground, onCustomBackground, mobileBackground, onMobileBackground, mobileCustomBackground, onMobileCustomBackground, layout, onLayout, soundOn, onSound, summary, onSummary, effectsOn, onEffects }) {
-  const [more, setMore] = useState(false)   // font, layout, summary, sound, motion: hidden until asked for
+export default function Customization({ font, onFont, theme, onTheme, season, onSeason, customColor, onCustomColor, background, onBackground, customBackground, onCustomBackground, mobileBackground, onMobileBackground, mobileCustomBackground, onMobileCustomBackground, layout, onLayout, soundOn, onSound, effectsOn, onEffects }) {
+  const [more, setMore] = useState(false)   // font, layout, sound, motion: hidden until asked for
   const autoSeason = resolveSeason('auto')
   const bgFileRef = useRef(null)
   const [bgErr, setBgErr] = useState('')
@@ -252,7 +251,7 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
       {/* Rarely changed: tucked away so the page is three choices, not eight. */}
       <button type="button" data-testid="look-more" onClick={() => setMore(v => !v)}
         style={{ margin:'14px 2px 6px', border:'none', background:'none', padding:0, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:13, fontWeight:600, color:'var(--teal)' }}>
-        {more ? 'Fewer options' : 'More options (font, layout, summary, sound, motion)'}
+        {more ? 'Fewer options' : 'More options (font, layout, sound, motion)'}
       </button>
       {more && <>
       {/* ── Layout ────────────────────────────────────────────── */}
@@ -272,27 +271,6 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
       <div style={help}>
         <i>Minimal</i> hides the free-time gaps on the timeline, to make the day
         less distracting.
-      </div>
-
-      {/* ── Summary Display ───────────────────────────────────── */}
-      <div style={sectionLabel}>Summary Display</div>
-      <div style={{ ...card, padding:6, display:'flex', gap:4, background:'white' }}>
-        {[['dots', <span key="d" style={{ display:'flex', gap:4 }}>{['#5FA85C','#E0A33E','#7C9CBF'].map(c => <span key={c} style={{ width:9, height:9, borderRadius:'50%', background:c }} />)}</span>],
-          ['streak', <span key="s" style={{ display:'inline-flex' }}><FlameGlyph /></span>]].map(([id, node]) => {
-          const on = summary === id
-          return (
-            <button key={id} onClick={() => onSummary(id)}
-              style={{ flex:1, height:44, borderRadius:12, border:'none', cursor:'pointer',
-                background: on ? 'var(--teal)' : 'transparent', color: on ? 'white' : 'var(--muted)',
-                display:'flex', alignItems:'center', justifyContent:'center' }}>
-              {node}
-            </button>
-          )
-        })}
-      </div>
-      <div style={help}>
-        The week strip on Today shows either colored category <i>dots</i> per day, or
-        a <i>streak</i> flame on the days you fully completed.
       </div>
 
       {/* ── Sound Effects ─────────────────────────────────────── */}
