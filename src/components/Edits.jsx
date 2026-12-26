@@ -42,6 +42,7 @@ const EDIT_LOG = [
     summary: 'Small fixes across the day',
     changes: [
       'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day.',
+      'The little number on a sidebar icon, and the bubble you get when you tap one, are in your theme’s colors now, not black.',
       'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is. The three sit together in one white box in line with ⋯ and +, and nothing in the sidebar runs under them. The lines are further apart and further from the buttons, with bigger icons that are easier to tap.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
       'The button for the top or for now is back on Today while the layers sidebar is open, in front of the white. It had been switched off there.',

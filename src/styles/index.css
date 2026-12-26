@@ -2080,7 +2080,9 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .app-badge { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font: 700 11px/1 'DM Sans', sans-serif; box-shadow: 0 1px 4px rgba(20,30,40,.2), 0 0 0 1.5px rgba(255,255,255,.9); }
 .song-row.app-row { grid-template-columns: auto 1fr auto; }
 .app-sep { font: 700 10.5px/1 'DM Sans', sans-serif; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
-.layer-badge { position: absolute; z-index: 1; right: -5px; top: -8px; min-width: 13px; height: 13px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #2F3B48; color: #fff; font: 700 8px/13px 'DM Sans', sans-serif; text-align: center; box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
+/* The small bubbles here, the count on an icon and what a tap tells you, are a
+   pale tint of the theme's own colour with its dark one for the words. */
+.layer-badge { position: absolute; z-index: 1; right: -5px; top: -8px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: color-mix(in srgb, var(--teal) 28%, #fff); color: var(--forest); font: 800 9px/14px 'DM Sans', sans-serif; text-align: center; box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
 /* Your moods: a wash of colour that swells with your energy, behind the lanes. */
 .layer-moods { position: absolute; z-index: 0; right: 0; top: 0; height: 100%; pointer-events: none; }
 /* The night you slept: a starry sky across the sidebar, behind its lanes. */
@@ -2093,7 +2095,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
 .layer-night-moon { position: absolute; right: 20px; top: 6px; line-height: 1; color: #F3E9C8; }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
-.layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: #fff; background: rgba(40,52,64,.92); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
+.layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: var(--forest); background: color-mix(in srgb, var(--teal) 28%, #fff); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
    with room under it for the jump button and then ⋯ and +. Open, the three
    layers stack up above it, so the handle itself stays put. */
@@ -2119,7 +2121,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .rail-open { position: absolute; left: 0; width: 20px; height: 12px; margin-top: -6px; padding: 0; border: none; background: none; cursor: pointer; z-index: 6; display: flex; align-items: center; gap: 2px; }
 .rail-open-tick { width: 6px; height: 2px; border-radius: 1px; background: var(--muted); opacity: .55; flex-shrink: 0; }
 .rail-open-time { font-size: 8px; line-height: 1; color: var(--muted); opacity: .8; font-family: 'DM Sans', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
-.rail-open-tip { position: absolute; left: 30px; top: 50%; transform: translateY(-50%); z-index: 30; background: #17313f; color: #fff; font-size: 11.5px; font-family: 'DM Sans', sans-serif; padding: 6px 9px; border-radius: 9px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+.rail-open-tip { position: absolute; left: 30px; top: 50%; transform: translateY(-50%); z-index: 30; background: color-mix(in srgb, var(--teal) 28%, #fff); color: var(--forest); font-size: 11.5px; font-family: 'DM Sans', sans-serif; padding: 6px 9px; border-radius: 9px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
 @media (min-width: 760px) { .day-rail { top: 150px; } }
 
 /* The blob while it has something to say. */
