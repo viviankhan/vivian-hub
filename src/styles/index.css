@@ -3221,7 +3221,7 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .med-due button, .dose-taken button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--cream) 72%, transparent); color: var(--forest); font: 600 14.5px 'DM Sans', sans-serif; cursor: pointer; }
 .dose-taken button { background: color-mix(in srgb, var(--teal) 12%, var(--cream)); }
 .med-due button.yes { background: var(--forest); color: var(--cream); }
-.med-due .med-answers button.quiet { min-height: 40px; background: none; font-size: 13.5px; }
+.med-due .med-answers button.quiet { background: none; font-size: 13.5px; }
 
 /* Four answers, two to a row, so none is left alone on a line. */
 .med-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px auto 0; max-width: 420px; }
