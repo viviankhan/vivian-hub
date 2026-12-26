@@ -220,13 +220,13 @@ for (const size of WIDTHS) {
 for (const w of WIDTHS) {
   const said = { ...rich, wellness_checkins: rich.wellness_checkins.filter(c => c.date !== key(5)).map(c => (c.id === 'm4-20' ? { ...c, note: 'Better now. Yesterday was awful, I cried a lot.' } : c)) }
   const p = await start(w, said), at = `${w[0]}px, a day not logged`, mind = await openArea(p, 'mind'), day = (i) => mind.locator(`[data-date="${key(i)}"]`)
-  ok(`${at}: worked out from what she wrote the next day, and drawn as not logged`, /probably rough, not logged/.test(await day(5).getAttribute('aria-label')) && await day(5).evaluate(e => e.className === 'filled'), await day(5).getAttribute('aria-label'))
+  ok(`${at}: worked out from what she wrote the next day, and drawn as not logged`, /my estimate, rough/.test(await day(5).getAttribute('aria-label')) && await day(5).evaluate(e => e.className === 'filled'), await day(5).getAttribute('aria-label'))
   await day(5).click(); const open = mind.getByTestId('day-open'), text = await open.innerText()
-  ok(`${at}: opened, it says so and shows her words`, /Probably rough\. You didn’t log it\./.test(text) && /“Yesterday was awful, I cried a lot\.”/.test(text), text); await shot(p, `day-${w[0]}`)
+  ok(`${at}: opened, it says so and shows her words`, /My estimate: rough\. No mood check-in\./.test(text) && /“Yesterday was awful, I cried a lot\.”/.test(text), text); await shot(p, `day-${w[0]}`)
   ok(`${at}: everything in it can be tapped and nothing runs off`, await open.getByRole('button').evaluateAll(b => b.length === 5 && b.every(e => e.getBoundingClientRect().height >= 44)) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await open.locator('[data-v="2"]').click(); await p.waitForTimeout(500)
-  ok(`${at}: one tap corrects it, and it counts as logged from then on`, /You logged your mood as low\./.test(await open.innerText()) && /: low$/.test(await day(5).getAttribute('aria-label')), await open.innerText())
-  await day(3).click(); ok(`${at}: a logged day tells what was recorded, by name`, /You logged/.test(await open.innerText()) && /Climbing/.test(await open.innerText()) && /Migraine/.test(await open.innerText()) && await open.getByRole('button').count() <= 1, await open.innerText())
+  ok(`${at}: one tap corrects it, and it counts as logged from then on`, /You felt low\./.test(await open.innerText()) && /: low$/.test(await day(5).getAttribute('aria-label')), await open.innerText())
+  await day(3).click(); ok(`${at}: a logged day tells what was recorded, by name`, /You felt/.test(await open.innerText()) && /Climbing/.test(await open.innerText()) && /Migraine/.test(await open.innerText()) && await open.getByRole('button').count() <= 1, await open.innerText())
   await p.context().close()
 }
 // Her own tasks and what she writes about, each with what may be behind it, grouped by colour.
@@ -243,7 +243,7 @@ for (const w of WIDTHS) {
   const chain = await l.getByTestId('chain').first().innerText(); ok(`${at}: links join up: the exam, a lower mood after it, less energy after that`, /exam[\s\S]*next day[\s\S]*Lower mood[\s\S]*next day[\s\S]*Less energy/i.test(chain), chain)
   await l.getByTestId('chain-pic').first().click(); ok(`${at}: opened, it shows the months it held and the days around it`, /Month by month: .*Nov yes/.test(await l.getByTestId('over-months').getAttribute('aria-label')) && /biggest next day/.test(await l.getByTestId('over-days').getAttribute('aria-label')))
   const why = await l.getByTestId('why').innerText()
-  ok(`${at}: opened, it quotes what she wrote, and claims no cause`, /What you wrote\s+Worried about the qualifying exam again\./.test(why) && /Why, maybe/.test(why) && !/because|causes/i.test(why), why)
+  ok(`${at}: opened, it quotes what she wrote, and claims no cause`, /What you wrote\s+Worried about the qualifying exam again\./.test(why) && /What else was going on/.test(why) && !/because|causes/i.test(why), why)
   ok(`${at}: nothing runs off the side`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && await l.locator('.pattern-out').evaluateAll(e => e.every(x => x.scrollWidth <= x.clientWidth + 1)))
   await p.context().close()
 }
