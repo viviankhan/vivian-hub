@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Your own wardrobe, from photos',
+    changes: [
+      'In Tomorrow’s outfit at goodnight, tap the camera and take a photo of what you’ll wear. Bloom finds each piece, draws it in its own color and pattern, and lays it out for tomorrow.',
+      'Each new piece stays in your wardrobe, so it fills up as you go and you can pick outfits from it. The same piece photographed again isn’t meant to be added twice.',
+      'When the weather calls for a sweater or a coat, Bloom shows yours.',
+      'If a piece came out wrong, tap its pencil. All of them are in Settings, More, Wardrobe, where you can change, remove or add pieces by hand.',
+      'Bloom asks once before it reads a photo, says where the photo goes, and doesn’t keep it.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The weather drifts over Bloom, and you can stack the animations',
     changes: [
       'The weather outside is one of Bloom’s animations now, and it’s on unless you turned motion off. Clouds, sunlight, rain, snow, fog or stars drift lightly over the page.',

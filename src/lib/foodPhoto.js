@@ -33,6 +33,14 @@ export const foodAiKnown = () => ready === true && navigator.onLine !== false
 const askedFor = owner => 'bloom_food_ai_asked:' + (owner || '')
 export function foodAiAsked(owner) { try { return localStorage.getItem(askedFor(owner)) === 'yes' } catch { return true } }
 export function setFoodAiAsked(owner) { try { localStorage.setItem(askedFor(owner), 'yes') } catch {} }
+// Clothes photos are asked about on their own: they may have you in them.
+const clothesKey = owner => 'bloom_clothes_ai:' + (owner || '')
+export function clothesAiOn(owner) { try { return localStorage.getItem(clothesKey(owner)) === 'yes' } catch { return false } }
+export function setClothesAi(owner, on) {
+  try { if (on) localStorage.setItem(clothesKey(owner), 'yes'); else localStorage.removeItem(clothesKey(owner)) } catch {}
+  window.dispatchEvent(new CustomEvent(FOOD_AI_EVENT))
+}
+export const clothesAiReady = () => foodAiReady()
 const keyFor = owner => 'bloom_food_ai:' + (owner || '')
 export const FOOD_AI_EVENT = 'bloom-food-ai'
 export function foodAiOn(owner) { try { return localStorage.getItem(keyFor(owner)) === 'yes' } catch { return false } }
@@ -73,24 +81,29 @@ export async function openFoodPhoto(file) {
 // couldn't be read for any reason.
 export const readFoodPhotoContents = (image, owner) => ask({ image: image.slice(image.indexOf(',') + 1) }, owner)
 export const readFoodWords = (food, owner) => ask({ food }, owner)
-async function ask(what, owner) {
-  if (!foodAiOn(owner) || !(await foodAiReady())) return null
+// The clothes in a photo (lib/wardrobe.js), or null when it couldn't be read.
+export async function readClothesPhoto(image, owner) {
+  const r = await ask({ image: image.slice(image.indexOf(',') + 1), look: 'clothes' }, owner, clothesAiOn)
+  return Array.isArray(r?.clothes) ? r.clothes : null
+}
+async function ask(what, owner, may = foodAiOn) {
+  if (!may(owner) || !(await foodAiReady())) return null
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(), 30000)
   // Turned off while it is on its way: stop it.
-  const check = () => { if (!foodAiOn(owner)) stop.abort() }
+  const check = () => { if (!may(owner)) stop.abort() }
   window.addEventListener(FOOD_AI_EVENT, check)
   try {
     const { supabase } = await import('./storage.js')
     const { data: { session } = {} } = await supabase.auth.getSession()
-    if (!session?.access_token || !foodAiOn(owner)) return null
+    if (!session?.access_token || !may(owner)) return null
     const r = await fetch(ENDPOINT, {
       method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify(what),
     })
     if (!r.ok) return null
     const read = await r.json()
-    return foodAiOn(owner) && read && typeof read.kind === 'string' ? read : null
+    return may(owner) && read && typeof read.kind === 'string' ? read : null
   } catch { return null }
   finally { clearTimeout(timer); window.removeEventListener(FOOD_AI_EVENT, check) }
 }

@@ -27,6 +27,7 @@ import { MomentSheet, momentValues } from './DayRail.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
+import { Closet } from './Wardrobe.jsx'
 import { GoodnightSheet, MorningSheet, WeatherSheet } from './Daybreak.jsx'
 import { WeatherPic } from './WeatherPics.jsx'
 import { aheadFor, dayBeads, dayPictures, firstTomorrow, outfitClues, outfitUnused, partsOf, togglePart } from '../lib/daybreak.js'
@@ -619,6 +620,9 @@ export function useMindWatch({
   useEffect(() => { if (ready && mind) keepWeather({ on: rules.weather, spot: wxSpot, now: Date.now() }) }, [ready, !!mind, rules.weather, wxSpot, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
   const wxF = usesF(rules.units, Intl.DateTimeFormat().resolvedOptions().timeZone), wxPrefs = { f: wxF, lean: rules.lean }
   const wxDay = useCallback((date) => dayWeather(wx.fc, ...dayHours(date, now)), [wx.fc, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // A piece set to null is taken out.
+  const savePieces = useCallback((patch) => saveMind(m => ({ ...m, wardrobe: Object.fromEntries(Object.entries({ ...(m.wardrobe || {}), ...patch }).filter(x => x[1])) })), [saveMind])
+  const closet = useMemo(() => ({ wardrobe: mind?.wardrobe || {}, onPieces: savePieces }), [mind?.wardrobe, savePieces])
   const saveOutfit = useCallback((date, o) => saveMind(m => ({ ...m, outfits: { ...(m.outfits || {}), [date]: { ...o, at: Date.now() } } })), [saveMind])
 
   const options = useMemo(() => selectableEmotions(), [emotionPrefs])
@@ -1136,6 +1140,8 @@ export function useMindWatch({
   useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
   const opened = openKey ? offers.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
   if (!overlay && opened) overlay = opened.sheet
+  // Every page that draws an outfit can reach your own clothes.
+  if (overlay) overlay = <Closet.Provider value={closet}>{overlay}</Closet.Provider>
   // Answered or put away: closed for good, so it can't come back open later.
   const goneKey = openKey && !opened && !tappedKey ? openKey : null
   useEffect(() => { if (goneKey) setOpenKey(null) }, [goneKey])
@@ -1226,6 +1232,7 @@ export function useMindWatch({
   }
   // For Settings → More → Morning & night (components/DaybreakSettings.jsx).
   const daybreak = mind ? {
+    closet,
     you: mind.you, onYou: (you) => saveMind(m => ({ ...m, you })),
     rules, f: wxF, setRules: (patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } })),
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
