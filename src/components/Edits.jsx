@@ -12,6 +12,7 @@ const EDIT_LOG = [
       'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',
       'Google Gemini does the estimating. Bloom asks you once before it sends anything, and only the photo or the food you typed goes. You can turn it off in Settings, More, Food.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
+      'The button for the top or for now is back on Today while the layers sidebar is open, in front of the white. It had been switched off there.',
       'Ticked tasks that overlap now fade like every other ticked task, so your background shows through them. Where two of them cross, their colors mix.',
       'A task with another task inside it, like a drive with laundry in it, is just a block now. It used to be drawn as a block and a pill at once.',
     ],
@@ -20,6 +21,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'Tapping the line down the left of your day opens mood and health on its coloured parts too. Before, a coloured part did nothing, or ended that condition if it was still going. To end one, tap its icon, then “End this now”.',
       'On Insights, the Goals blob always names the goal. A long name is cut short instead of just saying “Progress recorded”.',
       'When some records haven’t loaded yet, Ask says so in its answer.',
       'The mood blob stays level with the now dot while your tasks move. It used to lag behind for a moment.',
