@@ -81,6 +81,7 @@ one thing is held or reached in several places, and fixes patched one place or a
 - On Today: the + sheet has Saved and Inbox tasks, the blob has what you log (food, mood), and ⋯ has only the Assistant
   and the Thought journal.
 - The side menu has the pages opened often. Recurring, Events and Records are in Settings → More; Saved tasks is in +.
+- Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → More → Morning & night.
 
 ## Weather and the sky

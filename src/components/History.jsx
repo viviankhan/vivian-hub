@@ -1,5 +1,5 @@
 // src/components/History.jsx
-// The "History" tab in Settings: a running list of the edits you've made to your
+// Settings → More → Undo history: a running list of the edits you've made to your
 // tasks and events — adds, edits, and deletes — newest first. Each row can be
 // undone ("delete this edit"), which reverses just that change; leaving it alone
 // keeps it. Check-offs are intentionally not listed (they're not edits).
@@ -31,7 +31,7 @@ export default function History({ history = [], onUndo, onClear }) {
 
   return (
     <div>
-      <div className="page-title">History</div>
+      <div className="page-title">Undo history</div>
       <div className="page-sub">
         Recent changes to your tasks and events. Undo one to reverse just that change — anything you leave alone stays.
       </div>

@@ -78,12 +78,12 @@ function BgTile({ label, css, selected, empty, onClick }) {
   return (
     <button onClick={onClick} aria-label={label}
       style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:6, background:'none', border:'none', cursor:'pointer', padding:0, fontFamily:'DM Sans,sans-serif', flexShrink:0, width:76 }}>
-      <span style={{ position:'relative', width:76, height:62, borderRadius:14, overflow:'hidden', background:'#E9F1F6',
+      <span style={{ position:'relative', width:76, height:62, borderRadius:14, background:'#E9F1F6',
         boxShadow: selected ? '0 0 0 3px var(--teal)' : '0 1px 5px rgba(20,30,40,.14)', border:'1px solid rgba(0,0,0,.06)',
         display:'flex', alignItems:'center', justifyContent:'center' }}>
         {empty
           ? <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#AEB6C0" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
-          : <span style={{ position:'absolute', inset:0, background: css }} />}
+          : <span style={{ position:'absolute', inset:0, borderRadius:13, background: css }} />}
         {selected && <CheckBadge />}
       </span>
       <span style={{ fontSize:12, fontWeight:600, color: selected ? 'var(--text)' : 'var(--muted)' }}>{label}</span>
@@ -138,7 +138,7 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
       {/* ── Theme (Bloom + seasonal skins) ────────────────────── */}
       <div style={sectionLabel}>Theme</div>
       <div style={card}>
-        <div style={{ display:'flex', gap:14, overflowX:'auto', paddingBottom:4, WebkitOverflowScrolling:'touch' }}>
+        <div style={{ display:'flex', gap:14, overflowX:'auto', padding:'10px 16px 12px', margin:'-10px -16px -8px', WebkitOverflowScrolling:'touch' }}>
           <SeasonTile label="Bloom" gradient={gradOf(BLOOM_LOOK)} icon={SEASON_ICON.bloom} sub="Signature"
             selected={season === 'bloom'} onClick={() => onSeason('bloom')} />
           <SeasonTile label="Auto" gradient={gradOf(autoSeason)} icon={SEASON_ICON.auto} sub={autoSeason.label}
@@ -214,7 +214,7 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
             })}
           </div>
         )}
-        <div style={{ display:'flex', gap:12, overflowX:'auto', paddingBottom:4, WebkitOverflowScrolling:'touch' }}>
+        <div style={{ display:'flex', gap:12, overflowX:'auto', padding:'10px 16px 12px', margin:'-10px -16px -8px', WebkitOverflowScrolling:'touch' }}>
           <BgTile label="None" empty selected={activeBg === 'none' || !activeBg} onClick={() => setActiveBg('none')} />
           {builtinBgs.map(b => (
             <BgTile key={b.id} label={b.label} css={bgCss(b.id, undefined, { mobile: onMobile })} selected={activeBg === b.id} onClick={() => setActiveBg(b.id)} />

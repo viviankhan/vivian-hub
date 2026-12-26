@@ -1,7 +1,7 @@
 // src/data/categories.js
 // Starter category set — seeded into the categories table on first load if
 // it's empty. After that it's fully user-editable (add / rename / recolor /
-// delete) from Settings → Categories, and this list is never consulted again.
+// delete) from any task sheet's labels, and this list is never consulted again.
 // Merges the old hardcoded commitment categories and recurring-task tags into
 // one shared list.
 export const DEFAULT_CATEGORIES = [

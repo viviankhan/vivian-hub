@@ -152,6 +152,24 @@ export default function ExternalCalendars({ calendars = [], statuses = {}, onAdd
           </button>
         </div>
       )}
+      {/* How to find the link, while adding one. */}
+      {open && (
+      <div style={{ background:'#F6F2EA', border:'1px solid #E6DCC8', borderRadius:12, padding:'13px 15px', marginTop:6 }}>
+        <div style={{ fontSize:12, fontWeight:700, color:'var(--text)', marginBottom:6 }}>Getting the family calendar link</div>
+        <ol style={{ margin:0, paddingLeft:18, fontSize:11.5, color:'var(--muted)', lineHeight:1.7 }}>
+          <li>On a Mac, open <b>Calendar</b> and find the shared <b>Family</b> calendar in the sidebar.</li>
+          <li>Hover it and click the <b>ⓘ</b> (or right-click → <b>Sharing settings</b>).</li>
+          <li>Turn on <b>Public Calendar</b>, then <b>Copy Link</b>.</li>
+          <li>Paste that link above. (On iPhone: Calendars → ⓘ next to Family → Public Calendar → Share Link.)</li>
+        </ol>
+        <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.6 }}>
+          It syncs one way and read-only — Mom’s events appear here, and nothing you do in Bloom changes her calendar.
+        </div>
+        <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.6 }}>
+          Bloom fetches the calendar through its own server, and the link is never shared with anyone else. Tap a red error for its exact reason.
+        </div>
+      </div>
+      )}
 
       {/* Calendars removed in the last two months, or that dropped out of the
           list, with their links kept so one tap subscribes again. */}
@@ -171,23 +189,6 @@ export default function ExternalCalendars({ calendars = [], statuses = {}, onAdd
           ))}
         </div>
       )}
-
-      {/* How-to for the Apple Family calendar. */}
-      <div style={{ background:'#F6F2EA', border:'1px solid #E6DCC8', borderRadius:12, padding:'13px 15px', marginTop:6 }}>
-        <div style={{ fontSize:12, fontWeight:700, color:'var(--text)', marginBottom:6 }}>Getting the family calendar link</div>
-        <ol style={{ margin:0, paddingLeft:18, fontSize:11.5, color:'var(--muted)', lineHeight:1.7 }}>
-          <li>On a Mac, open <b>Calendar</b> and find the shared <b>Family</b> calendar in the sidebar.</li>
-          <li>Hover it and click the <b>ⓘ</b> (or right-click → <b>Sharing settings</b>).</li>
-          <li>Turn on <b>Public Calendar</b>, then <b>Copy Link</b>.</li>
-          <li>Paste that link above. (On iPhone: Calendars → ⓘ next to Family → Public Calendar → Share Link.)</li>
-        </ol>
-        <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.6 }}>
-          It syncs one way and read-only — Mom’s events appear here, and nothing you do in Bloom changes her calendar.
-        </div>
-        <div style={{ fontSize:11, color:'var(--muted)', marginTop:8, lineHeight:1.6 }}>
-          Bloom fetches the calendar through its own server, and the link is never shared with anyone else. Tap a red error for its exact reason.
-        </div>
-      </div>
     </div>
   )
 }

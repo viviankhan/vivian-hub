@@ -49,7 +49,6 @@ export const APP_MAP = [
   set('Reminders', 'Settings → Reminders', 'reminders notifications push alerts lead time before home screen install turn on notify', { settings: 'reminders' }),
   set('Saved places', 'Settings → Reminders → Saved places', 'saved places home work gym address location arrival remind me when i get', { settings: 'reminders' }),
   set('Calendars', 'Settings → Calendars', 'calendars google calendar apple icloud outlook ical ics subscribe link external family shared sync', { settings: 'calendars' }),
-  set('Labels', 'Settings → Labels', 'labels categories colours colors icons fields tags folders', { settings: 'categories' }),
   set('Account', 'Settings → Account', 'account sign out log out logout email password signed in', { settings: 'account' }),
   set('Food', 'Settings → More → Food', 'food photo photos recognition gemma cloudflare ai picture meal privacy camera calories nutrients', { settings: 'foodphotos' }),
   set('Wardrobe', 'Settings → More → Wardrobe', 'wardrobe closet clothes outfit wear photo sweater shoes catalog', { settings: 'wardrobe' }),

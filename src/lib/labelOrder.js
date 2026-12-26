@@ -2,8 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // The order of the label chain.
 //
-// Labels are shown in one long chain — in Settings → Labels, and as the row of
-// chips on every task sheet. Which label sits
+// Labels are shown in one long chain: the row of chips on every task sheet. Which label sits
 // first is not cosmetic: the ones you reach for twenty times a day should be
 // under your thumb, not three rows down past the ones you use twice a year.
 //
@@ -84,3 +83,10 @@ let _add = null
 export function registerLabelAdd(fn) { _add = typeof fn === 'function' ? fn : null }
 export function canAddLabels() { return !!_add }
 export function addLabel(cat) { return _add ? _add(cat, { inlineError: true }) : Promise.resolve(null) }
+
+// And for changing or deleting one, from the same row of chips.
+let _edit = null
+export function registerLabelEdit(fns) { _edit = fns || null }
+export function canEditLabels() { return !!_edit }
+export function updateLabel(id, changes) { return _edit?.update(id, changes) }
+export function removeLabel(id) { return _edit?.remove(id) }

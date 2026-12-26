@@ -79,7 +79,6 @@ export const FONTS = [
 // <html> + CSS in index.css.
 export const LAYOUTS = [
   { id:'full',       label:'Full' },
-  { id:'simplified', label:'Simplified' },
   { id:'minimal',    label:'Minimal' },
 ]
 
@@ -248,7 +247,6 @@ export function applyFont(id) {
 export function applyLayout(id) {
   if (typeof document === 'undefined') return
   const c = document.documentElement.classList
-  c.toggle('layout-simplified', id === 'simplified')
   c.toggle('layout-minimal', id === 'minimal')
 }
 
@@ -268,7 +266,7 @@ export function setFontPref(v) {
   try { localStorage.setItem('bloom_font', v) } catch {}
 }
 export function getLayoutPref() {
-  try { return localStorage.getItem('bloom_layout') || 'full' } catch { return 'full' }
+  try { return localStorage.getItem('bloom_layout') === 'minimal' ? 'minimal' : 'full' } catch { return 'full' }
 }
 export function setLayoutPref(v) {
   try { localStorage.setItem('bloom_layout', v) } catch {}

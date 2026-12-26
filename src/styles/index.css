@@ -73,6 +73,7 @@
   --watch:       #B54E44;
 }
 
+html.settings-open, html.settings-open body { overflow: hidden; }
 html, body {
   overflow-x: clip;          /* nothing slides off the side on mobile */
   max-width: 100%;

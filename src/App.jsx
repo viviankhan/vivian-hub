@@ -57,7 +57,7 @@ import {
   registerLabelMeta, registerRecordFolders, normalizeLabelMeta,
   syncTaskEntries, removeTaskEntries, mergeFolders as mergeRecordFolders, remapLabelFolders,
 } from './lib/labels.js'
-import { sortLabels, applyOrder, orderChanges, registerLabelReorder, registerLabelAdd } from './lib/labelOrder.js'
+import { sortLabels, applyOrder, orderChanges, registerLabelReorder, registerLabelAdd, registerLabelEdit } from './lib/labelOrder.js'
 import { ACCENT_COLORS } from './lib/trackers.js'
 import TaskMenuSettings from './components/TaskMenuSettings.jsx'
 
@@ -69,7 +69,6 @@ import Edits       from './components/Edits.jsx'
 import History     from './components/History.jsx'
 import VersionHistory from './components/VersionHistory.jsx'
 import RecurringTasksManager from './components/RecurringTasksManager.jsx'
-import CategoriesManager from './components/CategoriesManager.jsx'
 import EventsManager from './components/EventsManager.jsx'
 import ExternalCalendars from './components/ExternalCalendars.jsx'
 import Insights from './components/Insights.jsx'
@@ -268,18 +267,25 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, motions, pickMotions, admin, persistArt, onOpenPage }) {
+function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, motions, pickMotions, admin, persistArt, onOpenPage }) {
   const scroller = useRef(null)
+  // The page behind stays still, so a swipe always moves Settings and never the page under it.
+  useEffect(() => {
+    if (!open) return
+    document.documentElement.classList.add('settings-open')
+    return () => document.documentElement.classList.remove('settings-open')
+  }, [open])
+  // Each section opens at its top, not as far down as the last one was.
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0 }, [settingsTab])
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
-  // gone and the bar is six things, not eleven.
+  // gone and the whole bar fits without sliding sideways.
   const SECTIONS = [
     ['customize','Look','sun'],
     ['reminders','Reminders','bell'],
     ['calendars','Calendars','calendar'],
     ['connections','Connections','wifi'],
-    ['categories','Labels','grid'],
     ...(authEnabled ? [['account','Account','idcard']] : []),
     ['more','More','sparkle'],
   ]
@@ -296,7 +302,8 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
     ['foodphotos','Food','Whether Bloom may use AI to fill in calories and nutrients.'],
     ['edits','What changed in Bloom','The list of updates to the app.'],
     ['taskmenu','Task editor rows','Which rows show when you add or edit a task.'],
-    ['notes','Notes','A scratch page.'],
+    // The old scratch page (Thoughts took over): only while there is still writing on it.
+    ...(notes?.trim() ? [['notes','Notes','Your old scratch page.']] : []),
     // Owner-only: upload custom art to replace the code-drawn creatures/props.
     ...(admin ? [['artstudio','Art studio','Replace the drawn creatures with your own art.']] : []),
   ]
@@ -313,7 +320,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
         </div>
         {/* Scrollable content */}
         <ScrollJump key={settingsTab} box={scroller} alone />
-        <div ref={scroller} style={{ flex:1, minHeight:0, overflowY:'auto', WebkitOverflowScrolling:'touch' }}>
+        <div ref={scroller} data-testid="settings-scroll" style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain', WebkitOverflowScrolling:'touch' }}>
           <div style={{ padding:'20px 24px' }}>
             {inMore && (
               <button type="button" data-testid="settings-back" onClick={() => setSettingsTab('more')}
@@ -341,8 +348,6 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} pushUndo={pushUndo} />}
             {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
             {settingsTab==='calendars'  && <ExternalCalendars calendars={externalCalendars} statuses={calendarStatuses} onAdd={addCalendar} onToggle={toggleCalendar} onRemove={removeCalendar} onRefresh={refreshOneCalendar} onUpdate={updateCalendar} removed={removedCalendars} onPutBack={putBackCalendar} />}
-            {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
-              labelMeta={labelMeta} updateLabelMeta={updateLabelMeta} trackerFolders={trackerFolders} />}
             {settingsTab==='foodphotos' && <FoodPhotoSettings />}
             {settingsTab==='wardrobe' && <WardrobePage closet={daybreak?.closet} />}
             {settingsTab==='you' && <CallYou key={daybreak?.you ? 'on' : 'off'} you={daybreak?.you} onYou={daybreak?.onYou} />}
@@ -362,12 +367,12 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
         {/* Bottom selection bar — pick a section, or Done to leave. Mirrors the
             app's own bottom nav so Settings doesn't break the immersion. */}
         <nav style={{ flexShrink:0, display:'flex', alignItems:'stretch', gap:6, background:'white', borderTop:'1px solid var(--border)', boxShadow:'0 -6px 20px rgba(60,72,88,.06)', padding:'8px 8px calc(8px + env(safe-area-inset-bottom))' }}>
-          <div style={{ flex:1, minWidth:0, display:'flex', gap:2, overflowX:'auto' }}>
+          <div data-testid="settings-bar" style={{ flex:1, minWidth:0, display:'flex', gap:2, overflowX:'auto' }}>
             {SECTIONS.map(([id,label,icon]) => {
               const on = settingsTab === id || (id === 'more' && inMore)
               return (
                 <button key={id} onClick={()=>setSettingsTab(id)}
-                  style={{ flex:'1 0 auto', minWidth:62, border:'none', cursor:'pointer', borderRadius:12, padding:'7px 8px 6px',
+                  style={{ flex:'1 0 auto', border:'none', cursor:'pointer', borderRadius:12, padding:'7px 3px 6px',
                     background: on ? 'var(--green-light)' : 'transparent', color: on ? 'var(--teal)' : 'var(--muted)',
                     display:'flex', flexDirection:'column', alignItems:'center', gap:3, fontFamily:'DM Sans,sans-serif' }}>
                   <Glyph id={icon} size={20} />
@@ -2949,6 +2954,23 @@ export default function App() {
     // Let the register settle before re-filing, so the sync reads the new links.
     setTimeout(() => resyncLabel(labelId), 0)
   }, [updateLabelMeta, resyncLabel])
+  // Changing or deleting a label from a task sheet's row of labels.
+  useEffect(() => {
+    registerLabelEdit({
+      update: updateCategoryFn,
+      remove: (id) => {
+        const cat = categoriesRef.current.find(c => c.id === id), meta = labelMetaRef.current[id]
+        if (!cat) return
+        deleteCategoryFn(id)
+        if (meta) saveLabelMeta(id, null)
+        pushUndo('deleted the label “' + cat.label + '”', async () => {
+          await addCategoryFn({ ...cat })
+          if (meta) saveLabelMeta(id, meta)
+        })
+      },
+    })
+    return () => registerLabelEdit(null)
+  }, [updateCategoryFn, deleteCategoryFn, addCategoryFn, saveLabelMeta, pushUndo])
 
   // ── Record folders (the Records tab's trackers) ──────────────
   const addTrackerFolder = useCallback(folder => { saveTrackerFolders([...trackerFoldersRef.current, folder]) }, [saveTrackerFolders])
@@ -3792,10 +3814,6 @@ export default function App() {
         connect={mindWatch.connect} settingsFocus={settingsFocus}
         changeHistory={changeHistory} undoChange={undoChange} clearChangeHistory={clearChangeHistory}
         notes={notes} updateNotes={updateNotes}
-        categories={categories} addCategory={addCategoryFn}
-        updateCategory={updateCategoryFn} deleteCategory={deleteCategoryFn}
-        reorderCategories={reorderCategoriesFn}
-        labelMeta={labelMeta} updateLabelMeta={saveLabelMeta} trackerFolders={trackerFolders}
         events={events} commitments={commitments}
         recurring={recurringReminderItems} locatedCount={locatedTaskCount}
         externalCalendars={extCalendars} calendarStatuses={calStatuses}
