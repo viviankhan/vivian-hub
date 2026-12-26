@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react'
 
 // → { map, paper } once it's loaded; null until then; false if it can't be.
-export function useRealSky({ box, now, spot, lit }) {
+export function useRealSky({ box, now, spot, lit, dawn = false }) {
   const [kit, setKit] = useState(null), [real, setReal] = useState(null), [size, setSize] = useState(null), minute = Math.floor(now / 60000)
   useEffect(() => {
     let on = true
@@ -15,7 +15,7 @@ export function useRealSky({ box, now, spot, lit }) {
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!kit || !size?.w) return
-    try { const map = kit.mapSky({ ms: minute * 60000, at: spot, ...size, lit, data: kit.data }); setReal({ map, ...size, paper: kit.paintSky(map, size.w, size.h) }) } catch { setReal(false) }
+    try { const map = kit.mapSky({ ms: minute * 60000, at: spot, ...size, lit, dawn, data: kit.data }); setReal({ map, ...size, paper: kit.paintSky(map, size.w, size.h) }) } catch { setReal(false) }
   }, [kit, size, minute, spot?.lat, spot?.lng])   // eslint-disable-line react-hooks/exhaustive-deps
   return real
 }

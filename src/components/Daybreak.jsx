@@ -72,7 +72,7 @@ const lookOf = (outside, w) => skyLook({ ...outside.out, kind: w?.kind || 'clear
 // real: the sky as it really is (RealSky.jsx): then the moon is where it's up, lit from the sun's side.
 function Outside({ outside, look, clear, rise, real }) {
   const id = 'm' + useId().replace(/:/g, ''), { sky } = outside, m = real && real.map
-  const y = (p) => p ? 1 - p[1] / real.h : null, sun = m && outside.sun != null ? y(m.sun) : outside.sun, moon = m ? (outside.sun == null ? y(m.moon) : null) : real === null ? null : outside.moon, x = m && moon != null ? m.moon[0] / real.w : .5
+  const y = (p) => p ? 1 - p[1] / real.h : null, sun = m && m.sun ? y(m.sun) : outside.sun, moon = m ? (outside.sun == null ? y(m.moon) : null) : real === null ? null : outside.moon, x = m && moon != null ? m.moon[0] / real.w : .5
   const right = (sky.angle < 180) !== sky.south, lean = m ? (sky.lit > .97 ? m.north : m.lit - (right ? 0 : 180)) : null
   return <>
     <LiveSky look={look} sun={sun} moon={moon} rise={rise ? skyLook({ phase: 'night' }) : null} moonX={x} real={real === false ? undefined : real} />
@@ -193,14 +193,27 @@ function DayPath({ beads, said }) {
 
 // ── Good morning ──────────────────────────────────────────────
 // Words sit where the sun or moon isn't.
-const Big = ({ text, nick, outside, testId, children }) => <div className={`db-hello${Math.max(outside.sun ?? 0, outside.moon ?? 0) > .5 ? ' lower' : ''}`}><h1 data-testid={testId}>{text}{nick && <>,<br />{nick}</>}</h1>{children}</div>
-export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, prefs, nick, outfits, onSpot, onDone, onClose, onEdit }) {
+const Big = ({ text, nick, outside, testId, high = .5, children }) => <div className={`db-hello${Math.max(outside.sun ?? 0, outside.moon ?? 0) > high ? ' lower' : ''}`}><h1 data-testid={testId}>{text}{nick && <>,<br />{nick}</>}</h1>{children}</div>
+// The clearing where the campfire was, in the morning: burnt down to ashes, the clouds
+// gone with yesterday, the board of medals, and today's clothes if they were picked.
+// The sun is where it really is, and before it's up the sky is brightest where it will be.
+function MorningCamp({ outside, look, wx, now, date, on, clear, rise, weather, outfit, badges }) {
+  const box = useRef(null), { wardrobe } = useCloset(), real = useRealSky({ box, now, spot: wx.spot, lit: outside.sky.lit, dawn: true }), up = real?.map?.sunUp
+  const camp = campNow({ now, lat: wx.spot?.lat, weather, ground: groundNow(wx.fc, now, wx.spot?.lat), phase: outside.out.phase, out: true })
+  const lit = look.sunOn || up == null || up < -12 ? look : { ...look, sunOn: (look.cover > .5 ? .3 : .85) * Math.min(1, (up + 12) / 11) }
+  return <div ref={box} className={`am-camp${on ? '' : ' off'}`} data-testid="morning-camp" data-sun={up == null ? '' : Math.round(up)}>
+    <Outside outside={outside} look={lit} clear={clear} rise={rise} real={real} />
+    <div className="am-land" inert=""><Campfire camp={camp} /><CampLife camp={camp} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={[]} /></div>
+  </div>
+}
+
+export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, prefs, nick, outfits, badges, onSpot, onDone, onClose, onEdit }) {
   const wx = useWeather(), has = (id) => parts.includes(id), outside = useSky(wx, now), sees = has('sunrise')
   const [quote] = useState(() => (has('quote') ? morningQuote(date, daySignals({ ...signals, hour: 8 })) : null))
   const cur = nowWeather(wx.fc, now), day = dayWeather(wx.fc, ...dayHours(date, now)), look = (id) => lookOf(outside, id === 'weather' ? day || cur : cur)
   const shows = (id) => sees || id === 'weather'
   const pages = [
-    { id: 'hello', auto: sees ? 6200 : 2600, tap: true, node: <Big text="Good morning" nick={nick} outside={sees ? outside : {}} /> },
+    { id: 'hello', auto: sees ? 6200 : 2600, tap: true, node: <Big text="Good morning" nick={nick} outside={sees ? outside : {}} high={.66} /> },
     has('quote') && { id: 'quote', tap: true, node: <Quote quote={quote} testId="morning-quote" /> },
     has('weather') && { id: 'weather', node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} onSpot={onSpot} /> },
     has('ahead') && { id: 'ahead', node: <DayPath beads={beads} said={ahead.map(x => x.text).join(' ')} /> },
@@ -209,8 +222,8 @@ export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, p
   const end = pages.at(-1)
   end.next = { label: 'Start', testId: 'morning-done', onClick: onDone }; end.auto = 0
   return <Flow label={() => 'Good morning'} testId="morning" screenTestId="morning-scrim" closeLabel="Close good morning" pages={pages} onClose={onClose} onEdit={onEdit}
-    cls={(id) => (shows(id) && look(id).ink === 'light' ? 'dark' : '')}
-    sky={(id) => shows(id) && <Outside outside={outside} look={look(id)} clear={id === 'hello'} rise={sees && outside.out.phase !== 'night'} />} />
+    cls={(id) => `${shows(id) && look(id).ink === 'light' ? 'dark' : ''}${sees ? ' camped' : ''}`}
+    sky={(id) => (sees ? <MorningCamp outside={outside} look={look(id)} wx={wx} now={now} date={date} weather={cur} outfit={outfits?.[date]} badges={badges} on={id === 'hello' || id === 'quote'} clear={id === 'hello'} rise={outside.out.phase !== 'night'} /> : shows(id) && <Outside outside={outside} look={look(id)} />)} />
 }
 
 // ── A day's weather, on its own ───────────────────────────────

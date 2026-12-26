@@ -219,6 +219,8 @@ asks a gentle 'good morning?'", with yes and no, which "should also be fade in a
 Of its first Yes and No, which were pills: "That yes no button scheme ruins the immersion". So nothing in that scene looks like an app's button.
 Vivian (2026-12-26): "THE CAMPFIRE SHOULD HAVE ASTROLOGICAL ACCURACY". So its sky is never made up: stars, planets, moon and the zodiac's lines are where they really are
 (`src/lib/realSky.js`, `RealSky.jsx`), with names only while the screen is touched. The zodiac there is the constellations, which are not the same as astrology's signs.
+The same day: "The sun too please like in the morning", and "It should be ashes in the morning and the clouds should be gone obvi". So good morning is the same clearing (`MorningCamp` in
+`Daybreak.jsx`): ashes, no mood clouds, the real sun, on its first two pages.
 She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the
 inaccessibility". So it's in the blob's menu at night only (`campOpen` in `src/lib/goodnight.js`), and nothing by day points to it. A wellness part of the app
 where these places can be found is a maybe, for later.

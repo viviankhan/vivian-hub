@@ -1039,7 +1039,7 @@ export function useMindWatch({
     overlay = <MorningSheet key="morning" date={today} now={now} parts={partsOf(rules.parts, 'morning')} ahead={aheadFor({ rows, now, day: wxDay(today) })} beads={dayBeads(rows, now)}
       signals={{ open: rows.filter(t => !t.block && !t.done).map(t => t.title) }}
       sleep={lastNight && !lastNight.noSleep && Number.isFinite(lastNight.bedMs) && Number.isFinite(lastNight.wakeMs) ? `${fmtClock(lastNight.bedMs)} to ${fmtClock(lastNight.wakeMs)}, from ${srcWord(lastNight.wakeSrc)}.` : ''}
-      prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
+      prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} badges={badges} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
   }
   else if (mind && weatherOpen) overlay = <WeatherSheet date={weatherOpen} today={today} now={now} prefs={wxPrefs} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onClose={() => setWeatherOpen(null)} />
 

@@ -34,11 +34,12 @@ export const heightOf = (d) => Math.asin(clamp(d[2], -1, 1)) / RAD
 export const facingOf = (d) => (Math.atan2(d[0], d[1]) / RAD + 360) % 360      // 0 north, 90 east, 180 south
 
 // The picture: w by h, with the ground at `ground` px from the top.
+// dawn: a morning picture faces where the sun is coming up, before it does.
 // → { x(dir) → [x, y] or null, face }
-export function lookAt(sky, w, h, ground) {
+export function lookAt(sky, w, h, ground, dawn = false) {
   const south = sky.lat >= 0 ? 180 : 0, up = (d, deg) => heightOf(d) > deg
   const planet = sky.planets.filter(p => up(p.dir, 12)).sort((a, b) => a.mag - b.mag)[0]
-  const to = up(sky.sun, -.8) ? sky.sun : up(sky.moon, 4) ? sky.moon : planet?.dir || null
+  const to = up(sky.sun, dawn ? -12 : -.8) ? sky.sun : up(sky.moon, 4) ? sky.moon : planet?.dir || null
   const high = Math.max(40, to ? heightOf(to) - 40 : 40), k = (ground - 26) / (2 * Math.tan(20 * RAD) + 2 * Math.tan(20.5 * RAD)), mid = ground - k * 2 * Math.tan(20 * RAD)
   const from = (face) => {
     const s = Math.sin(face * RAD), c = Math.cos(face * RAD), sh = Math.sin(high * RAD), ch = Math.cos(high * RAD)
@@ -69,8 +70,8 @@ export const faintest = (sky, lit) => 5.2 - (heightOf(sky.moon) > 0 ? .8 * lit *
 export const starColor = (bv) => bv < 0 ? '#b9ccff' : bv < .3 ? '#dbe6ff' : bv < .6 ? '#fbf8ff' : bv < 1 ? '#fff0d2' : bv < 1.4 ? '#ffdcae' : '#ffc08c'
 
 // Everything on the picture, in px. `data` is stars.json.
-export function mapSky({ ms, at, w, h, ground, lit = 0, data }) {
-  const sky = skyAt(ms, at), view = lookAt(sky, w, h, ground), { x } = view, dim = faintest(sky, lit), on = (p, m = 20) => p && p[0] > -m && p[0] < w + m && p[1] > -m && p[1] < ground + 40
+export function mapSky({ ms, at, w, h, ground, lit = 0, dawn = false, data }) {
+  const sky = skyAt(ms, at), view = lookAt(sky, w, h, ground, dawn), { x } = view, dim = faintest(sky, lit), on = (p, m = 20) => p && p[0] > -m && p[0] < w + m && p[1] > -m && p[1] < ground + 40
   const stars = [], S = data.stars
   for (let i = 0; i < S.length && S[i + 2] / 10 <= dim; i += 4) { const d = sky.star(S[i] / 100, S[i + 1] / 100), p = d[2] > 0 && x(d); if (on(p)) stars.push({ x: p[0], y: p[1], mag: S[i + 2] / 10, color: starColor(S[i + 3] / 10) }) }
   const lines = data.lines.map(([name, parts]) => {
@@ -85,8 +86,8 @@ export function mapSky({ ms, at, w, h, ground, lit = 0, data }) {
     const r = Math.abs(Math.sin(l * 12.9 + b * 4.1) * 43758.5) % 1, d = sky.galaxy(l + r * 3, b + (r - .5) * 5), p = d[2] > 0 && x(d); if (!on(p, 80)) continue
     river.push({ x: p[0], y: p[1], r: w * (.09 + r * .07), a: (.35 + .65 * ((1 + Math.cos(l * RAD)) / 2) ** 1.5) * (b ? .6 : 1) * (.55 + r * .45) })
   }
-  const m = sky.moon[2] > 0 ? x(sky.moon) : null, n = m && x(sky.moon.map((v, i) => v + sky.north[i] * .02)), sun = heightOf(sky.sun) > -.8 ? x(sky.sun) : null
-  return { face: view.face, stars, lines, planets, river: river.map(q => ({ ...q, a: q.a * clamp((dim - 3.4) / 1.8, 0, 1) })), sun, moon: on(m, 60) ? m : null, lit: litSide(sky, x), north: n ? Math.atan2(n[0] - m[0], m[1] - n[1]) / RAD : 0 }
+  const m = sky.moon[2] > 0 ? x(sky.moon) : null, n = m && x(sky.moon.map((v, i) => v + sky.north[i] * .02)), sun = heightOf(sky.sun) > (dawn ? -12 : -.8) ? x(sky.sun) : null
+  return { face: view.face, sunUp: heightOf(sky.sun), stars, lines, planets, river: river.map(q => ({ ...q, a: q.a * clamp((dim - 3.4) / 1.8, 0, 1) })), sun, moon: on(m, 60) ? m : null, lit: litSide(sky, x), north: n ? Math.atan2(n[0] - m[0], m[1] - n[1]) / RAD : 0 }
 }
 
 // The stars, the planets and the Milky Way as light on black, for the painted sky (LiveSky.jsx).

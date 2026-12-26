@@ -26,5 +26,7 @@ const m = mapSky({ ms: T('2026-12-27T05:00Z'), at, w: W, h: H, ground: G, lit: .
 ok('there are stars, lines and a zodiac name in the picture', m.stars.length > 40 && m.lines.length > 4 && m.lines.some(q => q.at), [m.stars.length, m.lines.length])
 // A planet lies among its own constellation's stars: checked against the package's own borders.
 const t = MakeTime(new Date('2026-12-27T05:00Z')), j = Equator('Jupiter', t, new Observer(40, -75, 0), false, true); console.log('       Jupiter is in', Constellation(j.ra, j.dec).name, '· moon', (() => { const q = Equator('Moon', t, new Observer(40, -75, 0), false, true); return Constellation(q.ra, q.dec).name })(), '· facing', Math.round(m.face), m.planets.map(p => p.name).join(' '), m.stars.length, 'stars')
+const day = (h) => mapSky({ ms: T(`2026-12-27T${h}:00Z`), at: { lat: 44, lng: -92.5 }, w: W, h: H, ground: G, dawn: true, data }), pre = day('13:15'), sunny = day('14:30')
+ok('in the morning it faces the sun: under the ground before sunrise, over it after', near(pre.sun[0], W / 2, 2) && pre.sun[1] > G && near(sunny.sun[0], W / 2, 2) && sunny.sun[1] < G && sunny.face > 110 && sunny.face < 145, [pre.sun, sunny.sun, sunny.face])
 ok('south of the equator it faces north', lookAt({ ...skyAt(T('2026-12-27T14:00Z'), { lat: -34, lng: 151 }), moon: [0, 0, -1], sun: [0, 0, -1], planets: [] }, W, H, G).face === 0)
 console.log(bad ? `FAIL ${bad}` : 'ok'); process.exit(bad ? 1 : 0)

@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Morning at the campfire',
+    changes: [
+      'Good morning opens where the campfire was. The fire is down to ashes with a little smoke, the clouds are gone, and your medal board is still there. If you picked today’s outfit last night, it’s folded on the log.',
+      'The sun is the real one. Before sunrise the sky is brightest where it’s going to come up, and after that it’s as high as it really is.',
+      'After a night at the campfire, good morning still opens if you sleep past noon (up to 3 PM).',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Any task can go in any block',
     changes: [
       'Every task on your day can be picked as a component: Clock In, long ones, ones with a person or a place, ones with no time, ones whose time went by, even one that’s in another block.',
