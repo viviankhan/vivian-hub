@@ -38,7 +38,8 @@ const deviceTag = () => {
   } catch { return 'x' }
 }
 
-export const bloomUseNow = () => mergeSessions(readLocal(), cur ? [cur] : [])
+// The one running now is marked `live`, so opening Bloom counts straight away.
+export const bloomUseNow = () => mergeSessions(readLocal(), cur ? [cur] : []).map(x => (cur && x.id === cur.id ? { ...x, live: true } : x))
 
 function touch() {
   if (!cur) return
