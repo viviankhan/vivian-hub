@@ -21,7 +21,7 @@ const url=`http://127.0.0.1:${server.address().port}${base}`
 const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{})
 try {
 for (const width of [320,390,430]) {
-  const height=960
+  const height=680   // the handle is 320px up from the bottom: here, right on the tick
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:'block',timezoneId:'America/Chicago'})
   await context.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort())
   const page=await context.newPage()

@@ -2122,8 +2122,10 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .layer-night-moon { position: absolute; left: 6px; top: 6px; line-height: 1; color: #F3E9C8; }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--muted); background: rgba(255,255,255,.8); border-radius: 999px; padding: 4px 8px; }
 .layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: #fff; background: rgba(40,52,64,.92); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
-/* The bar: a handle on the right edge of the screen; open, the three layers. */
-.layer-bar { position: fixed; right: 0; top: 38%; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+/* The bar: a handle on the right edge of the screen, low enough for a thumb,
+   with room under it for the jump button and then ⋯ and +. Open, the three
+   layers stack up above it, so the handle itself stays put. */
+.layer-bar { position: fixed; right: 0; bottom: calc(274px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 6px; pointer-events: none; }
 .layer-bar > * { pointer-events: auto; }
 .layer-handle { width: 20px; height: 46px; border: none; border-radius: 12px 0 0 12px; background: rgba(255,255,255,.82); color: #5B6B7A; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: -2px 2px 10px rgba(20,30,40,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .layer-btns { display: flex; flex-direction: column; gap: 12px; padding: 8px 4px; border-radius: 16px 0 0 16px; background: rgba(255,255,255,.7); animation: layer-in .18s ease-out; }
