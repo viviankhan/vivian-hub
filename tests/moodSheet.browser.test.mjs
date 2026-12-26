@@ -83,10 +83,13 @@ console.log('\n— a condition by itself, and another time —')
   const c = (await moods(page))[0]
   ok('on a past day it saves there', c?.mood === 1 && c.date === PAST, JSON.stringify(c))
   await page.locator('.rail-marker, .rail-mark').first().click(); await settle(page)
+  await page.getByTestId('note-edit').click(); await page.getByTestId('note-editor').locator('textarea').fill('Rained all morning'); await page.getByTestId('note-save').click(); await settle(page)
+  const noted = (await moods(page))[0]
+  ok('its card takes a note, and changes nothing else', noted.note === 'Rained all morning' && JSON.stringify({ ...noted, note:c.note }) === JSON.stringify({ ...c, note:c.note }), JSON.stringify(noted))
   await page.getByTestId('mood-details').click(); await settle(page)
   await face(page, 'Good').click(); await save(page)
   const all = await moods(page)
-  ok('and opening it later changes that same one', all.length === 1 && all[0].id === c.id && all[0].mood === 4 && all[0].date === PAST, JSON.stringify(all))
+  ok('and opening it later changes that same one', all.length === 1 && all[0].id === c.id && all[0].mood === 4 && all[0].date === PAST && all[0].note === 'Rained all morning', JSON.stringify(all))
   await ctx.close()
 }
 

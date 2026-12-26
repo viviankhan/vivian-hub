@@ -1881,7 +1881,7 @@ body {
 .rail-sheet:not(.in-sheet) > .rail-save > .rail-log:disabled { opacity: 1; background: color-mix(in srgb, var(--forest) 45%, var(--cream)); }
 /* The sheet wears the theme: its soft washes behind, and everything on it glass.
    The top and the save bar frost what scrolls under them. */
-.rail-sheet:not(.in-sheet), .mind-sheet.check-in-sheet, .mind-sheet:has(.rail-sheet.in-sheet) {
+.rail-sheet:not(.in-sheet), .rail-detail, .mind-sheet.check-in-sheet, .mind-sheet:has(.rail-sheet.in-sheet) {
   background:
     radial-gradient(90% 46% at 8% 0%, var(--bloom-wash-1), transparent 72%),
     radial-gradient(90% 50% at 100% 26%, var(--bloom-wash-2), transparent 72%),
@@ -1979,18 +1979,21 @@ body {
 
 /* ── Marker detail popover ────────────────────────────────────── */
 .rail-detail { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 340;
-  width: min(300px, calc(100vw - 40px)); background: var(--cream); border: 1px solid var(--border); border-radius: 20px; padding: 18px; box-shadow: 0 16px 50px rgba(30,40,60,.32); text-align: center; }
-.rail-detail-head { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; color: var(--forest); }
-.rail-detail-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; }
+  width: min(300px, calc(100vw - 40px)); border: 1px solid color-mix(in srgb, var(--teal) 20%, var(--cream)); border-radius: 24px; padding: 20px 18px 18px; box-shadow: 0 16px 50px rgba(30,40,60,.32); text-align: center;
+  max-height: calc(100dvh - 120px); overflow-y: auto; box-sizing: border-box; }
+.rail-detail :is(.rail-span-read, .rail-note-del:not(.armed), .rail-endnow, .rail-span-edit-box, .rail-span-cancel, .rail-note, .rail-scale) { background: var(--glass); border-color: var(--glass-edge); }
+.rail-detail :is(.rail-span-read, .rail-endnow) { box-shadow: var(--glass-lift); }
+.rail-detail .rail-span-read { text-align: left; }
+.rail-detail-head { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; color: var(--forest); }
+.rail-detail-ico { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; }
+.rail-detail-ico.cloud { border: 1px solid color-mix(in srgb, var(--fx) 60%, var(--cream)); background: linear-gradient(155deg, color-mix(in srgb, var(--fx) 12%, var(--cream)), color-mix(in srgb, var(--fx) 36%, var(--cream))); box-sizing: border-box; }
 .rail-detail-time { font-size: 12px; color: var(--muted); margin-top: 3px; }
-.rail-detail-emos { font-size: 12px; color: var(--teal); font-weight: 600; margin-top: 6px; }
 .rail-detail-note { font-size: 13.5px; line-height: 1.5; color: var(--text); margin: 10px 0 4px; }
-.rail-detail-note.muted { color: var(--muted); font-style: italic; }
 /* A logged note can be taken back off — armed by one tap, gone on the second,
    because the written part of a check-in is the bit worth protecting. */
 .rail-note-block { margin: 10px 0 2px; }
 .rail-note-block .rail-detail-note { margin: 0 0 7px; }
-.rail-note-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.rail-note-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .rail-note-block .rail-note { margin: 0 0 7px; }
 .rail-note-del { border: 1px solid var(--border); background: #fff; color: var(--muted); border-radius: 999px;
   padding: 4px 11px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }

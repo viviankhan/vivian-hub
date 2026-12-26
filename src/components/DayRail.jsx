@@ -636,6 +636,11 @@ export default function DayRail({
   }
   // Take the written note back off something already logged. The entry itself
   // stays — only the words go, the same way a photo can be pulled off one.
+  // Rewrite the note on a mood already logged.
+  const saveMoodNote = (checkinId, note) => {
+    persistCheckins(patchCheckin(checkins, checkinId, { note }))
+    setMoodDetail(d => (d && d.id === checkinId ? { ...d, note } : d))
+  }
   const deleteMoodNote = (checkinId) => {
     persistCheckins(patchCheckin(checkins, checkinId, { note: '' }))
     setMoodDetail(d => (d && d.id === checkinId ? { ...d, note: '' } : d))
@@ -910,7 +915,7 @@ export default function DayRail({
             onSaveTimes={(startIso, endIso) => (moodDetail.isFx ? saveFxTimes(moodDetail.epId, startIso, endIso) : saveMoodTimes(moodDetail.id, startIso, endIso))}
             onEndNow={moodDetail.isFx && !moodDetail.end && isToday ? () => { endStatus(moodDetail.effectId); closeAll() } : null}
             onDeleteNote={() => (moodDetail.isFx ? deleteFxNote(moodDetail.epId) : deleteMoodNote(moodDetail.id))}
-            onSaveNote={(text) => saveFxNote(moodDetail.epId, text)}
+            onSaveNote={(text) => (moodDetail.isFx ? saveFxNote(moodDetail.epId, text) : saveMoodNote(moodDetail.id, text))}
             onDetails={!moodDetail.isFx && onEditMoment ? () => { const id = moodDetail.id; closeAll(); onEditMoment({ checkinId: id }) } : null}
             onSaveIntensity={(n) => saveFxIntensity(moodDetail.epId, n)}
             onRemovePhoto={(pid) => (moodDetail.isFx ? removeFxPhoto(moodDetail.epId, pid) : removeMoodPhoto(moodDetail.id, pid))} />}
@@ -1673,9 +1678,8 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
   // Which day a field writes to, said out loud whenever it isn't this one.
   const fieldDay = (key) => (key === dateKey ? null : <em className="rail-when-day">{dayLabel(key)}</em>)
 
-  // A written note, with the option to take it back off. Nothing is offered when
-  // there was never a note to begin with.
-  const noteBlock = (emptyText) => (noteDraft != null
+  // The note: write one, change it, or take it off. The same for a feeling and a condition.
+  const noteBlock = noteDraft != null
     ? (
       <div className="rail-note-block" data-testid="note-editor">
         <textarea className="rail-note" autoFocus rows={3} value={noteDraft} onChange={e => setNoteDraft(e.target.value)}
@@ -1691,7 +1695,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
       <div className="rail-note-block">
         <p className="rail-detail-note">{item.note}</p>
         <div className="rail-note-btns">
-          {isFx && <button className="rail-note-del" data-testid="note-edit" onClick={() => { setArmed(false); setNoteDraft(item.note) }}>Edit note</button>}
+          <button className="rail-note-del" data-testid="note-edit" onClick={() => { setArmed(false); setNoteDraft(item.note) }}>Edit note</button>
           <button className={`rail-note-del ${armed ? 'armed' : ''}`}
             onClick={() => { if (armed) { onDeleteNote?.(); setArmed(false) } else setArmed(true) }}
             onBlur={() => setArmed(false)}>
@@ -1702,10 +1706,9 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
     )
     : (
       <div className="rail-note-block">
-        <p className="rail-detail-note muted">{emptyText}</p>
-        {isFx && <button className="rail-note-del" data-testid="note-edit" onClick={() => setNoteDraft('')}>＋ Add a note</button>}
+        <button className="rail-note-del" data-testid="note-edit" onClick={() => setNoteDraft('')}>＋ Add a note</button>
       </div>
-    ))
+    )
 
   const times = (
     <div className="rail-span">
@@ -1742,15 +1745,24 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
     </div>
   )
 
-  if (isFx) {
-    const v = item.intensity || 0
-    return (
-      <div className="rail-detail" onClick={(e) => e.stopPropagation()}>
-        <div className="rail-detail-head"><span className="rail-detail-ico" style={{ background: item.fx.color, color: iconColorOn(item.fx.color) }}><EffectIcon icon={item.fx.icon} size={16} /></span><b>{item.fx.name}</b></div>
-        {times}
-        {rating
+  // One card for both. A condition's second line is how strong it was, and a
+  // feeling's is which kind; only a condition still going has an end to give it.
+  const v = item.intensity || 0
+  const emos = isFx ? [] : (item.emotions || []).map(id => emotionMeta(id)).filter(Boolean)
+  const tint = isFx ? item.fx.color : cloudFill(item.mood, item)
+  return (
+    <div className="rail-detail" style={{ '--fx': tint }} onClick={(e) => e.stopPropagation()}>
+      <div className="rail-detail-head">
+        {isFx
+          ? <span className="rail-detail-ico" style={{ background: tint, color: iconColorOn(tint) }}><EffectIcon icon={item.fx.icon} size={20} /></span>
+          : <span className="rail-detail-ico cloud"><MoodCloud v={item.mood} size={32} emotions={item.emotions} health={item.health ?? null} energy={item.energy ?? null} /></span>}
+        <b>{isFx ? item.fx.name : moodMeta(item.mood).label}</b>
+      </div>
+      {times}
+      {isFx
+        ? (rating
           ? (
-            <div className="rail-span-edit-box">
+            <div className="rail-span-edit-box rail-int-read">
               <IntensityScale value={v || null} onChange={(n) => onSaveIntensity?.(n)} label="How strong was it?" good={isGoodState(item.fx)} />
               <button className="rail-span-cancel" onClick={() => setRating(false)}>Done</button>
             </div>
@@ -1762,24 +1774,16 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
               <span>{v ? `Intensity ${v}/${INTENSITY_MAX} · ${conditionIntensityLabel(v, item.fx)}` : 'Not rated'}</span>
               <span className="rail-span-edit">{v ? 'Edit' : 'Rate'}</span>
             </button>
-          )}
-        {noteBlock('No description.')}
-        <PhotoStrip ids={pics} onRemove={onRemovePhoto} className="rail-detail-photos" />
-        {onEndNow && <button className="rail-endnow" onClick={onEndNow}>End this now</button>}
-        <button className="rail-log" onClick={onClose}>Close</button>
-      </div>
-    )
-  }
-  const c = item
-  const emos = (c.emotions || []).map(id => emotionMeta(id)?.name).filter(Boolean)
-  return (
-    <div className="rail-detail" onClick={(e) => e.stopPropagation()}>
-      <div className="rail-detail-head"><MoodCloud v={c.mood} size={40} emotions={c.emotions} health={c.health ?? null} energy={c.energy ?? null} /><b>{moodMeta(c.mood).label}</b></div>
-      {times}
-      {emos.length > 0 && <div className="rail-detail-emos">{emos.join(' · ')}</div>}
-      {noteBlock('No note — just the feeling.')}
+          ))
+        : (emos.length > 0 || onDetails) && (
+          <button className="rail-span-read rail-int-read" data-testid="mood-details" disabled={!onDetails} onClick={() => onDetails?.()} title="Change the mood and feelings">
+            <span>{emos.length ? emos.map(e => e.name).join(' · ') : 'Feelings'}</span>
+            {onDetails && <span className="rail-span-edit">{emos.length ? 'Edit' : 'Add'}</span>}
+          </button>
+        )}
+      {noteBlock}
       <PhotoStrip ids={pics} onRemove={onRemovePhoto} className="rail-detail-photos" />
-      {onDetails && <button className="rail-addnote" data-testid="mood-details" onClick={onDetails}>Add or change details</button>}
+      {onEndNow && <button className="rail-endnow" onClick={onEndNow}>End this now</button>}
       <button className="rail-log" onClick={onClose}>Close</button>
     </div>
   )

@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Tapping a mood or a condition opens the same card',
+    changes: [
+      'A mood you logged and a condition you logged open one matching card, in your theme’s colors: what it was, when, then its feelings or how strong it was, then your note.',
+      'You can add or edit the note on a mood right there now, like on a condition.',
+      'The feelings have their own Edit, which opens the full sheet. It replaces “Add or change details”.',
+      'Only a condition that’s still going has “End this now”.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Tap an insight and see what your usual is',
     changes: [
       'Tap one in Insights and it shows this week next to your usual, and each day of the week. Exercise names what you did and when.',
