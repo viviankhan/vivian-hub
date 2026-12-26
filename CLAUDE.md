@@ -99,6 +99,13 @@ Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of
 SO STIFF". So a question Bloom has for her is a small thought beside the blob, and tapped, the blob says it (`BlobAsk.jsx`). Answer with a cloud where one
 fits, words optional, and always a × that ends it for good. Don't build a form for a question. The lines above the timeline are for things to settle about the day.
 
+## Components in a block
+
+Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing
+one; existing "returns to the day page with the tasks there pulsing". On 2026-12-26 it was locked once a block had started: "WHY can't I click on components". So a block
+under way can still be arranged: what's done or started keeps its time, the rest go from now (`packRunning` in `src/lib/containerParts.js`). The same day: "I should see
+components as the icon of those tasks in little circles that I can move up and down to shuffle their order" (`RoutineComponents.jsx`).
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),

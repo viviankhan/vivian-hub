@@ -22,6 +22,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Components work after a block has started',
+    changes: [
+      'You can add a component to a block that’s already going. Tap Add a component, then Existing task, and the tasks on your day pulse for you to pick. Before, a block locked as soon as it started.',
+      'What’s done or started stays at its time. A new one goes in the next open spot from now.',
+      'Each component is its task’s icon in a little circle. Drag the circle up or down to change the order.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Your medal waits for goodnight',
     changes: [
       'During the day, tapping the jar only says how much you’ve saved up. It doesn’t show or name your medal anymore.',

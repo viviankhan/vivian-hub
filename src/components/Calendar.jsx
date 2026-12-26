@@ -363,7 +363,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
         const projected = placedPartClock(source,p)
         return projected ? hhmm(projected) + p.dur : null
       }).filter(x => x != null)
-      return ends.length ? { start:h.start, end:Math.max(...ends) } : {start:hhmm(time),end:hhmm(time)+dur}
+      return ends.length ? { start:h.start, end:Math.max(h.until ?? 0, ...ends) } : {start:hhmm(time),end:hhmm(time)+dur}
     }
     const auto = autoBlockIds([
       ...dayCs.map(c => ({ id: c.id, start: hhmm(c.time), dur: c.durationMins || 0, block: !!c.block, ownSteps: hasOwnSteps(c.id, c.subtasks) })),

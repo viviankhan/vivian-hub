@@ -14,7 +14,8 @@ export function partsForDay(layouts, date) {
     const members = layout.parts.filter(p => typeof p?.id === 'string' && p.id !== id && validMinute(p.start) &&
       Number.isInteger(p.dur) && p.dur > 0 && p.start >= layout.start && p.start + p.dur <= 1440 && !where[p.id])
     if (!members.length) continue
-    hosts[id] = { start: layout.start, parts: members, end: Math.max(...members.map(p => p.start + p.dur)) }
+    hosts[id] = { start: layout.start, parts: members, end: Math.max(...members.map(p => p.start + p.dur)),
+      ...(validMinute(layout.base) ? { base: layout.base } : {}), ...(Number.isInteger(layout.until) ? { until: layout.until } : {}) }
     for (const p of members) where[p.id] = { ...p, host: id }
   }
   return { where, hosts }
@@ -41,6 +42,37 @@ export function packContainer(start, ordered, occupied, min = 0) {
   return { layout: { start, parts } }
 }
 
+// Arranging a block that is already under way (Vivian, 2026-12-26: "why can't
+// I click on components"). What happened keeps its place: a row with `at` stays
+// there. The rest go one after another in the order given, from `min` (now) on,
+// stepping around what else is on, and the block keeps its start and its end.
+//   base    the block's scheduled start, when today it began at another time
+//   until   when the block was due to end
+export function packRunning(start, ordered, occupied, { min = 0, base = start, until = start } = {}) {
+  if (!validMinute(start)) return { error: 'This block has no start time to arrange from.' }
+  const ids = new Set(ordered.map(r => r?.id))
+  if (ids.size !== ordered.length || ordered.some(r => !r?.id || !Number.isInteger(r.dur) || r.dur <= 0)) {
+    return { error: 'Only tasks with a duration can be components.' }
+  }
+  const part = (row, at) => ({ id:row.id, start:at, dur:row.dur, ...('baseTime' in row ? { baseTime:row.baseTime } : {}) })
+  const parts = ordered.filter(r => r.at != null).map(r => part(r, r.at))
+  const others = occupied.filter(x => !ids.has(x.id) && Number.isFinite(x.start))
+  let at = Math.max(start, min, ...parts.map(p => p.start + p.dur))
+  for (const row of ordered.filter(r => r.at == null)) {
+    for (;;) {
+      const clash = others.find(x => x.start < at + row.dur && at < x.end)
+      if (!clash) break
+      if (clash.end > until) return { error: 'There is not enough room before ' + (clash.title || 'another scheduled task') + '. Nothing else was moved.' }
+      at = clash.end
+    }
+    parts.push(part(row, at))
+    at += row.dur
+  }
+  if (parts.some(p => p.start < start || p.start + p.dur > 1440)) return { error: 'These tasks would run past midnight.' }
+  parts.sort((a, b) => a.start - b.start)
+  return { layout: { start, parts, until, ...(base !== start ? { base } : {}) } }
+}
+
 // One owner/day record makes a component reservation atomic even across
 // different blocks. Individual host revisions still let disjoint edits rebase.
 export const PARTS_PREFIX = 'container-parts:v2:'
@@ -58,6 +90,11 @@ export function protectedPartSource(c) {
     !!c.startExact || !!c.parked || !!c.openEndedTimer || !!c.extraSlots?.length || !!c.during?.length ||
     /^(c-pl-|c-app-|c-owntracks-|owntracks:)/i.test(c.id || '')
 }
+
+// A task you started or ended is at its real time. That alone doesn't take it
+// out of its block, or the block's other tasks out of their order.
+export const recordedPart = c => !!c && (!!c.startedAt || !!c.endedAt) &&
+  !protectedPartSource({ ...c, startedAt:null, endedAt:null, startExact:null })
 
 // The same source projection is used by the timeline, Calendar and reminder
 // schedules. If another editor changed the task's clock or duration, or a
@@ -86,12 +123,10 @@ export function proposeDayLayout(current, host, expected, layout, rev) {
   const live = current?.blocks || {}
   if (layout.parts.length) {
     const ids = new Set(layout.parts.map(p => p.id))
-    const end = Math.max(...layout.parts.map(p => p.start + p.dur))
     for (const [other, entry] of Object.entries(live)) {
       const prior = entry?.layout
       if (other === host || !prior?.parts?.length) continue
-      const priorEnd = Math.max(...prior.parts.map(p => p.start + p.dur))
-      if (prior.parts.some(p => ids.has(p.id)) || (prior.start < end && layout.start < priorEnd)) return { status:'reserved' }
+      if (prior.parts.some(p => ids.has(p.id) || layout.parts.some(q => p.start < q.start + q.dur && q.start < p.start + p.dur))) return { status:'reserved' }
     }
   }
   return { status:'ready', value:{ rev, blocks:{ ...live, [host]:{ rev, layout:layout.parts.length ? layout : null } } } }
@@ -147,16 +182,16 @@ export function resolveContainerDay(layouts, date, { rows = [], events = [], mov
   const where = Object.create(null), hosts = Object.create(null), inactive = Object.create(null)
   for (const [id, plan] of Object.entries(saved.hosts)) {
     const own = new Set(plan.parts.map(p => p.id))
-    if (hostStarts[id] !== plan.start) {
+    if (hostStarts[id] !== (plan.base ?? plan.start)) {
       inactive[id] = 'The block’s scheduled start changed. Its tasks stay at their individual times until you save a new order.'
-    } else if (plan.parts.some(p => !placedPartClock(byId.get(p.id),p))) {
+    } else if (plan.parts.some(p => !placedPartClock(byId.get(p.id),p) && !recordedPart(byId.get(p.id)))) {
       inactive[id] = 'One of these tasks was changed or recorded elsewhere. Their individual times take priority.'
     } else {
-      const clash = anchors.find(a => a.id !== id && !own.has(a.id) && a.start < plan.end && plan.start < a.end)
+      const clash = anchors.find(a => a.id !== id && !own.has(a.id) && plan.parts.some(p => a.start < p.start + p.dur && p.start < a.end))
       if (clash) inactive[id] = 'A saved order would overlap ' + clash.title + '. Its tasks stay at their individual times.'
       else {
         hosts[id] = plan
-        for (const p of plan.parts) where[p.id] = saved.where[p.id]
+        for (const p of plan.parts) if (!recordedPart(byId.get(p.id))) where[p.id] = saved.where[p.id]
       }
     }
   }
