@@ -16,7 +16,7 @@ const EDIT_LOG = [
     changes: [
       'In Insights, Places, a route now follows the roads between its two ends, instead of straight lines between check-ins. It’s the likely way, picked to match your check-ins, so it can differ from the exact streets you took.',
       'The map keeps its real roads, water, parks and buildings, with your theme’s colors washed over them. Zoom in to see buildings.',
-      'Bloom gets the roads from OpenStreetMap’s route finder. It sends the two ends of the route, and sometimes a few points between, and nothing else about you. The answer is kept on your device.',
+      'Bloom gets the roads from OpenStreetMap’s route finder. It sends the two ends of the route, and sometimes a few points between, and nothing else about you. That service keeps a log of requests. The answer is kept on your device, so each route is asked for once.',
     ],
   },
   {

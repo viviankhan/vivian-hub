@@ -10,7 +10,9 @@
 //   findRoads(list)  ask for the ones not known yet, one a second at most
 //
 // It is the likely way, not a record of every turn. What is sent is the two ends
-// and, the second time, up to three points between; nothing about who or when.
+// and, the second time, up to three points between; nothing about who or when. Its
+// rules (routing.openstreetmap.de/about.html): one a second, and links on the map to
+// OpenStreetMap and to "Fix the map".
 // Answers are kept on this device. ROADS_EVENT fires as each one comes in.
 // Tested in tests/roads.test.mjs.
 // ─────────────────────────────────────────────────────────────

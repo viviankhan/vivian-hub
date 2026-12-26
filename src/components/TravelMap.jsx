@@ -292,7 +292,8 @@ function AreaMap({ region, routes, tab, front, picked, onPick, onBack }) {
         <button type="button" aria-label="Further out" onClick={() => step(-1)}>−</button>
         <button type="button" data-testid="area-whole" aria-label={onRoutes ? 'Show the routes you make most' : 'Show the places you’re at most'} onClick={() => { onPick(null); fly(whole()) }}><InlineIcon id={onRoutes ? "route" : "target"} size={20} /></button>
       </div>
-      <a className="spot-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+      {/* The route finder asks for both links. */}
+      <span className="spot-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a></span>
     </div>
   )
 }
