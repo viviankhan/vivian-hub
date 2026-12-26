@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { packContainer, partsForDay, partsClock, containerPartKey, parsePartKey, containerLayoutMap, proposeDayLayout, partRevision, placedPartClock, resolveContainerDay } from '../src/lib/containerParts.js'
+import { packContainer, packRunning, partsForDay, partsClock, containerPartKey, parsePartKey, containerLayoutMap, proposeDayLayout, partRevision, placedPartClock, resolveContainerDay } from '../src/lib/containerParts.js'
 const A = { id:'a', dur:20 }, B = { id:'b', dur:35 }
 const { layout } = packContainer(480, [B, A], [{ id:'f', start:540, end:560 }])
 assert.deepEqual(layout, { start:480, parts:[{ id:'b', start:480, dur:35 }, {id:'a', start:515, dur:20}] })
@@ -50,4 +50,22 @@ const changedHost = { ...projectedRows[0], time:'08:05' }
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[changedHost,source] }).where.actual,undefined)
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows, moves:{host:485} }).where.actual,undefined)
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows,events:[{ label:'Imported appointment',startTime:'08:05',startDate:'2026-12-14',endDate:'2026-12-14' }] }).where.actual,undefined)
-console.log('container parts: 32 checks passed')
+// A block already under way: what happened stays put, the rest follow from now.
+const going = packRunning(480, [{ ...A, at:485, baseTime:'08:05' }, B, { id:'c', dur:10 }], [{ id:'x', start:560, end:570 }], { min:541, until:600 })
+assert.deepEqual(going.layout.parts.map(p => [p.id, p.start]), [['a',485],['b',570],['c',605]])
+assert.equal(going.layout.until, 600)
+assert.equal(going.layout.base, undefined)
+assert.ok(packRunning(480, [B], [{ id:'x', start:560, end:640, title:'Appointment' }], { min:541, until:600 }).error.includes('Appointment'))
+// Late morning: the block began at 8:20 but is scheduled for 8:00, and a task done between two parts doesn't undo them.
+const late = packRunning(500, [{ id:'actual', dur:20, baseTime:'10:30' }], [], { min:541, base:480, until:600 }).layout
+const lateDay = { '2026-12-14': { host:late } }
+const between = { id:'done', time:'08:30', durationMins:10, done:true }
+const read = resolveContainerDay(lateDay, '2026-12-14', { rows:[...projectedRows, between] })
+assert.equal(read.where.actual.start, 541)
+assert.equal(read.hosts.host.start, 500)
+// Starting one component leaves the others in their order.
+const two = { '2026-12-14': { host:{ start:480, parts:[placement, { id:'b', start:500, dur:35, baseTime:null }] } } }
+const begun = resolveContainerDay(two, '2026-12-14', { rows:[projectedRows[0], { ...source, startedAt:'2026-12-14T08:02:00' }, { id:'b', durationMins:35 }] })
+assert.equal(begun.where.b.start, 500)
+assert.equal(begun.where.actual, undefined)
+console.log('container parts: 42 checks passed')

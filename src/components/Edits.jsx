@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Components work after a block has started',
+    changes: [
+      'You can add a component to a block that’s already going. Tap Add a component, then Existing task, and the tasks on your day pulse for you to pick. Before, a block locked as soon as it started.',
+      'What’s done or started stays at its time. A new one goes in the next open spot from now.',
+      'Each component is its task’s icon in a little circle. Drag the circle up or down to change the order.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Your medal waits for goodnight',
     changes: [
       'During the day, tapping the jar only says how much you’ve saved up. It doesn’t show or name your medal anymore.',
@@ -41,7 +50,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The blob asks how things went',
     changes: [
-      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it, then tap a cloud, or say it in words.',
+      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it and you get the same clouds as when you log your mood.',
       '“What got in the way?” and “Want to vent?” come from the blob the same way.',
       'Tap outside to leave a question for later. Tap × and Bloom won’t ask that one again. After you close “How did it go?”, it won’t ask about anything else that day either.',
       'The blob’s thoughts, and the cards above your timeline, use your theme’s colors instead of plain white.',
