@@ -11,6 +11,8 @@ const EDIT_LOG = [
       'Swipe right anywhere on a page to bring the menu in, and swipe left to put it away. A swipe that starts on your dates, or on a list or chart that moves sideways, moves that instead.',
       'Recurring, Events and Records are in Settings, under More. Everything in them is as it was, and search still opens them. Saved tasks is in + on Today.',
       'Hold and drag a page in the menu to your bottom bar.',
+      'The button for the top or for now shows as soon as you start scrolling, and stays while you scroll. It used to wait until you stopped.',
+      'The night you slept, in the layers sidebar, is a proper night sky again: scattered stars, a few that sparkle, a faint milky way and a crescent moon, turning to dawn colors where you woke up.',
       'Log food is one box now. Take a photo or type a word, then Save. Bloom fills in the calories, protein, fiber and the rest for a usual portion of that food, and caffeine or alcohol if there’s any. If you type an amount, like “half a bagel”, it uses that. The numbers are estimates.',
       'The package label form and everything else that was under More are gone. To fix the meal or time, tap it. Earlier opens foods you’ve already logged.',
       'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',

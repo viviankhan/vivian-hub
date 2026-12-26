@@ -293,8 +293,8 @@ async function everything(width, place, site) {
     }
     // Up a little; and a little more if there was no clear spot just there.
     const up = async (d = 20) => { let n = 0; do { await wheel(-d); n++ } while (!await jump(p).count() && n < 4); return n }
-    await p.mouse.wheel(0, -20); await p.waitForTimeout(40); const moving = await jump(p).count(); await up()
-    ok(`${at} not there while things are moving`, !moving)
+    await p.mouse.wheel(0, -20); await p.waitForTimeout(60); const moving = await name(p); await up()
+    ok(`${at} it’s there while things are still moving`, moving === 'Scroll to top', moving)
     ok(`${at} scrolling up offers Scroll to top`, await name(p) === 'Scroll to top', [await name(p), await measure(p, place.sel)])
     if (!await jump(p).count()) return
     ok(`${at} 44px, on the screen, over no other control`, !(await over(p, place.sel)).length, await over(p, place.sel))
@@ -468,6 +468,30 @@ await part('from a short page to a long one and back, and inside editors', async
       const again = await into(EDITOR, 60), word = await name(p); await jump(p).tap(); await settle(p); const up = await there(EDITOR); await jump(p).tap(); await p.waitForTimeout(450)
       ok(`${w} · and in the editor once the picker is closed`, word === 'Scroll to top' && again > 200 && up === 0 && Math.abs(await there(EDITOR) - again) <= 1 && await y(p) === day, [word, again, up, await there(EDITOR), day, await y(p)])
       await ctx.close() }
+  }
+})
+
+await part('while the page is moving', async () => {
+  for (const w of [320, 390, 430]) for (const layers of [false, true]) {
+    const { ctx, p } = await open(w, { page:'today', more:{ bloom_day_layers:JSON.stringify({ open:layers, on:{ apps:true, places:true, songs:true } }) } }), cdp = await ctx.newCDPSession(p), at = `${w}${layers ? ', layers open' : ''} ·`
+    await scrollBy(p, 300); await p.waitForTimeout(1800)
+    // Scrolls without a stop, looking every frame from the first one that counts.
+    const watch = (step, n) => p.evaluate(([step, n]) => new Promise(done => {
+      const seen = []; let k = 0
+      const go = () => { window.scrollBy(0, step); const b = document.querySelector('[data-testid="jump-button"]'), q = b?.getBoundingClientRect(); seen.push(b ? `${b.getAttribute('aria-label')} ${Math.round(q.left)},${Math.round(q.top)}` : 'nothing'); ++k < n ? requestAnimationFrame(go) : done(seen) }
+      requestAnimationFrame(go)
+    }), [step, n])
+    const down = await watch(9, 40), late = down.slice(6)
+    ok(`${at} it comes up within a few frames of scrolling, and stays there, in one spot`, /^Jump to now/.test(late[0]) && new Set(late).size === 1, [...new Set(down)])
+    const back = (await watch(-9, 30)).slice(6)
+    ok(`${at} turn round and it changes at once, without a gap`, back.every(x => /^Scroll to top/.test(x)), [...new Set(back)])
+    // A tap in the middle of a scroll, before it has stopped.
+    await p.evaluate(() => { window.__go = setInterval(() => window.scrollBy(0, -4), 16); window.addEventListener('touchstart', () => clearInterval(window.__go), { once:true, capture:true }) })
+    await p.waitForTimeout(120); const q = await jump(p).boundingBox(), from = await y(p)
+    if (q) { await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{ x:q.x + 22, y:q.y + 22 }] }); await p.waitForTimeout(200); await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] }) }
+    await p.waitForTimeout(900)
+    ok(`${at} a tap on it mid-scroll goes to the top`, !!q && from > 200 && await y(p) === 0, [q, from, await y(p)])
+    await ctx.close()
   }
 })
 
