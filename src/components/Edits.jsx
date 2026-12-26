@@ -15,6 +15,7 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'On Insights, the Goals blob always names the goal. A long name is cut short instead of just saying “Progress recorded”.',
       'When some records haven’t loaded yet, Ask says so in its answer.',
       'The mood blob stays level with the now dot while your tasks move. It used to lag behind for a moment.',
       'Long histories load all the way. Your place check-ins, sites, ticks and log are read to the very end however many there are, and if some records haven’t loaded yet, Insights says so and waits before looking for patterns.',
