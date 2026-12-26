@@ -160,7 +160,7 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
     ok(`${w}px, ${name} lead: right title, and all of it is on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
     await shot(p, `lead-${w}-${name}`, false); const l = await openFirst(p)
     if (/held|legacy/.test(name)) ok(`${w}px, ${name} lead: opened, it says it keeps showing up`, /This keeps showing up/.test(await l.innerText()))
-    if (name === 'change') { ok(`${w}px: what changed is said alone, and the pattern about it still being checked is only under Synthesize`, !/tends to|still seeing/i.test(t + await l.innerText()) && /Checking new days/.test(await (await openArea(p, 'synth')).innerText()), await l.innerText().catch(() => '')); await p.context().close(); continue }
+    if (name === 'change') { ok(`${w}px: what changed is said alone, and the pattern about it still being checked is only under Synthesize`, !/tends to|still seeing/i.test(t + await l.innerText()) && /Still checking/.test(await (await openArea(p, 'synth')).innerText()), await l.innerText().catch(() => '')); await p.context().close(); continue }
     await l.getByText('See the days', { exact: true }).click()
     const cut = await l.locator('.you-say').evaluate(e => e.scrollHeight > e.clientHeight + 1), e = await l.innerText()
     ok(`${w}px, ${name} lead: opening Evidence shows the whole sentence`, !cut)

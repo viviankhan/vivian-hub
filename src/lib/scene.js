@@ -9,7 +9,9 @@
 //                kind of thing, a value for each day
 //   pack         puts pictures in a space: area is the amount, the biggest in
 //                the middle, none over another, the smallest left out before
-//                any is too small to see. `clear` is a top corner kept free
+//                any is too small to see
+//   inRows       the same, but like with like: each group in its own rows, in the
+//                order given, standing on one line
 //   guessRows    each guess about tomorrow, with the days it comes from and how
 //                the earlier ones went
 //
@@ -75,7 +77,7 @@ export function dayRows({ table = [], plays = [], symptoms = [], today, days = 1
 export const twoLines = (s) => { const at = [...String(s)].map((c, i) => (c === ' ' ? i : -1)).filter(i => i > 0).sort((a, b) => Math.abs(a - s.length / 2) - Math.abs(b - s.length / 2))[0]; return s.length > 16 && at ? s.slice(0, at) + '\n' + s.slice(at + 1) : s }
 const LETTER = 6.6, LINE = 16
 export const boxOf = (it, s) => ({ w: Math.max(s * (it.wide || .92), Math.max(...(it.label || '').split('\n').map(l => l.length), it.sub?.length || 0) * LETTER + 6), h: s * (it.tall || .84) + (it.label ? LINE * it.label.split('\n').length : 0) + (it.sub ? LINE : 0) })
-export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = null, tap = 0 } = {}) {   // tap: the least room each has, when it's a button
+export function pack(items, w, h, { most = 220, least = 34, gap = 4, tap = 0 } = {}) {   // tap: the least room each has, when it's a button
   let list = [...items].sort((a, b) => b.size - a.size)
   for (; list.length; list = list.slice(0, -1)) {
     const top = list[0].size, ratio = list.at(-1).size / top
@@ -88,7 +90,6 @@ export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = nul
         for (let r = 0; r < Math.hypot(w, h) * .7 && !found; r += 5) for (let k = 0, n = r ? 28 : 1; k < n; k++) {
           const a = k / n * 6.2832 + .5 + out.length * 2.4, x = w * ax + Math.cos(a) * r * (w >= h ? 1.25 : 1), y = h * ay + Math.sin(a) * r
           if (x - b.w / 2 < 0 || x + b.w / 2 > w || y - b.h / 2 < 0 || y + b.h / 2 > h) continue
-          if (clear && (clear.right ? x + b.w / 2 > w - clear.w : x - b.w / 2 < clear.w) && y - b.h / 2 < clear.h) continue
           if (out.some(o => Math.abs(o.x - x) < (o.w + b.w) / 2 + gap && Math.abs(o.y - y) < (o.h + b.h) / 2 + gap)) continue
           found = { ...it, x, y, s, w: b.w, h: b.h }; break
         }
@@ -103,6 +104,36 @@ export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = nul
   return []
 }
 
+// groups: [{ items, one, keep }], `one` when it has to stay a single row, `keep`
+// when the other group makes room for it. → { placed,
+// bands: where each group is }. When it can't all fit, the smallest thing in the
+// fullest group goes first.
+export function inRows(groups, w, h, { most = 220, least = 34, floor = 64, gap = 6, between = 14, tap = 0 } = {}) {
+  let left = groups.map(g => ({ ...g, items: [...g.items] })).filter(g => g.items.length)
+  while (left.length) {
+    const top = Math.max(...left.flatMap(g => g.items.map(i => i.size)))
+    for (let big = Math.min(most, w); big >= Math.min(floor, most); big -= 2) {
+      const made = left.map(g => { const lines = []
+        for (const it of g.items) { const s = Math.max(least, big * it.size / top), z = boxOf(it, s), b = { ...it, s, w: Math.max(tap, z.w), h: Math.max(tap, z.h) }, on = lines.at(-1)
+          if (on && on.reduce((n, x) => n + x.w + gap, 0) + b.w <= w) on.push(b); else lines.push([b]) }
+        return { lines, one: g.one } })
+      const highs = made.map(g => g.lines.map(l => Math.max(...l.map(x => x.h)))), sum = highs.flat().reduce((a, b) => a + b, 0) + highs.reduce((n, x) => n + (x.length - 1) * gap, 0) + (made.length - 1) * between
+      if (sum > h || made.some(g => (g.one && g.lines.length > 1) || g.lines.some(l => l[0].w > w))) continue
+      const extra = Math.min(12, (h - sum) / (made.length + 1)), placed = [], bands = []
+      let y = (h - sum - extra * (made.length - 1)) / 2
+      made.forEach((g, i) => { const from = y; let near = w, far = 0
+        g.lines.forEach((l, k) => { const free = w - l.reduce((n, x) => n + x.w, 0), space = l.length > 1 ? Math.min(20, free / (l.length - 1)) : 0; let x = (free - space * (l.length - 1)) / 2
+          for (const it of l) { placed.push({ ...it, x: x + it.w / 2, y: y + highs[i][k] - it.h / 2 }); near = Math.min(near, x); far = Math.max(far, x + it.w); x += it.w + space }
+          y += highs[i][k] + gap })
+        bands.push({ x: near, w: far - near, y: from, h: y - gap - from }); y += between - gap + extra })
+      return { placed, bands }
+    }
+    const can = left.filter(g => !g.keep), full = (can.length ? can : left).reduce((a, b) => (b.items.length >= a.items.length ? b : a)), small = full.items.reduce((a, b) => (b.size < a.size ? b : a))
+    full.items = full.items.filter(x => x !== small); left = left.filter(g => g.items.length)
+  }
+  return { placed: [], bands: [] }
+}
+
 // What a guess is about, in the records of each day.
 export const GUESSES = { mood: 'Mood', wake: 'First phone use', arrive: 'At work', phone: 'Phone time' }
 export function guessRows({ predictions = [], records = [], past = [], today }) {
@@ -112,10 +143,4 @@ export function guessRows({ predictions = [], records = [], past = [], today }) 
     const tried = past.filter(d => d.date < today).flatMap(d => d.items.filter(i => i.kind === kind && i.hit != null).map(i => ({ date: d.date, hit: i.hit }))).sort((a, b) => a.date.localeCompare(b.date)).slice(-6)
     const lo = kind === 'mood' ? Math.max(1, p.lo) : p.lo, hi = kind === 'mood' ? Math.min(5, p.hi) : p.hi
     return { kind, name: GUESSES[kind], p, lo, hi, days, tried } }).filter(Boolean)
-}
-// How far along a pattern is: noticed, being tried on newer days, or held up.
-export function stageOf(t, need) {
-  if (t.verdict === 'held') return { at: 2, part: 1 }
-  const a = Math.min(need, t.soFar?.with || 0), b = Math.min(need, t.soFar?.without || 0)
-  return { at: a + b ? 1 : 0, part: (a + b) / (2 * need) }
 }

@@ -20,7 +20,7 @@ assert.notEqual(by(around('mood', { table, today, feedback: { [t.id]: 'no' } }),
 // How much was logged in all is many things added up, so it is never shown.
 assert.ok(!by(around('mood', { table: table.map(r => ({ ...r, done: r.moved ? 9 : 1 })), today }), 'done'))
 // Too few days say nothing.
-assert.deepEqual(around('mood', { table: table.slice(-8), today }), { days: 8, compared: 0, more: [], less: [] })
+{ const { rows, ...got } = around('mood', { table: table.slice(-8), today }); assert.deepEqual(got, { days: 8, compared: 0, more: [], less: [] }) }
 // A symptom: a day with nothing recorded isn't a day without it.
 const effects = [{ id: 'fx', name: 'Migraine' }], episodes = table.filter(r => r.moved).map(r => ({ effectId: 'fx', start: r.date + 'T10:00:00' }))
 assert.deepEqual(daysWith([{ date: key(1), mood: 3 }, { date: key(2), mood: null, done: null }], { episodes: [{ effectId: 'fx', start: key(5) + 'T10:00:00' }] }).map(r => r['sym:fx']), [0, null])

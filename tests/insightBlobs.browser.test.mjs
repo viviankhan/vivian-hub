@@ -52,6 +52,15 @@ const web = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) 
     wellness_episodes: D.filter(d => d.hurt).map(d => ({ id: 'q' + d.i, effectId: 'fx-migraine', start: iso(d.i, 10), end: iso(d.i, 14) })),
     time_logs: D.flatMap(d => [['Laundry', 1], ['Climbing', d.gym], ['Painting', d.art], ['Reading papers', d.read]].filter(x => x[1]).map(([title], k) => ({ id: `t${d.i}-${k}`, date: key(d.i), title, mins: 40, createdAt: iso(d.i, 12 + k) }))),
     bloom_use_local: D.map(d => ({ id: 'u' + d.i, s: at(d.i, 8, Math.round(d.n * 40)).getTime(), e: at(d.i, d.long ? 13 : 10, 5).getTime() })) } })()
+// A full week as it can really be: five moods with one far ahead, a few feelings, four symptoms, three goals, and two things that come with the journal.
+const like = (() => { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, D = range(70, 1).map(i => ({ i, lab: r() < .4, wrote: r() < .5, comps: r() < .5, up: r() }))
+  const down = (d) => { const y = D.find(x => x.i === d.i + 1); return !!y && y.wrote && y.comps }, mood = (d) => down(d) ? (d.up < .4 ? 1 : 2) : d.lab && d.up < .5 ? 4 : 3
+  return { ...full, life_compass: { goals: [{ id: 'mbl', name: 'Pottery project', words: 'pottery' }, { id: 'imm', name: 'Course 5100', words: 'lecture' }, { id: 'body', name: 'Body: climbing, walking', words: 'climbing' }] },
+    wellness_checkins: D.map(d => ({ id: 'w' + d.i, date: key(d.i), mood: mood(d), energy: d.lab ? 4 : 3, energyPicked: true, health: 3, emotions: d.wrote ? ['regret'] : d.i % 3 ? [] : d.i % 2 ? ['contentment'] : ['anxiety'], photos: [], ts: iso(d.i, 20) })),
+    time_logs: D.flatMap(d => [['Laundry', 20], ['Team lunch', d.lab ? 60 : 0], ['Pottery glazing', d.i % 2 ? 90 : 0], ['Lecture notes', d.i % 5 ? 0 : 50], ['Climbing', d.i % 6 ? 0 : 40]].filter(x => x[1]).map(([title, mins], k) => ({ id: `t${d.i}-${k}`, date: key(d.i), title, mins, createdAt: iso(d.i, 12 + k) }))),
+    journal: D.filter(d => d.wrote).map(d => ({ id: 'j' + d.i, at: iso(d.i, 21), text: d.comps ? 'Worried about the qualifying exam again.' : 'The kitchen smelled of cinnamon rolls.', photos: [] })),
+    wellness_effects: [['a', 'Fingers stiff', 'flame'], ['b', 'Bloated', 'pulse'], ['c', 'Sleepy', 'moon'], ['d', 'Headachy', 'brain']].map(([id, name, icon]) => ({ id, name, icon, color: '#c47d72' })),
+    wellness_episodes: ['a', 'b', 'c', 'd'].flatMap((f, k) => range(6, 1).filter(i => i % (k + 1) === 0).map(i => ({ id: f + i, effectId: f, start: iso(i, 9 + k), end: iso(i, 11 + k) }))) } })()
 // A little: two moods and one thing done, all this week.
 const thin = { wellness_checkins: [1, 3].map(i => ({ id: 'm' + i, date: key(i), mood: i === 1 ? 4 : 3, emotions: [], photos: [], ts: iso(i, 20) })), wellness_episodes: [], time_logs: [{ id: 'l1', date: key(2), title: 'Watered plants', mins: 20, createdAt: iso(2, 18) }], commitments: [] }
 // Laundry on five days, by hand and long. And something planned once, with a deadline, finished two days ago.
@@ -123,7 +132,7 @@ for (const size of WIDTHS) {
     ok(`${what}: words can be read and stay on the page`, m.words.every(x => x.size >= 12 && x.l >= 0 && x.r <= w), JSON.stringify(m.words.map(x => [x.text, x.l, x.r])))
     ok(`${what}: no tabs, no list, and no rating out of 5`, await p.locator('.living [role=tab], .living li').count() === 0 && !/\/5|of 5|of 28/.test(await p.getByTestId('study').innerText()))
     if (name === 'rich' || name === 'full') {
-      const mind = m.pics.filter(x => x.area === 'mind'), [top, ...rest] = mind, moods = mind.filter(x => x.kind === 'mood')
+      const mind = m.pics.filter(x => x.area === 'mind'), top = mind.reduce((a, b) => (b.s > a.s ? b : a)), rest = mind.filter(x => x !== top), moods = mind.filter(x => x.kind === 'mood')
       ok(`${what}: the mood logged most is the biggest thing on the page, by far`, top.kind === 'mood' && moods.every(x => x.n <= top.n) && m.pics.every(x => x === top || x.s <= top.s * .8) && rest.every(x => x.s <= top.s * .55 || x.s <= 40), JSON.stringify(mind.map(x => [x.id, x.n, x.s])))
       ok(`${what}: more check-ins is never a smaller cloud`, rest.every(a => rest.every(b => a.n <= b.n || a.s >= b.s)))
       const body = m.pics.filter(x => x.area === 'body')
@@ -189,9 +198,9 @@ for (const size of WIDTHS) {
         await shot(p, `${w}-${name}-${id}-more`)
       }
       const l = await openArea(p, 'synth')
-      ok(`${what}: Synthesize has the link, drawn, and dashed until it is checked`, /Your mood tends to be better on days you log exercise\./.test(await l.innerText()) && await l.getByTestId('pattern-pic').first().locator('svg.early').count() === 1 && await l.locator('.bl-list .lv-say').count() <= 4, await l.innerText())
-      ok(`${what}: and it shows how far along it is`, /Noticed\s+Checking new days\s+Held up/.test(await l.innerText()) && await l.locator('[data-stage="2"]').count() === 0, await l.innerText())
-      await l.locator('.lv-say').first().click(); ok(`${what}: with its dates and how many of those days it is from`, /I’m still seeing whether this holds up\. Nov \d+ to Dec \d+: \d+ of \d+ days could be compared, \d+ with it and \d+ without\./.test(await l.innerText()), await l.innerText())
+      ok(`${what}: Synthesize has the link, drawn, under “Still checking”`, /Your mood tends to be better on days you log exercise\./.test(await l.innerText()) && /Still checking/.test(await l.innerText()) && !/Keeps showing up/.test(await l.innerText()) && await l.locator('.bl-list .lv-say').count() <= 6, await l.innerText())
+      ok(`${what}: and what it starts from is said once, with no track of steps`, await l.getByTestId('pattern-card').count() === new Set(await l.getByTestId('pattern-card').evaluateAll(e => e.map(x => x.dataset.driver))).size && !/Noticed|Held up/.test(await l.innerText()), await l.innerText())
+      await l.locator('.lv-say').first().click(); ok(`${what}: with what might be behind it, its dates and how many of those days it is from`, /I’m still seeing whether this holds up\. Nov \d+ to Dec \d+: \d+ of \d+ days could be compared, \d+ with it and \d+ without\./.test(await l.innerText()), await l.innerText())
       await shot(p, `${w}-${name}-synth`)
       ok(`${what}: and it opens to its days`, await l.getByTestId('portrait-evidence').isVisible() && /When it didn’t fit/i.test(await l.innerText()))
       await p.getByTestId('ins-back').click(); ok(`${what}: Back is the front again`, await p.getByTestId('lv-synth').isVisible() && await p.getByTestId('ins-back').count() === 0)
@@ -205,6 +214,21 @@ for (const size of WIDTHS) {
       await openArea(p, 'body'); await p.getByTestId('ins-back').click() }
     await p.context().close()
   }
+}
+// Her own tasks and what she writes about, each with what may be behind it, grouped by colour.
+for (const w of WIDTHS) {
+  const p = await start(w, like), at = `${w[0]}px, tasks and writing`
+  const over = await p.evaluate(() => { const h = document.querySelector('.bl-hub').getBoundingClientRect(), cx = h.x + h.width / 2, cy = h.y + h.height / 2, r = h.width / 2; return [...document.querySelectorAll('.bl-hit .pic i')].filter(e => { const b = e.getBoundingClientRect(), x = Math.max(b.left, Math.min(cx, b.right)), y = Math.max(b.top + 2, Math.min(cy, b.bottom - 2)); return Math.hypot(x - cx, y - cy) < r - 3 }).map(e => e.textContent) })
+  ok(`${at}: Synthesize covers no word`, over.length === 0, over.join())
+  ok(`${at}: each area is one soft shape`, await p.locator('.bl-shape path').count() === 3)
+  const l = await openArea(p, 'synth'), card = (d) => l.locator(`[data-driver="${d}"]`)
+  ok(`${at}: a task of hers is one of the things it starts from`, await card('task:Team lunch').count() === 1 && /Team lunch/.test(await card('task:Team lunch').innerText()), await l.innerText())
+  ok(`${at}: and so is what she wrote about`, await l.locator('[data-driver^="said:"]').count() >= 1, await l.innerText())
+  ok(`${at}: a likelier reason is on the card, as a picture`, /Maybe/.test(await card('wrote').getByTestId('pattern-maybe').first().innerText()) && await card('wrote').getByTestId('pattern-maybe').first().locator('svg').count() >= 1)
+  await card('wrote').getByTestId('pattern-pic').first().click(); const why = await l.getByTestId('why').innerText()
+  ok(`${at}: opened, it says what that is, and claims no cause`, /Why, maybe/.test(why) && /qualifying exam/.test(why) && !/because|causes/i.test(why), why)
+  ok(`${at}: nothing runs off the side`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && await l.locator('.pattern-out').evaluateAll(e => e.every(x => x.scrollWidth <= x.clientWidth + 1)))
+  await p.context().close()
 }
 // Something you planned once and kept is named, and so is a goal with something in it.
 {
