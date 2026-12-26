@@ -181,12 +181,10 @@ const chrome = marks('apps').last(); await bring(chrome); await chrome.locator('
 ok('an app icon lists every app its number counts', await count('app-line') === 6 && await chrome.locator('.layer-badge').innerText() === '6', await count('app-line'))
 await page.locator('[data-testid="app-sheet"] .rail-log').tap(); await pause()
 
+ok('and only them, with the order they came in folded', await count('app-order') === 0)
+ok('there is a clear gap between one song mark and the next', await page.evaluate(() => { const m = [...document.querySelectorAll('[data-testid="lane-songs"] .layer-icon')]; return m.every((e, i) => { const a = e.getBoundingClientRect(); return m.slice(i + 1).every(f => { const b = f.getBoundingClientRect(); return Math.hypot(a.x - b.x, a.y - b.y) >= a.width + 10 }) }) }))
 const listen = marks('songs').first(); await bring(listen); await listen.locator('.layer-icon').tap(); await pause()
-ok('fifty songs are ten lists of five, the first one open', await count('song-set') === 10 && await count('song-line') === 5, `${await count('song-set')} ${await count('song-line')}`)
-await page.locator('[data-testid="song-set"]').nth(1).tap(); await pause()
-ok('tap another to open it', await count('song-line') === 10)
-await page.locator('[data-testid="song-set"]').first().tap(); await pause()
-ok('and an open one to fold it', await count('song-line') === 5)
+ok('fifty songs are five marks on the timeline, and a tap lists its ten', await marks('songs').count() === 5 && await count('song-line') === 10, `${await marks('songs').count()} ${await count('song-line')}`)
 ok('the times line up', await page.evaluate(() => new Set([...document.querySelectorAll('.song-row .song-what')].map(e => Math.round(e.getBoundingClientRect().left))).size === 1))
 await page.locator('[data-testid="song-sheet"] .rail-log').tap(); await pause()
 

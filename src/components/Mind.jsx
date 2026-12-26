@@ -19,6 +19,7 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
+import { CANCEL_TASK, MISSED_TASK } from '../lib/notDone.js'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PromptCheckIn, { PromptSheet, SleepSheetClose } from './PromptCheckIn.jsx'
@@ -48,7 +49,7 @@ import { tripMode, modeMeta, RIDE_EVENT } from '../lib/ride.js'
 import { appSessions, usageByDay, usualMins, daySummary, isVideoApp } from '../lib/usage.js'
 import { DayStrip, AppRows } from './ScreenDay.jsx'
 import { webByDay, deviceLabel } from '../lib/web.js'
-import { webSyncAvailable, getWebSource, saveWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
+import { webSyncAvailable, getWebSource, fetchWebVisits, webStatus } from '../lib/webSync.js'
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
@@ -877,7 +878,8 @@ export function useMindWatch({
       }
       return <DidItHappen key={ask.key} items={ask.items} today={today} onLater={later} onClose={onClose}
         onDid={item => { try { markDone?.(item) } catch {} ; if (!moodLogged(item, checkins)) setFelt(item); stay() }}
-        onDidnt={async item => { stay(); try { await markDidnt?.(item) } catch {} }} />
+        onMissed={async item => { stay(); try { await markDidnt?.(item, false) } catch {} }}
+        onDidnt={async item => { stay(); try { await markDidnt?.(item, true) } catch {} }} />
     }
     return <LateSheet key={ask.key} item={ask.item} checkInProps={checkInProps} onSave={onSave}
       onLater={snooze} onNever={onNever} onClose={onClose} />
@@ -1136,7 +1138,7 @@ export function useMindWatch({
     {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
       rules={rules} sessions={sessions} music={music} songTags={songTags || {}} songFeels={songFeels} feelChoices={feelChoices} onTagSong={tagSong}
-      web={web} webSource={webSource} onWebSource={async (v) => { const err = await saveWebSource(v); await loadWeb(); return err }}
+      web={web} webSource={webSource} onWebSource={loadWeb}
       lastfm={{ ...(mind.lastfm || {}), lb: mind.listenbrainz?.user || '' }} musicNote={musicNote} onSyncMusic={syncMusic}
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
@@ -1465,7 +1467,7 @@ function NightReport({ read, today, lastNight, use, songs, onClose }) {
 // ── "Did it happen?" ───────────────────────────────────────────
 // Only the question and its answers. No mood here: that is asked after, and
 // only when it happened.
-function DidItHappen({ items, today, onDid, onDidnt, onLater, onClose }) {
+function DidItHappen({ items, today, onDid, onMissed, onDidnt, onLater, onClose }) {
   const [busy, setBusy] = useState(false)   // one tap, one answer
   const answer = async (fn, item) => { if (busy) return; setBusy(true); try { await fn(item) } finally { setBusy(false) } }
   const when = (t) => { const d = dayName(dayKeyOf(t.startMs), today); return `${d[0].toUpperCase()}${d.slice(1)} ${fmtClock(t.startMs)}` }
@@ -1473,8 +1475,9 @@ function DidItHappen({ items, today, onDid, onDidnt, onLater, onClose }) {
   const title = one ? `Did ${one.title} happen?` : 'Did these happen?'
   const buttons = (t) => (
     <div className="did-answers">
-      <button type="button" data-testid="did-happen" aria-label={one ? undefined : `${t.title} happened`} onClick={() => answer(onDid, t)}>{one ? 'It happened' : 'Yes'}</button>
-      <button type="button" data-testid="didnt-happen" aria-label={one ? undefined : `${t.title} didn’t happen`} onClick={() => answer(onDidnt, t)}>{one ? 'It didn’t happen' : 'No'}</button>
+      <button type="button" data-testid="did-happen" aria-label={one ? undefined : `${t.title}: done`} onClick={() => answer(onDid, t)}>Done</button>
+      <button type="button" data-testid="missed-task" aria-label={one ? undefined : `${t.title}: ${MISSED_TASK}`} onClick={() => answer(onMissed, t)}>{one ? MISSED_TASK : 'Missed'}</button>
+      <button type="button" data-testid="cancel-task" aria-label={one ? undefined : `${t.title}: ${CANCEL_TASK}`} onClick={() => answer(onDidnt, t)}>{one ? CANCEL_TASK : 'Cancel'}</button>
     </div>
   )
   return (
@@ -1999,7 +2002,7 @@ function MindSettings({ rules, onRules, onGoodnight, nextWake = null, liftLines 
       </Section>
 
       <Section id="web" open={open} onOpen={go} title="Websites" summary={webSum} testid="web-head">
-        <WebConnect source={webSource} onSave={onWebSource} />
+        <WebConnect onChange={onWebSource} />
       </Section>
 
       <Section id="music" open={open} onOpen={go} title="Music" summary={musicSum} testid="music-head">

@@ -12,7 +12,7 @@
 //   Patterns    each thing patterns start from, and what tends to come with it
 //
 // What to draw and how big comes from lib/scene.js.
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
 import { moodMeta, ENERGY, emotionMeta, weatherOf } from '../lib/wellness.js'
 import { rated } from '../lib/ratingWords.js'
@@ -170,7 +170,7 @@ export function Guesses({ rows }) {
 const DRIVE = { bed: 'moon', quiet: 'bed', wake: 'alarm', phone: 'phone', video: 'tv', work: 'briefcase', done: 'check', moved: 'run', people: 'chat', wrote: 'pencil', dose: 'capsule', 'did:learning': 'book', 'did:making': 'palette', 'did:achieve': 'trophy', 'did:helping': 'heart' }
 const iconOf = (k) => DRIVE[k] || (String(k).startsWith('meal:') ? 'utensils' : String(k).startsWith('genre:') ? 'headphones' : String(k).startsWith('task:') ? 'check' : String(k).startsWith('said:') ? 'pencil' : String(k).startsWith('med:') ? 'capsule' : 'sparkle')
 // What a pattern starts from, as a picture: a task has the icon it has everywhere.
-const causeOf = (k) => k === 'mood' ? { kind: 'mood', v: 4 } : k === 'energy' ? { kind: 'energy', v: 4.5 } : /^(task|goal|since):/.test(k) ? { kind: 'goal', name: k.replace(/^\w+:/, '') } : k.startsWith('with:') || k === 'people' ? { icon: 'chat', color: '#6a5fa0' } : k.startsWith('at:') ? { icon: 'map-pin', color: '#6a5fa0' } : { icon: iconOf(k), color: '#6a5fa0' }
+const causeOf = (k) => k === 'mood' ? { kind: 'mood', v: 4 } : k === 'energy' ? { kind: 'energy', v: 4.5 } : /^(task|goal|since|before|wait|after):/.test(k) ? { kind: 'goal', name: k.replace(/^\w+:/, '') } : k.startsWith('with:') || k === 'people' ? { icon: 'chat', color: '#6a5fa0' } : k.startsWith('at:') ? { icon: 'map-pin', color: '#6a5fa0' } : { icon: iconOf(k), color: '#6a5fa0' }
 const HIGH = { mood: ['Better mood', 'Lower mood'], energy: ['More energy', 'Less energy'], body: ['Felt physically better', 'Felt physically worse'], phone: ['More time on phone', 'Less time on phone'], done: ['More finished or logged', 'Less finished or logged'] }
 const LIKE = { mood: 'mind', phone: 'mind', energy: 'body', body: 'body', done: 'goals' }
 const outOf = (t) => { const g = t.check && t.verdict ? t.check : t, up = g.with >= g.without, k = String(t.outcome), name = k.startsWith('feel:') ? (emotionMeta(k.slice(5))?.name || t.outcomeName || 'that').toLowerCase() : k.replace('genre:', '')
@@ -195,7 +195,7 @@ export const Cell = ({ d, className = '' }) => <svg className={`cell ${className
 // Where the body of one reaches: its cause on top, and an arm to each thing under it.
 const ARMS = { 1: [{ x: 96, y: 62, r: 68 }, { x: 104, y: 124, r: 98 }], 2: [{ x: 100, y: 40, r: 38 }, { x: 52, y: 128, r: 54 }, { x: 148, y: 132, r: 54 }], 3: [{ x: 100, y: 34, r: 34 }, { x: 54, y: 84, r: 48 }, { x: 146, y: 88, r: 48 }, { x: 100, y: 152, r: 46 }] }
 // Each kind of cause has a colour of its own.
-const fromColor = (k) => { const c = causeOf(k), kind = String(k).split(':')[0]; return c.kind === 'mood' || c.kind === 'energy' ? colorOf(c) : { said: '#B9A3EC', with: '#F3A6C0', people: '#F3A6C0', at: '#8FC1EE', goal: '#7CCBB2', since: '#A9C6BC', task: '#8AD0C4', med: '#F2A58E', meal: '#EBC97A', genre: '#D9A5E0' }[kind] || '#A9B4EE' }
+const fromColor = (k) => { const c = causeOf(k), kind = String(k).split(':')[0]; return c.kind === 'mood' || c.kind === 'energy' ? colorOf(c) : { said: '#B9A3EC', with: '#F3A6C0', people: '#F3A6C0', at: '#8FC1EE', goal: '#7CCBB2', since: '#A9C6BC', before: '#EBC97A', wait: '#B7C2E8', after: '#F2A58E', task: '#8AD0C4', med: '#F2A58E', meal: '#EBC97A', genre: '#D9A5E0' }[kind] || '#A9B4EE' }
 // A year of it, a month at a time: a filled one is a month it went this way, a
 // ring one it didn't, a dot one with too few days. And the days around it, from
 // the day before to three days after, bigger where the difference is bigger.
@@ -207,11 +207,11 @@ export function Over({ t }) {
   </div>
 }
 // Links joined end to end: the thing, what tends to follow, and what follows that.
-export function Chains({ list }) {
+export function Chains({ list, open, onOpen, body }) {
   return list.map(({ id, steps: [a, b], way }) => { const x = outOf(a), y = outOf({ ...b, check: null, with: way > 0 ? Math.max(b.with, b.without) : Math.min(b.with, b.without), without: way > 0 ? Math.min(b.with, b.without) : Math.max(b.with, b.without) }), from = titleOf(a.driver)
-    const cell = (it, name, over) => <span className="chain-one"><Pic it={it} size={46} />{over && <small>{over}</small>}<b>{name}</b></span>, go = (lag) => <span className="chain-go" aria-label={lag ? 'then, the next day' : 'and the same day'}><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M2 11c5-7 10 4 20-3M17 4l6 4-5 6" fill="none" stroke="#57507f" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg><small>{lag ? 'next day' : 'same day'}</small></span>
-    return <div key={id} className="chain" data-testid="chain"><Living stretch className="cell pattern-body" w={300} h={120} d={hugPath([{ x: 46, y: 62, r: 44 }, { x: 150, y: 56, r: 40 }, { x: 254, y: 62, r: 44 }], { w: 300, h: 120, pad: 8, seed: 2 })} spots={[{ x: 40, y: 60, r: 120, color: fromColor(a.driver) }, { x: 150, y: 60, r: 110, color: colorOf(x.it) }, { x: 262, y: 60, r: 120, color: colorOf(y.it) }]} />
-      {cell(causeOf(a.driver), from.name, from.over)}{go(a.lag)}{cell(x.it, x.label)}{go(b.lag)}{cell(y.it, y.label)}</div> })
+    const cell = (it, name, over, t) => { const in_ = <><Pic it={it} size={46} />{over && <small>{over}</small>}<b>{name}</b></>; return t ? <button type="button" className={`chain-one ${open === t.id ? 'on' : ''}`} data-testid="chain-pic" aria-expanded={open === t.id} aria-label={t.head} onClick={() => onOpen(t.id)}>{in_}</button> : <span className="chain-one">{in_}</span> }, shown = [a, b].find(t => t.id === open && list.find(c => c.steps.some(s => s.id === open)).id === id), go = (lag) => <span className="chain-go" aria-label={lag ? 'then, the next day' : 'and the same day'}><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M2 11c5-7 10 4 20-3M17 4l6 4-5 6" fill="none" stroke="#57507f" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg><small>{lag ? 'next day' : 'same day'}</small></span>
+    return <Fragment key={id}><div className="chain" data-testid="chain" data-ids={`${a.id} ${b.id}`}><Living stretch className="cell pattern-body" w={300} h={120} d={hugPath([{ x: 46, y: 62, r: 44 }, { x: 150, y: 56, r: 40 }, { x: 254, y: 62, r: 44 }], { w: 300, h: 120, pad: 8, seed: 2 })} spots={[{ x: 40, y: 60, r: 120, color: fromColor(a.driver) }, { x: 150, y: 60, r: 110, color: colorOf(x.it) }, { x: 262, y: 60, r: 120, color: colorOf(y.it) }]} />
+      {cell(causeOf(a.driver), from.name, from.over)}{go(a.lag)}{cell(x.it, x.label, '', a)}{go(b.lag)}{cell(y.it, y.label, '', b)}</div>{shown && <div className="pattern-card chain-open" data-testid="pattern-card" data-driver={shown.driver}>{body(shown)}</div>}</Fragment> })
 }
 // The ones that aren't clear yet: small, faded, and only under More.
 export function Others({ list }) {

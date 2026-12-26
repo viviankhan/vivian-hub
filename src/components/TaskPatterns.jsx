@@ -28,7 +28,7 @@ export default function TaskPatterns({ scheduledOn, from, to, checkins = [], ope
       <div className="task-patterns-kicker">Task records</div>
       <h2 id="task-patterns-title">What keeps going unchecked?</h2>
       <p className="task-patterns-intro">
-        Bloom shows repeating patterns after three missed dates. An unchecked task counts toward that threshold, but it doesn’t mean the task didn’t happen.
+        Bloom shows repeating patterns after three missed dates. An unchecked task counts toward that threshold, but you may have done it without checking it off.
       </p>
       <p className="task-patterns-coverage" data-testid="task-patterns-coverage">
         {marked + unchecked} missed ({marked} marked, {unchecked} unchecked) · {done} checked off · {auto} auto-checked

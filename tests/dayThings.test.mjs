@@ -60,4 +60,9 @@ const said = table.things.find(k => /exam/.test(k))
   ok('it quotes the sentence about it, from the day it was written', q.length === 1 && q[0].date === key(3) && q[0].text === 'Worried about the qualifying exam again.', q)
   const l = lastProgress({ all: people, goals, today: T })
   ok('when a goal last had progress', l[0].ago === '6 days ago' && /Pottery glazing/.test(l[0].sub), l) }
+{ // An exam's score and when you found out: the week before, the wait, the week after.
+  const { resultsFrom, dayThings: run } = await import('../src/lib/dayThings.js'), r = resultsFrom({ a: { title: 'Exam', date: '2026-11-10', score: '82', foundOut: '2026-11-20' }, b: { title: 'Chat', date: '2026-11-11', text: 'fine' } })
+  const x = run({ results: r, from: '2026-10-01', today: '2026-12-15' }), n = (k) => Object.values(x.on[k] || {}).filter(Boolean).length
+  ok('a score and two dates are enough for the days around it', r.length === 1 && n('before:Exam') === 7 && n('wait:Exam') === 10 && n('after:Exam') === 7 && x.on['wait:Exam']['2026-11-10'] === 1 && x.on['after:Exam']['2026-11-20'] === 1, x.keys)
+  const y = run({ results: [{ ...r[0], found: '' }], from: '2026-10-01', today: '2026-12-15' }); ok('with no date you found out, only the week before', y.keys.join() === 'before:Exam', y.keys) }
 console.log(`${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0)

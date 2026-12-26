@@ -47,11 +47,11 @@ ok('nor does one only past its time that you haven’t touched', await chip('c-r
 
 await openMenu()
 const mark = page.getByTestId('mark-not-done')
-ok('the task’s ⋯ offers “I didn’t get to it”', await mark.isVisible() && /I didn’t get to it/.test(await mark.textContent()))
+ok('the task’s ⋯ offers “I didn’t get to it”', await mark.isVisible() && /Missed task/.test(await mark.textContent()))
 await mark.click(); await page.waitForTimeout(600)
 const notes = await read('day_notes')
 ok('it is recorded for that day, with the time it was planned for', notes?.['2026-12-15_c-read']?.notDone === true && notes['2026-12-15_c-read'].title === 'Read the paper' && notes['2026-12-15_c-read'].time === '14:00', JSON.stringify(notes))
-ok('the row now says “Didn’t get to it”', await chip('c-read').count() === 1 && /Didn’t get to it/i.test(await chip('c-read').textContent()))
+ok('the row now says “Didn’t get to it”', await chip('c-read').count() === 1 && /^Missed$/i.test(await chip('c-read').textContent()))
 ok('a same-title past activity entry survives the missed mark', (await read('log'))?.some(e => e.storageKey === 'old-same-title'))
 const comps = await read('completions')
 ok('marking missed does not create a completion override', !('c-read' in comps), JSON.stringify(comps))
@@ -83,7 +83,7 @@ ok('ticking it after all takes the mark off', !(await read('day_notes'))?.['2026
 
 await page.locator('[data-task-row="c-read"]').getByText('Read the paper', {exact:true}).click()
 await page.getByRole('button', { name:'More actions', exact:true }).click()
-ok('a task checked off by hand has no missed action in the editor', await page.getByText('I didn’t get to it', {exact:true}).count() === 0)
+ok('a task checked off by hand has no missed action in the editor', await page.getByText('Missed task', {exact:true}).count() === 0)
 
 // Yesterday: what wasn't ticked carries the same words; what was ticked doesn't.
 await page.clock.setSystemTime(new Date(2026, 11, 15, 16, 5))

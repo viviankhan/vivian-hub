@@ -18,9 +18,9 @@ t('blocks and untimed tasks never get it', () => {
   assert.equal(notDoneState({ pastDay: true, timed: false }), null)
 })
 t('a timer still running is not a miss', () => assert.equal(notDoneState({ pastDay: true, openTimer: true }), null))
-t('the label', () => assert.equal(NOT_DONE_LABEL, 'Didn’t get to it'))
+t('the label', () => assert.equal(NOT_DONE_LABEL, 'Missed'))
 t('"It didn’t happen" has its own words; an older mark keeps its own', () => {
-  assert.equal(notDoneLabel(notDoneState({ marked: true, didntHappen: true, pastDay: true })), 'Didn’t happen')
+  assert.equal(notDoneLabel(notDoneState({ marked: true, didntHappen: true, pastDay: true })), 'Canceled')
   assert.equal(notDoneLabel(notDoneState({ marked: true, pastDay: true })), NOT_DONE_LABEL)
   assert.equal(saidDidntHappen({ notDone: true, didntHappen: true }), true)
   assert.equal(saidDidntHappen({ notDone: true }), false)

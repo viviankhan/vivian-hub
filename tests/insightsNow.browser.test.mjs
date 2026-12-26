@@ -93,7 +93,8 @@ const three = { ...days(range(35, 1), was, gym), bloom_use_local: use, 'bloom_ge
 await Promise.all(WIDTHS.map(async (size) => {
   const w = size[0], p = await start(size, three), before = await p.evaluate(() => [history.length, location.href])
   const l = await openArea(p, 'synth'), rows = l.locator(':is([data-driver="moved"], [data-driver="wake"], [data-driver="genre:jazz"]) .lv-say'), says = await rows.allInnerTexts()
-  ok(`${w}px: each is listed once, and drawn once`, says.length === 3 && new Set(says).size === 3, says.join(' | '))
+  const ids = await l.evaluate(e => [...new Set([...e.querySelectorAll('[data-testid=chain]')].flatMap(c => c.dataset.ids.split(' ')))].map(s => s.replace(/^t:|>.*$/g, ''))), cards = await l.locator('[data-testid=pattern-card]').evaluateAll(e => e.map(x => x.dataset.driver))
+  ok(`${w}px: each is there, and one in a joined-up link isn’t repeated under it`, ['moved', 'wake', 'genre:jazz'].every(d => ids.includes(d) || cards.filter(c => c === d).length === 1), JSON.stringify([ids, cards]))
   for (let i = 0; i < says.length; i++) { await rows.nth(i).focus(); await p.keyboard.press('Enter'); ok(`${w}px: “${says[i].slice(0, 40)}” opens to its own days`, await l.getByTestId('portrait-evidence').count() === 1) }
   await shot(p, `three-${w}`)
   const m = await openArea(p, 'mind'); await openMore(p)

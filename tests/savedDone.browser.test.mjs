@@ -39,7 +39,7 @@ ok('a ride saved as done is not overdue', !/OVERDUE/.test(ride))
 ok('and reads as crossed off', /line-through/.test(ride))
 ok('an unfinished task past its time still is overdue', /OVERDUE/.test(bank))
 // An unticked task whose time is over reads "Didn't get to it", not overdue (Vivian, 2026-12-15).
-ok('a recorded untick still wins over the saved flag', /Didn’t get to it/i.test(off) && !/line-through/.test(off) && !/>✓</.test(off))
+ok('a recorded untick still wins over the saved flag', /Missed/i.test(off) && !/line-through/.test(off) && !/>✓</.test(off))
 await ctx.close(); await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

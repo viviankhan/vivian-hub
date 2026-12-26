@@ -6,14 +6,14 @@
 // `col` spreads marks that overlap in time side by side (0, 1, 2).
 //
 //   appMarks(sessions, day)     one per stretch an app was open
-//   songMarks(plays, day)       songs played close together are one stretch
+//   songMarks(plays, day)       songs played close together, five to a mark or more where they'd crowd
 //   placeMarks(rows)            stays and trips (lib/dayPath.js rows)
 //   moodRuns(pieces)           your moods, washed behind the lanes
 //   sleepSpans(sessions, day)   the night, shaded behind the lanes
 //
 // Pure: tests/dayLanes.test.mjs.
 // ─────────────────────────────────────────────────────────────
-import { appColor } from './usage.js'
+import { appColor, themeShade } from './usage.js'
 import { cloudTint, cloudShade, moodMeta } from './wellness.js'
 
 const MIN = 60000
@@ -40,7 +40,7 @@ export function spread(marks, max = 3) {
   })
 }
 
-// "Crunchyroll" → "C", "Prime Video" → "PV": what goes in the app's badge.
+// "Crunchyroll" → "C, "Prime Video" → "PV": what goes in the app's badge.
 export function appInitials(name) {
   const w = String(name || '').trim().split(/\s+/).filter(Boolean)
   if (!w.length) return '?'
@@ -83,12 +83,14 @@ export function appBreakdown(uses) {
   return { apps, rows: rows.map(r => ({ ...r, mins: Math.max(1, Math.round((r.e - r.s) / MIN)) })), totalMins: Math.max(1, Math.round(list.reduce((a, u) => a + (u.e - u.s), 0) / MIN)) }
 }
 
-// Songs, one mark per stretch of listening (plays within ten minutes of each
-// other), not one per song. The mark is the cover you heard most in that
-// stretch, with how many songs it was; its trail runs as long as you
-// listened. Tapping it lists what was played most, with counts, so a song on
-// repeat shows as "×6" and not as six covers.
-export function songMarks(plays, { from, to }) {
+// Songs, a mark for every five in a stretch of listening (plays within ten
+// minutes of each other), each where it was on the day, so fifty songs are
+// never one mark. Where fives would crowd each other it is tens, and so on: `y`
+// gives a time's place in pixels, and marks are kept SONG_ROOM apart. The mark
+// is the cover you heard most in that group; its trail runs until the next. Tapping it lists them, with a song on repeat
+// as "×4" and not as four rows.
+export const SONGS_EACH = 5, SONG_ROOM = 34
+export function songMarks(plays, { from, to }, y = null) {
   const day = (plays || []).filter(p => p.at >= from && p.at < to).sort((a, b) => a.at - b.at)
   const runs = []
   for (const p of day) {
@@ -96,13 +98,19 @@ export function songMarks(plays, { from, to }) {
     if (last && p.at - last.e <= 10 * MIN) { last.e = p.at + 3 * MIN; last.plays.push(p); continue }
     runs.push({ s: p.at, e: p.at + 3 * MIN, plays: [p] })
   }
-  return runs.map(m => {
+  const groups = runs.flatMap(r => {
+    let each = SONGS_EACH
+    const starts = () => r.plays.filter((_, i) => i % each === 0)
+    while (y && each < r.plays.length && starts().some((p, i, all) => i && y(p.at) - y(all[i - 1].at) < SONG_ROOM)) each += SONGS_EACH
+    return starts().map((p, i, all) => ({ s: p.at, e: all[i + 1]?.at ?? r.e, plays: r.plays.slice(i * each, (i + 1) * each) }))
+  })
+  return groups.map(m => {
     const tally = (keyOf) => { const c = new Map(); for (const p of m.plays) { const k = keyOf(p); if (k) c.set(k, (c.get(k) || 0) + 1) } return [...c].sort((a, b) => b[1] - a[1]) }
     const tracks = tally(p => `${p.track} · ${p.artist}`)
     const cover = tally(p => p.cover || '')[0]?.[0] || null
     const n = m.plays.length
     const top = tracks.slice(0, 3).map(([t, k]) => (k > 1 ? `${t} ×${k}` : t))
-    return { s: m.s, e: Math.min(m.e, to), color: '#5FA98A', glyph: '♪', col: 0, cover, badge: n > 1 ? n : null, plays: m.plays,
+    return { s: m.s, e: Math.min(m.e, to), color: themeShade(m.plays[0].track), glyph: '♪', col: 0, cover, plays: m.plays,
       label: n === 1 ? tracks[0][0] : `${n} songs, from ${m.plays[0].track} · ${m.plays[0].artist}`,
       lines: n === 1 ? null : [`${n} songs${tracks.length < n ? ` (${tracks.length} different)` : ''}`, ...top, ...(tracks.length > 3 ? [`and ${tracks.length - 3} more`] : [])] }
   })
@@ -118,7 +126,7 @@ export function placeMarks(rows) {
     spots: (r.kind === 'travel' ? [at(all[i - 1]), at(all[i + 1]) || at(r)] : [at(r)]).filter(Boolean),
     ongoing: !!r.ongoing, unnamed: r.label === 'Unnamed spot',
     s: r.start, e: r.end, col: 0, travel: r.kind === 'travel',
-    color: r.kind === 'travel' ? '#9AA7B5' : '#4A9EB5',
+    color: r.kind === 'travel' ? 'color-mix(in srgb, var(--forest) 45%, #C3C8CC)' : 'var(--teal)',
     glyph: r.kind === 'travel' ? (MODE_GLYPH[r.mode] || '→') : 'glyph:pin',
     label: r.label,
   }))
@@ -226,14 +234,6 @@ export function coverColor(data) {
   const c = w > n * 0.01 ? [r / w, g / w, b / w] : [ar / n, ag / n, ab / n]
   return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')
 }
-// When the picture's pixels can't be read (the image host doesn't allow it),
-// a steady colour made from the album's address, so each album still has its own.
-export function coverFallbackColor(url) {
-  let h = 0
-  for (const ch of String(url || '')) h = (h * 31 + ch.charCodeAt(0)) % 360
-  return `hsl(${h}, 55%, 58%)`
-}
-
 // A stretch of listening as a readable timeline, for the popup. Repeats fold:
 //   one song played again and again       → one row, "×6"
 //   the same few songs going round (2–4)  → one row, "these 2 on repeat ×8"
@@ -266,17 +266,6 @@ export function songTimeline(plays) {
       times: took / period, s, e, mins: Math.max(1, Math.round((e - s) / MIN)),
     })
     i += took
-  }
-  return out
-}
-
-// A long listen in lists of five rows, each with the time it covers and how
-// many songs it was, so fifty songs are ten short lists and not one long one.
-export function songSets(rows, size = 5) {
-  const out = []
-  for (let i = 0; i < rows.length; i += size) {
-    const list = rows.slice(i, i + size)
-    out.push({ rows: list, s: list[0].s, e: list.at(-1).e, count: list.reduce((n, r) => n + r.songs.length * r.times, 0) })
   }
   return out
 }

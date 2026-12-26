@@ -55,7 +55,7 @@ const DAY = 86400000
 const PLACE_ASKS = ['Which routes do I drive most?', 'Where do I spend the most time?', 'Where is my mood best?', 'Where do I feel worst physically?']
 const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY)
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
-const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ', 3: 'What tends to follow', 4: 'What shows up alongside your mood' }
+const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ' }
 
 export default function StudyView({ sessions = [], checkins = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
@@ -189,8 +189,6 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     const rec = records.find(r => r.date === k)
     return { date: k, rec, items: preds[k].map(p => ({ ...p, hit: k < today || true ? score(p, rec) : null, late: madeLate(p) })) }
   })
-  const judged = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => p.hit !== null)
-  const hits = judged.filter(p => p.hit).length, missed = past.filter(d => d.date < today).flatMap(d => d.items).filter(p => !p.late).length - judged.length
   const since = blob.since || today
 
   const table = portrait?.table || [], T = theoriesOf(portrait, fb), lead = portrait?.lead, weekAgo = shift(today, -7)
@@ -294,14 +292,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       <section className="study-sec">
         <h3>Other things I’ve noticed</h3>
         {F.length === 0 && <p className="study-thin">I’ll get a clearer picture as you go about your days.</p>}
-        {[1, 2, 3, 4].map(lv => {
+        {[1, 2].map(lv => {   /* what goes with what is under Synthesize, and only there */
           const rows = F.filter(f => f.level === lv)
-          if (!rows.length && lv === 4 && F.length) return (
-            <div key={lv} className="study-level">
-              <div className="study-level-name">{LEVEL[lv]}</div>
-              <p className="study-thin" data-testid="study-links-thin">Nothing stands out just yet.</p>
-            </div>
-          )
           if (!rows.length) return null
           return (
             <div key={lv} className="study-level">
@@ -320,21 +312,6 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
             </div>
           )
         })}
-      </section>
-
-      <section className="study-sec">
-        <h3>How my guesses have held up</h3>
-        {judged.length === 0
-          ? <p className="study-thin">Nothing to compare just yet.</p>
-          : <div className="study-score" data-testid="study-score">So far, <b>{hits} of {judged.length}</b> guesses landed in the range I gave you ({Math.round((hits / judged.length) * 100)}%).{missed > 0 ? ` There wasn’t enough recorded to check ${missed} other${missed === 1 ? '' : 's'}.` : ''}</div>}
-        {past.filter(d => d.date < today).slice(0, 5).map(d => (
-          <div key={d.date} className="study-day">
-            <div className="study-level-name">{nice(d.date)}</div>
-            {d.items.map(p => (
-              <div key={p.id} className="study-row"><span>{howItWent(p, d.rec)} <b>{p.hit === true ? 'In range' : p.hit === false ? 'Outside the range' : p.late ? 'Not a prior guess' : 'Couldn’t check'}</b></span></div>
-            ))}
-          </div>
-        ))}
       </section>
 
       {Object.keys(answers).length > 0 && (

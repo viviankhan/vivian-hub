@@ -16,9 +16,10 @@
 --
 -- Run once in Supabase → SQL Editor. Safe to re-run. Then deploy:
 --     supabase functions deploy web-sync
+--     supabase functions deploy web-connect
 -- ─────────────────────────────────────────────────────────────
 
--- Whose log to read. Written from Bloom's settings; the key stays in your own row.
+-- Whose log to read. Written by the web-connect function; the key stays in your own row.
 create table if not exists web_sync_sources (
   user_id    uuid primary key default auth.uid() references auth.users (id) on delete cascade,
   profile_id text not null,

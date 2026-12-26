@@ -55,7 +55,9 @@ export function BlobField({ org, scene, goalsKnown, waiting, onArea, onLinks, fi
       {spot('mind', 'Mind', { x: 0, y: 0, w, h: top - 4, head: 10, foot: 56, most: Math.round(w * .52) })}
       {spot('body', 'Body', { x: 0, y: top + 6, w: side + 1, h: low - 6, head: w < 360 ? 52 : 60, foot: 8, most: Math.min(96, Math.round(w * .24)) })}
       {spot('goals', 'Goals', { x: w - side - 1, y: top + 6, w: side + 1, h: low - 6, head: 60, foot: 8, most: Math.min(96, Math.round(w * .24)) })}
-      <button type="button" className="bl-hub" data-testid="lv-synth" onClick={onLinks} style={{ left: w / 2 - 41, top: top - 34 }} aria-label="Synthesize: what links Body, Mind and Goals"><span>Synthesize</span></button>
+      <button type="button" className="bl-hub" data-testid="lv-synth" onClick={onLinks} style={{ left: w / 2 - 41, top: top - 34 }} aria-label="Synthesize: what links Body, Mind and Goals">
+        {/* Made of the three it joins: Mind above, Body to the left, Goals to the right. */}
+        <Living className="hub-shape" w={82} h={82} d={cellPath(82, 82, 4)} soft={1} spots={[{ x: 41, y: 6, r: 56, color: '#C9B6F2' }, { x: 8, y: 66, r: 52, color: '#F9BFA6' }, { x: 74, y: 66, r: 52, color: '#9FDCC3' }, { x: 41, y: 41, r: 0, color: '#fff', halo: 46 }]} /><span>Synthesize</span></button>
     </div>}
   </section>
 }
@@ -83,9 +85,11 @@ function Item({ x, open, onOpen, onPart, ctx }) {
       {x.mark && <Marks id={x.mark} fb={ctx.fb} mark={ctx.mark} />}</div>}
   </div>
 }
+// The days behind one, and what might explain it.
+const days = (ctx) => t => <Theory t={t} fb={ctx.fb} mark={ctx.mark} table={ctx.table} open bare why={!t.past && t.verdict !== 'dropped' && <><Over t={t} /><Why t={t} table={ctx.table} today={ctx.today} texts={ctx.texts} /></>} />
 function Items({ list, more, open, setOpen, onPart, ctx, parted = false }) {
   const shown = more ? list : list.slice(0, list[0]?.t ? 6 : 4), ts = shown.filter(x => x.t).map(x => x.t), held = ts.filter(t => t.verdict === 'held'), rest = ts.filter(t => t.verdict !== 'held'), tap = (id) => setOpen(open === id ? null : id)
-  const cards = (l) => <Patterns table={ctx.table} today={ctx.today} list={l} open={open} onOpen={tap} body={t => <Theory t={t} fb={ctx.fb} mark={ctx.mark} table={ctx.table} open bare why={!t.past && t.verdict !== 'dropped' && <><Over t={t} /><Why t={t} table={ctx.table} today={ctx.today} texts={ctx.texts} /></>} />} />
+  const cards = (l) => <Patterns table={ctx.table} today={ctx.today} list={l} open={open} onOpen={tap} body={days(ctx)} />
   return <>{parted ? [['Keeps showing up', held], ['Still checking', rest]].map(([name, l]) => l.length > 0 && <Fragment key={name}><h2 className="sr-only">{name}</h2>{cards(l)}</Fragment>) : cards(ts)}
     {shown.filter(x => !x.t).map(x => <Item key={x.id} x={x} ctx={ctx} onPart={onPart} open={open === x.id} onOpen={() => tap(x.id)} />)}</>
 }
@@ -120,17 +124,18 @@ export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts,
   </section>
 }
 
-export function LinksPage({ waiting, items, before, more, onMore, onPart, ctx }) {
-  const [open, setOpen] = useState(null)
+export function LinksPage({ waiting, items: all, before, more, onMore, onPart, ctx }) {
+  // One that is part of a joined-up link is said there, not again underneath.
+  const [open, setOpen] = useState(null), joined = new Set(ctx.chains.flatMap(c => c.steps.map(t => t.id))), items = all.filter(x => !joined.has(x.t?.id))
   return <section className="bl-page links" data-testid="ins-links">
-    <h1 tabIndex={-1} className="sr-only">{items.length ? 'What goes together' : 'Synthesize'}</h1>
+    <h1 tabIndex={-1} className="sr-only">{all.length ? 'What goes together' : 'Synthesize'}</h1>
     <div className="bl-list">
-      {items.length === 0 && <p className="bl-none" data-testid="ins-none">{waiting || 'Nothing recorded links Body, Mind and Goals yet.'}</p>}
-      <Chains list={ctx.chains} />
+      {all.length === 0 && <p className="bl-none" data-testid="ins-none">{waiting || 'Nothing recorded links Body, Mind and Goals yet.'}</p>}
+      <Chains list={ctx.chains} open={open} onOpen={id => setOpen(open === id ? null : id)} body={days(ctx)} />
       <Items parted list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />
     </div>
     {(items.length > (items[0]?.t ? 6 : 4) || before.length > 0 || ctx.others.length > 0) && <button type="button" className="lv-more" data-testid="ins-more" aria-expanded={more} onClick={onMore}>{more ? 'Show less' : 'More'}</button>}
     {more && <div className="bl-more"><Others list={ctx.others} /><Older list={before} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} /></div>}
-    {items.length > 0 && <p className="you-quiet bl-foot">Tap one for the days behind it. These are things recorded together, not one causing the other.</p>}
+    {all.length > 0 && <p className="you-quiet bl-foot">Tap one for the days behind it. These are things recorded together, not one causing the other.</p>}
   </section>
 }

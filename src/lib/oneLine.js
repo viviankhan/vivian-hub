@@ -33,7 +33,7 @@ export const ORDER = [
   'evening',     // you've left work, or it's past when you usually do
   'work-ask', 'work-maybe', 'shorter',
   'eat', 'break', 'easy', 'mood', 'bed', 'report',
-  'went',        // how an exam or an interview went, asked now and then until it's answered
+  'went',        // how an exam or an interview went, asked when there's an opening
   'med-note',    // a medication problem you wrote down
   'morning',
   'work',        // what Bloom changed about work today, with a tap to correct it

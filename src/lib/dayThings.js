@@ -28,10 +28,13 @@ const ORDER = ['goal', 'with', 'at', 'task', 'said', 'med']
 const SOCIAL = /\b(friends?|family|mom|mother|dad|father|sister|brother|boyfriend|girlfriend|partner|roommates?|coworkers?|colleagues?|hang(?:ing)? ?out|hung out|party|together with)\b/i
 const has = (text, name) => new RegExp(`(^|[^\\p{L}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(text)
 const next = (k) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 1); return dayKey(d.getTime()) }
+const move = (k, n) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + n); return dayKey(d.getTime()) }
+// What you got, and when you found out, from the day notes (components/FollowUp.jsx).
+export const resultsFrom = (notes) => Object.values(notes || {}).filter(n => n?.score && n.title && n.date).map(n => ({ title: n.title, date: n.date, score: n.score, found: n.foundOut || '', dated: !n.undated }))
 const low = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 const VAGUE = /^(untitled|logged time|task|to ?do)$/i
 
-export function dayThings({ entries = [], texts = [], meds = [], keep = [], from = '', skip = null, places = [], workName = '', goals = [], today = '' } = {}) {
+export function dayThings({ entries = [], texts = [], meds = [], keep = [], from = '', skip = null, places = [], workName = '', goals = [], results = [], today = '' } = {}) {
   const on = {}, keys = [], kept = (p) => [...new Set(keep)].filter(k => String(k).startsWith(p))
   // The ones seen on enough days and missing on enough others, the most even first.
   const pick = (kind, sets, all, most) => {
@@ -72,6 +75,13 @@ export function dayThings({ entries = [], texts = [], meds = [], keep = [], from
   for (const [n, days] of toward) { const key = 'since:' + n; if (days.size < 3 && !keep.includes(key)) continue
     const col = {}; let gap = null; for (let d = [...days].sort()[0]; d && d <= (today || [...logged].sort().at(-1)); d = next(d)) { gap = days.has(d) ? 0 : gap + 1; col[d] = gap >= THINGS.gap ? 1 : 0 }
     const v = Object.values(col), ones = v.filter(Boolean).length; if (!keep.includes(key) && Math.min(ones, v.length - ones) < THINGS.days) continue
+    keys.push(key); on[key] = col }
+
+  // Something with a result: the week before it, the wait to find out, and the week after.
+  for (const r of results || []) for (const [kind, a, b] of [['before', r.dated && r.date && move(r.date, -7), r.date && move(r.date, -1)], ['wait', r.date, r.found && move(r.found, -1)], ['after', r.found, r.found && move(r.found, 6)]]) {
+    const key = `${kind}:${r.title}`; if (!a || !b || a > b || on[key]) continue
+    const col = {}; for (let d = from; d && d <= today; d = next(d)) col[d] = d >= a && d <= b ? 1 : 0
+    const v = Object.values(col), ones = v.filter(Boolean).length; if (!keep.includes(key) && (ones < THINGS.days || v.length - ones < THINGS.days * 4)) continue
     keys.push(key); on[key] = col }
 
   for (const m of (meds || []).slice(0, 12)) { const yes = new Set(m.takenDates), no = (m.skipped || []).map(s => s.date).filter(d => !yes.has(d)), key = 'med:' + m.title

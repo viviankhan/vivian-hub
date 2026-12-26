@@ -9,11 +9,15 @@
 // the record still reads right if the task is renamed or deleted later.
 // This file only decides what a row shows. Pure, so it is unit-tested.
 
-export const NOT_DONE_LABEL = 'Didn’t get to it'
-// Answering "Did … happen?" with "It didn’t happen" is kept in the same note
-// with `didntHappen: true` beside `notDone`. It says only that: a chat that
-// fell through isn't something you failed to get to (lib/taskOutcomes.js).
-export const DIDNT_HAPPEN_LABEL = 'Didn’t happen'
+// Two words for it everywhere it's asked, offered or shown (Vivian, 2026-12-26:
+// "It's in way too many places. Missed task or cancel task is better").
+// Anything new that needs this uses these, never words of its own.
+export const MISSED_TASK = 'Missed task', CANCEL_TASK = 'Cancel task'
+export const NOT_DONE_LABEL = 'Missed'
+// A canceled one is kept in the same note, with `didntHappen: true` beside
+// `notDone`. It isn't a miss: a chat that fell through isn't something you
+// failed to get to (lib/taskOutcomes.js).
+export const DIDNT_HAPPEN_LABEL = 'Canceled'
 export const saidDidntHappen = (note) => note?.notDone === true && note.didntHappen === true
 // A dose says what you recorded about it, or that you haven't: with no answer
 // it isn't something you didn't get to.
@@ -22,7 +26,7 @@ export const notDoneLabel = (state) => (state === 'didnt-happen' ? DIDNT_HAPPEN_
 
 // What a timed row on a day shows:
 //   'marked'    — you said you didn't get to it
-//   'didnt-happen' — you said it didn't happen
+//   'didnt-happen' — you canceled it
 //   'unchecked' — its day is over (or its time is, and you un-ticked it) and it
 //                 isn't ticked
 //   'dose-…'    — a medication: skipped, couldn't be taken, or no answer
