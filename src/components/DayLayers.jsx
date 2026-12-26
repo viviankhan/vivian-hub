@@ -271,7 +271,8 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const shown = active.filter(l => has[l.id])
   // The buttons take the panel's right-hand strip (BTN_STRIP wide); the lanes
   // start clear of it, so a button never sits on top of a mark.
-  const BTN_STRIP = 38
+  // It is as wide as ⋯ and + below them, so no mark runs under those either.
+  const BTN_STRIP = 58
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (
