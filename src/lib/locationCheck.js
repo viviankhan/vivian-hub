@@ -58,6 +58,11 @@ export function whereDuring(place, a, b, { stops = [], points = [], stays = [] }
   return { status: 'unknown', seen: null }
 }
 
+// Something you repeat at home (Rise and Shine, walking the dog) comes with you
+// when you sleep somewhere else, so being away is no reason to take it off the
+// day. Vivian (2026-12-26), at her mom's: "my morning routine is missing".
+export const comesWithYou = (t) => t?.kind === 'recurring' && /^home$/i.test(String(t.place?.name || '').split(',')[0].trim())
+
 // tasks: [{ key, id, date, title, startMs, endMs, place, done }] — located tasks.
 // decided(key) → true once moved, answered or kept.
 // → [{ ...task, status, seen, action: 'inbox' | 'ask' }] for tasks whose
@@ -70,7 +75,7 @@ export function reviewLocatedTasks(tasks, evidence, { now = Date.now(), decided 
     const end = t.endMs ?? t.startMs + DEFAULT_TASK_MINS * 60000
     if (end > now || end < oldest || decided(t.key)) continue
     const w = whereDuring(t.place, t.startMs, end, evidence, now)
-    if (w.status === 'there') continue
+    if (w.status === 'there' || (w.status === 'elsewhere' && comesWithYou(t))) continue
     out.push({ ...t, endMs: end, status: w.status, seen: w.seen, action: w.status === 'elsewhere' ? 'inbox' : 'ask' })
   }
   return out.sort((x, y) => x.startMs - y.startMs)
