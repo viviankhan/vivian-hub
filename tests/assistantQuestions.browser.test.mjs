@@ -268,6 +268,7 @@ try {
   await page.getByRole('button', { name:'Plan it', exact:true }).click()
   const all = Math.ceil(PAGES / 5)
   ok('the queue says how far it is', await page.getByText(`Read 3 of ${all} parts`).waitFor({ timeout:20000 }).then(() => true, () => false))
+  ok('and says to keep Bloom open for it, not that it can be closed', await page.getByText('Keep Bloom open until the parts are read.').isVisible() && await page.getByText(/Feel free to close|You can close this/).count() === 0)
   if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/long-scan.png' })
   await page.waitForTimeout(500)
   const first = partsRead.slice(); holdParts = false

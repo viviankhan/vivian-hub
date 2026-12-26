@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { aiScheduleAvailable, runAssistantJob, readPart, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
 import { compressImage, dataUrlToBase64 } from '../lib/trackers.js'
-import { readDocument, readLong, docsToSend, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS, MAX_SCAN_PICTURES } from '../lib/docText.js'
+import { readDocument, readLong, needsParts, docsToSend, docKind, DOC_ACCEPT, MAX_ASSISTANT_DOCS, MAX_SCAN_PICTURES } from '../lib/docText.js'
 import { defaultLeadsLabel } from '../lib/notifications.js'
 import { needsMeetingVenue, normalizePlan } from '../lib/assistantDetails.js'
 import { pushDeviceId } from '../lib/push.js'
@@ -515,11 +515,13 @@ function QueueItem({ item, categories, titleOf, onAccept, onAsk }) {
   const undated = actions.filter(a => a && a.needsDate).length
   const ready = item.status === STATUS.READY
   const working = item.status === STATUS.PENDING || item.status === STATUS.RUNNING
+  // A long file is read in parts from here, so for that bit Bloom has to stay open.
+  const inParts = working && needsParts(item.docs)
   const canAccept = ready && actions.length > 0 && editingIdx === null && undated === 0
 
   const setActions = (next) => updatePlan(item.id, { ...plan, actions: next })
   const statusPill = working
-    ? { text: item.status === STATUS.RUNNING ? (item.progress ? `Read ${item.progress}` : 'Reading…') : 'Waiting…', bg:'#EEF4FA', fg:'#2D5B78' }
+    ? { text: item.status === STATUS.RUNNING ? (inParts && item.progress ? `Read ${item.progress}` : 'Reading…') : 'Waiting…', bg:'#EEF4FA', fg:'#2D5B78' }
     : item.status === STATUS.ERROR ? { text:'Couldn’t read', bg:'#FEF3F2', fg:'#B42318' }
     : { text: `${actions.length} suggestion${actions.length === 1 ? '' : 's'}`, bg:'rgba(62,156,134,.14)', fg:'var(--forest)' }
 
@@ -543,7 +545,7 @@ function QueueItem({ item, categories, titleOf, onAccept, onAsk }) {
 
       {working && (
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:10, gap:8 }}>
-          <span style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.45 }}>You can close this — I’ll let you know when the suggestions are ready.</span>
+          <span style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.45 }}>{inParts ? 'This one is long. Keep Bloom open until the parts are read.' : 'You can close this — I’ll let you know when the suggestions are ready.'}</span>
           <button type="button" onClick={() => removeItem(item.id)} style={{ ...small, color:'#B42318', flexShrink:0 }}>Delete</button>
         </div>
       )}
@@ -1000,7 +1002,9 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
           </>) : (<>
             {justQueued && working > 0 && (
               <div style={{ fontSize:12.5, color:'#2D5B78', background:'#EEF4FA', border:'1px solid #CFE0EE', borderRadius:12, padding:'10px 12px', marginBottom:12, lineHeight:1.5 }}>
-                Added to your queue. Feel free to close this or leave the app — I’ll keep reading, and let you know when the suggestions are ready.
+                {items.some(it => (it.status === STATUS.PENDING || it.status === STATUS.RUNNING) && needsParts(it.docs))
+                  ? 'Added to your queue. Keep Bloom open while it reads the parts. If you leave, it carries on when you’re back.'
+                  : 'Added to your queue. Feel free to close this or leave the app — I’ll keep reading, and let you know when the suggestions are ready.'}
               </div>
             )}
             {items.length === 0 ? (
