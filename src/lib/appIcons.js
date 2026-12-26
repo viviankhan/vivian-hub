@@ -18,6 +18,7 @@ import { askApple } from './coverLookup.js'
 
 export const ICON_FOUND_EVENT = 'bloom-icon-found'
 const KEY = 'bloom_app_icons', KEEP = 150, AGAIN = 14 * 86400000, GAP_MS = 1500, PX = 48
+const RULES = 2   // raise it when pickApp changes, so what it missed before is asked again
 const cache = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {} } catch { return {} } })()
 const save = () => { try { for (const k of Object.keys(cache).slice(0, -KEEP)) delete cache[k]; localStorage.setItem(KEY, JSON.stringify(cache)) } catch {} }
 
@@ -30,12 +31,16 @@ const plain = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[\
 
 // The app that is really called this, or null: a near miss would be the wrong
 // icon. "Discord - Talk, Play" and "Claude by Anthropic" count for their first
-// name; "Notes Plus" does not count for "Notes".
+// name; "Notes Plus" does not count for "Notes". A name that runs on ("Firefox
+// Private Browser") or starts with its maker ("Google Chrome") counts when the
+// app's own id has the word too: org.mozilla.ios.Firefox, com.google.chrome.ios.
 export function pickApp(results, name) {
   const want = plain(name)
   const list = (results || []).filter(r => r?.trackName && /^https:\/\//.test(r.artworkUrl100 || '')).map(r => ({ r, n: plain(r.trackName) }))
   const starts = ({ n }) => n.startsWith(want) && /^(\s*[-–—:|,.&(]|\s+by\s)/.test(n.slice(want.length))
-  const hit = list.find(x => x.n === want) || list.find(starts) || (want.includes(' ') && list.find(({ n }) => ` ${n} `.includes(` ${want} `)))
+  const has = ({ n }) => ` ${n} `.includes(` ${want} `)
+  const byId = (x) => has(x) && plain(x.r.bundleId).split('.').includes(want.replace(/ /g, ''))
+  const hit = list.find(x => x.n === want) || list.find(starts) || list.find(byId) || (want.includes(' ') && list.find(has))
   return hit ? hit.r.artworkUrl100 : null
 }
 
@@ -65,11 +70,11 @@ let apple = Promise.resolve(), sites = Promise.resolve()
 export function findIcon(name, site = '') {
   if (!name || asked.has(name) || isBloom(name) || NOT_IN_STORE.test(name)) return
   const had = cache[name]
-  if (had && (had.u || Date.now() - had.at < AGAIN)) return
+  if (had && (had.u || (had.v === RULES && Date.now() - had.at < AGAIN))) return
   asked.add(name)
   const keep = (u) => {
     if (u === undefined) return
-    cache[name] = { u: u || '', at: Date.now() }; save()
+    cache[name] = { u: u || '', at: Date.now(), v: RULES }; save()
     if (u) window.dispatchEvent(new Event(ICON_FOUND_EVENT))
   }
   // A site with no name of its own is called by its address.

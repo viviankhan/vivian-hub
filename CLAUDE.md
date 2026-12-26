@@ -98,8 +98,9 @@ never a tile or a repeated shape. Look at the finished picture before showing it
 ## Her name and pronouns
 
 Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to
-them in a personalized fashion". Both are in Settings → More → Your name and empty until filled in. Use `called()` from
-`src/lib/callYou.js`, sparingly, and write every line so it also works without a name.
+them in a personalized fashion". Both are in Settings → More → Your name and empty until filled in. The same day, of the
+name on every page: "Good morning, nickname and then dress warm, layer up. Is better than spamming the name." So Bloom says it once in
+the morning ("Good morning, X") and once at night ("Sleep tight, X"), and nowhere else unless she asks.
 
 ## Working in the repo
 

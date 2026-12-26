@@ -43,6 +43,10 @@ assert.equal(pick(['Discord - Talk, Play, Hang Out'], 'Discord'), 'Discord - Tal
 assert.equal(pick(['Claude by Anthropic'], 'Claude'), 'Claude by Anthropic')
 assert.equal(pick(['Notes Plus', 'My Notes'], 'Notes'), null)
 assert.equal(pick(['Amazon Prime Video'], 'Prime Video'), 'Amazon Prime Video')
+const ids = (...l) => l.map(([trackName, bundleId]) => ({ trackName, bundleId, artworkUrl100: 'https://a/' + bundleId }))
+assert.equal(pickApp(ids(['Firefox Focus', 'org.mozilla.ios.Focus'], ['Firefox Private, Safe Browser', 'org.mozilla.ios.Firefox']), 'Firefox'), 'https://a/org.mozilla.ios.Firefox')
+assert.equal(pickApp(ids(['Google Chrome', 'com.google.chrome.ios']), 'Chrome'), 'https://a/com.google.chrome.ios')
+assert.equal(pickApp(ids(['Notes Plus', 'com.x.notesplus']), 'Notes'), null)
 assert.equal(pickApp(undefined, 'x'), null)
 assert.match(knownIcon('Bloom'), /apple-touch-icon\.png$/)
 
