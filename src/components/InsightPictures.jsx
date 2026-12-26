@@ -6,6 +6,7 @@
 //   Scene       a space filled with pictures, each as big as how much was logged
 //   Pic         one of them: a cloud, a battery, a heart, a symptom, a goal
 //   DayRow      the last two weeks, a cloud or a battery for each day
+//   DayRows     the same two weeks of everything else, bigger for more
 //   Guesses     recorded days → tomorrow's range → how earlier guesses went
 //   PatternPic  one pattern: what you did → how the day went, with and without
 //
@@ -81,6 +82,22 @@ export function Scene({ items, w, h, most, clear, animate = false }) {
 export function DayRow({ days, kind }) {
   return <div className="pic-days" role="img" data-testid={`days-${kind}`} aria-label={`The last ${days.length} days. ${days.filter(d => d.v != null).map(d => `${new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' })} ${rated(step(d.v), kind)}`).join(', ')}`}>
     {days.map(d => <span key={d.date}>{d.v == null ? <em /> : kind === 'mood' ? <MoodCloud v={step(d.v)} size={30} /> : <Battery v={d.v} size={26} />}<small>{new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small></span>)}
+  </div>
+}
+
+// A row for each kind of thing, with its own icon. A dot's area is the amount
+// that day beside the most in the row; a day it was only logged has one size.
+const INKS = { body: '#d98a7d', mind: '#8f84c4', goals: '#5fa58d' }
+const amountOf = (r, v) => (r.amount === 'mins' ? hm(v) : r.amount === 'count' ? `${v}` : '')
+export function DayRows({ rows, area, onPart, more }) {
+  const list = more ? rows : rows.slice(0, 5)
+  return list.length > 0 && <div className="day-rows" data-testid={`rows-${area}`} style={{ '--ink': INKS[area] }}>
+    {list.map(r => { const got = r.days.filter(d => d.v > 0), top = Math.max(...got.map(d => d.v)), Tag = r.part ? 'button' : 'div'
+      return <Tag key={r.id} type={r.part ? 'button' : undefined} className="day-line" data-testid="day-line" data-row={r.id} onClick={r.part ? () => onPart(r.part) : undefined} aria-label={r.part ? `${r.name}, recorded on ${got.length} of the last ${r.days.length} days${r.amount ? `, ${amountOf(r, Math.min(...got.map(d => d.v)))} to ${amountOf(r, top)}` : ''}. Open all of it` : undefined}>
+        <span className="day-name">{r.fx ? <EffectIcon icon={r.fx} size={18} color={r.color} /> : <Icon value={'glyph:' + r.icon} size={18} color="var(--ink)" />}<b>{r.name}</b></span>
+        <span className="day-dots" aria-hidden="true">{r.days.map(d => <span key={d.date}>{d.v > 0 ? <i style={{ width: `${Math.round(100 * (r.amount ? Math.max(.3, Math.sqrt(d.v / top)) : .72))}%`, background: r.color }} /> : <em />}</span>)}</span>
+      </Tag> })}
+    <div className="day-line letters" aria-hidden="true"><span /><span className="day-dots">{list[0].days.map(d => <small key={d.date}>{new Date(d.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small>)}</span></div>
   </div>
 }
 

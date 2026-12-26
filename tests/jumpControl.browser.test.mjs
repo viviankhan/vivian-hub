@@ -95,7 +95,7 @@ const probe = (p, sel, m) => p.evaluate(({ m, sel }) => {
   const root = sel ? document.querySelector(sel) : document.querySelector('main.content')
   for (const down of [20, 50, 80, 120, 170]) for (const x of [.5, .3, .7]) {
     const e = document.elementsFromPoint(m.left + (m.right - m.left) * x, m.top + down).find(e => root.contains(e) && e !== root)
-    if (e && ((e.textContent || '').trim().length > 1 || e.matches('button, button *')) && e.getBoundingClientRect().height < 700) { e.setAttribute('data-probe', ''); return e.getBoundingClientRect().top }
+    if (e && ((e.textContent || '').trim().length > 1 || e.matches('button, button *, svg, svg *')) && e.getBoundingClientRect().height < 700) { e.setAttribute('data-probe', ''); return e.getBoundingClientRect().top }
   }
   return null
 }, { m, sel })
@@ -210,6 +210,9 @@ const LONG = { vivian_recurring_tasks_v2:JSON.stringify([{ id:'long', label:'12:
   vivian_recurring_meta:JSON.stringify({ long:{ freq:'daily', durationMins:60, subtasks:Array.from({ length:26 }, (_, i) => ({ id:'s' + i, text:`Made-up step ${i}${i % 3 ? '' : ' with a longer name than most of them'}` })) } }) }
 // A day in Wellness with a dozen check-ins, so there is something to scroll.
 const MOMENTS = { vivian_wellness_checkins:JSON.stringify(Array.from({ length:12 }, (_, i) => ({ id:'m' + i, date:DAY, ts:new Date(Date.UTC(2026, 11, 14, 12, 5 + 28 * i)).toISOString(), mood:1 + i % 5, energy:2, emotions:[], note:`Made-up moment ${i}` }))) }
+// A month of check-ins, so a page of Insights is long enough to scroll.
+const MONTH = { vivian_wellness_checkins:JSON.stringify(Array.from({ length:40 }, (_, i) => { const d = new Date(Date.UTC(2026, 11, 14 - i)).toISOString().slice(0, 10); return { id:'mo' + i, date:d, ts:d + 'T18:00:00.000Z', mood:3 + i % 3, energy:2 + i % 3, physical:3 + i % 2 } })),
+  bloom_use_local:JSON.stringify(Array.from({ length:20 }, (_, i) => { const s = Date.UTC(2026, 11, 14 - i, 15); return { id:'u' + i, s, e:s + (20 + i) * 60000 } })) }
 // Two weeks of logged time: a long list where every row ends in a small ✕.
 const LOGGED = { vivian_time_logs:JSON.stringify(Array.from({ length:60 }, (_, i) => { const d = `2026-12-${String(1 + i % 14).padStart(2, '0')}`; return { id:'l' + i, title:`Made-up thing ${i % 14}`, cat:['work', 'personal', 'health'][i % 3], mins:30 + i, date:d, ts:d + 'T15:00:00Z' } })) }
 // One task with a long list of steps, for its editor.
@@ -238,7 +241,7 @@ const PLACES = [
   { n:'MCAT', tab:'mcat', go:async () => {} },
   { n:'Events', tab:'events', go:async () => {} },
   { n:'Recurring', tab:'recurring', go:async p => { await p.getByRole('button', { name:'Sat', exact:true }).or(p.getByRole('button', { name:'All', exact:true })).first().click(); await p.waitForTimeout(250) } },
-  { n:'Insights', tab:'informatics', go:async p => { await p.getByTestId('lv-map').waitFor(); await p.waitForTimeout(400) } },
+  { n:'Insights', tab:'informatics', more:MONTH, go:async p => { await p.getByTestId('lv-go-mind').click(); await p.getByTestId('ins-more').click(); await p.waitForTimeout(400) } },
   { n:'Insights, a view opened in it', tab:'informatics', more:LOGGED, go:async p => { await openView(p, 'time'); await p.waitForTimeout(400) } },
   { n:'Records', tab:'records', go:async () => {} },
   { n:'Records, inside a folder', tab:'records', go:async p => { await openBook(p); await p.locator('main').getByRole('button', { name:/^Entries/ }).click(); await p.waitForTimeout(300) } },
@@ -313,7 +316,7 @@ async function everything(width, place, site) {
     ok(`${at} at exactly the place you left`, Math.abs((await measure(p, place.sel)).y - m.y) <= 1, [m.y, (await measure(p, place.sel)).y])
     await moved('back again'); ok(`${at} the ${Object.keys(still).length} fixed controls never move`, (place.sel || Object.keys(still).length >= 5) && !strayed.length, [still, strayed])
     ok(`${at} and the button is gone again`, await jump(p).count() === 0, await name(p))
-    if (width === 390) { await wheel(-30); const seen = await name(p); await p.waitForTimeout(1700); ok(`${at} idle, it goes away`, seen === 'Scroll to top' && await jump(p).count() === 0, seen) }
+    if (width === 390) { await up(30); const seen = await name(p); await p.waitForTimeout(1700); ok(`${at} idle, it goes away`, seen === 'Scroll to top' && await jump(p).count() === 0, seen) }
   } catch (e) { ok(`${at} ran to the end`, false, String(e.message || e).slice(0, 500)) } finally { await ctx.close() }
 }
 const only = process.env.ONLY, wide = process.env.WIDTH

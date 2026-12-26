@@ -24,6 +24,11 @@ button.bl-first { cursor: pointer; }
 .bl-page.body { --c: var(--c-body); } .bl-page.mind { --c: var(--c-mind); } .bl-page.goals { --c: var(--c-goals); }
 .bl-page.links h1 { margin: 6px 0 2px; }
 /* A page reads as a paragraph: sentences one after another, no rows, no rules, no arrows. */
+.day-rows { display: grid; margin: 2px 0 12px; } .living .day-line { display: grid; grid-template-columns: 104px 1fr; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; } .day-line:is(button) { cursor: pointer; }
+.living .day-line.letters { min-height: 0; } .letters small { font: 500 12px/1.4 'DM Sans', sans-serif; color: var(--soft); text-align: center; }
+.day-name { display: flex; align-items: center; gap: 7px; min-width: 0; } .day-name svg { flex: none; } .day-name b { font: 500 13px/1.2 'DM Sans', sans-serif; min-width: 0; overflow-wrap: anywhere; }
+.day-dots { display: grid; grid-template-columns: repeat(14, 1fr); } .day-dots > span { display: grid; place-items: center; aspect-ratio: 1; } .day-dots i { display: block; aspect-ratio: 1; border-radius: 50%; background: var(--ink); } .day-dots em { width: 3px; height: 3px; border-radius: 50%; background: #c9c5d8; }
+
 .living .bl-list { font: 500 24px/1.42 'Cormorant Garamond', Georgia, serif; color: var(--ink); padding: 8px 4px; text-wrap: pretty; font-variant-numeric: lining-nums; }
 .living .bl-list .lv-finding, .living .you-fold .lv-finding { border: 0; }
 .lv-say { cursor: pointer; border-radius: 6px; -webkit-tap-highlight-color: transparent; } .lv-say:active, .lv-say[aria-expanded=true] { color: var(--leaf); } .lv-say:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }

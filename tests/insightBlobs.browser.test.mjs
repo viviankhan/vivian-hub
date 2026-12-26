@@ -112,6 +112,7 @@ for (const size of WIDTHS) {
       ok(`${what}: with how the earlier guesses went`, await row.locator('.tried .hit').count() === 4 && await row.locator('.tried .miss').count() === 1)
       await row.locator('button').click(); ok(`${what}: and a guess opens to what it says`, /I’d expect your mood to be around/.test(await row.getByTestId('study-prediction').innerText())); await row.locator('button').click()
       const mind = await openArea(p, 'mind'); ok(`${what}: Mind has every mood and two weeks of clouds`, await mind.locator('.pic.mood').count() >= 4 && await mind.getByTestId('days-mood').locator('svg').count() === 14)
+      ok(`${what}: Mind has a row for your phone, and every row is tall enough to tap`, await mind.locator('[data-row="phone"] .day-dots i').count() >= 10 && (await mind.getByTestId('day-line').evaluateAll(l => l.every(e => e.getBoundingClientRect().height >= 44))))
       ok(`${what}: Body has two weeks of batteries`, await (await openArea(p, 'body')).getByTestId('days-energy').locator('svg').count() === 14)
       const g = await openArea(p, 'goals'), sizes = await g.locator('.tile .pic-disc').evaluateAll(e => e.map(x => x.offsetWidth)); ok(`${what}: Goals has each goal, as big as its time`, sizes.length === 3 && sizes[0] > sizes[1] && sizes[1] > sizes[2], sizes.join())
       ok(`${what}: nothing runs off the side`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

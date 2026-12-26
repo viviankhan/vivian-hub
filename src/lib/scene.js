@@ -5,6 +5,8 @@
 //   bodyScene    your energy and how your body felt, as levels, and the days
 //                each symptom was logged
 //   goalScene    the time each goal got this week
+//   dayRows      the last two weeks of everything else recorded: a row for each
+//                kind of thing, a value for each day
 //   pack         puts pictures in a space: area is the amount, the biggest in
 //                the middle, none over another, the smallest left out before
 //                any is too small to see. `clear` is a top corner kept free
@@ -47,6 +49,25 @@ export function bodyScene({ checkins, episodeDays = [], effects = [], today }) {
 }
 
 export const goalScene = (progress) => (progress || []).map(g => ({ kind: 'goal', id: g.id, name: g.glance?.name || '', mins: g.mins || 0, icon: g.icon || null }))
+
+// table: lib/scientist.js dayTable(), one row a day. A null is a day nothing is
+// known about, so it stays apart from a 0. A row needs something on 2 days, and
+// is named for what was recorded: a quiet phone isn't called sleep. `amount`
+// rows have a size; the others only say it was logged. `part` is the view that
+// has all of it.
+const ROWS = {
+  body: [['quiet', 'Quiet night', 'moon', 'sleep', 'mins'], ['moved', 'Exercise', 'run', 'body'], ['meal:breakfast', 'Breakfast', 'egg', 'body'], ['meal:lunch', 'Lunch', 'sandwich', 'body'], ['meal:dinner', 'Dinner', 'utensils', 'body']],
+  mind: [['phone', 'Phone', 'phone', 'screen', 'mins'], ['video', 'Video', 'tv', 'screen', 'mins'], ['songs', 'Songs', 'headphones', 'music', 'count'], ['people', 'People', 'personAdd', 'time'], ['wrote', 'Journal', 'journal', null], ['did:fun', 'Leisure', 'gamepad', 'time']],
+  goals: [['did:learning', 'Learning', 'book', 'time'], ['did:making', 'Creative', 'palette', 'time'], ['did:helping', 'Helping', 'heart', 'time'], ['work', 'At work', 'briefcase', 'places', 'mins']],
+}
+export function dayRows({ table = [], plays = [], symptoms = [], today, days = 14 }) {
+  const dates = Array.from({ length: days }, (_, i) => back(today, days - 1 - i)), on = new Map(table.map(r => [r.date, r])), songs = new Map(), key = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  for (const p of plays || []) if (p?.track && Number.isFinite(p.at)) songs.set(key(p.at), (songs.get(key(p.at)) || 0) + 1)
+  const make = ([k, name, icon, part, amount]) => ({ id: k, name, icon, part, amount: amount || null, days: dates.map(date => { const v = k === 'songs' ? songs.get(date) : on.get(date)?.[k]; return { date, v: Number.isFinite(v) ? v : null } }) })
+  const keep = (r) => r.days.filter(d => d.v > 0).length >= 2
+  const fx = symptoms.map(s => ({ id: 'fx:' + s.id, name: s.name, fx: s.icon || 'pulse', color: s.color, part: 'body', amount: null, days: dates.map(date => ({ date, v: s.dates.includes(date) ? 1 : null })) }))
+  return { body: [...fx, ...ROWS.body.map(make)].filter(keep), mind: ROWS.mind.map(make).filter(keep), goals: ROWS.goals.map(make).filter(keep) }
+}
 
 // items: [{ size, label, sub, tall }], size relative to each other, label and sub
 // the lines under it, tall how much of its side the picture really fills. → the ones that fit, each with x, y (its middle) and s

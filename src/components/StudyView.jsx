@@ -38,7 +38,7 @@ import { BlobField, First, AreaPage, LinksPage } from './InsightBlobs.jsx'
 import { areaFacts, firstThing } from '../lib/areaFacts.js'
 import { organism, resting } from '../lib/organism.js'
 import { Guesses } from './InsightPictures.jsx'
-import { bodyScene, goalScene, guessRows, moodScene } from '../lib/scene.js'
+import { bodyScene, dayRows, goalScene, guessRows, moodScene } from '../lib/scene.js'
 import { putAway } from '../lib/scientist.js'
 import YouCard from './YouCard.jsx'
 import { topicsOf } from '../lib/taste.js'
@@ -133,6 +133,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, feed])
   // The pictures, and a row of days for Mind and Body. Nothing is drawn from a history still loading, or cut off.
   const scene = useMemo(() => (!portrait ? { mind: moodScene([], today), body: bodyScene({ today }), goals: [] } : { mind: moodScene(checkins, today), body: bodyScene({ checkins, episodeDays: portrait?.strata.rows || [], effects, today }), goals: goalScene(goalTime?.progress) }), [checkins, portrait, effects, goalTime, today])
+  const rows = useMemo(() => dayRows({ table: portrait?.table || [], plays: portrait ? plays : [], symptoms: portrait ? portrait.strata.rows.map(r => ({ ...r, ...(({ icon, color }) => ({ icon, color }))((effects || []).find(f => f.id === r.id) || {}) })) : [], today }), [portrait, plays, effects, today])
   // Where you are: the front, then each page opened from it. Back goes to the
   // one before, at the place you left it. A blob's page is 'area-' and its id,
   // since Goals is also the name of a view.
@@ -193,7 +194,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const waiting = cutOff ? `${MISSING_TITLE} ${MISSING_LINE}` : portrait ? null : stillLoading   // what a blob’s page says instead of a count
   const shape = org || resting(), first = cutOff ? { kind: 'none', cutOff, title: MISSING_TITLE, note: MISSING_LINE } : firstThing({ portrait, facts, org }), area = shape.areas.find(a => 'area-' + a.id === at), part = all.find(p => p.id === at)
   const lastDays = (k) => Array.from({ length: 14 }, (_, i) => { const date = shift(today, i - 13), v = table.find(r => r.date === date)?.[k]; return { date, v: Number.isFinite(v) ? v : null } })
-  const ctx = { fb, mark, table, weekAgo, scene, days: { mind: lastDays('mood'), body: lastDays('energy') } }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const ctx = { fb, mark, table, weekAgo, scene, rows, days: { mind: lastDays('mood'), body: lastDays('energy') } }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const partsOf = (id) => [...(areas[id] || []), ...(id === 'mind' ? [all[0]] : [])]
   const NAMES = { front: 'Insights', links: 'Synthesize', ...Object.fromEntries(shape.areas.map(a => ['area-' + a.id, a.name])), ...Object.fromEntries(all.map(p => [p.id, p.title])) }
   const known = trail.length > 1 && NAMES[trail.at(-2).id]
