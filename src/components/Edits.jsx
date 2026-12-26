@@ -14,8 +14,17 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The mood clouds and feelings are glass too',
     changes: [
-      'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. The one you pick fills with its own color.',
-      'The health and energy sliders, and the Energy, Why and Edit list buttons, match.',
+      'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',
+      'The health slider is in your theme’s colors, and the Energy, Why and Edit list buttons match.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'The weather drifts over Bloom, and you can stack the animations',
+    changes: [
+      'The weather outside is one of Bloom’s animations now, and it’s on unless you turned motion off. Clouds, sunlight, rain, snow, fog or stars drift lightly over the page.',
+      'In Settings, Look, Motion, pick as many as you like: weather, bubbles, petals, leaves, fall leaves and snowflakes. The last one you tap is in front, and each shows its number.',
+      'Changing your theme still changes its own animation, in the same place in the stack.',
     ],
   },
   {

@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────
 
 import { iconColorOn } from './glyphs.jsx'
+import { readMotions } from './motion.js'
 
 // ── Color math (for deriving a whole theme from a single accent) ──
 // Bloom's look is one accent + a darker "deep" surface + a very pale "light"
@@ -283,11 +284,12 @@ export function setSoundEnabled(on) {
 // On by default. Independent of the season skin, so you can keep the banner +
 // accent of a season while turning the drifting particles off. (A device that
 // prefers reduced motion still gets no motion regardless of this switch.)
-export function getEffectsEnabled() {
-  try { return localStorage.getItem('bloom_effects') !== 'off' } catch { return true }
+// Which are on, back to front (lib/motion.js). 'bloom_effects' is the one switch there was before.
+export function getMotions() {
+  try { return readMotions(localStorage.getItem('bloom_motions'), localStorage.getItem('bloom_effects') === 'off') } catch { return readMotions(null) }
 }
-export function setEffectsEnabled(on) {
-  try { localStorage.setItem('bloom_effects', on ? 'on' : 'off') } catch {}
+export function setMotions(list) {
+  try { localStorage.setItem('bloom_motions', JSON.stringify(list)) } catch {}
 }
 
 // Apply whatever's saved — call once as early as possible to avoid a flash of

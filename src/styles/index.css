@@ -122,6 +122,8 @@ body {
   50%  { transform: translateY(50vh)  translateX(20px)  rotate(180deg); }
   100% { transform: translateY(112vh) translateX(-8px)  rotate(360deg); }
 }
+@keyframes rain-fall { from { transform: translate(0, 0) rotate(4deg); } to { transform: translate(-7vh, 116vh) rotate(4deg); } }
+@keyframes star-breathe { from { opacity: calc(var(--pk, .5) * .4); } to { opacity: var(--pk, .5); } }
 /* Bubbles rise from the bottom and fade at the very top; a separate sway on an
    inner wrapper makes them wave side to side like a just-blown bubble. */
 @keyframes bubble-rise {
@@ -1858,14 +1860,11 @@ body {
   --glass: linear-gradient(160deg, color-mix(in srgb, var(--cream) 78%, transparent), color-mix(in srgb, var(--cream) 38%, transparent));
   --glass-edge: color-mix(in srgb, var(--teal) 24%, color-mix(in srgb, var(--cream) 80%, transparent));
   --glass-lift: inset 0 1px 0 color-mix(in srgb, var(--cream) 90%, transparent), 0 3px 10px color-mix(in srgb, var(--forest) 9%, transparent); }
-.rail-moods { display: flex; gap: 6px; justify-content: space-between; align-items: stretch; }
-.rail-moodpick { --tint: var(--teal); flex: 1; min-width: 0; min-height: 66px; border: 1px solid color-mix(in srgb, var(--tint) 45%, color-mix(in srgb, var(--cream) 80%, transparent)); border-radius: 18px;
+.rail-moods { display: flex; gap: 6px; justify-content: space-between; align-items: center; min-height: 94px; }
+.rail-moods.sm { min-height: 68px; }
+.rail-moodpick { --tint: var(--fx, var(--teal)); flex: 1 1 0; min-width: 0; border: 1px solid color-mix(in srgb, var(--tint) 45%, color-mix(in srgb, var(--cream) 80%, transparent)); border-radius: 18px;
   background: linear-gradient(155deg, color-mix(in srgb, var(--cream) 82%, transparent), color-mix(in srgb, color-mix(in srgb, var(--tint) 42%, var(--cream)) 58%, transparent)); box-shadow: var(--glass-lift);
-  cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 2px; transition: background .15s, box-shadow .15s; }
-.rail-moodpick:nth-child(1) { --tint: var(--bloom-header-start, var(--teal)); }
-.rail-moodpick:nth-child(2) { --tint: var(--bloom-header-mid, var(--teal)); }
-.rail-moodpick:nth-child(3) { --tint: var(--bloom-header-peach, var(--teal)); }
-.rail-moodpick:nth-child(4) { --tint: var(--bloom-header-rose, var(--teal)); }
+  cursor: pointer; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 2px; transition: background .15s, box-shadow .15s, min-height .15s, flex-grow .15s; }
 .rail-moodpick span { font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .rail-moodpick > :not(span) { max-width: 100%; }
 .rail-moodpick.on { border-color: var(--fx); background: linear-gradient(155deg, color-mix(in srgb, var(--fx) 14%, var(--cream)), color-mix(in srgb, var(--fx) 44%, var(--cream))); box-shadow: 0 0 0 1.5px var(--fx), 0 5px 16px color-mix(in srgb, var(--fx) 34%, transparent); }
@@ -3245,3 +3244,11 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .do-now.timing :is(small, .offer-sub, .line-fold-mark) { color: #fff; }
 /* One card about a dose at a time: the one you just unticked is asked first. */
 .content:has([data-testid="med-unticked"]) [data-testid="med-due"] { display: none; }
+
+/* The weather is two boxes: a wash over the page, and what falls. */
+.motion { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; } .motion:has(> .wash) { overflow: visible; z-index: auto; position: static; } .motion:has(> .wash) > * { position: fixed !important; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; } .wash { mix-blend-mode: multiply; }
+/* The motions you can pick, numbered back to front */
+.motion-tile { display: grid; justify-items: center; gap: 7px; border: 0; background: none; padding: 0; cursor: pointer; font: 600 13px/1.2 'DM Sans', sans-serif; color: var(--muted); }
+.motion-tile > span { position: relative; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 20px; color: var(--forest); background: color-mix(in srgb, var(--teal) 12%, var(--cream)); transition: background .25s; }
+.motion-tile[aria-pressed=true] { color: var(--text); } .motion-tile[aria-pressed=true] > span { background: linear-gradient(140deg, color-mix(in srgb, var(--teal) 46%, var(--cream)), color-mix(in srgb, var(--lavender) 60%, var(--cream))); box-shadow: 0 0 0 2.5px var(--teal); }
+.motion-tile b { position: absolute; top: -7px; right: -7px; min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; font-size: 13px; color: #fff; background: var(--teal); }

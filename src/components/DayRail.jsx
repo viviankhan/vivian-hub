@@ -37,7 +37,7 @@ import { applyDetails, draftFrom } from '../lib/quickLog.js'
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { foodGlyph, Glyph, iconColorOn } from '../lib/glyphs.jsx'
-import { GuideBlob, MoodCloud } from '../lib/critters.jsx'
+import { cloudFill, GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
@@ -64,6 +64,7 @@ import {
   atTimeOn, timeOf, spanOk, spanMinutes,
   INTENSITY_MAX, intensityLabel, intensityColor, conditionIntensityColor, conditionIntensityLabel, isGoodState, strengthLabel, strengthColor,
   episodeMinutes, fmtDuration, applyCheckIn, awardPetals,
+  cloudScale,
 } from '../lib/wellness.js'
 
 // The waking-day window the rail spans, in hours. 6am → midnight.
@@ -1037,6 +1038,12 @@ const whenOk = (timed, start, end) => !timed || !end || hhmmMins(end) > hhmmMins
 // it then has no frame or title of its own, and the outer sheet gives those.
 const emptyMoment = { mood: null, fine: null, health: null, energy: null, emotions: [], note: '', photos: [], conditions: [] }
 
+// The tile round a cloud, in the cloud's colour, growing and shrinking with it.
+const cloudTile = (size, color, energy = null) => {
+  const px = Math.round(size * (energy == null ? 1 : cloudScale(energy)))
+  return { '--fx': color, flexGrow: px, minHeight: px + 20 }
+}
+
 export function momentValues(draft = emptyMoment) {
   const { mood, fine, health, energy, emotions, note, photos, conditions } = { ...emptyMoment, ...draft }
   return { mood: mood == null ? null : { mood, fine, health, energy, emotions, note, photos }, conditions }
@@ -1115,7 +1122,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
       {head}
       <div className="rail-moods">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={{ '--fx': m.color }} onClick={() => { change({ mood: m.v, fine: m.v }) }}
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={cloudTile(cloudSize(46, m.v, fine), cloudFill(m.v, mood === m.v ? { health, emotions } : {}), mood === m.v ? energy : null)} onClick={() => { change({ mood: m.v, fine: m.v }) }}
             aria-label={m.label} aria-pressed={mood === m.v} data-testid={`mood-${m.v}`}>
             <MoodCloud v={m.v} size={cloudSize(46, m.v, fine)} animate={mood === m.v} health={mood === m.v ? health : null} energy={mood === m.v ? energy : null} emotions={mood === m.v ? emotions : []} />
           </button>
@@ -1395,7 +1402,7 @@ function CatchUpSheet({ gap, rule, effects, onLog, onSkip, onCreateEffect, count
       <div className="rail-gap-ask soft">And how did it feel, overall? <span>optional</span></div>
       <div className="rail-moods sm">
         {MOODS.map(m => (
-          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={{ '--fx': m.color }}
+          <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={cloudTile(cloudSize(38, m.v, fine, 8), cloudFill(m.v))}
             onClick={() => { const off = mood === m.v && fine === m.v; setMood(off ? null : m.v); setFine(off ? null : m.v) }}
             aria-label={m.label} aria-pressed={mood === m.v}>
             <MoodCloud v={m.v} size={cloudSize(38, m.v, fine, 8)} animate={mood === m.v} />

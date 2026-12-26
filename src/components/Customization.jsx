@@ -6,6 +6,8 @@
 import { useState, useRef } from 'react'
 import { THEMES, FONTS, LAYOUTS, tileBackground, SEASONS, BLOOM_LOOK, resolveSeason,
   BACKGROUNDS, bgCss, fileToBackgroundDataUri } from '../lib/appearance.js'
+import { MOTIONS, drawn, toggleMotion } from '../lib/motion.js'
+import { useWeather } from '../lib/weatherStore.js'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { Icon } from './IconPicker.jsx'
 
@@ -13,6 +15,8 @@ const sectionLabel = { fontSize:13, fontWeight:700, color:'var(--muted)', letter
 const card = { background:'white', borderRadius:16, border:'1px solid var(--border)', padding:16, marginBottom:12 }
 const help = { fontSize:12.5, color:'var(--muted)', lineHeight:1.55, margin:'0 2px 22px' }
 
+// Why the weather isn't moving, when it's picked.
+const WX_WHY = { off: 'Weather is off in More, Morning & night.', nowhere: 'Bloom needs a location for the weather. Tap Weather for where I am in Good morning.', failed: 'No forecast right now.' }
 // The app's own line icons for each look (no colored emoji).
 const SEASON_ICON = { bloom:'glyph:flower', spring:'glyph:sprout', summer:'glyph:sun', fall:'glyph:leaf', winter:'glyph:snow', auto:'glyph:calendar' }
 const gradOf = (s) => `linear-gradient(135deg, ${s.banner.join(', ')})`
@@ -87,9 +91,10 @@ function BgTile({ label, css, selected, empty, onClick }) {
   )
 }
 
-export default function Customization({ font, onFont, theme, onTheme, season, onSeason, customColor, onCustomColor, background, onBackground, customBackground, onCustomBackground, mobileBackground, onMobileBackground, mobileCustomBackground, onMobileCustomBackground, layout, onLayout, soundOn, onSound, effectsOn, onEffects }) {
+export default function Customization({ font, onFont, theme, onTheme, season, onSeason, customColor, onCustomColor, background, onBackground, customBackground, onCustomBackground, mobileBackground, onMobileBackground, mobileCustomBackground, onMobileCustomBackground, layout, onLayout, soundOn, onSound, motions, onMotions }) {
   const [more, setMore] = useState(false)   // font, layout, sound, motion: hidden until asked for
   const autoSeason = resolveSeason('auto')
+  const own = resolveSeason(season).effect, on = drawn(motions || [], own), wx = useWeather()
   const bgFileRef = useRef(null)
   const [bgErr, setBgErr] = useState('')
   // The Background section edits one target at a time — the desktop layer or the
@@ -145,30 +150,22 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
         </div>
       </div>
       <div style={help}>
-        <b>Bloom</b> is the signature look — iridescent bubbles drifting up over
-        the sea-breeze pastels. The seasons restyle the banner and swap the
-        ambient motion (spring petals, drifting green summer leaves, autumn
-        leaves, winter snow), each with a matching accent. <b>Auto</b> follows
-        the calendar. Motion is slow
-        and subtle, and skipped entirely if your device prefers reduced motion.
+        Each theme has its own motion, below. <b>Auto</b> follows the calendar.
       </div>
 
-      {/* ── Ambient motion toggle ─────────────────────────────── */}
-      {more && onEffects && <>
-        <div style={sectionLabel}>Ambient Motion</div>
-        <div style={{ ...card, display:'flex', alignItems:'center', gap:12, marginBottom:8 }}>
-          <span style={{ display:'inline-flex', color:'var(--teal)' }}>
-            <Icon value={SEASON_ICON[season] || 'glyph:leaf'} size={22} color="var(--teal)" />
-          </span>
-          <span style={{ flex:1, fontSize:15, fontWeight:500, color:'var(--text)' }}>Drifting seasonal particles</span>
-          <Switch on={effectsOn} onClick={() => onEffects(!effectsOn)} />
+      {/* ── Motion: tap to add, in the order they stack ───────── */}
+      {onMotions && <>
+        <div style={sectionLabel}>Motion</div>
+        <div style={card} data-testid="motion-picks">
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(3, 1fr)', gap:'14px 8px', justifyItems:'center' }}>
+            {MOTIONS.map(m => { const at = on.indexOf(m.id)
+              return <button key={m.id} type="button" className="motion-tile" data-testid={`motion-${m.id}`} aria-pressed={at >= 0} aria-label={`${m.label}${at < 0 ? '' : on.length > 1 ? `, ${at + 1} of ${on.length}, ${at === on.length - 1 ? 'in front' : 'behind'}` : ''}`} onClick={() => onMotions(toggleMotion(motions, m.id, own))}>
+                <span><Icon value={m.icon} size={28} color="currentColor" />{at >= 0 && <b>{at + 1}</b>}</span>{m.label}
+              </button> })}
+          </div>
+          {on.includes('weather') && wx.state !== 'ok' && WX_WHY[wx.state] && <p data-testid="motion-why" style={{ fontSize:12.5, color:'var(--muted)', margin:'14px 0 0', textAlign:'center' }}>{WX_WHY[wx.state]}</p>}
         </div>
-        <div style={help}>
-          The gentle drifting motion for the current look — petals, leaves, snow,
-          or bubbles. Turn it off to keep the season’s colors without any moving
-          particles. (Motion is always skipped when your device prefers reduced
-          motion, whatever this is set to.)
-        </div>
+        <div style={help}>The highest number is in front. Tap one off and on again to bring it forward.</div>
       </>}
 
       {/* ── Accent color ──────────────────────────────────────── */}
@@ -251,7 +248,7 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
       {/* Rarely changed: tucked away so the page is three choices, not eight. */}
       <button type="button" data-testid="look-more" onClick={() => setMore(v => !v)}
         style={{ margin:'14px 2px 6px', border:'none', background:'none', padding:0, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:13, fontWeight:600, color:'var(--teal)' }}>
-        {more ? 'Fewer options' : 'More options (font, layout, sound, motion)'}
+        {more ? 'Fewer options' : 'More options (font, layout, sound)'}
       </button>
       {more && <>
       {/* ── Layout ────────────────────────────────────────────── */}

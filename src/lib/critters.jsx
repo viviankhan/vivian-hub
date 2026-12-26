@@ -401,6 +401,12 @@ function Watercolor({ clipId, blurId, top, pool, cheek, cheekO }) {
   )
 }
 
+// The colour a cloud is drawn in, for whatever sits round it to match.
+export function cloudFill(v, { emotions = [], health = null } = {}) {
+  const base = (emotions || []).some(id => emotionMeta(id)) ? cloudTint(emotions) : (BLOBS[v] || BLOBS[3]).fill
+  return health != null && Number.isFinite(Number(health)) ? cloudShade(base, health) : base
+}
+
 // A single mood cloud. `v` is the mood (1..5); `emotions` add the star-mist
 // lining; `size` is the rendered px.
 // One check-in as a cloud. By default it is its mood: that step's shape, face
@@ -417,8 +423,7 @@ export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, ener
   const mistScale = Math.max(1, 78 / size)
   const tagged = (emotions || []).some(id => emotionMeta(id))
   const said = health != null && Number.isFinite(Number(health))
-  const base = tagged ? cloudTint(emotions) : b.fill
-  const body = said ? cloudShade(base, health) : base
+  const body = cloudFill(v, { emotions, health })
   const pool = tagged || said ? cloudShade(body, 2.2) : b.pool
   const cheek = tagged || said ? pool : b.cheek
   const k = energy == null ? 1 : cloudScale(energy)
