@@ -9,7 +9,7 @@
 // And for a map you can move (components/TravelMap.jsx), a view is its middle
 // and how close in it is, { x, y, z }, x and y from 0 to 1 across the world:
 //   fitView(points, w, h) · tilesFor(view, w, h) · onView(view, point, w, h) → { x, y }
-//   moved(view, dx, dy) · zoomed(view, by, at, w, h)
+//   moved(view, dx, dy) · zoomed(view, by, at, w, h) · between(a, b, k), part way from one to the other
 //
 // Pure: tests/spotMap.test.mjs.
 // ─────────────────────────────────────────────────────────────
@@ -41,11 +41,14 @@ export function onView(view, point, w, h) {
   const p = onWorld(point), n = SIZE * 2 ** view.z
   return { x: (p.x - view.x) * n + w / 2, y: (p.y - view.y) * n + h / 2 }
 }
-export function tilesFor(view, w, h) {
-  const z = Math.max(0, Math.min(NEAREST, Math.round(view.z))), n = 2 ** z, size = SIZE * 2 ** (view.z - z), left = view.x * size * n - w / 2, top = view.y * size * n - h / 2, tiles = []
+// The pictures' own closeness, the nearest whole step to the view's. Asking for
+// another step gives the same view in that step's pictures, bigger or smaller.
+export const tileLevel = (z) => Math.max(0, Math.min(NEAREST, Math.round(z)))
+export function tilesFor(view, w, h, z = tileLevel(view.z)) {
+  const n = 2 ** z, size = SIZE * 2 ** (view.z - z), left = view.x * size * n - w / 2, top = view.y * size * n - h / 2, tiles = []
   for (let ty = Math.max(0, Math.floor(top / size)); ty <= Math.min(n - 1, Math.floor((top + h) / size)); ty++) {
     for (let tx = Math.floor(left / size); tx <= Math.floor((left + w) / size); tx++) {
-      tiles.push({ url: `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`, left: tx * size - left, top: ty * size - top, size })
+      tiles.push({ id: `${z}/${tx}/${ty}`, url: `https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`, left: tx * size - left, top: ty * size - top, size })
     }
   }
   return tiles
@@ -58,6 +61,13 @@ export function moved(view, dx, dy) {
 export function zoomed(view, by, at, w, h) {
   const z = Math.max(FARTHEST, Math.min(NEAREST, view.z + by)), a = SIZE * 2 ** view.z, b = SIZE * 2 ** z, ox = at.x - w / 2, oy = at.y - h / 2
   return { z, x: view.x + ox / a - ox / b, y: Math.max(0, Math.min(1, view.y + oy / a - oy / b)) }
+}
+
+// Part way from one view to another, k from 0 to 1. While the closeness changes the
+// middle moves so that one spot on the map holds still, as it does in a pinch.
+export function between(a, b, k) {
+  const dz = b.z - a.z, m = Math.abs(dz) < .01 ? k : (1 - 2 ** (-dz * k)) / (1 - 2 ** -dz)
+  return k >= 1 ? b : { x: a.x + (b.x - a.x) * m, y: a.y + (b.y - a.y) * m, z: a.z + dz * k }
 }
 
 export function spotMap(points, w, h) {

@@ -3,20 +3,23 @@
 // Insights → Places: where your time went over the page's timeframe, from the
 // iPhone check-ins (and what the open app saw). One card per question:
 //   • Where — a globe that opens into a street map (TravelMap.jsx), and under
-//     it each place, with what you did and logged there, or each route.
+//     it each place, with what you did and logged there, or each route, in
+//     the order you choose (lib/travelList.js), with directions to it.
 //   • Day by day — each day's stops in order, so "what did Tuesday look like"
 //     reads straight off the page.
 // The arithmetic is lib/placeInsights.js and lib/travels.js; this file only lays it out.
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getVisits, VISITS_EVENT } from '../lib/visits.js'
 import { placeInsights } from '../lib/placeInsights.js'
 import { travels, timedActivities } from '../lib/travels.js'
 import { rated } from '../lib/ratingWords.js'
 import { modeMeta, tripMode } from '../lib/ride.js'
-import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
+import { spotName, directionsUrl, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
+import { SORTS, sortedBy, listed, farOf } from '../lib/travelList.js'
 import { splitTimePrefix } from '../lib/occurrences.js'
-import TravelMap from './TravelMap.jsx'
+import TravelMap, { routeShade } from './TravelMap.jsx'
+import { InlineIcon } from './IconPicker.jsx'
 
 export function fmtHM(mins) {
   const m = Math.round(mins); if (m < 60) return `${m}m`
@@ -88,31 +91,78 @@ function AboutPlace({ p }) {
   )
 }
 
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
+// Miles in the US, kilometres elsewhere.
+const howFar = (m) => { const us = /-US\b/i.test(navigator.language || 'en-US'), v = m / (us ? 1609.344 : 1000); return `${v < 10 ? Math.max(.1, v).toFixed(1) : Math.round(v)} ${us ? 'mi' : 'km'}` }
+const lastDay = (t) => { const key = new Date(t).toLocaleDateString('en-CA'); return key === new Date().toLocaleDateString('en-CA') ? 'Today' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }
+const usualMode = (r) => Object.entries(r.modes).sort((a, b) => b[1] - a[1])[0]?.[0] || ''
+
+// The arrow at the end of a row: the way there in the phone's own maps. On a route
+// it's the way to the other end from the one you're at. At neither, it asks which.
+function Go({ to, mode, onAsk, asking }) {
+  const arrow = <InlineIcon id="navigation" size={19} />
+  return to
+    ? <a className="tr-go" data-testid="tr-go" href={directionsUrl(to.lat, to.lng, mode)} target="_blank" rel="noopener noreferrer" aria-label={`Directions to ${placeName(to)} in Maps`}>{arrow}</a>
+    : <button type="button" className="tr-go" data-testid="tr-go" aria-expanded={asking} aria-label="Directions in Maps" onClick={onAsk}>{arrow}</button>
+}
+
 function Travel({ data, phrase, cut }) {
-  const [tab, setTab] = useState('places'), [picked, setPicked] = useState(null), [all, setAll] = useState(false)
-  const { places, routes } = data, most = Math.max(1, ...places.map(p => p.mins)), trips = Math.max(1, ...routes.map(r => r.n))
-  const show = (id) => { setPicked(id); if (id) { const isPlace = places.some(p => p.id === id); setTab(isPlace ? 'places' : 'routes'); if (isPlace && places.findIndex(p => p.id === id) > 5) setAll(true) } }
-  const rows = tab === 'places' ? places : routes, shown = all ? rows : rows.slice(0, 6)
+  const [tab, setTab] = useState('places'), [picked, setPicked] = useState(null), [all, setAll] = useState(false), [asking, setAsking] = useState(null)
+  const [sort, setSort] = useState('most'), [sorting, setSorting] = useState(false), [find, setFind] = useState('')
+  const stage = useRef(null)
+  const { places, routes } = data, onPlaces = tab === 'places', by = sortedBy(sort)
+  const home = useMemo(() => places.find(p => /^home$/i.test(p.name)) || places[0], [places])
+  const rows = useMemo(() => listed(onPlaces ? places : routes, { sort, find, from: home }), [places, routes, onPlaces, sort, find, home])
+  const shown = all ? rows : rows.slice(0, 6), front = new Set(onPlaces ? [] : shown.map(x => x.row.id))
+  const change = (t) => { setTab(t); setPicked(null); setAll(false); setAsking(null) }
+  // From the map: its row opens in the list. A search that hides it is cleared.
+  const show = (id) => {
+    setPicked(id); setAsking(null); if (!id) return
+    const isPlace = places.some(p => p.id === id), list = listed(isPlace ? places : routes, { sort, find, from: home })
+    setTab(isPlace ? 'places' : 'routes')
+    const at = list.findIndex(x => x.row.id === id)
+    if (at < 0) setFind('')
+    if (at < 0 || at > 5) setAll(true)
+  }
+  // From the list: the map comes back into sight if you had scrolled past it.
+  const see = (id) => {
+    show(id); const r = id && stage.current?.getBoundingClientRect()
+    if (r && r.bottom < r.height * .7) stage.current.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
   return (
     <section className="in-card tr-card" data-testid="places-where">
-      <TravelMap data={data} picked={picked} onPick={show} />
-      <div className="tr-tabs" role="group" aria-label="What to list">
-        {[['places', 'Places'], ['routes', 'Routes']].map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} data-testid={`tr-${id}`} onClick={() => { setTab(id); setPicked(null); setAll(false) }}>{label}</button>)}
+      <div ref={stage} className="tr-stage">
+        <TravelMap data={data} tab={tab} front={front} picked={picked} onPick={show} onGlobe={() => change('places')} />
+        <div className="tr-tabs" role="group" aria-label="What to list">
+          {[['places', 'Places'], ['routes', 'Routes']].map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} data-testid={`tr-${id}`} onClick={() => change(id)}>{label}</button>)}
+        </div>
       </div>
+      <div className="tr-tools">
+        <label className="tr-find"><InlineIcon id="search" size={17} /><input type="search" data-testid="tr-find" value={find} placeholder="Search" aria-label={onPlaces ? 'Find a place' : 'Find a route'} onChange={e => { setFind(e.target.value); setPicked(null) }} /></label>
+        <button type="button" className="tr-sort" data-testid="tr-sort" aria-expanded={sorting} onClick={() => setSorting(v => !v)}><InlineIcon id="sort" size={17} />{SORTS.find(s => s.id === sort).label}</button>
+      </div>
+      {sorting && <div className="tr-sorts" role="group" aria-label="Order" data-testid="tr-sorts">{SORTS.map(s => <button key={s.id} type="button" aria-pressed={sort === s.id} onClick={() => { setSort(s.id); setSorting(false) }}>{s.id === 'near' && onPlaces ? 'Nearest' : s.label}</button>)}</div>}
       {cut && <p className="tr-none" data-testid="tr-cut">This covers the last 28 days.</p>}
-      {tab === 'routes' && !routes.length && <p className="tr-none">No trips between two places {phrase}.</p>}
-      {shown.map(r => {
-        const on = picked === r.id, place = tab === 'places'
-        const how = place ? '' : Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${n} ${MODES[m] ? MODES[m][n === 1 ? 0 : 1] : modeMeta(m).label}`).join(', ')
+      {!onPlaces && !routes.length && <p className="tr-none">No trips between two places {phrase}.</p>}
+      {find.trim() && !rows.length && <p className="tr-none">Nothing here matches “{find.trim()}”.</p>}
+      {shown.map(({ row: r, rank }) => {
+        const on = picked === r.id, count = onPlaces ? plural(r.visits, 'visit') : plural(r.n, 'trip')
+        const how = onPlaces ? '' : Object.entries(r.modes).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${n} ${MODES[m] ? MODES[m][n === 1 ? 0 : 1] : modeMeta(m).label}`).join(', ')
+        const more = onPlaces ? [by !== 'n' && count, fmtHM(r.mins), plural(r.days, 'day'), r.here && 'here now'] : [by !== 'n' && count, r.mins && `usually ${fmtHM(r.mins)}`, how]
+        const other = onPlaces ? r : r.a.here ? r.b : r.b.here ? r.a : null, mode = onPlaces ? '' : usualMode(r)
         return (
           <div key={r.id} className={`tr-row ${on ? 'on' : ''}`}>
-            <button type="button" aria-expanded={place ? on : undefined} aria-pressed={place ? undefined : on} data-testid={place ? 'place-row' : 'route-row'} onClick={() => show(on ? null : r.id)}>
-              <span className="tr-name">{place ? placeName(r) : <>{placeName(r.a)} ↔ {placeName(r.b)}</>}</span>
-              <span className="tr-much">{place ? fmtHM(r.mins) : `${r.n} trip${r.n === 1 ? '' : 's'}`}</span>
-              <i style={{ width: `${100 * (place ? r.mins / most : r.n / trips)}%` }} />
-              <small>{place ? `${r.visits} visit${r.visits === 1 ? '' : 's'} · ${r.days} day${r.days === 1 ? '' : 's'}${r.here ? ' · here now' : ''}` : [r.mins && `usually ${fmtHM(r.mins)}`, how].filter(Boolean).join(' · ')}</small>
-            </button>
-            {on && place && <AboutPlace p={r} />}
+            <div className="tr-line">
+              <button type="button" className="tr-main" aria-expanded={onPlaces ? on : undefined} aria-pressed={onPlaces ? undefined : on} data-testid={onPlaces ? 'place-row' : 'route-row'} onClick={() => see(on ? null : r.id)}>
+                <span className="tr-rank" style={{ '--c': routeShade(onPlaces ? places.indexOf(r) : routes.indexOf(r)) }}>{rank}</span>
+                <span className="tr-name">{onPlaces ? placeName(r) : <>{placeName(r.a)} <InlineIcon id="swap" /><span className="tr-and"> and </span> {placeName(r.b)}</>}</span>
+                <span className="tr-much">{by === 'last' ? lastDay(r.last) : by === 'far' ? (onPlaces && r === home ? '' : howFar(farOf(r, home))) : count}</span>
+                <small>{more.filter(Boolean).join(' · ')}</small>
+              </button>
+              {onPlaces && r.here ? <span className="tr-go" /> : <Go to={other} mode={mode} asking={asking === r.id} onAsk={() => setAsking(a => (a === r.id ? null : r.id))} />}
+            </div>
+            {asking === r.id && <div className="tr-ways" data-testid="tr-ways">{[r.b, r.a].map(p => <a key={p.id} href={directionsUrl(p.lat, p.lng, mode)} target="_blank" rel="noopener noreferrer">To {placeName(p)}</a>)}</div>}
+            {on && onPlaces && <AboutPlace p={r} />}
           </div>
         )
       })}
