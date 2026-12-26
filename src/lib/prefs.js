@@ -29,12 +29,13 @@ const seenSet = (k, v) => { try { if (v) localStorage.setItem(SEEN_PREFIX + k, v
 const PREF_KEYS = [
   'bloom_theme', 'bloom_season', 'bloom_custom_color',
   'bloom_background', 'bloom_background_mobile',
-  'bloom_font', 'bloom_layout', 'bloom_sound', 'bloom_effects',
+  'bloom_font', 'bloom_layout', 'bloom_sound', 'bloom_effects', 'bloom_motions',
   'bloom_saved_colors', 'vivian_duration_presets', 'bloom_recurring_view_filter',
   'bloom_saved_places', 'bloom_recent_places',
   'bloom_ride_routes',      // routes you've told Bloom are the bus / the car — see ride.js
   'bloom_visit_tracking',   // remember where you spend time — see visits.js (the log itself stays on-device)
   'bloom_default_alerts',   // reminder default-alert set — see notifications.js
+  'bloom_icon_picks',       // icons you chose for apps and sites — see appIcons.js
   'bloom_task_menu',        // your own add-task sheet arrangement — see taskMenuPrefs.js
 ]
 

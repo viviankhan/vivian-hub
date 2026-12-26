@@ -138,7 +138,7 @@ import InboxCheer from './components/InboxCheer.jsx'
 import { getFontPref, setFontPref, applyFont, getThemePref, setThemePref, applyTheme,
   getCustomColor, setCustomColor,
   getLayoutPref, setLayoutPref, applyLayout, getSoundEnabled, setSoundEnabled,
-  getEffectsEnabled, setEffectsEnabled,
+  getMotions, setMotions,
   getSeasonPref, setSeasonPref, applyLook, resolveSeason,
   getBackgroundPref, setBackgroundPref, applyBackground,
   getCustomBackground, setCustomBackground,
@@ -147,6 +147,7 @@ import { getFontPref, setFontPref, applyFont, getThemePref, setThemePref, applyT
 import { hydratePrefs, pushPrefs, reconcileBackgroundImages, pushBackgroundImage } from './lib/prefs.js'
 import { RECURRING_FILTER_EVENT } from './lib/viewFilter.js'
 import SeasonalEffects from './components/SeasonalEffects.jsx'
+import { drawn } from './lib/motion.js'
 import ScreenGuard from './components/ScreenGuard.jsx'
 import { useSwipeNav } from './lib/swipeNav.js'
 import PagePlace, { openingAnItem } from './components/PagePlace.jsx'
@@ -264,7 +265,7 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, effectsOn, setEffects, admin, persistArt, onOpenPage }) {
+function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, motions, pickMotions, admin, persistArt, onOpenPage }) {
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -329,7 +330,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
                 </div>
               </div>
             )}
-            {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} effectsOn={effectsOn} onEffects={setEffects} />}
+            {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} motions={motions} onMotions={pickMotions} />}
 
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} pushUndo={pushUndo} />}
             {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
@@ -485,7 +486,7 @@ export default function App() {
   const [layout, setLayoutState] = useState(getLayoutPref)
   const [soundOn,setSoundState]  = useState(getSoundEnabled)
   // Ambient seasonal motion (falling leaves / petals / snow / bubbles) on/off.
-  const [effectsOn,setEffectsState] = useState(getEffectsEnabled)
+  const [motions,setMotionState] = useState(getMotions)
   // Arrival-started recurring occurrences (device-local): occKey → timestamp.
   // A recurring task with a location auto-starts on arrival like a one-off, but
   // per-day, so it needs its own started map keyed by occurrence.
@@ -533,7 +534,7 @@ export default function App() {
   const setSound   = useCallback(on => { setSoundState(on);  setSoundEnabled(on); pushPrefs() }, [])
   // Ambient motion toggle — flips the drifting particles without touching the
   // season's banner/accent. SeasonalEffects renders nothing when this is off.
-  const setEffects = useCallback(on => { setEffectsState(on); setEffectsEnabled(on); pushPrefs() }, [])
+  const pickMotions = useCallback(list => { setMotionState(list); setMotions(list); pushPrefs() }, [])
 
   // ── Customizable mobile bottom bar ───────────────────────────
   // `barItems` is the ordered list of destinations shown in the phone bottom
@@ -671,7 +672,7 @@ export default function App() {
           setCustomColorState(getCustomColor()); setBackgroundState(getBackgroundPref()); setCustomBgState(getCustomBackground())
           setMobileBackgroundState(getMobileBackgroundPref()); setMobileCustomBgState(getMobileCustomBackground())
           setLayoutState(getLayoutPref()); setSoundState(getSoundEnabled())
-          setEffectsState(getEffectsEnabled())
+          setMotionState(getMotions())
           applySavedAppearance()   // re-apply theme/season/background/font/layout from the hydrated values
           // Nudge components that read their own device-local stores to refresh.
           try { window.dispatchEvent(new Event(RECURRING_FILTER_EVENT)) } catch {}
@@ -3688,7 +3689,7 @@ export default function App() {
     <div>
       <div className="shimmer-bg" aria-hidden="true" />
       <div className="bg-illustration" aria-hidden="true" />
-      <SeasonalEffects effect={effectsOn ? resolveSeason(season).effect : null} />
+      <SeasonalEffects layers={drawn(motions, resolveSeason(season).effect)} />
       <header className="header">
         <div className="header-top">
           <div className="header-left">
@@ -3798,7 +3799,7 @@ export default function App() {
         mobileBackground={mobileBackground} setMobileBackground={setMobileBackground}
         mobileCustomBg={mobileCustomBg} setMobileCustomBg={setMobileCustomBg}
         layout={layout} setLayout={setLayout} soundOn={soundOn} setSound={setSound}
-        effectsOn={effectsOn} setEffects={setEffects}
+        motions={motions} pickMotions={pickMotions}
         admin={admin} persistArt={persistArt} onOpenPage={id => { setSettingsOpen(false); setTab(id) }} />
 
       {mindWatch.overlay}

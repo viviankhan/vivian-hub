@@ -1511,7 +1511,7 @@ function WebDay({ day, any, source, onSetup }) {
       <ul className="song-list">
         {rows.map(s => (
           <li key={s.name} className="song-row" data-testid="web-row" style={{ cursor: 'default' }}>
-            <AppIcon name={s.name} site={s.root} size={24} />
+            <AppIcon name={s.name} site={s.root} size={24} pick />
             <span className="song-name"><b>{s.name}</b>{devices.length > 1 && s.devices?.length ? <span style={{ color: 'var(--muted)', fontWeight: 400 }}> · {s.devices.map(deviceLabel).join(', ')}</span> : null}</span>
             <span className="song-n">about {hm(s.mins)}</span>
           </li>

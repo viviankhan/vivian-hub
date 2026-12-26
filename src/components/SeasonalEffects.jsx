@@ -7,9 +7,12 @@
 //   • summer — green leaves + a few dandelion puffs
 //   • fall   — an assortment of maple & oak leaves in red/orange/yellow
 //   • winter — six-fold snowflakes (and the odd snow speck)
+//   • weather — what it's doing outside (AppWeather.jsx)
+// Several can be on at once; the last one picked is in front (lib/motion.js).
 // It sits behind sheets/modals, never blocks taps, and renders nothing at all
 // when the device asks for reduced motion.
 import { useMemo } from 'react'
+import AppWeather from './AppWeather.jsx'
 
 const rnd = (a, b) => a + Math.random() * (b - a)
 const pick = arr => arr[Math.floor(Math.random() * arr.length)]
@@ -32,6 +35,10 @@ const EFFECTS = {
     kinds: ['flake', 'flake', 'flake', 'dot'], colors: ['#FFFFFF', '#EAF2FA', '#E3EEF8'] },
   bubbles: { count: 12, size: [16, 46], mode: 'bubble', dur: [20, 34], op: [0.26, 0.5],
     kinds: ['bubble'], colors: ['iris'] },
+  // Weather's own pieces: rain, soft snow, and stars that slowly brighten and dim.
+  rain: { count: 64, size: [20, 38], mode: 'rain', dur: [1.7, 3], op: [0.35, 0.7], kinds: ['drop'], colors: ['var(--teal)', 'var(--forest)'] },
+  flurry: { count: 34, size: [4, 10], mode: 'fall', dur: [14, 28], op: [0.65, 0.95], kinds: ['fluff'], colors: ['#FFFFFF'] },
+  stars: { count: 26, size: [6, 13], mode: 'stars', dur: [6, 12], op: [0.35, 0.75], kinds: ['star'], colors: ['color-mix(in srgb, var(--teal) 70%, var(--lavender))', 'var(--lavender)', 'color-mix(in srgb, var(--peach) 70%, #e8b64a)'] },
 }
 
 // A soap-bubble: translucent, with a soft white highlight and an iridescent rim.
@@ -117,23 +124,33 @@ function Shape({ kind, size, color }) {
     case 'leaf':      return <SimpleLeaf size={size} color={color} />
     case 'flake':     return <Snowflake size={size} color={color} />
     case 'dandelion': return <Dandelion size={size} color={color} />
+    case 'drop':      return <span style={{ display:'block', width:2, height:size, borderRadius:2, background:`linear-gradient(transparent, ${color})` }} />
+    case 'fluff':     return <span style={{ display:'block', width:size, height:size, borderRadius:'50%', background:color, filter: size > 8 ? 'blur(1px)' : 'none', boxShadow:'0 1px 4px color-mix(in srgb, var(--teal) 50%, transparent)' }} />
+    case 'star':      return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ display:'block', fill:color }}><path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12Z" /></svg>
     case 'dot':
     default:
       return <span style={{ display:'block', width:size, height:size, borderRadius:'50%', background:color, boxShadow:`0 0 ${size/2}px rgba(255,255,255,.7)` }} />
   }
 }
 
-export default function SeasonalEffects({ effect }) {
+const calm = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// layers: back to front.
+export default function SeasonalEffects({ layers = [] }) {
+  if (!layers.length || calm()) return null
+  // Not in one box together: the weather's wash has to reach the page itself.
+  return layers.map(id => <div key={id} className="motion" data-motion={id} aria-hidden="true">{id === 'weather' ? <AppWeather /> : <Drift effect={id} />}</div>)
+}
+
+// many: 0 to 1, how many of them.
+export function Drift({ effect, many = 1 }) {
   const cfg = effect && EFFECTS[effect]
-  const reduce = typeof window !== 'undefined' && window.matchMedia
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   // Freeze the particle set per effect so it doesn't reshuffle every render.
   const particles = useMemo(() => {
     if (!cfg) return []
-    return Array.from({ length: cfg.count }, (_, i) => ({
+    return Array.from({ length: Math.round(cfg.count * many) }, (_, i) => ({
       key: i,
-      left: rnd(0, 100),
+      left: rnd(0, 100), top: rnd(1, 70),
       size: Math.round(rnd(cfg.size[0], cfg.size[1])),
       dur: rnd(cfg.dur[0], cfg.dur[1]),
       swayDur: rnd(4, 8),
@@ -142,16 +159,16 @@ export default function SeasonalEffects({ effect }) {
       color: pick(cfg.colors),
       kind: pick(cfg.kinds),
     }))
-  }, [effect]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [effect, many]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!cfg || reduce) return null
-
-  const wrap = { position:'fixed', inset:0, zIndex:40, pointerEvents:'none', overflow:'hidden' }
+  if (!cfg) return null
+  const wrap = { position:'absolute', inset:0 }
+  if (cfg.mode === 'stars') return <div style={wrap}>{particles.map(p => <div key={p.key} style={{ position:'absolute', left:`${p.left}%`, top:`${p.top}%`, '--pk':p.op, opacity:p.op, animation:`star-breathe ${p.dur}s ease-in-out ${p.delay}s infinite alternate` }}><Shape kind={p.kind} size={p.size} color={p.color} /></div>)}</div>
 
   // Bubbles — rise from the bottom (outer) while gently swaying (inner).
   if (cfg.mode === 'bubble') {
     return (
-      <div aria-hidden="true" style={wrap}>
+      <div style={wrap}>
         {particles.map(p => (
           <div key={p.key} style={{
             position:'absolute', bottom:'-14vh', left:`${p.left}%`, '--pk': p.op, willChange:'transform, opacity',
@@ -168,11 +185,11 @@ export default function SeasonalEffects({ effect }) {
 
   // Falling blossoms / leaves / snowflakes.
   return (
-    <div aria-hidden="true" style={wrap}>
+    <div style={wrap}>
       {particles.map(p => (
         <div key={p.key} style={{
           position:'absolute', top:'-8vh', left:`${p.left}%`, opacity:p.op, willChange:'transform',
-          animation:`season-fall ${p.dur}s linear ${p.delay}s infinite`,
+          animation:`${cfg.mode === 'rain' ? 'rain-fall' : 'season-fall'} ${p.dur}s linear ${p.delay}s infinite`,
         }}>
           <Shape kind={p.kind} size={p.size} color={p.color} />
         </div>

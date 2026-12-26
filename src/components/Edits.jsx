@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The weather drifts over Bloom, and you can stack the animations',
+    changes: [
+      'The weather outside is one of Bloom’s animations now, and it’s on unless you turned motion off. Clouds, sunlight, rain, snow, fog or stars drift lightly over the page.',
+      'In Settings, Look, Motion, pick as many as you like: weather, bubbles, petals, leaves, fall leaves and snowflakes. The last one you tap is in front, and each shows its number.',
+      'Changing your theme still changes its own animation, in the same place in the stack.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The button that shows while you scroll is back to its first version',
     changes: [
       'It sits right above ⋯ on Today and stays in that one spot. It no longer moves around looking for a free place, or disappears while you’re tapping it.',
@@ -64,6 +73,7 @@ const EDIT_LOG = [
     changes: [
       'In the layers sidebar, a past stretch with nothing recorded fades to clear, so your day shows through and you can tap it. The night you slept, and what’s still to come, stay as they were.',
       'Apps show their real icon instead of a letter: in the sidebar, on your tasks and time blocks, and in phone time. Bloom looks them up by name in Apple’s App Store. One it can’t find keeps its letters. It’s better now at matching ones listed under a longer name, like Google Chrome.',
+      'If an app or site has the wrong icon or none, tap the icon in the list and pick the right one. Your choice is kept on all your devices.',
       'Websites show their icons too. Bloom’s server gets them, so it doesn’t count as a visit in your log and no icon service sees your list.',
       'Songs show their album cover in the day’s song list and on the tasks they played during. If a cover stops loading, Bloom looks for another.',
     ],

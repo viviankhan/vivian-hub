@@ -61,10 +61,10 @@ void main(){
 const NAMES = ['T', 'cover', 'fog', 'rain', 'snow', 'stars', 'sunOn', 'wind', 'moonOn']
 const COLORS = ['top', 'mid', 'low', 'lit', 'shade']
 const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-// The theme's own teal, whatever it is written as.
-function themeTeal() {
+// One of the theme's own colours, whatever it is written as.
+export function themeRgb(name) {
   try {
-    const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--teal').trim() || '#4a9db5'
+    const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#4a9db5'
     return rgb(c.fillStyle)
   } catch { return rgb('#4a9db5') }
 }
@@ -83,7 +83,7 @@ export default function LiveSky({ look, sun = null, moon = null, rise = null, mo
     const pr = gl.createProgram(); gl.attachShader(pr, make(gl.VERTEX_SHADER, 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }')); gl.attachShader(pr, make(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr)
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { el.style.display = 'none'; return }
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'p'), 2, gl.FLOAT, false, 0, 0)
-    const at = {}, u = (k) => (at[k] ??= gl.getUniformLocation(pr, k)), quiet = still(), teal = themeTeal()
+    const at = {}, u = (k) => (at[k] ??= gl.getUniformLocation(pr, k)), quiet = still(), teal = themeRgb('--teal')
     let cur = rise && !quiet ? { ...still0(rise, null, null) } : { ...want.current }, raf = 0, last = 0, seed = 40 + Math.random() * 400, t0 = performance.now()
     const size = () => { const k = Math.min(1.25, 900 / Math.max(1, el.clientHeight)); el.width = Math.max(2, Math.round(el.clientWidth * k)); el.height = Math.max(2, Math.round(el.clientHeight * k)); gl.viewport(0, 0, el.width, el.height) }
     size(); const see = new ResizeObserver(() => { size(); if (quiet) draw(performance.now()) }); see.observe(el)
