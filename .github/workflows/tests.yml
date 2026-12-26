@@ -1,5 +1,4 @@
-# The same checks the deploy runs first (see deploy.yml), on any other branch,
-# so a change can be tried before it reaches main.
+# The checks, on any branch but main. They don't hold up a deploy (deploy.yml).
 name: Tests
 
 on:

@@ -21,83 +21,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Nothing deploys unless these pass: the unit tests, and the browser
-  # scenarios that open Bloom at set clock times on a day like Dec 10: the
-  # evening and running late (evening), the Left work? card (offWork) and the
-  # song card (nowPlaying). tests.yml runs the same on every other branch.
-  test:
-    # Pinned: Playwright's browser setup can't find its fonts on the newer image.
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm install
-      - run: npm test
-      - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
-      # The browser checks read a build at /bloom/ from dist/.
-      - run: GITHUB_REPOSITORY= npm run build
-      - name: Verify phone container conflicts and protected schedule rollback
-        run: |
-          VITE_SUPABASE_URL=http://localhost:4688 VITE_SUPABASE_ANON_KEY=fixture GITHUB_REPOSITORY= npx vite build --outDir dist-container-parts
-          node tests/containerParts.browser.test.mjs
-      - name: A repeating block's components come back the next day
-        run: node tests/containerRepeat.browser.test.mjs
-      - run: node tests/stepHistory.browser.test.mjs
-      - run: node tests/evening.browser.test.mjs
-        if: always()
-      - run: node tests/offWork.browser.test.mjs
-        if: always()
-      - run: node tests/busEvening.browser.test.mjs
-      - run: node tests/rideHome.browser.test.mjs
-        if: always()
-      - run: node tests/nowPlaying.browser.test.mjs
-        if: always()
-      - run: node tests/notDone.browser.test.mjs
-        if: always()
-      - run: node tests/takenOff.browser.test.mjs
-        if: always()
-      - run: node tests/morningInbox.browser.test.mjs
-        if: always()
-      - run: node tests/bodyPrompt.browser.test.mjs
-        if: always()
-      - run: node tests/pastGap.browser.test.mjs
-        if: always()
-      - run: node tests/justAnswered.browser.test.mjs
-        if: always()
-      - run: node tests/sleepEnd.browser.test.mjs
-        if: always()
-      # Plans and records that have to stay as they were saved (ChatGPT, comms
-      # #58): ticks, sleep, doses, extra pieces, moved repeats, and that
-      # nothing Bloom asks opens over the day by itself.
-      - name: Saved plans and records
-        run: echo calendarSavedMoves savedDone extraSlots sleepSchedule medCheck fitDay moments dragPill mindWatch patterns fixedShift smokeToday nestedRemove nestedSteps routineShower | tr ' ' '\n' | xargs -P 2 -I{} node tests/{}.browser.test.mjs
-        if: always()
-      # Keep the no-write block-parts safety contract deploy-blocking.
-      - run: node tests/blockParts.browser.test.mjs
-        if: always()
-      - run: node tests/blocks.browser.test.mjs
-        if: always()
-      # New today; they report but don't block a deploy until they have passed here once.
-      - run: node tests/stepLength.browser.test.mjs
-        if: always()
-        continue-on-error: true
-      - run: node tests/focusSteps.browser.test.mjs
-        if: always()
-        continue-on-error: true
-      - run: node tests/thoughtEdit.browser.test.mjs
-      - run: node tests/insightAutoBand.browser.test.mjs
-      - run: node tests/savedTasks.browser.test.mjs
-        if: always()
-        continue-on-error: true
-      - run: node tests/inboxTasks.browser.test.mjs
-        if: always()
-        continue-on-error: true
-
+  # Vivian (2026-12-25) had the tests taken out of here, so an update goes live
+  # as soon as it builds. tests.yml still runs them on the other branches, and
+  # they don't hold an update up.
   deploy:
-    needs: test
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
