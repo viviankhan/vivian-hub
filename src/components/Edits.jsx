@@ -17,6 +17,13 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Focus Now is at the top of a task',
+    changes: [
+      'On Today, Focus Now and Start now sit right under the task’s name, above its steps, so you don’t have to scroll past a long checklist to reach them.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The menu under a step is no longer oversized',
     changes: [
       'Set time, Move out, Remove and the rest of what a step’s ⋯ opens are now about the same size as the steps around them, on Today and in Focus. The rows are as easy to tap as before.',
