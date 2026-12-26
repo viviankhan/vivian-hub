@@ -1,5 +1,5 @@
 import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
-import { missedBelow } from '../lib/notDone.js'
+import { stepMarks } from '../lib/stepMarks.js'
 import { isMedSync } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { placedPartClock, ownTime } from '../lib/containerParts.js'
@@ -77,7 +77,13 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
   const [selected, setSelected] = useState(null)
   useLifelogVersion()
   // "Didn't get to it" (lib/notDone.js), for a day that has come.
-  const missOn = (t) => (markNotDone && selected <= todayStr() ? on => markNotDone({ ...t, date:selected }, on) : null)
+  const missOn = (t) => (markNotDone ? on => markNotDone({ ...t, date:selected }, on) : null)
+  // A task's own page: its steps, and its menu's "Didn't get to it".
+  const sheetMissed = (t, date) => {
+    if (!markNotDone || !date) return {}
+    const said = !!isNotDone?.(t.id, date)
+    return { stepMarks: stepMarks(t, date, { above: said, save: markNotDone }), notDoneOn: said, onNotDone: () => markNotDone({ id:t.id, once:!!t.date, date, title:t.text || splitTimePrefix(t.label || '').title || 'Task', cat:t.cat, mins:t.durationMins || null }, !said) }
+  }
   const [adding, setAdding] = useState(false)
   // Redraw when block parts load or change (they live in their own synced store).
   const [, setPartsVer] = useState(0)
@@ -689,12 +695,13 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
           )})}
           {selectedEvents.map((e, i) => {
             const done = effectiveDone(e, selected, selectedBlocks), missed = !done && missedOn(e, selected, selectedBlocks)
+            const marks = stepMarks(e.raw, selected, { above: missed, save: markNotDone })
             return (
             <div key={i} {...rowPress(selected, e.id, () => setEditing(e.raw))}
               style={{ padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${e.color}14`, border:`1px solid ${e.color}44`, opacity: done ? .6 : 1, cursor:'pointer' }}>
               <div style={{ display:'flex', gap:10, alignItems:'center' }}>
                 <span {...stopRow}><TaskCheck name={e.text} done={done} missed={missed} held={!isNotDone?.(e.id, selected)} color={e.color} size={20}
-                  onDone={next => syncToggle?.(e.id, e.text, e.raw.cat, null, next)} onMissed={e.raw.block ? null : missOn({ id:e.id, once:true, title:e.text, cat:e.raw.cat, time:e.raw.time, mins:e._dur || e.raw.durationMins || null })} /></span>
+                  onDone={next => syncToggle?.(e.id, e.text, e.raw.cat, null, next)} onMissed={missOn({ id:e.id, once:true, title:e.text, cat:e.raw.cat, time:e.raw.time, mins:e._dur || e.raw.durationMins || null })} /></span>
                 <span style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, letterSpacing:1, textTransform:'uppercase', color:e.color, minWidth:70, fontWeight:600 }}>
                   {e.icon && <Icon value={e.icon} size={12} />}{e.catLabel}
                 </span>
@@ -710,8 +717,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
                   {e.subtasks.map(s => (
                     <div key={s.id} {...stopRow} className="step-tap" onClick={tapBox}
                       style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4, cursor:'pointer' }}>
-                      <StepBox done={!!s.done} name={s.text} missed={!!isNotDone?.(`${e.id}~${s.id}`, selected) || missedBelow(missed, s)} held={!isNotDone?.(`${e.id}~${s.id}`, selected)} color={e.color} size={15} radius={4} mark={9}
-                        onDone={() => toggleSubtask(e.raw, s.id)} onMissed={missOn({ id:`${e.id}~${s.id}`, title:s.text, cat:e.raw.cat })} />
+                      <StepBox done={!!s.done} name={s.text} {...marks?.of(s.id, !!s.done)} color={e.color} size={15} radius={4} mark={9}
+                        onDone={() => toggleSubtask(e.raw, s.id)} onMissed={marks ? on => marks.set(s.id, s.text, on) : null} />
                       <span style={{ fontSize:12.5, color: s.done ? 'var(--muted)' : 'var(--text)', textDecoration: s.done ? 'line-through' : 'none' }}>{s.text}</span>
                     </div>
                   ))}
@@ -774,7 +781,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       )}
       {editing && (
         <AddItemModal
-          existing={editing}
+          existing={editing} {...sheetMissed(editing, editing.date)}
           categories={categories}
           routines={routines}
           onSave={handleEdit}
@@ -788,7 +795,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       )}
       {editingRec && (
         <AddItemModal
-          existingRecurring={editingRec}
+          existingRecurring={editingRec} {...sheetMissed(editingRec, editingRecDate)}
           onSaveToSaved={addTaskTemplate ? (r => saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
           occurrenceDate={editingRecDate}
           categories={categories}

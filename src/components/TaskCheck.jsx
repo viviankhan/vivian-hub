@@ -25,11 +25,11 @@ export function DoneMark({ size = 13, color = 'currentColor' }) {
 }
 
 // onDone(true | false) ticks and un-ticks. onMissed(true | false) says you
-// didn't get to it, or takes that off; without it there is no second tap (a day
-// that hasn't come yet, a time block, a task with no day).
+// didn't get to it, or takes that off; without it there is no second tap (only a task
+// with no day to keep it on).
 // `held`: the dash comes from what this is inside (lib/notDone.js missedBelow),
 // not from this one. Two taps then say it of this one as well.
-function useTaps({ done, missed, held = false, burst = true, onDone, onMissed }) {
+export function useTaps({ done, missed, held = false, burst = true, onDone, onMissed }) {
   const saved = done ? 'done' : missed ? 'missed' : 'empty'
   const [shown, setShown] = useState(null)   // what you tapped, until what's saved says the same
   const wait = useRef(null), settle = useRef(null), el = useRef(null), fns = useRef({})
@@ -70,6 +70,17 @@ function useTaps({ done, missed, held = false, burst = true, onDone, onMissed })
   }
 
   return { state, tap, el }
+}
+
+// A button that marks a task done (Focus): two taps on it say you didn't get to it.
+export function useTwoTaps(one, two) {
+  const wait = useRef(0)
+  useEffect(() => () => clearTimeout(wait.current), [])
+  return () => {
+    if (!two) return one()
+    if (wait.current) { clearTimeout(wait.current); wait.current = 0; return two() }
+    wait.current = setTimeout(() => { wait.current = 0; one() }, DOUBLE)
+  }
 }
 
 export default function TaskCheck({ done = false, missed = false, held = false, color = 'var(--teal)', size = 24, onDone, onMissed = null, name = '', testId = 'task-check', style }) {

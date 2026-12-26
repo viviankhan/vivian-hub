@@ -120,6 +120,7 @@ be considered the same way", in wording "soft and non punishing but clear": "Did
 - One component, `TaskCheck.jsx`; the words and rules are in `src/lib/notDone.js`. Don't add another word or another circle for this.
 - `saidNotDone` reads every old note (`notDone`, `didntHappen`, `skipped`) as the same thing. The medication card says "Missed" because she named its buttons (Taken, Missed, Start now, Reschedule); it is kept and counted as the same thing. A med's "Couldn't take it" is separate: the dose stays open.
 - Vivian (2026-12-26): the minus "should obviously populate anything below it that isn't already marked some how", and "Anything double tapped gets that". So steps and steps inside them take two taps too (`StepBox`), and a dash is read down from what holds it (`missedBelow`), never saved on each one. A medication never takes it from what holds it.
+- Then, when Focus and days to come had been left out: "IT SHOULD WORK EVERYWHERE BRO. Why is this even segmented by ANYTHING". So every circle and box takes two taps, on any day, on any screen. The taps are `useTaps` (`TaskCheck.jsx`) and a step's marks `src/lib/stepMarks.js`; a new screen uses those, with no exceptions of its own.
 - An empty circle is never counted as missed.
 
 ## The Focus page
@@ -205,6 +206,8 @@ they don't carry over" and "their behaviors reflect what they are". How each one
 Vivian (2026-12-26): the campfire "should appear as the good morning screen when I next open bloom unless it's before the morning time for the user, then bloom
 asks a gentle 'good morning?'", with yes and no, which "should also be fade in and match theme". That is `morningReady` in `src/lib/goodnight.js`.
 Of its first Yes and No, which were pills: "That yes no button scheme ruins the immersion". So nothing in that scene looks like an app's button.
+Vivian (2026-12-26): "THE CAMPFIRE SHOULD HAVE ASTROLOGICAL ACCURACY". So its sky is never made up: stars, planets, moon and the zodiac's lines are where they really are
+(`src/lib/realSky.js`, `RealSky.jsx`), with names only while the screen is touched. The zodiac there is the constellations, which are not the same as astrology's signs.
 She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the
 inaccessibility". So it's in the blob's menu at night only (`campOpen` in `src/lib/goodnight.js`), and nothing by day points to it. A wellness part of the app
 where these places can be found is a maybe, for later.
