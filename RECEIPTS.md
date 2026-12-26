@@ -44,27 +44,27 @@ photograph or upload a receipt and it's read automatically, filling in the amoun
 review. A small copy of the photo is kept on the entry so it can appear in your
 PDF.
 
-It uses the **same free Google Gemini setup** as the "paste an event" assistant —
+It uses the **same free Cloudflare setup** as the "paste an event" assistant —
 if you've already done `AI_SETUP.md`, you only need to deploy one more function:
 
 ```bash
 supabase functions deploy parse-receipt
 ```
 
-The `GEMINI_API_KEY` secret you already set is reused. If you haven't set up
-Gemini yet, follow `AI_SETUP.md` first, then run the deploy above.
+The two Cloudflare secrets you already set are reused. If you haven't set them
+up yet, follow `AI_SETUP.md` first, then run the deploy above.
 
 ### Without the AI
 
-If Gemini isn't set up, the Receipt field still lets you **attach** a photo — you
+If the AI isn't set up, the Receipt field still lets you **attach** a photo — you
 just type the details yourself. Nothing about the trackers requires the AI; it
 only saves you typing.
 
 ## Notes
 
-- **Privacy:** when you scan, the downscaled photo is sent to Google Gemini to be
-  read, and structured fields come back. Nothing is saved until you review the
+- **Privacy:** when you scan, the downscaled photo is sent to Gemma, an open
+  model run by Cloudflare, to be read, and structured fields come back. Nothing is saved until you review the
   draft and tap **Save entry**.
-- **Cost:** free within Gemini's free tier.
+- **Cost:** free up to Cloudflare's daily allowance.
 - **Images:** photos are downscaled in your browser before being stored or sent,
   so a big phone photo doesn't bloat your data or the request.

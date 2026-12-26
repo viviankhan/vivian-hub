@@ -2,15 +2,13 @@
 // ─────────────────────────────────────────────────────────────
 // Reads one food photo, or the food someone typed. The app posts a downscaled
 // photo (base64) or those words, and nothing else: no place, no sleep, no name.
-// Qwen, an open model run by Groq on its free plan, says what it is, about how
+// Gemma 4, an open model run by Cloudflare, says what it is, about how
 // much, a rough calorie range and
 // main nutrients. The app works out the
 // meal, the time and the place itself (src/lib/foodGuess.js). Nothing here
 // writes to the database and the photo is not kept here.
 //
-// It needs one secret, a free key from console.groq.com, and is off until then:
-//     GROQ_API_KEY
-// MEAL_MODEL picks another of Groq's models that reads photos, if this one goes.
+// Off until the AI's two secrets are set (below).
 // Deployed by .github/workflows/supabase.yml, or:
 //     supabase functions deploy parse-meal
 //
@@ -28,13 +26,45 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-const GROQ = 'https://api.groq.com/openai/v1/chat/completions'
-const GROQ_KEY = Deno.env.get('GROQ_API_KEY') || ''
-const MODEL = Deno.env.get('MEAL_MODEL') || 'qwen/qwen3.8-27b'
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-const AVAILABLE = !!GROQ_KEY && !!SERVICE_KEY
+
+// ── The AI: Gemma 4, an open model, run by Cloudflare (Workers AI) ──
+// Chosen because Cloudflare says it doesn't train on what is sent, and doesn't
+// keep it once the answer is back:
+// https://developers.cloudflare.com/workers-ai/platform/data-usage/
+// Free up to a daily allowance, then it stops. Nothing falls back to a service
+// that keeps or trains on what it's sent. Two secrets, never in the app:
+//     CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN
+// The same block is in parse-event, parse-receipt and parse-meal.
+const CF_ACCOUNT = (Deno.env.get('CLOUDFLARE_ACCOUNT_ID') || '').trim()
+const CF_TOKEN = (Deno.env.get('CLOUDFLARE_AI_TOKEN') || '').trim()
+const CF_MODEL = Deno.env.get('CLOUDFLARE_AI_MODEL') || '@cf/google/gemma-4-26b-a4b-it'
+const AI_READY = /^[0-9a-f]{32}$/i.test(CF_ACCOUNT) && !!CF_TOKEN
+type Picture = { data: string; mimeType: string }
+// → { text, cut } or { status }: 504 too slow, 0 no answer at all.
+async function askAi(prompt: string, pictures: Picture[], { temperature = 0.1, maxTokens = 2000, ms = 60_000 } = {}): Promise<{ text: string; cut: boolean; status: number }> {
+  try {
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/v1/chat/completions`, {
+      method: 'POST', signal: AbortSignal.timeout(ms), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CF_TOKEN}` },
+      body: JSON.stringify({
+        model: CF_MODEL, temperature, max_completion_tokens: maxTokens,
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...pictures.map(p => ({ type: 'image_url', image_url: { url: `data:${p.mimeType};base64,${p.data}` } }))] }],
+        chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_object' },
+      }),
+    })
+    // Only the number is logged, never what was sent or said.
+    if (!r.ok) { console.error('[ai] status', r.status); return { text: '', cut: false, status: r.status } }
+    const c = (await r.json())?.choices?.[0]
+    return { text: typeof c?.message?.content === 'string' ? c.message.content : '', cut: c?.finish_reason === 'length', status: 200 }
+  } catch (e) {
+    const slow = /Timeout|Abort/.test((e as Error)?.name || '')
+    console.error('[ai]', slow ? 'too slow' : 'unreachable')
+    return { text: '', cut: false, status: slow ? 504 : 0 }
+  }
+}
+const AVAILABLE = AI_READY && !!SERVICE_KEY
 
 // Daily AI allowance per account (see use_ai_quota in supabase_security_fixes.sql).
 // Counts this call and says whether it fits; set the AI_DAILY_* secrets to
@@ -137,25 +167,8 @@ Rules:
 ${nutrition}`
 
   const busy = (status = 0) => json({ error: 'The photo couldn’t be read right now.', status }, 502)
-  const reqBody = JSON.stringify({
-    model: MODEL,
-    messages: [{ role: 'user', content: [
-      { type: 'text', text: prompt },
-      ...(food ? [] : [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } }]),
-    ] }],
-    temperature: 0.1, max_completion_tokens: 1200,
-    // Straight to the answer: no thinking out loud, and only JSON.
-    ...(MODEL.startsWith('qwen/') ? { reasoning_effort: 'none' } : {}),
-    response_format: { type: 'json_object' },
-  })
-  let raw = ''
-  try {
-    const r = await fetch(GROQ, { method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_KEY}` }, body: reqBody })
-    // Only the number, so a stopped reader can be told apart from a busy one.
-    if (!r.ok) { console.error('[parse-meal] reader said', r.status); return busy(r.status) }
-    raw = String((await r.json())?.choices?.[0]?.message?.content || '')
-  } catch { return busy() }
-  if (!raw) return busy()
+  const { text: raw, status } = await askAi(prompt, food ? [] : [{ data: image, mimeType: 'image/jpeg' }], { maxTokens: 1200, ms: 25_000 })
+  if (!raw) return busy(status)
 
   let parsed: any
   const cleaned = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()

@@ -1,0 +1,72 @@
+// The Assistant, receipts and food go to one place only: Gemma on Cloudflare,
+// which says it doesn't train on what's sent. Nothing may fall back elsewhere.
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { transformSync } from 'esbuild'
+
+const VARS = { CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32), CLOUDFLARE_AI_TOKEN:'secret-token', SUPABASE_URL:'http://db', SUPABASE_ANON_KEY:'anon', SUPABASE_SERVICE_ROLE_KEY:'s', GEMINI_API_KEY:'old' }
+let env, handler, asked = [], status = 200, answer = '{}', finish = 'stop', logged = []
+globalThis.Deno = { env:{ get:(k) => env[k] }, serve:(f) => { handler = f } }
+console.error = (...a) => logged.push(a.join(' '))
+globalThis.fetch = async (url, o = {}) => {
+  url = String(url)
+  if (url.startsWith('http://db/auth')) return new Response('{"id":"u1"}')
+  if (url.startsWith('http://db/')) return new Response('true')
+  asked.push({ url, auth:o.headers?.Authorization, body:JSON.parse(o.body) })
+  if (status !== 200) return new Response('echo of the private words', { status })
+  return new Response(JSON.stringify({ choices:[{ message:{ content:answer }, finish_reason:finish }] }))
+}
+const load = async (name, vars = VARS) => {
+  env = vars
+  const src = readFileSync(new URL(`../supabase/functions/${name}/index.ts`, import.meta.url), 'utf8')
+  assert.ok(!/generativelanguage|GEMINI|groq/i.test(src), name + ' has no other AI in it')
+  const js = transformSync(src, { loader:'ts', format:'esm' }).code.replace(/import \{ createClient \} from ["']npm:[^"']+["'];?/, 'const createClient = () => ({});')
+  const file = new URL(`./.${name}.${Math.random().toString(36).slice(2)}.tmp.mjs`, import.meta.url)
+  writeFileSync(file, js); try { await import(file.href) } finally { rmSync(file) }
+}
+const call = async (body) => { asked = []; const r = await handler(new Request('http://x', { method:'POST', body:JSON.stringify(body) })); return [r.status, await r.json()] }
+const block = (name) => { const s = readFileSync(new URL(`../supabase/functions/${name}/index.ts`, import.meta.url), 'utf8'); const i = s.indexOf('// ── The AI:'); return s.slice(i, s.indexOf('\n}\n', i)) }
+assert.ok(block('parse-event').length > 500)
+assert.equal(block('parse-event'), block('parse-receipt')); assert.equal(block('parse-event'), block('parse-meal'))
+
+const rightPlace = (pictures) => {
+  assert.equal(asked.length, 1, 'asked once')
+  const { url, auth, body } = asked[0]
+  assert.equal(url, `https://api.cloudflare.com/client/v4/accounts/${'a'.repeat(32)}/ai/v1/chat/completions`)
+  assert.equal(auth, 'Bearer secret-token')
+  assert.match(body.model, /gemma/); assert.equal(body.chat_template_kwargs.enable_thinking, false)
+  assert.deepEqual(body.messages[0].content.slice(1).map(c => c.image_url.url), pictures)
+}
+const failsQuietly = async (body) => {
+  for (const s of [400, 401, 403, 404, 429, 500, 503]) {
+    status = s; const [code, r] = await call(body)
+    assert.ok(code >= 500, String(s)); assert.equal(asked.length, 1, 'no second place is tried'); assert.ok(!JSON.stringify(r).includes('private words'))
+  }
+  status = 200; answer = 'private words, not JSON'
+  assert.ok(!JSON.stringify(await call(body)).includes('private words'))
+}
+
+await load('parse-event')
+answer = '```json\n{"summary":"One","actions":[{"kind":"create","title":"Dentist","date":"2026-12-28","time":"14:00"}]}\n```'
+let r = await call({ command:'dentist monday at 2', today:'2026-12-26', images:[{ data:'AAAA', mimeType:'image/png' }], documents:[{ name:'a.pdf', text:'Quiz 1 | Sep 15' }] })
+assert.equal(r[0], 200); assert.equal(r[1].actions[0].title, 'Dentist')
+rightPlace(['data:image/png;base64,AAAA'])
+assert.ok(asked[0].body.messages[0].content[0].text.includes('Quiz 1 | Sep 15'))
+r = await call({ command:'x', documents:[{ name:'a.pdf', mimeType:'application/pdf', data:'JVBE' }] })
+assert.equal(r[0], 400); assert.equal(asked.length, 0, 'a PDF file is never sent on')
+answer = '{"summary":"x","actions":[{'; finish = 'length'
+assert.equal((await call({ command:'x' }))[0], 422); finish = 'stop'
+await failsQuietly({ command:'x' })
+
+await load('parse-receipt')
+answer = '{"vendor":"Ace","date":"12/20/2026","total":"$14.50","lineItems":[{"name":"Tape","amount":4}]}'
+r = await call({ image:'BBBB', today:'2026-12-26' })
+assert.deepEqual([r[0], r[1].vendor, r[1].date, r[1].total, r[1].lineItems], [200, 'Ace', '2026-12-20', 14.5, [{ name:'Tape', amount:4 }]])
+rightPlace(['data:image/jpeg;base64,BBBB'])
+await failsQuietly({ image:'BBBB' })
+
+for (const name of ['parse-event', 'parse-receipt']) for (const k of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_AI_TOKEN']) {
+  await load(name, { ...VARS, [k]:'' }); assert.equal((await call({ command:'x', image:'BBBB' }))[0], 503); assert.equal(asked.length, 0)
+}
+assert.ok(!/private|secret-token/.test(logged.join()), 'nothing sent or said is logged')
+console.log('One private AI for the Assistant, receipts and food: all passed')

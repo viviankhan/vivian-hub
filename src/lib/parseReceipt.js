@@ -1,7 +1,7 @@
 // src/lib/parseReceipt.js
 // ─────────────────────────────────────────────────────────────
 // Client side of receipt scanning. Sends a downscaled receipt photo (base64) to
-// the parse-receipt Supabase Edge Function, which asks Gemini's vision model to
+// the parse-receipt Supabase Edge Function, which asks an open AI model to
 // read it and returns structured fields the expense form pre-fills:
 //   { vendor, date, total, currency, category, paidTo, description, miles, lineItems }
 // Nothing is saved until the user reviews the draft. The AI key lives only on

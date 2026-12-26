@@ -3,22 +3,18 @@
 // The planner's AI assistant. The app posts a natural-language command and/or
 // photos (a screenshot of an email, a syllabus page, a flyer, a handwritten
 // list) and/or documents (a syllabus or event agenda as a PDF or Word file)
-// plus a snapshot of the user's current tasks; this asks Google Gemini to
+// plus a snapshot of the user's current tasks; this asks an open AI model to
 // return a PLAN of actions (create a task, add/check subtasks on an existing
 // one, mark a task done, reschedule). The app shows the plan for confirmation,
 // then applies it. The plan itself never touches your tasks; the only writes
 // are to `assistant_jobs`, for requests sent to be read in the background.
 //
-// The flash models are multimodal, so the same call reads the pictures: photos
-// ride along as inline_data parts next to the prompt. Either a command or at
-// least one photo is required; with a photo alone, the instruction is simply
-// "schedule what this describes". A PDF rides along the same way (Gemini reads
-// PDFs natively, scans and tables included); a Word file arrives as text the
-// app already pulled out of it, and goes into the prompt.
+// The same call reads pictures: they ride along next to the prompt. Either a
+// command or at least one photo is required; with a photo alone, the
+// instruction is simply "schedule what this describes". A PDF or Word file
+// arrives as text the app already pulled out of it on the phone.
 //
-// Free to run on Gemini's free tier. Supply your own key as a secret (never in
-// the app's public code):
-//     supabase secrets set GEMINI_API_KEY=your_key_here
+// Needs the AI's two secrets (below), then:
 //     supabase functions deploy parse-event
 //
 // Runs on Supabase Edge Functions (Deno). verify_jwt is off (see config.toml)
@@ -35,10 +31,6 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-// 2.0-flash first — it's the steadiest free model; 2.5-flash is popular and
-// more often overloaded. We fall through the list on any transient error.
-const MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-1.5-flash']
-const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') || ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 
@@ -52,90 +44,62 @@ const MONTHS = [
   ['jan'], ['feb'], ['mar'], ['apr'], ['may'], ['jun'], ['jul'], ['aug'], ['sep'], ['oct'], ['nov'], ['dec'],
 ]
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
-// Documents: up to three, a PDF sent whole or any document as its text. PDFs
-// and photos share one base64 budget, under Gemini's 20 MB inline limit.
+// Documents: up to three, as text.
 const MAX_DOCS = 3
-const MAX_FILE_BYTES = 14_000_000
 const MAX_DOC_TEXT = 200_000
 
-// The last model name that actually worked, remembered across invocations on a
-// warm instance. Without it, a key that doesn't have any of the hardcoded names
-// pays 4 failed 404 probes + a ListModels lookup on EVERY request; with it, we
-// jump straight to the known-good model and it's fast. Reset only on a cold start.
-let cachedModel = ''
-
-// One flat action shape covers every kind (the app reads `kind` and uses the
-// fields that apply). Structured output keeps Gemini honest about the format.
-const RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    summary: { type: 'string', description: 'One short sentence describing the whole plan in plain language.' },
-    actions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          kind:         { type: 'string', enum: ['create', 'event', 'addSubtasks', 'addDetails', 'setDone', 'reschedule', 'skip', 'repeat'], description: 'Which action.' },
-          taskId:       { type: 'string', description: 'For addSubtasks/addDetails/setDone/reschedule: the id of an existing task from the provided list. Never invent one.' },
-          title:        { type: 'string', description: 'For create/event: the new task or event name.' },
-          date:         { type: 'string', description: 'YYYY-MM-DD (create/reschedule), or for an event the START date, or "".' },
-          time:         { type: 'string', description: 'HH:MM 24h (create/reschedule), or "".' },
-          endDate:      { type: 'string', description: 'For event: the END date YYYY-MM-DD (same as start for a single all-day event), or "".' },
-          allDay:       { type: 'boolean', description: 'For event: true when it spans whole days (a trip, an absence). Almost always true.' },
-          startTime:    { type: 'string', description: 'For a timed event: HH:MM 24h start, or "".' },
-          endTime:      { type: 'string', description: 'For a timed event: HH:MM 24h end, or "".' },
-          durationMins: { type: 'integer', description: 'Minutes for a create/reschedule, or 0.' },
-          inbox:        { type: 'boolean', description: 'For create: true when the user wants it in their Inbox with no day yet ("inbox task", "put it in my inbox", "saved task", "no day yet", "for someday"). Then date and time are "". Else false.' },
-          fixed:        { type: 'boolean', description: 'For create: true when it happens at a set time the user cannot move on their own (a class, meeting, appointment, shift, interview, exam, reservation, flight, anything other people are also attending or a hard deadline). false when they could do it at any time (a chore, errand, study block, workout, reminder to self).' },
-          categoryIds:  { type: 'array', items: { type: 'string' }, description: 'For create: matching category ids from the list.' },
-          description:  { type: 'string', description: 'For create: a tidy write-up. Else "".' },
-          icon:         { type: 'string', description: 'For create: one or two plain words naming a simple pictogram that fits it ("tooth", "dumbbell", "book", "flask", "plane", "cake"). Else "".' },
-          subtasks: {
-            type: 'array',
-            description: 'For create/addSubtasks: steps the user DOES and ticks off ("read chapter 4", "call to confirm"). Never where/when/who/links/IDs — those are details.',
-            items: { type: 'object', properties: { text: { type: 'string' }, done: { type: 'boolean' } }, required: ['text'] },
-          },
-          details:      { type: 'array', items: { type: 'string' }, description: 'For addDetails: lines to add to an existing task\'s notes — location, how to join (links, meeting IDs, passcodes), presenter, host, contact.' },
-          reminders:    { type: 'array', items: { type: 'integer' }, description: 'For create: reminder lead minutes before start, ONLY when the user asked for specific reminders; else [] (their own defaults apply).' },
-          done:         { type: 'boolean', description: 'For setDone: true to complete, false to un-complete.' },
-          repeat: {
-            type: 'object',
-            description: 'For create (or kind repeat): how it recurs, or omit for a one-off.',
-            properties: {
-              freq:     { type: 'string', enum: ['daily', 'weekly', 'monthly', 'yearly'] },
-              interval: { type: 'integer' },
-              days:     { type: 'array', items: { type: 'string' } },
-              endDate:  { type: 'string' },
-            },
-          },
-        },
-        required: ['kind'],
-      },
-    },
-  },
-  required: ['summary', 'actions'],
+// ── The AI: Gemma 4, an open model, run by Cloudflare (Workers AI) ──
+// Chosen because Cloudflare says it doesn't train on what is sent, and doesn't
+// keep it once the answer is back:
+// https://developers.cloudflare.com/workers-ai/platform/data-usage/
+// Free up to a daily allowance, then it stops. Nothing falls back to a service
+// that keeps or trains on what it's sent. Two secrets, never in the app:
+//     CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN
+// The same block is in parse-event, parse-receipt and parse-meal.
+const CF_ACCOUNT = (Deno.env.get('CLOUDFLARE_ACCOUNT_ID') || '').trim()
+const CF_TOKEN = (Deno.env.get('CLOUDFLARE_AI_TOKEN') || '').trim()
+const CF_MODEL = Deno.env.get('CLOUDFLARE_AI_MODEL') || '@cf/google/gemma-4-26b-a4b-it'
+const AI_READY = /^[0-9a-f]{32}$/i.test(CF_ACCOUNT) && !!CF_TOKEN
+type Picture = { data: string; mimeType: string }
+// → { text, cut } or { status }: 504 too slow, 0 no answer at all.
+async function askAi(prompt: string, pictures: Picture[], { temperature = 0.1, maxTokens = 2000, ms = 60_000 } = {}): Promise<{ text: string; cut: boolean; status: number }> {
+  try {
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/v1/chat/completions`, {
+      method: 'POST', signal: AbortSignal.timeout(ms), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CF_TOKEN}` },
+      body: JSON.stringify({
+        model: CF_MODEL, temperature, max_completion_tokens: maxTokens,
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...pictures.map(p => ({ type: 'image_url', image_url: { url: `data:${p.mimeType};base64,${p.data}` } }))] }],
+        chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_object' },
+      }),
+    })
+    // Only the number is logged, never what was sent or said.
+    if (!r.ok) { console.error('[ai] status', r.status); return { text: '', cut: false, status: r.status } }
+    const c = (await r.json())?.choices?.[0]
+    return { text: typeof c?.message?.content === 'string' ? c.message.content : '', cut: c?.finish_reason === 'length', status: 200 }
+  } catch (e) {
+    const slow = /Timeout|Abort/.test((e as Error)?.name || '')
+    console.error('[ai]', slow ? 'too slow' : 'unreachable')
+    return { text: '', cut: false, status: slow ? 504 : 0 }
+  }
 }
 
 type Task = { id: string; title: string; date?: string; time?: string; done?: boolean; subtasks?: { text: string; done: boolean }[]; categoryIds?: string[]; durationMins?: number; fixed?: boolean; note?: string; repeats?: boolean }
 
 // The platform ends a request at 150s with a bare error that has no CORS
-// headers — the app can't read it and just sees "couldn't reach". Each model
-// call gets a time limit and the whole run a budget well inside that, so a
-// slow or stuck model ends in an answer the app can show.
-const BUDGET_MS = 110_000
-const PER_MODEL_MS = 60_000
+// headers — the app can't read it and just sees "couldn't reach". So the AI gets
+// a time limit well inside that, and a slow one ends in an answer it can show.
+const AI_MS = 110_000
 
 // Reads one request and answers with the plan. Called directly for the app's
 // direct request, and from a background job (see runJob below).
 async function plan(req: Request): Promise<Response> {
- const startedAt = Date.now()
  try {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-  if (!GEMINI_KEY) return json({ error: 'The AI key is not set up. Add a GEMINI_API_KEY secret, then redeploy.' }, 503)
+  if (!AI_READY) return json({ error: 'The assistant isn’t switched on yet.' }, 503)
 
   // verify_jwt is off (for the CORS preflight), and every call spends the
-  // Gemini key, so only a signed-in Bloom user may make one.
+  // free allowance, so only a signed-in Bloom user may make one.
   const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: req.headers.get('authorization') || '' } })
   if (!who.ok) return json({ error: 'Sign in first.' }, 401)
   const caller = await who.json().catch(() => null)
@@ -155,7 +119,7 @@ async function plan(req: Request): Promise<Response> {
 
   // Photos of a task: base64 bytes, either bare or as { data, mimeType }. The
   // app downscales before sending, so anything huge here is a mistake — reject
-  // it with a readable message rather than letting Gemini time out.
+  // it with a readable message rather than letting it time out.
   const images = (Array.isArray(body.images) ? body.images : [])
     .slice(0, MAX_IMAGES)
     .map(im => (typeof im === 'string' ? { data: im, mimeType: '' } : { data: String(im?.data || ''), mimeType: String(im?.mimeType || '') }))
@@ -166,26 +130,20 @@ async function plan(req: Request): Promise<Response> {
     }))
     .filter(im => im.data)
 
-  // Documents: a PDF as base64 (sent to Gemini as the file), or any document
-  // as text the app extracted (a Word file, or a PDF too big to send whole).
-  const docs = (Array.isArray(body.documents) ? body.documents : [])
-    .slice(0, MAX_DOCS)
-    .map(d => ({
-      name: String(d?.name || 'document').replace(/[\r\n"]/g, ' ').slice(0, 120),
-      data: d?.mimeType === 'application/pdf' ? String(d?.data || '').replace(/^data:[^,]*,/, '').trim() : '',
-      text: typeof d?.text === 'string' ? d.text : '',
-    }))
-    .filter(d => d.data || d.text.trim())
-  const pdfDocs = docs.filter(d => d.data)
-  const textDocs = docs.filter(d => !d.data)
+  // Documents, as text the app pulled out. A PDF still sent as a file is from an
+  // older copy of Bloom, open since before that.
+  const sent = Array.isArray(body.documents) ? body.documents.slice(0, MAX_DOCS) : []
+  if (sent.some(d => d?.data && !String(d?.text || '').trim())) return json({ error: 'Close Bloom and open it again, then add that PDF once more.' }, 400)
+  const docs = sent
+    .map(d => ({ name: String(d?.name || 'document').replace(/[\r\n"]/g, ' ').slice(0, 120), text: typeof d?.text === 'string' ? d.text : '' }))
+    .filter(d => d.text.trim())
+  const textDocs = docs
   const docText = textDocs.reduce((n, d) => n + d.text.length, 0)
   if (docText > MAX_DOC_TEXT) return json({ error: 'Those documents are too long — try one at a time, or just the schedule pages.' }, 413)
 
   if (!command && !images.length && !docs.length) return json({ error: 'Nothing to do — type an instruction, paste an event, or add a photo or document.' }, 400)
   const imageBytes = images.reduce((n, im) => n + im.data.length, 0)
   if (imageBytes > MAX_IMAGE_BYTES) return json({ error: 'Those photos are too large — try fewer, or smaller ones.' }, 413)
-  const fileBytes = imageBytes + pdfDocs.reduce((n, d) => n + d.data.length, 0)
-  if (fileBytes > MAX_FILE_BYTES) return json({ error: 'Those files are too large together — try one document at a time.' }, 413)
 
   const today = (body.today || new Date().toISOString().slice(0, 10)).slice(0, 10)
   // The clock time it was asked. Between midnight and 5 AM people still mean
@@ -343,112 +301,13 @@ INSTRUCTION:
 ${command || fallbackCommand}
 """`
 
-  const reqBody = JSON.stringify({
-    contents: [{ parts: [
-      { text: prompt },
-      // Photos ride alongside the prompt; the flash models read them directly.
-      ...images.map(im => ({ inline_data: { mime_type: im.mimeType, data: im.data } })),
-      // A PDF goes in whole; Gemini reads its pages (and its tables) itself.
-      ...pdfDocs.map(d => ({ inline_data: { mime_type: 'application/pdf', data: d.data } })),
-    ] }],
-    // NB: no responseSchema. Gemini's structured-output mode reliably fills only
-    // required fields and drops the rest on a schema this size — it was omitting
-    // event dates entirely. Plain JSON mode + explicit per-kind templates in the
-    // prompt gets complete objects out of the free flash models.
-    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-  })
-
-  let resp: Response | null = null
-  let lastDetail = ''
-  let lastStatus = 0
-  let hardStop: Response | null = null
-
-  // Try a generateContent call against each model in turn; stop at the first
-  // that works. Records status/detail so the caller can decide what to do when
-  // none work. Returns true on success (sets `resp`), false otherwise.
-  const tryModels = async (models: string[]): Promise<boolean> => {
-    for (const model of models) {
-      const left = BUDGET_MS - (Date.now() - startedAt)
-      if (left < 5_000) { lastStatus = 504; lastDetail = 'out of time'; return false }
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`
-      let r: Response
-      try {
-        r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: reqBody, signal: AbortSignal.timeout(Math.min(PER_MODEL_MS, left)) })
-      } catch (e) {
-        // Too slow → the next model may be quicker. Anything else is the network.
-        if ((e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError') { lastStatus = 504; lastDetail = `${model} timed out`; continue }
-        hardStop = json({ error: `Couldn't reach the AI service: ${(e as Error)?.message || e}` }, 502)
-        return false
-      }
-      if (r.ok) { resp = r; cachedModel = model; return true }
-      lastDetail = await r.text().catch(() => '')
-      lastStatus = r.status
-      // Hard stops — a different model won't help these:
-      if (r.status === 400 && /API key not valid/i.test(lastDetail)) { hardStop = json({ error: 'The Gemini API key is invalid. Set a valid GEMINI_API_KEY secret and redeploy.' }, 502); return false }
-      if (r.status === 403) { hardStop = json({ error: 'Gemini access is blocked for this key (403). Enable the Generative Language API for the key.', detail: lastDetail.slice(0, 300) }, 502); return false }
-      // Everything else — 404 (model missing), 429 (rate limit), 500/502/503
-      // (overloaded/transient) — just try the next model in the list.
-    }
-    return false
-  }
-
-  // Ask the key which models it can actually use, so we're not guessing at
-  // names. Different keys/projects expose different model sets, and Google
-  // retires names over time — a fixed list can go stale and 404 on everything.
-  // Returns free-tier flash/pro models that support generateContent, best
-  // first, or [] if the listing fails.
-  const discoverModels = async (): Promise<string[]> => {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(GEMINI_KEY)}&pageSize=200`)
-      if (!r.ok) return []
-      const d: any = await r.json().catch(() => null)
-      const all: any[] = Array.isArray(d?.models) ? d.models : []
-      const usable = all
-        .filter(m => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-        .map(m => String(m?.name || '').replace(/^models\//, ''))
-        .filter(n => /gemini/i.test(n) && /flash|pro/i.test(n) && !/vision|embedding|aqa|thinking|exp|tts|image|audio/i.test(n))
-      // Prefer flash (fast + free) and newer versions; skip anything we already tried.
-      const rank = (n: string) => (/flash/i.test(n) ? 0 : 1) * 100 + (/2\.5/.test(n) ? 0 : /2\.0/.test(n) ? 1 : 2)
-      return usable.sort((a, b) => rank(a) - rank(b)).filter(n => !MODELS.includes(n)).slice(0, 6)
-    } catch { return [] }
-  }
-
-  // Fast path: on a warm instance we already know a model that works for this
-  // key — go straight to it and skip the failed-probe tax.
-  // Photos go to 2.5-flash first: 2.0-flash skipped cards on a crowded
-  // screenshot (two same-titled visits on one day came back as one).
-  const order = images.length ? ['gemini-2.5-flash', ...MODELS.filter(m => m !== 'gemini-2.5-flash')] : MODELS
-  const triedCached = !!cachedModel && (!images.length || cachedModel === order[0])
-  if (triedCached) await tryModels([cachedModel])
-  if (!resp && !hardStop) await tryModels(order.filter(m => !(triedCached && m === cachedModel)))
-  // If the whole hardcoded list came back 404 (names the key doesn't recognize),
-  // discover the key's real model set and try those before giving up.
-  if (!resp && !hardStop && lastStatus === 404) {
-    const discovered = await discoverModels()
-    if (discovered.length) await tryModels(discovered)
-  }
-  if (hardStop) return hardStop
-  if (!resp) {
-    if (lastStatus === 504) {
-      return json({ error: 'The AI took too long to read this — tap Try again. If it keeps happening, send fewer photos at once.', detail: lastDetail }, 504)
-    }
-    if ([429, 500, 502, 503].includes(lastStatus)) {
-      return json({ error: 'The free AI models are busy right now — please try again in a few seconds.', detail: lastDetail.slice(0, 300) }, 503)
-    }
-    if (lastStatus === 404) {
-      return json({ error: 'None of the Gemini models were available for your key. Make sure your key is from Google AI Studio with the Generative Language API enabled.', detail: lastDetail.slice(0, 300) }, 502)
-    }
-    return json({ error: `AI service error (${lastStatus}).`, detail: lastDetail.slice(0, 300) }, 502)
-  }
-
-  let data: any
-  try { data = await resp.json() } catch { return json({ error: 'AI returned a malformed response.' }, 502) }
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text
-  if (!raw) {
-    const blocked = data?.promptFeedback?.blockReason
-    const what = images.length ? (command ? 'this' : 'this photo') : docs.length ? (command ? 'this' : 'this document') : 'this text'
-    return json({ error: blocked ? `The AI declined ${what} (${blocked}).` : 'The AI returned nothing usable.' }, 502)
-  }
+  // NB: no schema is sent. A schema this size had fields left out of the answer
+  // (event dates went missing); the shapes in the prompt get complete ones.
+  const { text: raw, cut, status } = await askAi(prompt, images, { temperature: 0.2, maxTokens: 12_000, ms: AI_MS })
+  if (status === 504) return json({ error: 'The AI took too long to read this — tap Try again. If it keeps happening, send fewer photos at once.' }, 504)
+  if (status === 429) return json({ error: 'Today’s free AI allowance is used up, or it’s busy. Try again in a minute; the allowance is back at midnight UTC.' }, 503)
+  if (status !== 200) return json({ error: 'The assistant couldn’t be reached — please try again in a minute.', detail: `status ${status}` }, 502)
+  if (!raw) return json({ error: 'The AI returned nothing usable.' }, 502)
 
   // Without responseSchema the model almost always returns bare JSON, but strip
   // a stray ```json fence or leading prose just in case, and fall back to the
@@ -462,10 +321,10 @@ ${command || fallbackCommand}
     try { parsed = m ? JSON.parse(m[0]) : null } catch { parsed = null }
     // A long syllabus can hold more items than one reply has room for; the
     // plan is then cut off mid-JSON. Say so, and how to get it in parts.
-    if (!parsed && data?.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+    if (!parsed && cut) {
       return json({ error: 'That has more items than I can plan in one go. Ask for part of it — e.g. “just the exams and assignments”, or “September and October”.' }, 422)
     }
-    if (!parsed) return json({ error: 'AI returned unparseable JSON.', detail: cleaned.slice(0, 300) }, 502)
+    if (!parsed) return json({ error: 'AI returned unparseable JSON.' }, 502)
   }
 
   const validCats = new Set(cats.map(c => c.id))
@@ -626,7 +485,7 @@ ${command || fallbackCommand}
 }
 
 // ── Background jobs: send it and close the app ──────────────────
-// A phone freezes a closed app, and a request that was waiting on Gemini dies
+// A phone freezes a closed app, and a request that was waiting on the AI dies
 // with it. So the app can instead file its request in `assistant_jobs`
 // (supabase_assistant_jobs.sql) as { jobId, job }: this answers at once
 // and reads the request in the background, writing the answer back to the row

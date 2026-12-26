@@ -15,7 +15,7 @@ import { savePhoto } from '../lib/photos.js'
 import { cutFace } from './PhotoFace.jsx'
 import './foodPhoto.css'
 
-export const FOOD_AI_LINE = 'Uses Qwen on Groq'
+export const FOOD_AI_LINE = 'Uses Gemma on Cloudflare'
 const NOT_YET = 'Bloom can’t fill in food yet.'
 // Whether photos can be read at all: null until the server has said.
 export function useFoodAi() {
@@ -198,8 +198,8 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
 function Consent({ onAi, onLocal, onClose, local = 'Log without AI' }) {
   return <div className="mind-scrim"><div className="mind-sheet food-consent" role="dialog" aria-label="Fill in food">
     <button type="button" className="food-x" aria-label="Close" onClick={onClose}>×</button>
-    <p>Bloom can fill in the food, calories and nutrients using Qwen, an open AI model run by a company called Groq, from a photo or from what you type. Only a copy of the photo, or the food you typed, is sent through Bloom’s server. Your meal history, sleep and location aren’t sent.</p>
-    <p>Groq says it uses what’s sent only to provide the service. It may keep some of it for a while. Avoid including people, addresses or other private details. <a href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">How Groq handles data</a></p>
+    <p>Bloom can fill in the food, calories and nutrients using Gemma, an open AI model run by a company called Cloudflare, from a photo or from what you type. Only a copy of the photo, or the food you typed, is sent through Bloom’s server. Your meal history, sleep and location aren’t sent.</p>
+    <p>Cloudflare says it doesn’t train AI on what’s sent. <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noreferrer">How Cloudflare handles data</a></p>
     <button type="button" className="food-btn" data-main="" onClick={onAi}>Fill it in for me</button>
     <button type="button" className="food-btn" onClick={onLocal}>{local}</button>
   </div></div>
@@ -274,7 +274,7 @@ export function FoodPhotoSettings() {
       <label className="food-switch"><span>Fill in food for me</span>
         <input type="checkbox" role="switch" checked={on} disabled={ok !== true && !on} onChange={e => (e.target.checked ? setAsking(true) : turn(false))} /></label>
       {ok === false && <p className="page-sub">{NOT_YET} Nothing is sent for now.</p>}
-      <p className="page-sub">On: each food photo you add, or the food you type, is sent through Bloom’s server to Qwen, an open AI model run by Groq, which estimates the calories and nutrients. A photo’s own time and place are taken out first. Your meal history, sleep and location aren’t sent.</p>
+      <p className="page-sub">On: each food photo you add, or the food you type, is sent through Bloom’s server to Gemma, an open AI model run by Cloudflare, which estimates the calories and nutrients. A photo’s own time and place are taken out first. Your meal history, sleep and location aren’t sent.</p>
       <p className="page-sub">Off: nothing is sent. You can still log food, without calories or nutrients.</p>
     </>}
     <p className="page-sub">{ok === false && !on ? '' : 'This is for this device. '}Bloom keeps the small picture on this device for up to seven days. The round one on your timeline is saved in your account with the meal.</p>

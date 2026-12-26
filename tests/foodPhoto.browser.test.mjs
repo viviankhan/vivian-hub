@@ -217,7 +217,7 @@ await part('turning it off', 'a', async () => {
   const { ctx, page, card } = await open({ yes:true })
   reader.wait = 4000
   await choose(page, await plate(page, { takenAt:at(10, 12, 50) })); await state(page, 'reading')
-  ok('while it reads, it says who reads it', /Uses Qwen on Groq/.test(await card.innerText()))
+  ok('while it reads, it says who reads it', /Uses Gemma on Cloudflare/.test(await card.innerText()))
   await page.waitForTimeout(300)
   await page.evaluate((UID) => { localStorage.removeItem('bloom_food_ai:' + UID); window.dispatchEvent(new CustomEvent('bloom-food-ai')) }, UID)
   await state(page, 'unread')
@@ -421,7 +421,7 @@ await part('settings', 'd', async () => {
   await sw.click()
   const ask = page.getByRole('dialog', { name:'Fill in food' })
   const says = await ask.innerText()
-  ok('turning it on shows the same choice first', /Qwen/.test(says) && /Groq/.test(says) && /the food you typed, is sent/.test(says) && /may keep some of it/.test(says) && !(await sw.isChecked()) && await page.evaluate((UID) => localStorage.getItem('bloom_food_ai:' + UID), UID) === null)
+  ok('turning it on shows the same choice first', /Gemma/.test(says) && /Cloudflare/.test(says) && /the food you typed, is sent/.test(says) && /doesn’t train AI/.test(says) && !(await sw.isChecked()) && await page.evaluate((UID) => localStorage.getItem('bloom_food_ai:' + UID), UID) === null)
   await ask.getByRole('button', { name:'Keep it off', exact:true }).click(); ok('Keep it off keeps it off', !(await sw.isChecked()))
   await sw.click(); await ask.getByRole('button', { name:'Fill it in for me', exact:true }).click()
   ok('on after a yes', await sw.isChecked()); await page.clock.runFor(1000); await shot(page, 'settings')

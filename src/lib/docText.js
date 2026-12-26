@@ -3,11 +3,9 @@
 // Turn a document someone hands the AI assistant — a syllabus, an event
 // agenda — into something the parse-event function can send to the model.
 //
-//  • PDF: sent as the file itself. Gemini reads PDFs natively, including
-//    scanned ones and the schedule tables syllabi are built around, which a
-//    plain text dump loses. Only a PDF too big to send whole falls back to its
-//    text, pulled out here with pdf.js.
-//  • Word (.docx): Gemini can't read these, so the text is pulled out here.
+//  • PDF: its text, pulled out here with pdf.js, so the file itself never leaves
+//    the phone. A scan has no text; the error says to add photos of the pages.
+//  • Word (.docx): the text is pulled out here too.
 //    A .docx is a zip; word/document.xml holds the body. Tables are kept as
 //    one " | "-separated line per row, so "Week 3 | Sep 15 | Quiz 1" stays
 //    together.
@@ -17,9 +15,6 @@
 // says to save the file as .docx or PDF.
 // ─────────────────────────────────────────────────────────────
 
-// Sent whole up to this size; beyond it a PDF goes as text. Base64 adds a
-// third, and the function caps a request's files at 14 MB of base64.
-export const MAX_PDF_BYTES = 9 * 1024 * 1024
 // The most text one document contributes. A long syllabus is ~40k characters.
 export const MAX_DOC_CHARS = 120_000
 export const MAX_ASSISTANT_DOCS = 3
@@ -144,7 +139,7 @@ export async function docxText(buf) {
   return wordXmlToText(xml)
 }
 
-// ── PDF → text (only for a PDF too big to send whole) ──────────
+// ── PDF → text ─────────────────────────────────────────────────
 // Items on a page are grouped into lines by their baseline, left to right, so
 // a table row reads across.
 export async function pdfText(buf) {
@@ -168,15 +163,7 @@ export async function pdfText(buf) {
   return pages.join('\n\n')
 }
 
-function toBase64(buf) {
-  const b = new Uint8Array(buf)
-  let s = ''
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000))
-  return btoa(s)
-}
-
-// Read one picked file. Returns { name, kind, mimeType, data } for a PDF sent
-// whole, or { name, kind, text } for anything sent as text. Throws an Error
+// Read one picked file. Returns { name, kind, text, truncated }. Throws an Error
 // with a message fit to show.
 export async function readDocument(file) {
   const kind = docKind(file)
@@ -184,9 +171,6 @@ export async function readDocument(file) {
   if (kind === 'doc') throw new Error(`“${name}” is an older Word file (.doc). Open it and save it as .docx or PDF, then add it again.`)
   if (!kind) throw new Error(`“${name}” isn’t a file the assistant can read — use a PDF, a Word .docx, or a photo.`)
   const buf = await file.arrayBuffer()
-  if (kind === 'pdf' && buf.byteLength <= MAX_PDF_BYTES) {
-    return { name, kind, mimeType: 'application/pdf', data: toBase64(buf) }
-  }
   let text
   if (kind === 'pdf') {
     try { text = await pdfText(buf) } catch { throw new Error(`“${name}” couldn’t be opened as a PDF.`) }
@@ -198,7 +182,7 @@ export async function readDocument(file) {
   text = String(text || '').trim()
   if (!text) {
     throw new Error(kind === 'pdf'
-      ? `“${name}” is too large to send and has no text to read (it may be a scan). Try a smaller copy, or photos of the pages.`
+      ? `“${name}” has no text to read (it may be a scan). Add photos or screenshots of the pages instead.`
       : `“${name}” looks empty.`)
   }
   const cut = text.length > MAX_DOC_CHARS

@@ -792,9 +792,7 @@ export default function DayRail({
       {/* The layers you have switched on, down the right of the timeline
           (components/DayLayers.jsx), and the bar that switches them. */}
       <LayerLanes layers={dayLayers} frac={railFrac} width={hostW} dayStartMs={dayStartMs} nowMs={nowMs} isToday={isToday}
-        sessions={media?.sessions || []} plays={media?.plays || []} stops={media?.stops || []}
-        checkins={todayMoments} episodes={todayEpisodes}
-        fxIcon={(fx) => <EffectIcon icon={fx.icon} size={11} />}
+        sessions={media?.sessions || []} plays={media?.plays || []} stops={media?.stops || []} checkins={todayMoments}
         feels={media?.feels || []} onRate={media?.onRate || null} />
       <LayerBar layers={dayLayers} edge={hostEdge} />
 
