@@ -6,6 +6,7 @@
 //             one can't pass for a pattern, and a few well-rated days are enough.
 //   moments   songs and apps in the 2 hours before a rating, and after it
 //   clock     what got ticked on one day, planned early against planned late
+import { rated, beside, under } from '../ratingWords.js'
 import { inUse, isPlan } from './days.js'
 import { isMove } from './move.js'
 import { perDay } from './checks.js'
@@ -15,7 +16,7 @@ export const WINDOW = 2 * HOUR, TOP = 4, TIMES = 10   // the 4 most frequent of 
 export const APART = [0.5 * HOUR, 8 * HOUR]           // two ratings closer than this are one mood; further apart, too much else happened
 const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, sum = (a) => a.reduce((x, y) => x + y, 0)
-const one = (v) => String(Math.round(v * 10) / 10), pct = (v) => `${Math.round(v * 100)}%`
+const pct = (v) => `${Math.round(v * 100)}%`
 const moods = (eps, from) => eps.filter(e => e.kind === 'rating' && e.value.mood != null && e.date >= from).sort((a, b) => a.at - b.at)
 const mood = { key: 'mood', blob: 'mind', source: 'your check-ins' }
 
@@ -38,10 +39,10 @@ export function moments(eps, { from }) {
       const rows = (side, a, b) => ratings.filter(r => r.date >= a && r.date <= b && near.get(r.id)[side].length)
       out.push({ id: `${type}:${k}>mood:before`, set: `${type}>mood`, parts: [part(k)], outcome: mood, lag: 0, order: 'before', min: 0.4, compared,
         pairs: (a, b) => perDay(rows('before', a, b).map(r => ({ date: r.date, y: r.value.mood, x: +near.get(r.id).before.includes(k), kind: kind(r) }))),
-        say: (g) => `With ${name(e)} ${was} in the 2 hours before, your mood rating averaged ${one(g.with)}/5, compared with ${one(g.without)}/5 after ${other}.` })
+        say: (g) => `With ${name(e)} ${was} in the 2 hours before, your mood was ${rated(g.with)} on average, compared with ${beside(g.without, g.with)} after ${other}.` })
       out.push({ id: `mood>${type}:${k}:after`, set: `mood>${type}`, parts: [mood], outcome: part(k), lag: 0, order: 'before', min: 0.25, compared,
         pairs: (a, b) => perDay(rows('after', a, b).map(r => ({ date: r.date, y: +near.get(r.id).after.includes(k), x: +(r.value.mood > mid), kind: kind(r) }))),
-        say: (g) => `In the 2 hours after a mood rating above ${one(mid)}/5, ${name(e)} was ${was} ${pct(g.with)} of the time, compared with ${pct(g.without)} after lower ones.` })
+        say: (g) => `In the 2 hours after a mood rating above ${under(mid)}, ${name(e)} was ${was} ${pct(g.with)} of the time, compared with ${pct(g.without)} after lower ones.` })
     }
   }
   return out
@@ -86,7 +87,7 @@ export function changes(eps, { from }) {
       return perDay(rows.map((g, i) => ({ date: g.date, x: g.x, raw: g.now - g.was, y: y[i], kind: off(g.date) })))
     },
     more: (g) => ({ times: { with: sum(g.a.map(p => p.times)), without: sum(g.b.map(p => p.times)) } }),
-    say: (g) => { const w = mean(g.a.map(p => p.raw)), o = mean(g.b.map(p => p.raw)), move = (v) => (Math.abs(v) < 0.05 ? 'stayed about the same' : `${v > 0 ? 'rose' : 'fell'} ${one(Math.abs(v))}`)
+    say: (g) => { const w = mean(g.a.map(p => p.raw)), o = mean(g.b.map(p => p.raw)), move = (v) => (Math.abs(v) < 0.05 ? 'stayed about the same' : `${v > 0 ? 'rose' : 'fell'}${Math.abs(v) < 0.5 ? ' a little' : ''}`)
       return `Your mood rating ${move(w)} on average when you’d ticked ${what} since the one before it that day (${g.daysWith} days), and ${move(o)} when you hadn’t (${g.daysWithout} days).` },
   }))
 }

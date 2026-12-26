@@ -21,7 +21,7 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-assistant-questions', '-
 })
 
 // ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
-const db = { tables: {} }; let planCalls = 0
+const db = { tables: {} }; let planCalls = 0, planBody = null
 const PK = { kv_store: ['key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
 const table = t => (db.tables[t] ||= [])
 const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -75,7 +75,7 @@ function restApi(req, res, url, body) {
   if (req.method === 'DELETE') { const doomed = new Set(filterRows(rows, url.searchParams)); db.tables[name] = rows.filter(r => !doomed.has(r)); return send(204) }
   send(405, {})
 }
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' }
+const TYPES = { '.mjs': 'text/javascript', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' }
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, ORIGIN)
   let raw = ''
@@ -85,7 +85,7 @@ const server = http.createServer((req, res) => {
     try { body = raw ? JSON.parse(raw) : null } catch {}
     const json = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload)) }
     const p = url.pathname
-    if (p === '/functions/v1/parse-event') { planCalls++; return json(200, { summary: 'Example plan', actions: [] }) }
+    if (p === '/functions/v1/parse-event') { planCalls++; planBody = body; return json(200, { summary: 'Example plan', actions: [] }) }
     if (p.startsWith('/functions/v1/')) return json(404, {})
     if (p === '/auth/v1/user') return json(200, user)
     if (p === '/auth/v1/token') return json(200, session)
@@ -219,6 +219,24 @@ try {
   ok('Plan still retains the original attachment', await page.getByAltText('Attached').isVisible())
   await queue.click()
   ok('original failed screenshot is not deleted or duplicated', await page.getByTestId('assistant-queue-item').count() === 1)
+  // A scanned PDF has no words in it, so its pages go as pictures.
+  await plan.click()
+  await page.getByRole('button', { name:'Remove photo' }).click()
+  const attach = page.getByTestId('assistant-doc-input'), sent = () => { const b = typeof planBody === 'string' ? JSON.parse(planBody) : planBody; return b.job || b }
+  const upright = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
+  await attach.setInputFiles({ name:'blank.pdf', mimeType:'application/pdf', buffer:Buffer.from(upright) })
+  ok('a blank PDF says it looks empty', await page.getByText('“blank.pdf” looks empty.').waitFor({ timeout:20000 }).then(() => true, () => false))
+  await attach.setInputFiles(join(REPO, 'tests/fixtures/scanned-syllabus.pdf'))
+  await page.getByRole('button', { name:'Remove scanned-syllabus.pdf' }).waitFor({ timeout:30000 })
+  ok('a scanned PDF is added like any other file', await page.getByText('1 file added').isVisible() && await page.getByAltText('Attached').count() === 0)
+  if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/scan-added.png' })
+  await page.getByRole('textbox', { name:'Plan a task or event' }).fill('')
+  await page.getByRole('button', { name:'Plan it', exact:true }).click()
+  for (let i = 0; i < 100 && !planCalls; i++) await page.waitForTimeout(100)
+  const job = planBody ? sent() : {}
+  if (process.env.SCAN_OUT) (await import('node:fs')).writeFileSync(process.env.SCAN_OUT, JSON.stringify(job))
+  ok('both pages go as pictures, two halves each', job.images?.length === 4 && job.images.every(i => i.data.startsWith('/9j/') && i.data.length < 600_000), job.images?.map(i => i.data.length).join())
+  ok('and the request says which picture is which page', /picture 1: page 1, top half; .*picture 4: page 2, bottom half/.test(job.documents?.[0]?.text || '') && !job.documents[0].data, job.documents?.[0]?.text)
   ok('no page exceptions', errors.length === 0, errors.join(' '))
   await ctx.close()
 } finally {

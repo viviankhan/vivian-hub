@@ -33,7 +33,7 @@ import { FeelSheet, feelLine, useOwnArt, useSongPrefs } from './NowPlaying.jsx'
 import { InlineIcon, Icon } from './IconPicker.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
-const glyphOf = g => typeof g === 'string' && g.startsWith('glyph:') ? <Icon value={g} size={13} style={{ display: 'inline-block' }} /> : g
+const glyphOf = g => typeof g === 'string' && g.startsWith('glyph:') ? <Icon value={g} size={15} style={{ display: 'inline-block' }} /> : g
 
 const KEY = 'bloom_day_layers'
 const EVT = 'bloom-day-layers'
@@ -229,7 +229,7 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
         const a = frac(m.s), b = frac(m.e)
         return (
           <button key={i} type="button" className={`layer-mark ${m.travel ? 'travel' : ''} ${m.cover ? 'cover' : ''}`} aria-label={`${m.label}, ${span(m)}`}
-            style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.cover ? colorOf(m.cover) : m.color }}
+            style={{ top: `${a * 100}%`, height: `max(22px, ${(b - a) * 100}%)`, right: (m.col || 0) * 12, '--c': m.cover ? colorOf(m.cover) : m.color }}
             onClick={(e) => { e.stopPropagation(); if (onOpen && (m.plays || m.uses)) { onOpen(m); return } onTip({ top: a, right: right + (m.col || 0) * 12 + 30, text: m.lines ? [span(m), ...m.lines].join('\n') : `${m.label} · ${span(m)}` }) }}>
             <span className="layer-trail" />
             {m.cover
@@ -271,8 +271,9 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const shown = active.filter(l => has[l.id])
   // The buttons take the panel's right-hand strip (BTN_STRIP wide); the lanes
   // start clear of it, so a button never sits on top of a mark.
-  // It is as wide as ⋯ and + below them, so no mark runs under those either.
-  const BTN_STRIP = 62
+  // It is wider than their box, and than ⋯ and + below it, so there is a clear
+  // gap, bigger than the ones between the lines, before the first line.
+  const BTN_STRIP = 78
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (
@@ -307,7 +308,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
             style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW }}
             onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: panelW + 6, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
-            <span className="layer-night-moon"><InlineIcon id="moon" size={13} /></span>
+            <span className="layer-night-moon"><InlineIcon id="moon" size={15} /></span>
           </button>
         )
       })}

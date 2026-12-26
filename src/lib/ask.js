@@ -14,6 +14,7 @@
 //
 // Pure: tests/ask.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { rated } from './ratingWords.js'
 import { searchIndex } from './searchIndex.js'
 
 const DAY = 86400000
@@ -55,7 +56,7 @@ export function answer(question, { rows = [], records = [], findings = [], now =
     if (!days.length) return { text: `No mood was logged${when}.`, rows: [] }
     const vals = days.map(r => r.mood), avg = vals.reduce((a, b) => a + b, 0) / vals.length
     const lo = days.reduce((a, r) => (r.mood < a.mood ? r : a)), hi = days.reduce((a, r) => (r.mood > a.mood ? r : a))
-    return { text: `Your mood${when} averaged ${avg.toFixed(1)} of 5 over ${days.length} day${days.length === 1 ? '' : 's'} with a check-in. Lowest ${lo.mood.toFixed(1)} on ${nice(lo.date)}, highest ${hi.mood.toFixed(1)} on ${nice(hi.date)}.`, rows: rows.filter(r => r.kind === 'Check-in' && inWin(r.date)).slice(0, 8) }
+    return { text: `Your mood${when} was ${rated(avg)} on average over ${days.length} day${days.length === 1 ? '' : 's'} with a check-in. ${hi.mood - lo.mood >= 0.5 ? `Lowest on ${nice(lo.date)} (${rated(lo.mood)}), highest on ${nice(hi.date)} (${rated(hi.mood)}).` : 'It stayed about the same.'}`, rows: rows.filter(r => r.kind === 'Check-in' && inWin(r.date)).slice(0, 8) }
   }
   // What Bloom has found, by topic.
   const topic = [[/\b(wake|woke|get up|got up|morning)\b/, ['wake', 'wake-week', 'night-wake', 'morning-slip']], [/\b(sleep|slept|bed|bedtime)\b/, ['sleep', 'bed']], [/\b(phone|screen)\b/, ['phone', 'low-phone']], [/\b(arrive|arrived|get to work|got to work)\b/, ['arrive']], [/\b(skip|miss|missed|slip|follow through)\b/, ['skip', 'follow', 'morning-slip', 'night-miss']]]
@@ -73,7 +74,7 @@ export function answer(question, { rows = [], records = [], findings = [], now =
     if (rec?.wake != null) bits.push(`first on your phone at ${fmt(rec.wake)}`)
     if (rec?.arrive != null) bits.push(`at work by ${fmt(rec.arrive)}`)
     if (rec?.phone != null) bits.push(`${dur(rec.phone)} on the phone`)
-    if (rec?.mood != null) bits.push(`mood ${rec.mood.toFixed(1)} of 5`)
+    if (rec?.mood != null) bits.push(`mood ${rated(rec.mood)}`)
     if (rec?.planned) bits.push(`${rec.planned - rec.missed} of ${rec.planned} planned things done`)
     return { text: day.length || bits.length ? `${win.label[0].toUpperCase() + win.label.slice(1)}: ${bits.join(', ') || 'no phone or mood records'}. ${day.length} thing${day.length === 1 ? '' : 's'} recorded that day.` : `Nothing is recorded for ${win.label}.`, rows: day.slice(0, 12) }
   }

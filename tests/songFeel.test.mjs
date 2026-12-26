@@ -105,7 +105,7 @@ assert.equal(F.find(f => f.id === 'songs-good').spans.length, 7, 'every play of 
 const links = moodLinks(moodPoints({ checkins }), F)
 const good = links.find(l => l.id === 'link-songs-good'), hard = links.find(l => l.id === 'link-songs-hard')
 assert.equal(good.withMean, 4); assert.equal(hard.withMean, 2)
-assert.match(good.text, /^You rated your mood [\d.]+\/5 on average within an hour of songs you said soothed you/)
+assert.match(good.text, /^You rated your mood [a-z ]+ on average within an hour of songs you said soothed you/)
 for (const l of links) assert.doesNotMatch(l.text, /\b(because|causes?|should|proud|allowed|deserve)\b/i)
 // With no answers, no song links.
 assert.equal(moodLinks(moodPoints({ checkins }), linkFactors({ plays, now: day(7) })).filter(l => /songs-/.test(l.id)).length, 0)

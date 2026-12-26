@@ -31,19 +31,19 @@ assert.deepEqual(run({}), [])
 // A saved goal, with what was recorded and over what time.
 const chem = goal('chem', 'Chemistry', 'chemistry, problem set'), read = goal('read', 'Reading', 'novel')
 let r = run({ ...wash, goals: [read, chem], timeLogs: [log(1, 'Chemistry problem set', 90), log(3, 'Chemistry lecture', 60), log(9, 'Chemistry problem set', 500)] })
-assert.deepEqual([heads(r), r[0].sub, r[0].glance], [['You recorded 2h 30m toward Chemistry.'], 'Chemistry problem set, Chemistry lecture. On 2 of the last 7 days.', ['Chemistry', '2h 30m', 'this week']])
+assert.deepEqual([heads(r), r[0].sub, r[0].glance], [['You recorded 2h 30m toward Chemistry.'], 'That was Chemistry problem set and Chemistry lecture, on 2 days this week.', { text: '2h 30m toward Chemistry this week', short: 'Chemistry, 2h 30m this week', name: 'Chemistry' }])
 // Its own words count even when it repeats: practice is progress.
 assert.deepEqual(heads(run({ goals: [read], recurringTasks: [{ id: 'n', title: 'Read a novel', durationMins: 30 }], log: [1, 2, 3].map(i => ({ date: key(i), label: 'Read a novel', storageKey: `${key(i)}_n` })) })), ['You recorded 1h 30m toward Reading.'])
 // Finished with no time on it.
 r = run({ goals: [chem], ...once('c', 2, 'Chemistry report', { durationMins: 0 }) })
-assert.deepEqual([r[0].head, r[0].glance.join(' ')], ['You finished “Chemistry report” toward Chemistry.', 'Chemistry 1 finished this week'])
+assert.deepEqual([r[0].head, r[0].glance.text], ['You finished “Chemistry report” toward Chemistry.', 'Progress on Chemistry this week'])
 // A label alone counts for something that isn’t routine; hours at work count for the work-day goal.
 assert.deepEqual(heads(run({ goals: [self], timeLogs: [log(1, 'Museum', 120, 'personal')] })), ['You recorded 2h toward Time for myself.'])
 assert.deepEqual(heads(run({ goals: [{ ...goal('job', 'Lab work', ''), atWork: true }], extra: [1, 2, 3].map(i => ({ date: key(i), mins: 60, title: 'Hours at Lab', goal: 'job' })) })), ['You recorded 3h toward Lab work.'])
 
 // A named commitment: planned once, and kept at its time or labelled as one.
 r = run(once('c', 2, 'Grant application', { cat: 'deadline', durationMins: 0 }))
-assert.deepEqual([heads(r), r[0].sub, r[0].glance], [['You finished “Grant application”.'], 'On Fri, Dec 18.', ['Grant application', 'this week']])
+assert.deepEqual([heads(r), r[0].sub, r[0].glance.text], [['You finished “Grant application”.'], 'On Fri, Dec 18.', 'Finished Grant application this week'])
 assert.equal(run(once('c', 2, 'Choir concert', { fixed: true })).length, 1)
 assert.equal(run(once('c', 2, 'Grant application', { cat: 'deadline', fixed: false })).length, 0, 'your own switch has the last word')
 assert.equal(run(once('c', 9, 'Grant application', { cat: 'deadline' })).length, 0, 'older than this week')

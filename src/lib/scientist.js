@@ -40,6 +40,7 @@
 //
 // Pure: tests/scientist.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { rated, beside, under } from './ratingWords.js'
 import { energyOf } from './energy.js'
 import { dayRecords, dayKey, clock, dur } from './study.js'
 import { moodPoints } from './moodLinks.js'
@@ -212,7 +213,7 @@ const DRIVERS = [
   { key: 'wake', cut: true, lags: [0], fmt: clock, did: 'your first recorded phone use was after {t}', do: 'your first phone use is after {t}', other: 'days it was earlier' },
   { key: 'work', cut: true, lags: [0, 1], fmt: dur, did: 'your phone was recorded at work for more than {t}', do: 'your phone is recorded at work for more than {t}', other: 'days it was there less' },
   { key: 'done', cut: true, lags: [0, 1], fmt: v => `${Math.floor(v)}`, did: 'you finished or logged more than {t} things', do: 'you finish or log more than {t} things', other: 'days with {t} or fewer' },
-  ...['mood', 'energy'].map(key => ({ key, cut: true, lags: [1], fmt: v => short(v), did: `you rated your ${key} above {t}/5`, do: `you rate your ${key} above {t}/5`, other: 'days you rated it {t}/5 or lower' })),
+  ...['mood', 'energy'].map(key => ({ key, cut: true, lags: [1], fmt: v => under(v, key), did: `you rated your ${key} above {t}`, do: `you rate your ${key} above {t}`, other: 'days you rated it {t} or lower' })),
   ...['breakfast', 'lunch'].map(m => ({ key: 'meal:' + m, logs: true, lags: [0, 1], did: `you recorded ${m}`, do: `you record ${m}`, other: `days you used Bloom and didn’t record ${m}` })),
   { key: 'moved', logs: true, lags: [0, 1], did: 'you logged exercise', do: 'you log exercise', other: 'other days you logged something' },
   { key: 'people', logs: true, lags: [0, 1], did: 'someone was named in what you logged', do: 'someone is mentioned in your activity records', other: 'other days you logged something' },
@@ -301,9 +302,9 @@ export function findTheories(table, { today, skip = {} } = {}) {
 const pct0 = (v) => `${Math.round(v * 100)}%`
 // Each outcome: how it tends to go (head), and the two numbers (say).
 function outcomeWords(key, name) {
-  if (key === 'mood') return { up: 'your mood tends to be better', down: 'your mood tends to be lower', say: (a) => `you rated your mood ${short(a)}/5 on average`, vs: (b) => `${short(b)}/5` }
-  if (key === 'energy') return { up: 'your energy tends to be higher', down: 'your energy tends to be lower', say: (a) => `you rated your energy ${short(a)}/5 on average`, vs: (b) => `${short(b)}/5` }
-  if (key === 'body') return { up: 'your body tends to feel better', down: 'your body tends to feel worse', say: (a) => `you rated how your body felt ${short(a)}/5 on average`, vs: (b) => `${short(b)}/5` }
+  if (key === 'mood') return { up: 'your mood tends to be better', down: 'your mood tends to be lower', say: (a) => `you rated your mood ${rated(a)} on average`, vs: (b, a) => beside(b, a) }
+  if (key === 'energy') return { up: 'your energy tends to be higher', down: 'your energy tends to be lower', say: (a) => `you rated your energy ${rated(a, 'energy')} on average`, vs: (b, a) => beside(b, a, 'energy') }
+  if (key === 'body') return { up: 'your body tends to feel better', down: 'your body tends to feel worse', say: (a) => `you rated how your body felt as ${rated(a, 'body')} on average`, vs: (b, a) => beside(b, a, 'body') }
   if (key === 'phone') return { up: 'your phone time tends to be longer', down: 'your phone time tends to be shorter', say: (a) => `your recorded phone time averaged ${dur(a)}`, vs: (b) => dur(b) }
   if (key === 'done') return { up: 'you tend to finish or log more', down: 'you tend to finish or log less', say: (a) => `you finished or logged ${short(a)} things on average`, vs: (b) => short(b) }
   if (key.startsWith('genre:')) { const g = key.slice(6); return { up: `${g} tends to show up more in your music`, down: `${g} tends to show up less in your music`, say: (a) => `${g} showed up on ${pct0(a)} of days with enough music recorded`, vs: pct0 } }
@@ -336,7 +337,7 @@ export function theoryHead(t, g = t, past = false) {
 // And what it rests on, both sides.
 export function theoryText(t, g = t) {
   const w = words(t)
-  return `${t.lag ? 'The day after' : 'On days'} ${w.did}, ${w.o.say(g.with)}, compared with ${w.o.vs(g.without)} ${t.lag ? 'after' : 'on'} ${w.other}.`
+  return `${t.lag ? 'The day after' : 'On days'} ${w.did}, ${w.o.say(g.with)}, compared with ${w.o.vs(g.without, g.with)} ${t.lag ? 'after' : 'on'} ${w.other}.`
 }
 
 // The same, short enough for the top of the page: how many days each side has,
@@ -346,7 +347,7 @@ export function theoryLine(t, g = t.verdict && t.check ? t.check : t, days = t.v
   const w = words(t)
   const odd = days ? (days.against?.length || 0) + (days.againstWithout?.length || 0) : 0
   const start = t.driver === 'bed' && t.lag ? `After nights ${w.did.replace('your phone was in use', 'with recorded phone use')}` : `${t.lag ? 'The day after' : 'On days'} ${w.did}`
-  return `${start}, ${w.o.say(g.with).replace(' on average', '')} on ${plural(g.nWith, 'day')}, compared with ${w.o.vs(g.without)} on ${g.nWithout} other comparable days.${odd ? ` ${odd} of those ${g.nWith + g.nWithout} didn’t fit.` : ''}`
+  return `${start}, ${w.o.say(g.with).replace(' on average', '')} on ${plural(g.nWith, 'day')}, compared with ${w.o.vs(g.without, g.with)} on ${g.nWithout} other comparable days.${odd ? ` ${odd} of those ${g.nWith + g.nWithout} didn’t fit.` : ''}`
 }
 
 // ── 3. The test ───────────────────────────────────────────────
@@ -453,8 +454,8 @@ export function evidenceFor(t, table) {
 // The last 7 finished days against the 4 weeks before them.
 const inWords = (mins) => dur(Math.round(mins / 5) * 5)
 const WATCH = [
-  { key: 'mood', min: 0.5, head: (a, b) => `Your mood has been ${Math.abs(a - b) < 1 ? 'a little ' : ''}${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
-  { key: 'energy', min: 0.5, head: (a, b) => `Your energy has been ${Math.abs(a - b) < 1 ? 'a little ' : ''}${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${short(a)}/5 on average, compared with ${short(b)}/5 in the 4 weeks before.` },
+  { key: 'mood', min: 0.5, head: (a, b) => `Your mood has been ${Math.abs(a - b) < 1 ? 'a little ' : ''}${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${rated(a)}, compared with ${beside(b, a)} in the 4 weeks before.` },
+  { key: 'energy', min: 0.5, head: (a, b) => `Your energy has been ${Math.abs(a - b) < 1 ? 'a little ' : ''}${a > b ? 'higher' : 'lower'} this week.`, say: (a, b) => `You rated it ${rated(a, 'energy')}, compared with ${beside(b, a, 'energy')} in the 4 weeks before.` },
   { key: 'bed', min: 40, head: (a, b) => `Your last recorded phone activity has been about ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your last recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
   { key: 'wake', min: 40, head: (a, b) => `You’ve been starting ${inWords(Math.abs(a - b))} ${a > b ? 'later' : 'earlier'} this week.`, say: (a, b) => `Your first recorded phone use was around ${clock(a)}, compared with ${clock(b)} in the 4 weeks before.` },
   { key: 'phone', min: 60, head: (a, b) => `You’ve recorded ${a > b ? 'more' : 'less'} phone time this week.`, say: (a, b) => `About ${dur(a)} a day, compared with ${dur(b)} in the 4 weeks before.` },

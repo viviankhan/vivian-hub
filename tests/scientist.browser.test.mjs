@@ -72,8 +72,8 @@ const faint = (p) => p.getByTestId('study').evaluate(root => {
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('vivian_study') || '{}'))
 
 const page = await start(390, 844)
-const front = await page.getByTestId('ins-first').innerText(), lead = await openLink(page)
-ok('a pattern still being checked is under Synthesize, and what leads is something recorded', !/tends to|still seeing/i.test(front) && await lead.count() === 1 && /Your mood tends to be better on days you log exercise\./.test(await lead.innerText()) && /On days you logged exercise, you rated your mood 5\/5 on \d+ days, compared with 3\/5 on \d+ other comparable days\./.test(await lead.innerText()), await lead.innerText())
+const front = await page.getByTestId('study').innerText(), lead = await openLink(page)
+ok('a pattern still being checked is under Synthesize, and what leads is something recorded', !/tends to|still seeing/i.test(front) && await lead.count() === 1 && /Your mood tends to be better on days you log exercise\./.test(await lead.innerText()) && /On days you logged exercise, you rated your mood great on \d+ days, compared with okay on \d+ other comparable days\./.test(await lead.innerText()), await lead.innerText())
 ok('no lab talk (Vivian, Dec 25)', !/pattern being checked|causes the other|study began/i.test(await lead.evaluate(e => { const c = e.cloneNode(true); c.querySelectorAll('details').forEach(d => d.remove()); return c.textContent })))
 ok('no question box until you open it, then one', await page.locator('.in-wrap input:visible').count() === 0 && (await openAsk(page), await page.locator('.in-wrap input:visible').count() === 1) && await page.getByTestId('study-ask-input').evaluate(e => e === document.activeElement))
 await page.getByTestId('lv-search').click()
@@ -88,7 +88,7 @@ ok('the wave has one point for each logged mood and breaks at missing days', dra
 const clouds = page.getByTestId('you-clouds')
 ok('symptom clouds sit only on logged days; the rest are marked unknown', await clouds.locator('.cloud').count() === 4 && await clouds.locator('.unknown').count() === 24 && /may or may not have had it/.test(await clouds.innerText()))
 await page.getByTestId('you-waves').scrollIntoViewIfNeeded(); await page.getByTestId('you-waves').click({ position: { x: 150, y: 40 } })
-ok('tapping a line reads out a logged point', /(Mood|Energy) \d of 5 · /.test(await page.locator('.you-legend').innerText()), await page.locator('.you-legend').innerText())
+ok('tapping a line reads out a logged point', /(Mood|Energy): [a-z ]+ · /.test(await page.locator('.you-legend').innerText()), await page.locator('.you-legend').innerText())
 ok('your words are folded', !(await page.getByText('I want more freedom in how I spend my days.').first().isVisible()))
 await openView(page, 'study')
 const said = await open(page, 'portrait-said')
@@ -107,20 +107,20 @@ ok('still hidden after the reload', !/mood tends to be better on days you log ex
 await openView(page, 'study'); const hidden = await open(page, 'portrait-hidden')
 ok('hidden things are listed', /mood tends to be better on days you log exercise/i.test(await hidden.innerText()) && /I want more freedom/.test(await hidden.innerText()))
 await hidden.getByRole('button', { name: 'Put back' }).first().click(); await page.waitForTimeout(400); await openLink(page)
-ok('and can be put back', /you rated your mood 5\/5/.test(await lead.innerText()))
+ok('and can be put back', /you rated your mood great/.test(await lead.innerText()))
 // One box answers both kinds of question.
 const ask = async (q) => { await page.getByTestId('study-ask-input').fill(q); await page.getByTestId('study-ask-go').click(); await page.waitForTimeout(400) }
 await openAsk(page)
 await ask('How many hours did I spend on climbing?')
 ok('the one box answers a question about time', /Climbing/i.test(await page.locator('.in-answer').innerText()) && await page.getByTestId('study-answer').count() === 0, await page.getByTestId('study-ask').innerText())
 await ask('How was my mood the last 3 days?')
-ok('and one about anything else, showing one answer at a time', await page.locator('.in-answer').count() === 0 && /mood the last 3 days averaged/.test(await page.getByTestId('study-answer').innerText()))
+ok('and one about anything else, showing one answer at a time', await page.locator('.in-answer').count() === 0 && /mood the last 3 days was/.test(await page.getByTestId('study-answer').innerText()))
 // Theme leads.
 const gapLead = await start(390, 844, { time_logs: [], wellness_episodes: [], wellness_checkins: [1, 2, 3, 4].map(i => ({ id: 'g' + i, date: `2026-12-1${i}`, mood: 3, emotions: [], photos: [], note: 'My body and health are on my mind.', ts: new Date(2026, 11, 10 + i, 12).toISOString() })) })
-const gl = await openArea(gapLead, 'mind'), row = gl.locator('.lv-row', { hasText: 'No log matched it' })
+const gl = await openArea(gapLead, 'mind'), row = gl.locator('.lv-say', { hasText: /no log matched it/ })
 const was = await row.innerText(); await row.click()
-await gl.getByRole('button', { name: 'Hide this' }).click(); await gapLead.waitForTimeout(400); await openYou(gapLead); const now = await gapLead.getByTestId('ins-first').innerText() + await (await openArea(gapLead, 'mind')).innerText()
-ok('a theme you hid never comes back', /body/i.test(was) && !/No log matched it/.test(now), was + ' → ' + now)
+await gl.getByRole('button', { name: 'Hide this' }).click(); await gapLead.waitForTimeout(400); await openYou(gapLead); const now = await gapLead.getByTestId('study').innerText() + await (await openArea(gapLead, 'mind')).innerText()
+ok('a theme you hid never comes back', /body/i.test(was) && !/no log matched it/.test(now), was + ' → ' + now)
 await gapLead.context().close()
 
 for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
@@ -132,7 +132,7 @@ for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
     if (at === 'front') await toFront(p); else if (at === 'first') await openLink(p); else if (at === 'study') await openView(p, 'study'); else { await openArea(p, at); await openMore(p) }
     await openAll(p); await p.waitForTimeout(150); await shot(p, `you-${w}-${at}-open`)
     if (!await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('[data-testid="study"] :is(.study-card, .you-card, .you-fold, .you-lead, .bl-page, .bl-first, .lv-part)')].every(e => e.scrollWidth <= e.clientWidth + 1))) wide.push(at)
-    small.push(...await p.getByTestId('study').evaluate(r => [...r.querySelectorAll('.you-fold > summary, .you-evidence > summary, .you-portrait .study-marks button, .you-lead .study-marks button, .bl-stage button, .bl-first, .lv-top button, .lv-row, .lv-more, .you-who button, .you-who summary')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 40).map(e => e.innerText)))
+    small.push(...await p.getByTestId('study').evaluate(r => [...r.querySelectorAll('.you-fold > summary, .you-evidence > summary, .you-portrait .study-marks button, .you-lead .study-marks button, .bl-stage button, .guess > button, .tile .lv-say, .bl-first, .lv-top button, .lv-row, .lv-more, .you-who button, .you-who summary')].filter(e => e.getClientRects().length && e.getBoundingClientRect().height < 40).map(e => e.innerText)))
     if (w === 390) pale.push(...(await faint(p)).map(x => `${at}: ${x}`))
   }
   ok(`${w}px: nothing runs off the side with everything open`, wide.length === 0, wide.join())
@@ -160,7 +160,7 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
     ok(`${w}px, ${name} lead: right title, and all of it is on the first screen (${gap}px to spare)`, title.test(t) && gap >= 0, t)
     await shot(p, `lead-${w}-${name}`, false); const l = await openFirst(p)
     if (/held|legacy/.test(name)) ok(`${w}px, ${name} lead: opened, it says it keeps showing up`, /This keeps showing up/.test(await l.innerText()))
-    if (name === 'change') { ok(`${w}px: what changed is said alone, and the pattern about it still being checked is only under Synthesize`, !/tends to|still seeing/i.test(t + await l.innerText()) && /still seeing whether this holds up\. Nov/.test(await (await openArea(p, 'synth')).innerText()), await l.innerText().catch(() => '')); await p.context().close(); continue }
+    if (name === 'change') { ok(`${w}px: what changed is said alone, and the pattern about it still being checked is only under Synthesize`, !/tends to|still seeing/i.test(t + await l.innerText()) && /Trying it on new days/.test(await (await openArea(p, 'synth')).innerText()), await l.innerText().catch(() => '')); await p.context().close(); continue }
     await l.getByText('See the days', { exact: true }).click()
     const cut = await l.locator('.you-say').evaluate(e => e.scrollHeight > e.clientHeight + 1), e = await l.innerText()
     ok(`${w}px, ${name} lead: opening Evidence shows the whole sentence`, !cut)
@@ -191,7 +191,7 @@ await Promise.all([[320, 640], [390, 844], [430, 932]].map(async ([w, h]) => {
 }
 // The phone set to dark, with motion turned down. Bloom has no dark theme, so it should look the same.
 const dark = await start(390, 844, {}, { colorScheme: 'dark', reducedMotion: 'reduce' })
-const look = (p) => p.evaluate(() => { const c = (q) => { const s = getComputedStyle(document.querySelector(q)); return [s.color, s.backgroundColor] }; return JSON.stringify([c('.bl-first strong'), c('.bl-first'), c('.bl-hit.body'), c('.bl-hub'), c('.living')]) })
+const look = (p) => p.evaluate(() => { const c = (q) => { const s = getComputedStyle(document.querySelector(q)); return [s.color, s.backgroundColor] }; return JSON.stringify([c('.bl-hit.body b'), c('.bl-hit.body'), c('.bl-hub'), c('.living')]) })
 await toFront(page); ok('with the phone set to dark, the colours are the same', await look(dark) === await look(page))
 await shot(dark, 'you-390-dark-reduced', false)
 const f2 = await faint(dark); await openArea(dark, 'mind'); await openMore(dark); await openAll(dark); f2.push(...await faint(dark)); ok('and all text still reads', f2.length === 0, f2.slice(0, 8).join('\n'))

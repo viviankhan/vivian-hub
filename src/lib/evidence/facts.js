@@ -16,6 +16,7 @@
 //   habit     something repeated that became much rarer or more frequent. The
 //             turning point is picked from the records, so that one is checked
 //             against chance.
+import { rated, beside } from '../ratingWords.js'
 import { shift } from './episodes.js'
 import { isAct } from './purpose.js'
 import { inUse, isPlan } from './days.js'
@@ -39,7 +40,7 @@ export const FACT = {
   habit: 12, habitSide: 12, habitTimes: 2, habitP: 0.01, habitNew: 63,   // 12 times, 12 days in use on each side, twice as often, 1 in 100 by luck, and turned in the last 9 weeks
 }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
-const one = (v) => String(Math.round(v * 10) / 10), days = (l) => [...new Set(l.map(e => e.date))].sort(), apart = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000)
+const days = (l) => [...new Set(l.map(e => e.date))].sort(), apart = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000)
 export const nice = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const src = (l) => ({ ids: l.flatMap(e => e.src), dates: days(l) })
 // How often a step left this rarely elsewhere would be left this many times or more.
@@ -166,7 +167,7 @@ export function facts(eps, { today, say, hush }) {
   const rated = [...byDay].map(([d, l]) => [d, l.filter(e => e.kind === 'rating' && e.value.mood != null).map(e => e.value.mood)]).filter(([, v]) => v.length).sort((a, b) => a[0].localeCompare(b[0])), [d, v] = last(rated) || [], was = rated.slice(0, -1).filter(([x]) => x >= shift(today, -56)).map(([, x]) => mean(x))
   if (d >= shift(today, -2) && d < today && v.length >= FACT.dayRatings && was.length >= FACT.dayOf && mean(v) > Math.max(...was) && mean(v) - mean(was) >= FACT.dayBy) {
     const what = [...new Set(byDay.get(d).filter(e => (isAct(e) || e.kind === 'time') && e.status === 'done' && !e.routine && (e.purpose || e.who?.length || e.kind === 'time')).map(e => e.what))].slice(0, 2)
-    say({ id: `day:${d}`, family: 'day', blobs: ['mind'], about: ['day', 'mood'], size: Math.min(1, (mean(v) - mean(was)) / 1.5), say: `${d === shift(today, -1) ? 'Yesterday' : nice(d)} was your highest-rated day in eight weeks: ${one(mean(v))}/5, where ${one(mean(was))} is your average.${what.length ? ` You recorded ${what.map(w => `“${w}”`).join(' and ')} that day.` : ''}`,
+    say({ id: `day:${d}`, family: 'day', blobs: ['mind'], about: ['day', 'mood'], size: Math.min(1, (mean(v) - mean(was)) / 1.5), say: `${d === shift(today, -1) ? 'Yesterday' : nice(d)} was your highest-rated day in eight weeks: ${rated(mean(v))}, where ${beside(mean(was), mean(v))} is your usual.${what.length ? ` You recorded ${what.map(w => `“${w}”`).join(' and ')} that day.` : ''}`,
       evidence: { from: shift(today, -56), to: d, n: was.length + 1, with: mean(v), without: mean(was), dates: [d], ids: byDay.get(d).filter(e => e.kind === 'rating').flatMap(e => e.src), measures: `${v.length} mood ratings that day, against ${was.length} other rated days` } })
   }
 

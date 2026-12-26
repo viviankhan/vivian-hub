@@ -83,6 +83,10 @@ for (const [words, from, to, start, end] of [['from friday to the following tues
   assert.deepEqual([e.startDate, e.endDate, 'endFrom' in e], [start, end, false])
 }
 
+// "00:00, no length" read off a file means no time was given.
+answer = JSON.stringify({ summary:'', actions:[{ kind:'create', title:'Quiz', date:'2027-01-20', time:'00:00', dateFrom:'Jan 20' }, { kind:'create', title:'Party', date:'2027-01-20', time:'00:00', durationMins:60, dateFrom:'Jan 20' }] })
+assert.deepEqual((await call({ today:'2026-12-26', documents:[{ name:'a', text:'Quiz Jan 20' }] }))[1].actions.map(a => a.time), ['', '00:00'])
+
 await load('parse-receipt')
 answer = '{"vendor":"Ace","date":"12/20/2026","total":"$14.50","lineItems":[{"name":"Tape","amount":4}]}'
 r = await call({ image:'BBBB', today:'2026-12-26' })

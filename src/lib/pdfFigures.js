@@ -94,3 +94,33 @@ export function imageFileToBlob(file, maxDim = 1800) {
     img.src = url
   })
 }
+
+// Is there a picture on this page? (A scanned page is one big picture.)
+export async function hasPicture(page) {
+  const { OPS } = await pdfjs()
+  const { fnArray } = await page.getOperatorList()
+  const kinds = [OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]
+  return fnArray.some(f => kinds.includes(f))
+}
+
+// A whole page as pictures for the AI: [{ part, url }]. An upright page is cut
+// into a top and a bottom half, because small print on a whole page gets
+// misread. The halves overlap so no line is cut through. Nothing for a blank one.
+export async function pagePictures(doc, pageNo) {
+  const page = await renderPage(doc, pageNo)
+  const small = document.createElement('canvas')
+  small.width = small.height = 100
+  const ctx = small.getContext('2d')
+  ctx.drawImage(page, 0, 0, 100, 100)
+  const { data } = ctx.getImageData(0, 0, 100, 100)
+  let low = 255, high = 0
+  for (let i = 0; i < data.length; i += 4) { low = Math.min(low, data[i + 1]); high = Math.max(high, data[i + 1]) }
+  const cuts = high - low < 6 ? []
+    : page.height <= page.width ? [['', [0, 0, 1000, 1000]]]
+    : [['top', [0, 0, 540, 1000]], ['bottom', [460, 0, 1000, 1000]]]
+  const out = cuts.map(([part, box]) => ({ part, url: cropCanvas(page, box, 0).toDataURL('image/jpeg', 0.8) }))
+  // Phones allow only so much canvas at once, so give this page's back.
+  page.width = page.height = 0
+  pageCache.get(doc)?.clear()
+  return out
+}
