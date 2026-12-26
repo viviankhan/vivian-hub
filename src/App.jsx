@@ -74,6 +74,8 @@ import EventsManager from './components/EventsManager.jsx'
 import ExternalCalendars from './components/ExternalCalendars.jsx'
 import Insights from './components/Insights.jsx'
 import Informatics from './components/Informatics.jsx'
+import DaybreakSettings from './components/DaybreakSettings.jsx'
+import CallYou from './components/CallYou.jsx'
 import BloomWellness from './components/BloomWellness.jsx'
 import ArtStudio from './components/ArtStudio.jsx'
 import { loadOverrides, isAdmin } from './lib/art.js'
@@ -262,7 +264,7 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, effectsOn, setEffects, admin, persistArt, onOpenPage }) {
+function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, effectsOn, setEffects, admin, persistArt, onOpenPage }) {
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -281,6 +283,8 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
     ['recurring','Recurring','Repeating tasks and routines.', true],
     ['events','Events','Multi-day trips and time off.', true],
     ['records','Records','Money, hours and mileage.', true],
+    ['you','Your name','What Bloom calls you, and your pronouns.'],
+    ['daybreak','Morning & night','What’s in good morning and goodnight, and the weather.'],
     ['history','Undo history','Things you changed, with a way to take each one back.'],
     ['versions','Saved versions','Earlier copies of your planner to restore from.'],
     ['foodphotos','Food','Whether Bloom may use AI to fill in calories and nutrients.'],
@@ -333,6 +337,8 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
             {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
               labelMeta={labelMeta} updateLabelMeta={updateLabelMeta} trackerFolders={trackerFolders} />}
             {settingsTab==='foodphotos' && <FoodPhotoSettings />}
+            {settingsTab==='you' && <CallYou key={daybreak?.you ? 'on' : 'off'} you={daybreak?.you} onYou={daybreak?.onYou} />}
+            {settingsTab==='daybreak' && <DaybreakSettings daybreak={daybreak} />}
             {settingsTab==='taskmenu'   && <TaskMenuSettings />}
             {settingsTab==='notes'      && <Notes notes={notes} updateNotes={updateNotes} />}
             {settingsTab==='history'    && <History history={changeHistory} onUndo={undoChange} onClear={clearChangeHistory} />}
@@ -3135,6 +3141,7 @@ export default function App() {
     // A logged "Walk" takes the name you give your walks ("Walk Prince").
     renameTask: (id, text) => updateCommitment(id, { text }),
     pushUndo,
+    openDaybreak: () => { setSettingsFocus(null); setSettingsTab('daybreak'); setSettingsOpen(true) }, closeSettings: () => setSettingsOpen(false),
   })
   // Custom-art uploads: the Art Studio mutates the in-memory override store
   // (lib/art.js) for an instant re-render, then hands us the whole map to sync.
@@ -3720,7 +3727,7 @@ export default function App() {
           onSave={saveMomentDetails} onClose={() => setMomentEdit(null)} />}
         <MedSkipSheet onAnswer={answerMedCheck} checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
-        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
+        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}
@@ -3768,7 +3775,7 @@ export default function App() {
       </main>
       <JumpControl page={tab} />
 
-      <SettingsDrawer
+      <SettingsDrawer daybreak={mindWatch.daybreak}
         open={settingsOpen} onClose={() => setSettingsOpen(false)} pushUndo={pushUndo}
         settingsTab={settingsTab} setSettingsTab={(t) => { setSettingsFocus(null); setSettingsTab(t) }}
         connect={mindWatch.connect} settingsFocus={settingsFocus}

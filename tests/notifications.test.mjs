@@ -216,8 +216,8 @@ const legacyMorning = {
 }
 await workerEvent('push', { data: { json: () => legacyMorning } })
 const greeting = workerShown.at(-1)
-ok('legacy Good morning push displays an affirmation and preserves the tag and URL',
-  greeting.title === 'Good morning' && greeting.options.body === 'I can begin with one small thing.' &&
+ok('legacy Good morning push says what opens now and preserves the tag and URL',
+  greeting.title === 'Good morning' && greeting.options.body === 'Today’s weather and plan are ready.' &&
   greeting.options.tag === legacyMorning.tag && greeting.options.data.url === legacyMorning.url)
 await workerEvent('push', { data: { json: () => ({ ...legacyMorning, body:'New affirmation' }) } })
 ok('new morning text is not overwritten', workerShown.at(-1).options.body === 'New affirmation')

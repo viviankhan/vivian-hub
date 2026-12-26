@@ -182,12 +182,12 @@ self.addEventListener('push', event => {
   try { p = event.data ? event.data.json() : {} }
   catch { p = { title: '🌸 Bloom', body: event.data ? event.data.text() : '' } }
   const title = p.title || '🌸 Bloom'
-  // Older place-hook deployments still send the retired timed invitation.
-  // Match only that exact push, leaving new copy, other alerts and links alone.
+  // The deployed place-hook still sends the old morning wording.
+  // Match only those exact pushes, leaving new copy, other alerts and links alone.
   const legacyMorning = p.tag === 'bloom-morning' && p.title === 'Good morning' &&
-    p.url === './?morning=1' && p.body === 'Ten quiet minutes with your mantra, whenever you’re ready.'
+    p.url === './?morning=1' && ['Ten quiet minutes with your mantra, whenever you’re ready.', 'I can begin with one small thing.'].includes(p.body)
   event.waitUntil(self.registration.showNotification(title, {
-    body: legacyMorning ? 'I can begin with one small thing.' : (p.body || ''),
+    body: legacyMorning ? 'Today’s weather and plan are ready.' : (p.body || ''),
     tag: p.tag,                       // collapse duplicates with the same tag
     data: { url: p.url || BASE },
     icon: BASE + 'icon-192.png',
