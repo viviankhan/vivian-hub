@@ -57,7 +57,7 @@ export const goalScene = (progress) => (progress || []).map(g => ({ kind: 'goal'
 // has all of it.
 const ROWS = {
   body: [['quiet', 'Quiet night', 'moon', 'sleep', 'mins'], ['moved', 'Exercise', 'run', 'body'], ['meal:breakfast', 'Breakfast', 'egg', 'body'], ['meal:lunch', 'Lunch', 'sandwich', 'body'], ['meal:dinner', 'Dinner', 'utensils', 'body']],
-  mind: [['phone', 'Phone', 'phone', 'screen', 'mins'], ['video', 'Video', 'tv', 'screen', 'mins'], ['songs', 'Songs', 'headphones', 'music', 'count'], ['people', 'People', 'personAdd', 'time'], ['wrote', 'Journal', 'journal', null], ['did:fun', 'Leisure', 'gamepad', 'time']],
+  mind: [['phone', 'Phone', 'phone', 'screen', 'mins'], ['video', 'Video', 'tv', 'screen', 'mins'], ['songs', 'Songs', 'headphones', 'music', 'count'], ['people', 'People', 'personAdd', 'time'], ['wrote', 'Journal', 'journal', 'journal'], ['did:fun', 'Leisure', 'gamepad', 'time']],
   goals: [['did:learning', 'Learning', 'book', 'time'], ['did:making', 'Creative', 'palette', 'time'], ['did:helping', 'Helping', 'heart', 'time'], ['work', 'At work', 'briefcase', 'places', 'mins']],
 }
 export function dayRows({ table = [], plays = [], symptoms = [], today, days = 14 }) {

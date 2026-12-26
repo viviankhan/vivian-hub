@@ -36,6 +36,7 @@ const full = {
 // Everything at once: five moods, several feelings, two symptoms, three goals, and guesses from earlier days.
 const MOODS7 = [4, 4, 3, 5, 4, 2, 4], FELT = [['contentment'], ['excitement', 'hope'], ['anxiety'], ['pride'], ['contentment', 'hope'], ['overwhelm', 'anxiety'], ['contentment']]
 const rich = { ...full,
+  journal: [1, 4, 8].map(i => ({ id: 'j' + i, at: iso(i, 21), text: 'A made-up thought', photos: [] })),
   wellness_checkins: range(40, 0).flatMap(i => [10, 20].filter(h => i || h < 15).map(h => ({ id: `m${i}-${h}`, date: key(i), mood: MOODS7[(i * 2 + h / 10) % 7], energy: [4, 3.4, 2, 4.4, 3.6, 1.6, 4][(i * 2 + h / 10) % 7], energyPicked: true, health: [4, 4, 3, 5, 3, 2, 4][(i + h / 10) % 7], emotions: FELT[(i * 2 + h / 10) % 7], note: '', photos: [], ts: iso(i, h) }))),
   wellness_episodes: [...[2, 3, 6, 11, 12, 19, 24].map(i => ({ id: 'e' + i, effectId: 'fx-migraine', start: iso(i, 10), end: iso(i, 15) })), ...[5, 14].map(i => ({ id: 'n' + i, effectId: 'fx-nausea', start: iso(i, 9), end: iso(i, 11) }))],
   time_logs: [...full.time_logs, ...[1, 3, 4].map(i => ({ id: 'd' + i, date: key(i), title: 'Duet sketches', mins: 35, createdAt: iso(i, 12) })), { id: 'p1', date: key(2), title: 'Portfolio page', mins: 25, createdAt: iso(2, 12) }],
@@ -113,6 +114,10 @@ for (const size of WIDTHS) {
       await row.locator('button').click(); ok(`${what}: and a guess opens to what it says`, /I’d expect your mood to be around/.test(await row.getByTestId('study-prediction').innerText())); await row.locator('button').click()
       const mind = await openArea(p, 'mind'); ok(`${what}: Mind has every mood and two weeks of clouds`, await mind.locator('.pic.mood').count() >= 4 && await mind.getByTestId('days-mood').locator('svg').count() === 14)
       ok(`${what}: Mind has a row for your phone, and every row is tall enough to tap`, await mind.locator('[data-row="phone"] .day-dots i').count() >= 10 && (await mind.getByTestId('day-line').evaluateAll(l => l.every(e => e.getBoundingClientRect().height >= 44))))
+      const jr = mind.locator('[data-row="wrote"]'); await jr.evaluate(e => e.scrollIntoView({ block: 'center' })); const y0 = await p.evaluate(() => scrollY); await jr.click()
+      const sheet = p.getByTestId('journal-sheet'); ok(`${what}: the journal row opens your journal, with no keyboard`, /A made-up thought/.test(await sheet.innerText()) && await p.evaluate(() => document.activeElement.tagName !== 'TEXTAREA'))
+      ok(`${what}: over everything, the bar at the bottom included`, await sheet.evaluate(e => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(innerWidth / 2, innerHeight - 20)) && r.bottom <= innerHeight + 1 })); await shot(p, `${w}-rich-journal`)
+      await sheet.getByRole('button', { name: 'Close' }).click(); ok(`${what}: and closing it leaves you where you were`, await sheet.count() === 0 && await p.evaluate(() => scrollY) === y0 && await jr.isVisible())
       ok(`${what}: Body has two weeks of batteries`, await (await openArea(p, 'body')).getByTestId('days-energy').locator('svg').count() === 14)
       const g = await openArea(p, 'goals'), sizes = await g.locator('.tile .pic-disc').evaluateAll(e => e.map(x => x.offsetWidth)); ok(`${what}: Goals has each goal, as big as its time`, sizes.length === 3 && sizes[0] > sizes[1] && sizes[1] > sizes[2], sizes.join())
       ok(`${what}: nothing runs off the side`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
