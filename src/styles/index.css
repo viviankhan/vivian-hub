@@ -2070,10 +2070,10 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
    their marks take them. */
 .day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
 .day-rail > .layer-bar { z-index: 45; }
-/* The lane column measures the layer area but is not a drawer or a hit target.
-   Keep the actual sidebar controls and layer marks as they are; the day and
-   its task circles remain visible and tappable through unoccupied lane space. */
-.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: transparent; pointer-events: none; z-index: 0; }
+.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: rgba(252,251,249,.9); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; }
+/* Open, the white sidebar is in front of the whole day: these cards sit above
+   everything else on the page, and must not stick out over it. */
+.today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .morning-greeting, .move-list) { z-index: 0; }
 .layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 34px; pointer-events: none; }
 .layer-mark { position: absolute; width: 20px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
 .layer-trail { position: absolute; left: 8px; top: 9px; bottom: 0; width: 4px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }

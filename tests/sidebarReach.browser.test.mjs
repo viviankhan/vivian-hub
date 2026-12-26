@@ -67,41 +67,36 @@ for (const width of [320,390,430]) {
   assert.equal(await check.innerText(),'✓','actual touch marks the task completed')
   await arrow.tap()
   assert.equal(await arrow.getAttribute('aria-expanded'),'true','the original sidebar handle still opens')
-  const panel=page.getByTestId('layer-panel')
-  const inspectPanel=()=>panel.evaluate(e=>{const s=getComputedStyle(e);return {background:s.backgroundColor,shadow:s.boxShadow,blur:s.backdropFilter,pointer:s.pointerEvents,width:e.getBoundingClientRect().width}})
-  const originalPanel=await inspectPanel()
-  if (process.env.SHOT) await page.screenshot({path:`/tmp/bloom-panel-${width}-${process.env.SHOT_LABEL||'candidate'}-empty.png`})
-  assert.equal(originalPanel.background,'rgba(0, 0, 0, 0)','expanded empty lane underlay is transparent')
-  assert.equal(originalPanel.shadow,'none','no full-column painted shadow')
-  assert.equal(originalPanel.blur,'none','no full-column overlay blur')
-  assert.equal(originalPanel.pointer,'none','only actual controls and marks can intercept pointer events')
-  assert.ok(originalPanel.width>0,'lane layout area is unchanged')
-  const tapCheck=async(expected)=>{
-    const b=await check.boundingBox()
-    const pt={x:b.x+b.width/2,y:b.y+b.height/2}
-    assert.equal(await page.evaluate(p=>document.elementFromPoint(p.x,p.y)?.closest('[data-testid]')?.dataset.testid,pt),'task-check','task circle stays the actual hit target under the open panel')
-    await page.touchscreen.tap(pt.x,pt.y)
-    await page.waitForTimeout(300)
-    assert.equal(await check.innerText(),expected,'real mobile tap changes completion with open layers')
-  }
-  await tapCheck('')
-  await page.getByTestId('layer-apps').tap()
-  assert.equal(await page.getByTestId('layer-apps').getAttribute('aria-pressed'),'true')
-  assert.equal((await inspectPanel()).pointer,'none')
-  await tapCheck('✓')
-  if (process.env.SHOT) await page.screenshot({path:`/tmp/bloom-panel-${width}-open.png`})
-  await page.reload({waitUntil:'networkidle'})
-  await page.waitForTimeout(400)
-  // Fixed controls can cover this row until the user scrolls, but the large
-  // blank panel can never be a hit target, even after reopening the app.
-  assert.equal(await arrow.getAttribute('aria-expanded'),'true','open state is remembered')
-  assert.equal(await page.getByTestId('layer-apps').getAttribute('aria-pressed'),'true')
-  assert.equal(await check.innerText(),'✓','completed state persists on reload')
-  await page.evaluate(()=>window.scrollTo(0,64))
-  await page.waitForTimeout(200)
-  await tapCheck('')
   await arrow.tap()
   assert.equal(await arrow.getAttribute('aria-expanded'),'false','the original sidebar handle still closes')
+  // Open, the white sidebar is in front of the whole day: no card, circle or
+  // task name shows or takes a tap over it, however far the day is scrolled.
+  await page.evaluate(()=>{
+    const at=(id,time)=>({id,text:'A task with quite a long name '+id,date:'2026-12-25',time,durationMins:60,done:false,cat:'personal'})
+    localStorage.setItem('vivian_commitments',JSON.stringify([at('l1','08:30'),at('l2','10:30'),at('l3','13:00'),at('l4','16:00'),at('l5','19:00')]))
+    localStorage.setItem('bloom_day_layers',JSON.stringify({open:true,on:{}}))
+  })
+  await page.reload({waitUntil:'networkidle'}); await page.waitForTimeout(400)
+  const look=await page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e);return [s.backgroundColor,s.backdropFilter,s.boxShadow.includes('-3px 0px 16px'),s.pointerEvents].join('|')})
+  assert.equal(look,'rgba(252, 251, 249, 0.9)|blur(10px)|true|auto','the panel is the original frosted white')
+  assert.ok(await page.getByTestId('do-now-card').count(),'there is a card that could stick out')
+  let looked=0
+  for(const y of [0,120,300,500]) {
+    await page.evaluate(y=>scrollTo(0,y),y); await page.waitForTimeout(150)
+    const r=await page.evaluate(()=>{const p=document.querySelector('.layer-panel').getBoundingClientRect(),out=[];let n=0
+      for(let y=Math.max(p.top+10,80);y<Math.min(p.bottom,innerHeight-90);y+=9) for(const x of [p.left+4,p.left+p.width/2,p.right-3]) {
+        const e=document.elementFromPoint(x,y); n++
+        if(!e?.closest('.rail-layers, .layer-bar') && !(e && (()=>{for(let k=e;k;k=k.parentElement) if(getComputedStyle(k).position==='fixed') return true})())) out.push([Math.round(x),Math.round(y),e?.outerHTML.slice(0,80)])
+      } return {n,out:out.slice(0,3)}})
+    looked+=r.n; assert.deepEqual(r.out,[],'something of the day is in front of the sidebar at scroll '+y)
+  }
+  const places=page.getByTestId('layer-places'); await places.tap()
+  assert.equal(await places.getAttribute('aria-pressed'),'true','the sidebar buttons work')
+  await arrow.tap(); await page.waitForTimeout(250)
+  await page.evaluate(()=>scrollTo(0,300)); await page.waitForTimeout(150)
+  const free=page.locator('[data-task-row="l3"]').getByTestId('task-check'); await free.tap(); await page.waitForTimeout(300)
+  assert.equal(await free.innerText(),'✓','closed again, the circles are there to tick')
+  console.log('  ',looked,'spots on the sidebar, nothing in front')
   console.log('PASS',width,'tick reached after scroll; sidebar geometry, open and close unchanged')
   await context.close()
 }
