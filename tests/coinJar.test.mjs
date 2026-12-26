@@ -23,7 +23,7 @@ eq('ten materials', [STUFFS.length, stuffRank('gold') > stuffRank('silver'), stu
   eq('with an empty jar the medal is what it always was', 'stuff' in day([]).badge, false)
   const saved = normalizeBadge({ glyph: 'glyph:sun', stuff: 'copper' })
   eq('more done after: it goes up', goodnightCoin(saved, day(['copper', 'silver', 'gold'])).badge.stuff, 'gold')
-  eq('unless she chose it', goodnightCoin(normalizeBadge({ glyph: 'glyph:sun', stuff: 'copper', chose: true }), day(['copper', 'gold'])).badge.stuff, 'copper')
+  eq('a metal picked before that was automatic goes up too', goodnightCoin(normalizeBadge({ glyph: 'glyph:sun', stuff: 'copper', chose: true }), day(['copper', 'gold'])).badge.stuff, 'gold')
   eq('something unticked after: it stays', goodnightCoin(normalizeBadge({ glyph: 'glyph:sun', stuff: 'gold' }), day(['copper'])).badge.stuff, 'gold')
   eq('an old or odd one is read as before', [normalizeBadge({ glyph: 'glyph:sun' }).stuff, normalizeBadge({ glyph: 'glyph:sun', stuff: 'cheese' }).stuff], [undefined, undefined]) }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

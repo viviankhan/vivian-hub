@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Your medal waits for goodnight',
+    changes: [
+      'During the day, tapping the jar only says how much you’ve saved up. It doesn’t show or name your medal anymore.',
+      'At goodnight your coins buy the most expensive medal they can, by themselves. The symbol still comes from your day, and Change symbol still changes it, but only the symbol.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire turns into good morning',
     changes: [
       'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
@@ -24,7 +32,7 @@ const EDIT_LOG = [
     summary: 'Coins that act like coins',
     changes: [
       'The coins in your jar are thin and heavy now, not little balls. They tumble in, clatter, lie flat, lean on the glass and stack up. Tilt your phone and they slide. In rainwater they sink.',
-      'The medal that sat next to the jar is gone, so nothing looks like a coin that missed. Tap the glass to see the medal you can buy so far and what’s next.',
+      'The medal that sat next to the jar is gone, so nothing looks like a coin that missed. ',
       'The jar sits in the middle and higher on the snow, so snow doesn’t bury the coins.',
     ],
   },

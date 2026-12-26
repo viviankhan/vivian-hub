@@ -2930,8 +2930,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .has-jar .app-page { padding-bottom: 260px; min-height: calc(100vh + 260px); }
 .jar-ask { position: absolute; left: 50%; bottom: calc(var(--jar-top, 230px) - 150px); width: 112px; height: 130px; margin-left: -56px; padding: 0; border: 0; border-radius: 24px; background: none; }
 .ground-box .jar-ask { pointer-events: none; }   /* for the keyboard and screen readers; a finger taps the glass itself */
-.jar-medal { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; margin: 3px 8px 3px -8px; line-height: 0; }
-.jar-medal.none .coin { opacity: .38; }
 .jar-word { position: absolute; z-index: 2; left: 50%; bottom: var(--jar-top, 230px); translate: -50% 0; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 32px); margin: 0; padding: 4px 14px; min-height: 36px; box-sizing: border-box; border-radius: 99px; font-size: .86rem; font-weight: 600; color: var(--forest); white-space: nowrap;
   background: color-mix(in srgb, var(--teal) 12%, var(--card-bg, #fffdfb)); box-shadow: 0 4px 16px color-mix(in srgb, var(--forest) 18%, transparent); }
 .jar-word span { overflow: hidden; text-overflow: ellipsis; margin-right: 6px; }
