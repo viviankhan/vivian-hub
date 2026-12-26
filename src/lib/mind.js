@@ -3,12 +3,13 @@
 // What Bloom asks you about, and what it remembers of the answers.
 //
 // One synced blob (storage.js: wellness_mind):
-//   rules    — when to ask, the morning mantra, which words mean "studying"
+//   rules    — when to ask, what's in good morning and goodnight, which words mean "studying"
 //   answered — { promptKey: ms }  questions already answered or waved off
 //   nights   — { 'YYYY-MM-DD': { reasons: [id], rested: id, at } }  what kept you up
 //   phases   — { 'YYYY-MM-DD': 'manic'|'depressive'|'mixed'|'stable' }  your own word for a day
 //   badges   — { 'YYYY-MM-DD': { glyph, metal, why, at } }  the coin a day was given at goodnight
-//   mornings — { 'YYYY-MM-DD': { at, done } }  the morning session, done or passed on
+//   mornings — { 'YYYY-MM-DD': { at, done } }  good morning, opened or put away that day
+//   outfits  — { 'YYYY-MM-DD': { items, note, … } }  what you picked to wear that day (lib/daybreak.js)
 //   placeLogged / placeAsked — which stays were already written down / asked about
 //   songFeels — how a play of a song felt: stars, effects, a note (lib/songFeel.js)
 //   feelChoices — your own effects kept as chips; songArt — your own picture for a song (lib/songFeel.js)
@@ -20,8 +21,8 @@
 // Pure: tests/mind.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { normalizeFeels, normalizeChoices, normalizeArt } from './songFeel.js'
-
-export const DEFAULT_MANTRA = 'I am grateful to pursue knowledge, to discipline my body, to be relied upon, and to be kind.'
+import { normalizeParts, normalizeOutfits } from './daybreak.js'
+import { normalizeYou } from './callYou.js'
 
 export const DEFAULT_MIND_RULES = {
   askLateNights: true,
@@ -36,10 +37,11 @@ export const DEFAULT_MIND_RULES = {
   askLate: true,
   lateGraceMins: 10,         // minutes past the start before an arrival is "late"
   studyWords: ['mcat'],      // a missed task with one of these is skipped study
-  morning: true,
-  morningMins: 10,
-  mantra: DEFAULT_MANTRA,
-  music: true,
+  morning: true,             // good morning is offered when you're up (components/Daybreak.jsx)
+  parts: {},                 // what you added to or took out of good morning and goodnight (lib/daybreak.js PARTS)
+  weather: true,             // use the forecast (lib/weather.js)
+  units: '',                 // 'F' | 'C', or the usual one for where you are
+  lean: '',                  // 'cold' | 'warm': how you usually feel, for what to wear
   logPlaces: true,
   goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
   wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
@@ -63,17 +65,16 @@ export function normalizeMind(blob) {
       askBody: r.askBody !== false,
       care: r.care !== false,
       askApps: r.askApps !== false,
-      nightReport: r.nightReport === true,          // an optional evening summary (the read, sleep, phone, songs)
-      nightReportHour: num(r.nightReportHour, 17, 23, 21),
       sleepNeedHours: num(r.sleepNeedHours, 4, 12, 8),
       missGraceMins: num(r.missGraceMins, 5, 240, 30),
       askLate: r.askLate !== false,
       lateGraceMins: num(r.lateGraceMins, 1, 120, 10),
       studyWords: (Array.isArray(r.studyWords) ? r.studyWords : DEFAULT_MIND_RULES.studyWords).map(w => String(w || '').trim().toLowerCase()).filter(Boolean).slice(0, 12),
       morning: r.morning !== false,
-      morningMins: num(r.morningMins, 1, 60, 10),
-      mantra: r.mantra == null ? DEFAULT_MANTRA : String(r.mantra).trim(),   // cleared stays cleared
-      music: r.music !== false,
+      parts: normalizeParts(r.parts),
+      weather: r.weather !== false,
+      units: r.units === 'F' || r.units === 'C' ? r.units : '',
+      lean: r.lean === 'cold' || r.lean === 'warm' ? r.lean : '',
       logPlaces: r.logPlaces !== false,
       goodnight: r.goodnight !== false,
       wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
@@ -98,6 +99,8 @@ export function normalizeMind(blob) {
     badges: obj(b.badges),
     liftLines: obj(b.liftLines),   // { kind: [lines] } — your own goodnight lines per kind of day (lib/goodnight.js)   // { 'YYYY-MM-DD': { glyph, metal, why, at } } — the coin each day was given at goodnight
     mornings: obj(b.mornings),
+    outfits: normalizeOutfits(b.outfits),
+    you: normalizeYou(b.you),        // what Bloom calls you, and your pronouns
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),
     meals: (Array.isArray(b.meals) ? b.meals : []).filter(m => m && Number.isFinite(m.at)).slice(-60),   // [{ at, slot, what? }] your answers to "Have you eaten?" (lib/care.js addMeal)
@@ -113,16 +116,6 @@ export function pruneMind(mind, now = Date.now()) {
   // kept however old it is. (Day ones, like `nudge:<date>:off`, age out.)
   const forGood = Object.fromEntries(Object.entries(m.answered).filter(([k]) => /:off$/.test(k) && !/\d{4}-\d{2}-\d{2}/.test(k)))
   return { ...m, answered: { ...keepMs(m.answered, 21), ...forGood }, mornings: keepMs(m.mornings, 60), placeLogged: keepMs(m.placeLogged, 30), placeAsked: keepMs(m.placeAsked, 120) }
-}
-
-// ── Splitting a mantra into the phrases that fade in one at a time ─────
-// "I am grateful to pursue knowledge, to discipline my body, to be relied
-// upon, and to be kind." → the opening, then each thing, then the whole.
-export function mantraPhrases(text) {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim()
-  if (!clean) return []
-  const parts = clean.split(/(?<=[,;.!?])\s+/).map(s => s.trim()).filter(Boolean)
-  return parts.length > 1 ? parts : [clean]
 }
 
 // ── Missed things ──────────────────────────────────────────────

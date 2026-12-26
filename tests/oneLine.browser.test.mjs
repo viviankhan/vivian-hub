@@ -121,14 +121,14 @@ await Promise.all([320, 390, 430].map(async (width) => {
     await ctx.close()
   }
 }))
-console.log('\n— the morning greeting, from its notification —')
+console.log('\n— good morning, from its notification —')
 {
   const { ctx, page } = await openDay(browser, app.url, 'stacked', { query: '?morning=1' })
-  ok('tapped, so it’s the line', (await kinds(page)).join() === 'morning', await kinds(page))
-  await page.getByRole('button', { name: 'Dismiss good morning' }).tap(); await page.waitForTimeout(300)
-  ok('put away, the next is up', (await kinds(page)).join() === 'cut', await kinds(page))
+  ok('tapped, so it’s open', await page.getByTestId('morning').isVisible())
+  await page.getByRole('button', { name: 'Close good morning' }).tap(); await page.waitForTimeout(300)
+  ok('closed, the day’s first line is up', (await kinds(page)).join() === 'cut', await kinds(page))
   await again(page); await seeLine(page, 'inbox-card')
-  ok('and it isn’t back after a reload', !(await kinds(page)).includes('morning'), await kinds(page))
+  ok('and it isn’t back after a reload', await page.getByTestId('morning').count() === 0 && !(await kinds(page)).includes('morning'), await kinds(page))
   await ctx.close()
 }
 await browser.close(); app.close()

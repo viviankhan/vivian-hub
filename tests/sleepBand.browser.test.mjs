@@ -32,6 +32,7 @@ try {
  assert.equal(await note.innerText(),'No sleep times logged')
  await page.getByTestId('rail-bang').click()
  await page.getByTestId('nudge-skip').click()
+ for (let i = 0; i < 6 && !(await page.getByTestId('goodnight-go').count()); i++) { await page.getByTestId('flow-next').click(); await page.waitForTimeout(120) }
  await page.getByTestId('goodnight-go').click()
  await page.getByTestId('goodnight-close').click()
  assert.equal(await note.innerText(),'Goodnight saved 12:46 AM · no sleep times logged')

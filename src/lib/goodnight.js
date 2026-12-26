@@ -106,6 +106,8 @@ export function alarmLabel(ms) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
 }
 
+// Opens a Shortcut on the phone by its name.
+export const shortcutLink = (name) => `shortcuts://run-shortcut?name=${encodeURIComponent(name)}`
 // The link that runs a Shortcut by name, with text handed to it as its input
 // (Apple: shortcuts://run-shortcut?name=…&input=text&text=…).
 export function shortcutRunLink(name, text = '') {
@@ -240,7 +242,7 @@ export const liftLineCount = (v) => Object.values(normalizeLiftLines(v)).reduce(
 
 // What to paste into ChatGPT (or any assistant) to get its opinion of the
 // lines in use and a new set, laid out so the whole reply can be pasted back.
-export function liftPrompt(liftLines = null) {
+export function liftPrompt(liftLines = null, you = null) {
   const mine = normalizeLiftLines(liftLines)
   const block = (get) => KIND_IDS.map(k => `[${k}]\n${get(k).join('\n')}`).join('\n')
   return [
@@ -249,7 +251,7 @@ export function liftPrompt(liftLines = null) {
     'The app picks the message by the kind of day it was:',
     ...LIFT_KINDS.map(([k, when]) => `${k}: ${when}`),
     '',
-    'These are the current messages. {it} stands for the name of the main thing I finished that day.',
+    'These are the current messages. {it} stands for the name of the main thing I finished that day. {name} stands for my nickname.' + (you?.pronouns ? ` My pronouns are ${you.pronouns}.` : ''),
     '',
     block(k => mine[k] || DEFAULT_LIFTS[k]),
     '',
@@ -341,7 +343,7 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   if (done.length) lines.push(`You finished ${list(done.map(t => t.title))}.`)
   else if (logged) lines.push(logged === 1 ? 'You checked off one item.' : `You checked off ${logged} items.`)
   if (acts.length) lines.push(`You logged ${list(acts)}.`)
-  if (moods.length) lines.push(moods.length === 1 ? 'You checked in once.' : `You checked in ${moods.length} times.`)
+  if (moods.length) lines.push(moods.length === 1 ? 'You checked in once.' : moods.length === 2 ? 'You checked in twice.' : `You checked in ${moods.length} times.`)
 
   // The closing line, from your own lines for this kind of day if you have
   // given any (liftLines). Otherwise a quote (lib/blobSays.js), not a line

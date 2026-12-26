@@ -78,7 +78,7 @@ for (const width of [320,390,430]) {
   })
   await page.reload({waitUntil:'networkidle'}); await page.waitForTimeout(400)
   // Frosted, and tinted with the theme: it changes when the theme does.
-  const look=()=>page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e),c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});c.fillStyle=s.backgroundColor;c.fillRect(0,0,1,1);const [r,g,b,a]=c.getImageData(0,0,1,1).data;return {r,g,b,a:a/255,rest:[s.backdropFilter,s.boxShadow.includes('-3px 0px 16px'),s.pointerEvents].join('|')}})
+  const look=()=>page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e),c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});c.fillStyle=s.backgroundColor;c.fillRect(0,0,1,1);const [r,g,b,a]=c.getImageData(0,0,1,1).data;return {r,g,b,a:a/255,rest:[s.backdropFilter,s.boxShadow.includes('-3px 0px 16px'),[e,...e.children].some(k=>getComputedStyle(k).pointerEvents==='auto')?'auto':'none'].join('|')}})
   const theme=(teal,deep)=>page.evaluate(([a,b])=>{const r=document.documentElement.style;r.setProperty('--teal',a);r.setProperty('--forest',b)},[teal,deep]), light=c=>(c.r+c.g+c.b)/3
   const mine=await page.evaluate(()=>['--teal','--forest'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()))
   const cool=await look(); assert.equal(cool.rest,'blur(10px)|true|auto'); assert.ok(cool.a>.88&&light(cool)>200&&cool.b>cool.r,'a pale tint of the theme, not white: '+JSON.stringify(cool))
@@ -88,8 +88,10 @@ for (const width of [320,390,430]) {
   let looked=0
   for(const y of [0,120,300,500]) {
     await page.evaluate(y=>scrollTo(0,y),y); await page.waitForTimeout(150)
-    const r=await page.evaluate(()=>{const p=document.querySelector('.layer-panel').getBoundingClientRect(),out=[];let n=0
-      for(let y=Math.max(p.top+10,80);y<Math.min(p.bottom,innerHeight-90);y+=9) for(const x of [p.left+4,p.left+p.width/2,p.right-3]) {
+    const r=await page.evaluate(()=>{const el=document.querySelector('.layer-panel'),p=el.getBoundingClientRect(),out=[];let n=0
+      // Where it has faded away (a past stretch with nothing in it) the day is meant to show.
+      const solid=el.children.length?[...el.children].map(k=>k.getBoundingClientRect()):[p]
+      for(let y=Math.max(p.top+10,80);y<Math.min(p.bottom,innerHeight-90);y+=9) if(solid.some(k=>y>=k.top&&y<k.bottom)) for(const x of [p.left+4,p.left+p.width/2,p.right-3]) {
         const e=document.elementFromPoint(x,y); n++
         if(!e?.closest('.rail-layers, .layer-bar') && !(e && (()=>{for(let k=e;k;k=k.parentElement) if(getComputedStyle(k).position==='fixed') return true})())) out.push([Math.round(x),Math.round(y),e?.outerHTML.slice(0,80)])
       } return {n,out:out.slice(0,3)}})

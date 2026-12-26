@@ -30,6 +30,15 @@ eq('places: a pin for a stay, the way you went for a trip', L.placeMarks([{ kind
   eq('all shades of the theme, and not all the same one', [fifty.every(m => /var\(--teal\).*var\(--forest\)/.test(m.color)), new Set(fifty.map(m => m.color)).size > 2], [true, true])
 }
 eq('the sidebar is only as wide as its layers need', [0, 1, 2, 3].map(n => L.laneLayout(n, 78).panelW), [78, 120, 158, 196])
+console.log('— the empty parts fade —')
+const cs = (busy, past, high = 2000) => L.clearStretches(busy, past, high).map(c => [c.y0, c.y1, c.fadeIn, c.fadeOut])
+eq('nothing in a past day: all of it', cs([], 2000), [[0, 2000, 0, 0]])
+eq('a day still to come: none of it', cs([], 0), [])
+eq('today, only what is above now', cs([[0, 300]], 1000), [[314, 986, 90, 90]])
+eq('between two things, and after the last on a past day', cs([[0, 300], [700, 900]], 2000), [[314, 686, 90, 90], [914, 2000, 90, 0]])
+eq('a short gap stays as it is', cs([[0, 300], [450, 1000]], 1000), [])
+eq('something long under something short is still something', cs([[0, 900], [100, 200]], 900), [])
+eq('the mask runs down the day in order', (() => { const y = [...L.fadeMask(L.clearStretches([[0, 300], [700, 900]], 2000, 2000), 8).matchAll(/ (\d+)px/g)].map(m => +m[1]); return y.every((v, i) => !i || v >= y[i - 1]) })(), true)
 console.log('— asleep —')
 const use = [{ app: 'A', s: -1.5 * H, e: -1 * H }, { app: 'A', s: 1 * H, e: 1.1 * H }, { app: 'A', s: 7.95 * H, e: 8.2 * H }, { app: 'A', s: 12 * H, e: 12.5 * H }, { app: 'A', s: 22 * H, e: 22.6 * H }]
 const z = L.sleepSpans(use, day)

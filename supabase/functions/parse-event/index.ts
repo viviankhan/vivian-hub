@@ -228,6 +228,9 @@ async function plan(req: Request): Promise<Response> {
   // What each word for a day means right now. The model is told, and what it
   // answers is checked against the same thing below.
   const said = daysSaid(lateNight ? yesterday : today)
+  // What the user is called, and their pronouns, when they have filled them in.
+  const plain = (v: unknown, n: number) => String(v ?? '').replace(/[\s"{}<>`]+/g, ' ').trim().slice(0, n)
+  const nick = plain(body.you?.nick, 24), pronouns = plain(body.you?.pronouns, 30)
   const cats = Array.isArray(body.categories) ? body.categories.slice(0, 40) : []
   const tasks = Array.isArray(body.tasks) ? body.tasks.slice(0, 300) : []
 
@@ -364,7 +367,7 @@ Rules:
 - For any single-day meeting, class, appointment, conference session, or talk, set "isMeeting":true on its create. Before returning it, scan the full source again for its room/building/address and online join instructions, even if the source splits those details across pages or puts them in a header or footer. Use a shared venue only when the source clearly applies it to that session. Put the exact in-person details on their own "Location: ..." line and the exact online details on their own "Join: ..." line in description, before speaker bios or other background. Preserve both for a hybrid meeting. A speaker's affiliation, organizer's office, and prior session's room are not evidence of this venue. Leave either line out if the source does not provide it or it is unreadable; do not guess.
 - Only use information present or clearly implied. Never fabricate specifics.
 - "reminders" is [] unless the user's instruction asks for specific reminders. When it does, list each as whole minutes before the start: "remind me 2 hours before" is [120], "the day before and 10 minutes before" is [1440,10]. An empty list means the user's own default reminders from their settings apply — never choose reminders for them.
-- Write "summary" as one plain-language sentence a person can confirm at a glance.
+- Write "summary" as one plain-language sentence a person can confirm at a glance.${nick ? ` The user goes by "${nick}". Use that name for them only where a name is needed.` : ''}${pronouns ? ` The user's pronouns are ${pronouns}; use them whenever you write about the user in the third person.` : ''}
 
 EXAMPLE (for a day where today is 2026-08-19):
 Instruction: "Danya 14–18th has a trip to Mexico. Kay is out 23rd and 6 weeks after for a hip replacement."

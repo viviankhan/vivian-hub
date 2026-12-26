@@ -41,7 +41,7 @@ import { useHoldDrag, minsAtY, snapMins } from '../lib/holdDrag.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
-import { appColor, isVideoApp } from '../lib/usage.js'
+import { isVideoApp } from '../lib/usage.js'
 import { findSameEvent, findReplaced, sameOutings } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
 import { homeSpot, isHomeStop } from '../lib/homeSpot.js'
@@ -82,7 +82,8 @@ import { notDoneState, notDoneLabel, saidDidntHappen } from '../lib/notDone.js'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
-import NowPlaying from './NowPlaying.jsx'
+import NowPlaying, { Cover } from './NowPlaying.jsx'
+import AppIcon from './AppIcon.jsx'
 import { shiftKey } from '../lib/timeframe.js'
 
 // Concentric-circle "focus" target, for the Focus Now button.
@@ -580,10 +581,10 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
               <span data-testid="band-layers" style={{ paddingLeft:38, marginTop:4, display:'flex', flexWrap:'wrap', gap:5 }}>
                 {layers.apps.slice(0, 3).map(a => (
                   <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
-                    <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? <><InlineIcon id="play" /> </> : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
+                    <AppIcon name={a.app} size={14} />{isVideoApp(a.app) ? <><InlineIcon id="play" /> </> : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
                   </span>
                 ))}
-                {layers.songs > 0 && <span style={{ fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)', maxWidth:'100%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>♪ {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}</span>}
+                {layers.songs > 0 && <span style={{ fontSize:10.5, fontWeight:600, color:'#5B6670', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)', maxWidth:'100%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}><Cover song={layers.song} size={14} /> {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}</span>}
               </span>
             )}
           </div>
@@ -1186,12 +1187,12 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             <div data-testid="task-layers" style={{ display:'flex', flexWrap:'wrap', gap:5, marginBottom:4 }}>
               {layers.apps.slice(0, 2).map(a => (
                 <span key={a.app} style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'var(--muted)', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)' }}>
-                  <i style={{ width:6, height:6, borderRadius:'50%', background:appColor(a.app), display:'inline-block' }} />{isVideoApp(a.app) ? <><InlineIcon id="play" /> </> : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
+                  <AppIcon name={a.app} size={14} />{isVideoApp(a.app) ? <><InlineIcon id="play" /> </> : ''}{a.app} {a.mins >= 60 ? `${Math.floor(a.mins / 60)}h${a.mins % 60 ? ' ' + (a.mins % 60) + 'm' : ''}` : `${a.mins}m`}
                 </span>
               ))}
               {layers.songs > 0 && (
                 <span style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10.5, fontWeight:600, color:'var(--muted)', padding:'2px 7px', borderRadius:999, background:'rgba(255,255,255,.55)', maxWidth:'100%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                  ♪ {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}
+                  <Cover song={layers.song} size={14} /> {layers.song?.track}{layers.songs > 1 ? ` +${layers.songs - 1}` : ''}
                 </span>
               )}
             </div>
@@ -1398,7 +1399,7 @@ function addDays(key, delta) {
 // to feel endless while you flick, bounded so the strip stays light.
 const WHEEL_BACK = 120
 const WHEEL_FWD  = 120
-function WeekStrip({ viewDate, setViewDate, today, commitments, categories, doneCount, total, dayProgress, isToday, centerNonce = 0 }) {
+function WeekStrip({ viewDate, setViewDate, today, commitments, categories, doneCount, total, dayProgress, isToday, centerNonce = 0, weather = null }) {
   const base = new Date(viewDate + 'T12:00:00')
   const wheelRef = useRef(null)
   const colorFor = (c) => c.color || (categories || []).find(x => x.id === c.cat)?.color || TAG_COLORS[c.cat] || '#9CA3AF'
@@ -1462,6 +1463,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
       <div style={{ display:'flex', alignItems:'baseline', gap:9, marginBottom:12 }}>
         <span className="serif" style={{ fontSize:29, fontWeight:700, color:'var(--text)', lineHeight:1 }}>{monthDay},</span>
         <span className="serif" style={{ fontSize:29, fontWeight:700, color:'var(--teal)', lineHeight:1 }}>{year}</span>
+        {weather}
         {!isToday && (
           <button onClick={goToday}
             style={{ marginLeft:'auto', alignSelf:'center', fontSize:11.5, fontWeight:700, color:'var(--teal)', background:'rgba(14,158,142,.12)',
@@ -1524,7 +1526,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -5850,7 +5852,7 @@ export default function Today({ foods = null, onOpenMeal = null, editSteps = nul
         viewDate={viewDate} setViewDate={setViewDate} today={today}
         commitments={commitments} categories={categories}
         doneCount={doneCount} total={countedTasks.length + autoBlockList.length}
-        dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce} />
+        dayProgress={dayProgress} isToday={isToday} centerNonce={spotNonce} weather={weatherChip?.(viewDate)} />
 
       {showRail && <DayRecall key={viewDate} date={viewDate} sessions={appUse} plays={plays} stops={placeStops} log={wlLog} />}
 

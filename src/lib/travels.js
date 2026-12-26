@@ -4,11 +4,13 @@
 // on Insights → Places draws, and what Ask answers from (lib/placeAnswer.js).
 //
 //   travels({ stops, checkins, activities, episodes, effects, from, to, … }) →
-//     places   [{ id, name, lat, lng, mins, visits, days, here,
+//     places   [{ id, name, lat, lng, mins, visits, days, here, last,
 //                 mood / energy / body: { avg, n, elsewhere } | null,
 //                 doing: [{ what, n }], symptoms: [{ what, n }] }]   most time first
-//     routes   [{ id, a, b, n, modes: { car: 12, … }, mins, track }] most trips first,
-//              there and back counted as one route
+//     routes   [{ id, a, b, n, modes: { car: 12, … }, mins, track, last, far }]
+//              most trips first, there and back counted as one route; far is
+//              metres between its two ends in a straight line, last when you
+//              last made it (for a place, when you were last there)
 //     regions  [{ id, name, lat, lng, mins, places, areas }]         one glow on the globe each;
 //              areas are the towns in it, [{ lat, lng, mins }], and main the
 //              places in the one with most time: what the map opens on
@@ -46,7 +48,7 @@ export function travels({ stops = [], checkins = [], activities = [], episodes =
   const placeFor = (r) => {
     const name = r.label === 'Unnamed spot' ? '' : r.label
     let p = places.find(q => (name ? q.name.toLowerCase() === name.toLowerCase() && metres(q, r) < SAME_NAME_M : !q.name && metres(q, r) < NEAR_M))
-    if (!p) { p = { id: `p${places.length}`, name, lat: r.lat, lng: r.lng, mins: 0, visits: 0, dates: new Set(), here: false, ratings: [], did: [], ill: [] }; places.push(p) }
+    if (!p) { p = { id: `p${places.length}`, name, lat: r.lat, lng: r.lng, mins: 0, visits: 0, last: 0, dates: new Set(), here: false, ratings: [], did: [], ill: [] }; places.push(p) }
     return p
   }
 
@@ -54,7 +56,7 @@ export function travels({ stops = [], checkins = [], activities = [], episodes =
   for (const r of rows) {
     if (r.kind === 'travel') { on.push(r); continue }
     const p = placeFor(r)
-    p.mins += (r.end - r.start) / 60000
+    p.mins += (r.end - r.start) / 60000; p.last = r.end
     if (last?.place !== p || on.length) p.visits++
     for (let t = r.start; t < r.end; t = new Date(new Date(t).setHours(24, 0, 0, 0)).getTime()) p.dates.add(dayOf(t))
     if (r.ongoing) p.here = true
@@ -62,7 +64,7 @@ export function travels({ stops = [], checkins = [], activities = [], episodes =
     if (last && last.place !== p && (r.start - last.end) / 60000 <= LONGEST_TRIP) {
       const [a, b] = [last.place, p].sort((x, y) => Number(x.id.slice(1)) - Number(y.id.slice(1))), id = `${a.id}-${b.id}`
       const leg = legs.get(id) || { id, a, b, n: 0, modes: {}, times: [], track: null }
-      leg.n++
+      leg.n++; leg.last = r.start
       // How you went is how you went for most of it; not known when nothing says.
       const long = [...on].filter(t => t.mode).sort((x, y) => y.mins - x.mins)[0]
       if (long) leg.modes[long.mode] = (leg.modes[long.mode] || 0) + 1
@@ -93,7 +95,7 @@ export function travels({ stops = [], checkins = [], activities = [], episodes =
     return { avg: mean(mine), n: mine.length, elsewhere: mine.length >= ENOUGH && rest.length >= ENOUGH ? mean(rest) : null }
   }
   const list = places.filter(p => p.mins >= 1).sort((a, b) => b.mins - a.mins)
-  const out = new Map(list.map(p => [p, { id: p.id, name: p.name, lat: p.lat, lng: p.lng, mins: Math.round(p.mins), visits: p.visits, days: p.dates.size, here: p.here,
+  const out = new Map(list.map(p => [p, { id: p.id, name: p.name, lat: p.lat, lng: p.lng, mins: Math.round(p.mins), visits: p.visits, days: p.dates.size, here: p.here, last: p.last,
     mood: about(p, 'mood'), energy: about(p, 'energy'), body: about(p, 'body'), doing: tally(p.did), symptoms: tally(p.ill) }]))
 
   const regions = []
@@ -106,8 +108,18 @@ export function travels({ stops = [], checkins = [], activities = [], episodes =
   for (const g of regions) if (!g.name) g.name = g.places.find(p => p.name)?.name || ''
   return {
     places: [...out.values()], regions: regions.sort((a, b) => b.mins - a.mins),
-    routes: [...legs.values()].filter(l => out.has(l.a) && out.has(l.b)).map(l => ({ id: l.id, a: out.get(l.a), b: out.get(l.b), n: l.n, modes: l.modes, mins: l.times.length ? Math.round(middle(l.times)) : null, track: l.track })).sort((a, b) => b.n - a.n),
+    routes: [...legs.values()].filter(l => out.has(l.a) && out.has(l.b)).map(l => ({ id: l.id, a: out.get(l.a), b: out.get(l.b), n: l.n, modes: l.modes, mins: l.times.length ? Math.round(middle(l.times)) : null, track: l.track, last: l.last, far: Math.round(metres(l.a, l.b)) })).sort((a, b) => b.n - a.n),
   }
+}
+
+// What the map shows first for routes: the ones you make most, together half of
+// your trips or more, but no more than four. Those around `near` (place ids) if any are.
+export function busiest(routes, near = null) {
+  const close = near ? routes.filter(r => near.includes(r.a.id) && near.includes(r.b.id)) : [], from = close.length ? close : routes
+  const total = from.reduce((s, r) => s + r.n, 0), out = []
+  let n = 0
+  for (const r of [...from].sort((a, b) => b.n - a.n)) { if (out.length >= 4 || (out.length && n >= total / 2)) break; out.push(r); n += r.n }
+  return out
 }
 
 // What you did and when, for the things whose time is known: when it started,
