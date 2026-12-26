@@ -92,7 +92,8 @@ export function NestedStepMenu({ label, parent = '', ask = false, askRemove = fa
 // A step that lists several things can become that many. Offered once, under
 // it, and only done if you say so.
 export function SplitOffer({ words, onSplit, onKeep }) {
-  // Whether its choices are in the strip where Today's round buttons float.
+  // Whether its choices are in the strip where Today's round buttons and the
+  // layers arrow float.
   const box = useRef(null)
   const [under, setUnder] = useState(false)
   useEffect(() => {
@@ -100,7 +101,7 @@ export function SplitOffer({ words, onSplit, onKeep }) {
     const watch = new IntersectionObserver(seen => {
       for (const s of seen) if (s.isIntersecting) inIt.add(s.target); else inIt.delete(s.target)
       setUnder(inIt.size > 0)
-    }, { rootMargin: `-${Math.max(0, window.innerHeight - 260)}px 0px -70px 0px` })
+    }, { rootMargin: `-${Math.max(0, window.innerHeight - 360)}px 0px -70px 0px` })
     box.current?.querySelectorAll('button').forEach(b => watch.observe(b))
     return () => watch.disconnect()
   }, [])

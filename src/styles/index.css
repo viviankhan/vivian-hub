@@ -2083,9 +2083,9 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* Open, the white sidebar is in front of the whole day: these cards sit above
    everything else on the page, and must not stick out over it. */
 .today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .morning-greeting, .move-list) { z-index: 0; }
-.layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 20px; pointer-events: none; }
+.layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 24px; pointer-events: none; }
 .layer-mark { position: absolute; width: 18px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
-.layer-trail { position: absolute; left: 7px; top: 9px; bottom: 0; width: 4px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
+.layer-trail { position: absolute; left: 7.5px; top: 9px; bottom: 0; width: 3px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
 .layer-mark.travel .layer-trail { background: repeating-linear-gradient(var(--c) 0 5px, transparent 5px 9px); }
 .layer-icon { position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--c); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 9px/1 'DM Sans', sans-serif; letter-spacing: -.2px; box-shadow: 0 1px 4px rgba(20,30,40,.22), 0 0 0 1.5px rgba(255,255,255,.85); }
 /* A song with a known album: its cover, trailing the cover's own colour. The note shows underneath until (or unless) the picture loads. */
@@ -2109,7 +2109,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .app-badge { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font: 700 11px/1 'DM Sans', sans-serif; box-shadow: 0 1px 4px rgba(20,30,40,.2), 0 0 0 1.5px rgba(255,255,255,.9); }
 .song-row.app-row { grid-template-columns: auto 1fr auto; }
 .app-sep { font: 700 10.5px/1 'DM Sans', sans-serif; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
-.layer-badge { position: absolute; right: -2px; top: -8px; min-width: 13px; height: 13px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #2F3B48; color: #fff; font: 700 8px/13px 'DM Sans', sans-serif; text-align: center; box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
+.layer-badge { position: absolute; right: -5px; top: -8px; min-width: 13px; height: 13px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #2F3B48; color: #fff; font: 700 8px/13px 'DM Sans', sans-serif; text-align: center; box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
 /* Your moods: a wash of colour that swells with your energy, behind the lanes. */
 .layer-moods { position: absolute; z-index: 0; right: 0; top: 0; height: 100%; pointer-events: none; }
 /* The night you slept: a starry sky across the sidebar, behind its lanes. */
@@ -2125,14 +2125,14 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
    with room under it for the jump button and then ⋯ and +. Open, the three
    layers stack up above it, so the handle itself stays put. */
-.layer-bar { position: fixed; right: 0; bottom: calc(274px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 6px; pointer-events: none; }
+.layer-bar { position: fixed; right: 0; bottom: calc(274px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 12px; pointer-events: none; }
 .layer-bar > * { pointer-events: auto; }
 .layer-handle { width: 20px; height: 46px; border: none; border-radius: 12px 0 0 12px; background: rgba(255,255,255,.82); color: #5B6B7A; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: -2px 2px 10px rgba(20,30,40,.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.layer-btns { display: flex; flex-direction: column; gap: 12px; padding: 8px 4px; border-radius: 16px 0 0 16px; background: rgba(255,255,255,.7); animation: layer-in .18s ease-out; }
+.layer-btns { display: flex; flex-direction: column; gap: 18px; padding: 8px 15px 8px 7px; animation: layer-in .18s ease-out; }
 @keyframes layer-in { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
-.layer-btn { position: relative; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #E3E8EE; background: #fff; color: #7A8794; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-/* Slim to look at, with a taller target for a thumb. It stays inside the bar, so the jump button has room beside it. */
-.layer-btn::after { content: ""; position: absolute; inset: -7px -4px; }
+.layer-btn { position: relative; box-shadow: 0 1px 5px rgba(20,30,40,.14); width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #E3E8EE; background: #fff; color: #7A8794; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+/* Slim to look at, with a taller target for a thumb. They stand in one line with the jump button, ⋯ and + below them. */
+.layer-btn::after { content: ""; position: absolute; inset: -8px -7px; }
 .layer-btn.on { background: var(--forest); border-color: var(--forest); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .layer-btns { animation: none; } }
 .rail-media { position: absolute; left: 3px; top: 0; bottom: 0; width: 10px; pointer-events: none; }
@@ -2711,7 +2711,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .today-fab-item { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 16px 0 12px; border: none; border-radius: 21px; cursor: pointer; color: #17313f; font: 600 14px/1 'DM Sans', sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.2); white-space: nowrap; animation: fab-in .14s ease-out; }
 .today-fab-item span { font-size: 17px; }
 @keyframes fab-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (max-width: 768px) { .today-fab-menu { right: 22px; bottom: calc(152px + env(safe-area-inset-bottom)); } }
+@media (max-width: 768px) { .today-fab-menu { right: 22px; bottom: calc(160px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: reduce) { .today-fab-item { animation: none; } }
 
 /* Settings on the "How you're running" card: groups that open one at a time,
@@ -3032,7 +3032,8 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
   background:var(--cream); box-shadow:0 1px 7px rgba(0,0,0,.16);
 }
 @media (max-width: 768px) {
-  .jump-button { right:2px; bottom:calc(200px + env(safe-area-inset-bottom)); }
+  .jump-button { right:2px; bottom:calc(212px + env(safe-area-inset-bottom)); }
+  body:has(.layer-bar.open) .jump-button { right:22px; }   /* in line with the sidebar’s buttons */
 }
 .jump-button:focus-visible { outline:2px solid var(--teal); outline-offset:-3px; }
 

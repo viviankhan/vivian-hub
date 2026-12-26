@@ -84,7 +84,7 @@
 .food-switch input { width: 24px; height: 24px; accent-color: var(--forest); }
 /* Today's round buttons and the blob step aside, and an
    Undo note sits above the card, or at the top while a sheet is open. */
-body:has(.food-card) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; pointer-events: none; }
+body:has(.food-card) :is(.today-fab, .today-fab-menu, .rail-blob, .layer-bar:not(.open)) { visibility: hidden; pointer-events: none; }
 body:has(.food-card) .bloom-feedback-stack { bottom: calc(100px + env(safe-area-inset-bottom) + var(--food-card-h, 170px)); }
 body:has(.food-sheet, .food-consent) .bloom-feedback-stack { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
 @media (min-width: 769px) { .food-card { bottom: 24px; } body:has(.food-card) .bloom-feedback-stack { bottom: calc(32px + var(--food-card-h, 170px)); } }
