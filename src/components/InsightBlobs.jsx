@@ -135,6 +135,6 @@ export function LinksPage({ waiting, items: all, before, more, onMore, onPart, c
     </div>
     {(items.length > (items[0]?.t ? 6 : 4) || before.length > 0 || ctx.others.length > 0) && <button type="button" className="lv-more" data-testid="ins-more" aria-expanded={more} onClick={onMore}>{more ? 'Show less' : 'More'}</button>}
     {more && <div className="bl-more"><Others list={ctx.others} /><Older list={before} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} /></div>}
-    {all.length > 0 && <p className="you-quiet bl-foot">Tap one for the days behind it. These are things recorded together, not one causing the other.</p>}
+    {all.length > 0 && <p className="you-quiet bl-foot">Tap to see the days. These links don’t tell us what caused what.</p>}
   </section>
 }

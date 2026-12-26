@@ -125,12 +125,12 @@ export function DayRow({ days, kind, story, onSay, onJournal }) {
   return <>
     <div className="pic-days" role="group" data-testid={`days-${kind}`} aria-label={`The last ${days.length} days`}>
       {days.map(x => <button type="button" key={x.date} data-date={x.date} className={x.v == null && x.fill ? 'filled' : undefined} aria-expanded={open === x.date} onClick={() => setOpen(open === x.date ? null : x.date)}
-        aria-label={`${longDay(x.date)}: ${x.v != null ? rated(x.v, kind) : x.fill ? `probably ${rated(x.fill.v, kind)}, not logged` : 'not logged'}`}>
+        aria-label={`${longDay(x.date)}: ${x.v != null ? rated(x.v, kind) : x.fill ? `my estimate, ${rated(x.fill.v, kind)}` : `no ${kind} recorded`}`}>
         {x.v == null && !x.fill ? <em /> : <span><Level v={x.v ?? x.fill.v} kind={kind} size={30} /></span>}<small>{new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' })}</small></button>)}
     </div>
     {d && <div className="day-open" data-testid="day-open" style={{ '--k': v == null ? '#cfc8e6' : kind === 'mood' ? moodMeta(step(v)).color : ENERGY_INK[step(v) - 1] }}>
       <b>{longDay(open)}</b>
-      <p>{d.v != null ? `You logged your ${Name} as ${rated(d.v, kind)}.` : d.fill ? `Probably ${rated(d.fill.v, kind)}. You didn’t log it.` : `You didn’t log your ${Name}.`}</p>
+      <p>{d.v != null ? `You felt ${rated(d.v, kind)}.` : d.fill ? `My estimate: ${rated(d.fill.v, kind)}. No ${Name} check-in.` : `No ${Name} recorded.`}</p>
       {d.v == null && d.fill?.clues.map(c => (c.kind === 'words' ? <p key={c.kind} className="day-quote">“{c.text}” <small>{c.date === open ? 'that day' : shortDay(c.date)}</small></p> : <p key={c.kind}>{because(c, kind)}</p>))}
       <div className="day-had">
         {s.felt.map(f => <span key={f.id}><EffectIcon icon={f.icon || 'pulse'} size={18} color={f.color} />{f.name}</span>)}
@@ -189,7 +189,7 @@ const outOf = (t) => { const g = t.check && t.verdict ? t.check : t, up = g.with
 export function Why({ t, table, today, texts }) {
   const said = useMemo(() => wroteOn(t, texts), [t, texts])
   const list = useMemo(() => whyOf(t, table, { today }), [t, table, today])
-  return <div className="why" data-testid="why">{said.length > 0 && <><strong>{/^(said|with):/.test(t.driver) ? 'What you wrote' : 'What you wrote those days'}</strong>{said.map(q => <blockquote key={q.date} data-testid="why-quote">{q.text}<cite>{new Date(q.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</cite></blockquote>)}</>}<strong>Why, maybe</strong>{list.length ? list.map(x => <p key={x.kind} data-why={x.kind}>{x.text}</p>) : <p>Nothing else recorded explains it yet.</p>}</div>
+  return <div className="why" data-testid="why">{said.length > 0 && <><strong>{/^(said|with):/.test(t.driver) ? 'What you wrote' : 'What you wrote those days'}</strong>{said.map(q => <blockquote key={q.date} data-testid="why-quote">{q.text}<cite>{new Date(q.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</cite></blockquote>)}</>}<strong>What else was going on</strong>{list.length ? list.map(x => <p key={x.kind} data-why={x.kind}>{x.text}</p>) : <p>Nothing else recorded explains it yet.</p>}</div>
 }
 // The same on the card itself, as a picture: what else may be behind it.
 function Maybe({ t, table, today }) {
