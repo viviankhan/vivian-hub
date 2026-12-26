@@ -7,7 +7,7 @@ import { piecesOf } from '../lib/wardrobe.js'
 
 const mix = (a, n, b) => `color-mix(in srgb, ${a} ${n}%, ${b})`
 // Each piece's own colour, so an outfit goes together and nothing is one flat shade.
-const TINT = {
+export const TINT = {
   coat: mix('var(--forest)', 78, '#7fa3ad'), jacket: mix('var(--lavender)', 72, '#7d86b4'), raincoat: mix('var(--sea)', 62, '#f2cf74'), sweater: mix('var(--peach)', 34, '#fbf1e4'),
   longsleeve: mix('var(--lavender)', 48, '#fdf9f7'), tee: mix('var(--sea)', 34, '#ffffff'), trousers: mix('var(--forest)', 46, '#6d7fa6'), shorts: mix('var(--peach)', 40, '#e9d3b4'), skirt: mix('var(--lavender)', 70, '#c79bb8'),
   dress: mix('var(--peach)', 70, '#f6c9cf'), boots: mix('var(--peach)', 34, '#8a5f4c'), rainboots: mix('var(--sea)', 50, '#f0c35c'), shoes: mix('var(--peach)', 18, '#fbf7f1'), sandals: mix('var(--peach)', 40, '#b98560'),

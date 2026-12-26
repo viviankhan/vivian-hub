@@ -129,6 +129,10 @@ Vivian (2026-12-26): "After sleep tight, bloom should enter a sleep mode where i
 She added: "A campfire or something slowly crackling at the bottom could be nice with like foliage that reflects the season and weather". That is
 `Campfire.jsx`, from `src/lib/camp.js`.
 
+Around it is the day (`CampLife.jsx`). She asked (2026-12-26) for "today's clothes ... folded next to the fire on surrounding logs", "a medal for today if
+one was earned" moving with the weather, "A board of medals off to the left", and the mood clouds as "cute pets": "The clouds change every day so ... yeah
+they don't carry over" and "their behaviors reflect what they are". How each one behaves is `NATURE` in `src/lib/pets.js`. Only what was logged is there.
+
 ## Working in the repo
 
 - `src/App.jsx` holds the app's state and wiring; `src/components/` the screens; `src/lib/` the logic, most of it pure

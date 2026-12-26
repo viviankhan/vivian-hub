@@ -1167,7 +1167,7 @@ export function useMindWatch({
   useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
   const opened = openKey ? offers.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
   if (!overlay && opened) overlay = opened.sheet
-  if (!overlay && asleep) overlay = <SleepMode now={now} onWake={wakeUp} />
+  if (!overlay && asleep) overlay = <SleepMode now={now} date={asleep.date} since={mind.answered[`asleep:${asleep.date}`]} outfit={mind.outfits?.[asleep.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={wakeUp} />
   // Every page that draws an outfit can reach your own clothes.
   if (overlay) overlay = <Closet.Provider value={closet}>{overlay}</Closet.Provider>
   // Answered or put away: closed for good, so it can't come back open later.

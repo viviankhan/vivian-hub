@@ -94,9 +94,9 @@ function planted(c) {
   return [
     ['pine', .03, -.9, 250], ['pine', .2, -1.15, 165], ['pine', .97, -.95, 220], ['pine', .83, -1.2, 140], ['pine', .7, -1.35, 92],
     ['tree', .02, -.45, 225, -1], ['tree', .99, -.4, 250, 1],
-    ['grass', .24, -.5, 34], ['grass', .76, -.55, 32], ['grass', .33, -.75, 20], ['grass', .66, -.75, 21],
-    [low, .15, 0, few ? 46 : 66], [low, .87, .02, few ? 48 : 72], ['grass', .01, .3, 62], ['grass', .99, .35, 60],
-    [bit, .26, .25, bit === 'mushroom' ? 20 : 40], [bit, .75, .32, bit === 'mushroom' ? 17 : 42], [low, .04, .8, few ? 52 : 84], [low, .97, .85, few ? 54 : 88], ['grass', .17, .95, 38], ['grass', .84, 1, 36],
+    // Low and at the sides, so the logs, the clothes and the clouds have the middle (CampLife.jsx).
+    ['grass', .7, -.55, 32], ['grass', .33, -.75, 20], ['grass', .62, -.75, 21], [low, .9, -.45, few ? 40 : 56], ['grass', .0, .1, 58], ['grass', 1, .1, 60],
+    [bit, .3, -.5, bit === 'mushroom' ? 17 : 32], [bit, .79, -.5, bit === 'mushroom' ? 16 : 34], [low, .04, .8, few ? 52 : 84], [low, .97, .85, few ? 54 : 88], ['grass', .17, .97, 34], ['grass', .84, 1, 34],
   ]
 }
 

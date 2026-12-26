@@ -14,6 +14,7 @@ import { Scene } from './InsightPictures.jsx'
 import { Moon } from './NightSky.jsx'
 import LiveSky from './LiveSky.jsx'
 import Campfire from './Campfire.jsx'
+import CampLife from './CampLife.jsx'
 import { campNow } from '../lib/camp.js'
 import { groundNow } from '../lib/ground.js'
 import { Garment, Outfit } from './Clothes.jsx'
@@ -323,7 +324,8 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
 // there this season and the weather on it, and nothing else, until you wake.
 // The way out shows for a few seconds, goes, and comes back with a tap. The
 // picture dims once it's gone, so it isn't bright in a dark room.
-export function SleepMode({ now, onWake }) {
+// Around the fire is the day it was (CampLife.jsx): its clothes, medal and moods.
+export function SleepMode({ now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
   const box = useRef(null), wx = useWeather(), outside = useSky(wx, now), weather = nowWeather(wx.fc, now), look = lookOf(outside, weather)
   const camp = campNow({ now, lat: wx.spot?.lat, weather, ground: groundNow(wx.fc, now, wx.spot?.lat), phase: outside.out.phase })
   const [stir, setStir] = useState(1), wake = () => setStir(n => Math.abs(n) + 1)
@@ -332,6 +334,7 @@ export function SleepMode({ now, onWake }) {
   return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={wake} onKeyDown={wake}>
     <Outside outside={outside} look={look} clear />
     <Campfire camp={camp} />
+    <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} late={now - since > 1800000} />
     <i className="slp-dim" />
     <button type="button" className="fl-word" data-autofocus data-testid="sleep-wake" onClick={onWake}>Open Bloom</button>
   </div>

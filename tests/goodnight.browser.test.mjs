@@ -307,6 +307,31 @@ console.log('\n— sleep mode —')
   await off.ctx.close()
 }
 
+console.log('\n— the day, round the fire —')
+{
+  const day = { badges: { '2026-12-08': { glyph:'glyph:moon', metal:'gold', at: 1 } }, outfits: { '2026-12-09': { items:['w1a', 'boots'] } }, wardrobe: { w1a: { kind:'sweater', color:'#3f7a5a', name:'Green sweater', at: 1 } } }
+  const { ctx, page } = await open({ mind: day }), sky = page.getByTestId('sleep-mode'), pets = page.getByTestId('camp-pet')
+  await page.evaluate(() => localStorage.setItem('vivian_wellness_checkins', JSON.stringify([
+    { id:'k0', date:'2026-12-08', ts:new Date(2026, 11, 8, 15).toISOString(), mood:1, emotions:['anger'] }, { id:'k1', date:'2026-12-09', ts:new Date(2026, 11, 9, 15).toISOString(), mood:4, emotions:['gratitude', 'anxiety'] }])))
+  await page.goto(`http://localhost:4197${BASE}`, { waitUntil:'networkidle' }); await page.waitForTimeout(1500)
+  await begin(page); await toEnd(page); await page.getByTestId('goodnight-go').click(); await coinUp(page)
+  await page.getByTestId('goodnight-close').click(); await sky.waitFor()
+  ok('today’s clothes are folded on the log', await page.getByTestId('camp-clothes').getAttribute('data-ids') === 'w1a boots')
+  ok('today’s medal hangs beside them', await page.getByTestId('camp-medal').locator('.coin').count() === 1)
+  ok('today’s moods are the clouds, and not yesterday’s', (await pets.evaluateAll(e => e.map(x => x.dataset.id))).sort().join() === 'anxiety,gratitude,mood:4', await pets.evaluateAll(e => e.map(x => x.dataset.id).join()))
+  await page.clock.runFor(3000); await shot(page, '7c-camp')
+  ok('the board has the medal from the day before, and not tonight’s', await page.getByTestId('camp-board').locator('.coin').count() === 1)
+  await page.getByTestId('camp-board').click(); const big = page.getByTestId('camp-board-big')
+  ok('tap it to see it large, tap again to put it back', await big.isVisible() && (await big.click(), !(await big.isVisible())) && await sky.isVisible())
+  await ctx.close()
+  const none = await open({ reducedMotion:'reduce', mind: { answered: { 'asleep:2026-12-09': new Date(2026, 11, 9, 22, 50).getTime() } } })
+  await none.page.getByTestId('sleep-mode').waitFor()
+  ok('nothing is made up: no clothes, medal or board when there are none', !(await none.page.getByTestId('camp-clothes').count()) && !(await none.page.getByTestId('camp-medal').count()) && !(await none.page.getByTestId('camp-board').count()))
+  const at = () => none.page.getByTestId('camp-pet').first().evaluate(e => e.style.transform), a = await at(); await none.page.clock.runFor(4000)
+  ok('with reduced motion the clouds keep still', a && a === await at())
+  await none.ctx.close()
+}
+
 await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Today, around the campfire',
+    changes: [
+      'In sleep mode, the clothes you logged today are folded on a log by the fire. Today’s medal hangs on a stick beside them and moves with the weather: a slow sway, a twist in the snow, flying in the wind.',
+      'Your earlier medals are on a board to the left, on a small calendar of the month. Tap it to see it larger. They’re all still on the Calendar page too.',
+      'The moods and feelings you logged today are clouds around the fire, and each acts like what it is. Excitement bounces about, anxiety trembles, anger stamps, loneliness sits apart, gratitude goes and leans on whoever is down, pride stands by the medal. Tomorrow has its own.',
+      'When it’s cold they pile up by the fire. When it’s warm they play, squash together and lie flat on the grass. As the night goes on, more of them sleep.',
+      'Only what you logged is there.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Sleep mode',
     changes: [
       'After “Sleep tight” and the day’s coin, Done leaves you with only the night sky, as it really is outside, over a campfire that crackles slowly. It dims after a few seconds. There’s no sound.',
