@@ -66,7 +66,7 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 
 // Where to split days in two: your own middle day. When many days share that
 // value (moods are often whole numbers), "above it" can be nearly empty, so
 // the next value down is used if it splits the days more evenly.
-const cutOf = (a) => {
+export const cutOf = (a) => {
   const m = median(a), below = a.filter(v => v < m), next = below.length ? Math.max(...below) : m
   const small = (c) => { const up = a.filter(v => v > c).length; return Math.min(up, a.length - up) }
   return small(next) > small(m) ? next : m
@@ -222,7 +222,9 @@ const DRIVERS = [
   ...THEMES.filter(t => !['people', 'body'].includes(t.id)).map(t => ({ key: 'did:' + t.id, logs: true, lags: [0, 1], did: MENTIONS[t.id]?.[0] || `your activity records mentioned ${t.name.toLowerCase()}`, do: MENTIONS[t.id]?.[1] || `your activity records mention ${t.name.toLowerCase()}`, other: 'other days you logged something' })),
 ]
 const genreDriver = (key) => ({ key, lags: [0, 1], did: `${key.slice(6)} showed up in your music`, do: `${key.slice(6)} shows up in your music`, other: 'days with other music' })
-const driversOf = (table) => [...DRIVERS, ...(table.genres || []).map(g => genreDriver('genre:' + g))]
+export const driversOf = (table) => [...DRIVERS, ...(table.genres || []).map(g => genreDriver('genre:' + g))]
+// A symptom, as something a day held. Only lib/around.js looks at these: they aren't written down as patterns.
+export const symptomDriver = (key, name) => ({ key, logs: true, lags: [0, 1], did: `you logged ${String(name || 'that').toLowerCase()}`, do: `you log ${String(name || 'that').toLowerCase()}`, other: 'other days you logged something' })
 const driverOf = (key) => (String(key).startsWith('genre:') ? genreDriver(key) : DRIVERS.find(d => d.key === key))
 // Does the day come first, and then the music? A genre is also looked at as
 // something a day leads to, but only from these.
@@ -249,7 +251,7 @@ export function pairsFor(table, { driver, outcome, lag, cut }, { after = '', bef
   }
   return out
 }
-const gapOf = (ps) => { const a = ps.filter(p => p.x === 1).map(p => p.y), b = ps.filter(p => p.x === 0).map(p => p.y); return a.length && b.length ? { with: mean(a), without: mean(b), nWith: a.length, nWithout: b.length, gap: mean(a) - mean(b) } : null }
+export const gapOf = (ps) => { const a = ps.filter(p => p.x === 1).map(p => p.y), b = ps.filter(p => p.x === 0).map(p => p.y); return a.length && b.length ? { with: mean(a), without: mean(b), nWith: a.length, nWithout: b.length, gap: mean(a) - mean(b) } : null }
 
 // How often shuffled days give a gap this big. Days are only shuffled among
 // their own kind (weekday or weekend, earlier or later half), so neither a
@@ -309,9 +311,10 @@ function outcomeWords(key, name) {
   if (key === 'done') return { up: 'you tend to finish or log more', down: 'you tend to finish or log less', say: (a) => `you finished or logged ${short(a)} things on average`, vs: (b) => short(b) }
   if (key.startsWith('genre:')) { const g = key.slice(6); return { up: `${g} tends to show up more in your music`, down: `${g} tends to show up less in your music`, say: (a) => `${g} showed up on ${pct0(a)} of days with enough music recorded`, vs: pct0 } }
   const n = String(name || 'that').toLowerCase()
+  if (key.startsWith('sym:')) return { up: `you tend to log ${n} more often`, down: `you tend to log ${n} less often`, say: (a) => `you logged ${n} on ${pct0(a)} of days`, vs: pct0 }
   return { up: `you tend to tag ${n} more often`, down: `you tend to tag ${n} less often`, say: (a) => `you tagged ${n} on ${pct0(a)} of days with a check-in`, vs: pct0 }
 }
-const words = (t) => { const d = driverOf(t.driver), at = (x) => x.replace('{t}', d.fmt ? d.fmt(t.cut) : ''); return { did: at(d.did), do: at(d.do), other: at(d.other), o: outcomeWords(t.outcome, t.outcomeName) } }
+const words = (t) => { const d = String(t.driver).startsWith('sym:') ? symptomDriver(t.driver, t.driverName) : driverOf(t.driver), at = (x) => x.replace('{t}', d.fmt ? d.fmt(t.cut) : ''); return { did: at(d.did), do: at(d.do), other: at(d.other), o: outcomeWords(t.outcome, t.outcomeName) } }
 const cap = (x) => x[0].toUpperCase() + x.slice(1)
 // What was noticed, in one short line (ChatGPT's patterns, 2026-12-25). The
 // exact cut-off and the numbers are in the line under it, never here.

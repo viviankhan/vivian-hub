@@ -74,7 +74,7 @@ export function dayRows({ table = [], plays = [], symptoms = [], today, days = 1
 // (its side), in a box w by h.
 const LETTER = 6.6, LINE = 16
 export const boxOf = (it, s) => ({ w: Math.max(s * (it.wide || .92), Math.max(it.label?.length || 0, it.sub?.length || 0) * LETTER + 6), h: s * (it.tall || .84) + (it.label ? LINE : 0) + (it.sub ? LINE : 0) })
-export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = null } = {}) {
+export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = null, tap = 0 } = {}) {   // tap: the least room each has, when it's a button
   let list = [...items].sort((a, b) => b.size - a.size)
   for (; list.length; list = list.slice(0, -1)) {
     const top = list[0].size, ratio = list.at(-1).size / top
@@ -83,7 +83,7 @@ export function pack(items, w, h, { most = 220, least = 34, gap = 4, clear = nul
      for (const [ax, ay] of [[.5, .5], [.5, .36], [.34, .5], [.32, .34]]) {
       const out = []
       for (const it of list) {
-        const s = Math.max(least, big * it.size / top), b = boxOf(it, s); let found = null
+        const s = Math.max(least, big * it.size / top), z = boxOf(it, s), b = { w: Math.max(tap, z.w), h: Math.max(tap, z.h) }; let found = null
         for (let r = 0; r < Math.hypot(w, h) * .7 && !found; r += 5) for (let k = 0, n = r ? 28 : 1; k < n; k++) {
           const a = k / n * 6.2832 + .5 + out.length * 2.4, x = w * ax + Math.cos(a) * r * (w >= h ? 1.25 : 1), y = h * ay + Math.sin(a) * r
           if (x - b.w / 2 < 0 || x + b.w / 2 > w || y - b.h / 2 < 0 || y + b.h / 2 > h) continue

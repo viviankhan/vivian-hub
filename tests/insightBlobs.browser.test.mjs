@@ -44,6 +44,14 @@ const rich = { ...full,
   study: { since: key(20), predictions: Object.fromEntries([1, 2, 3, 4, 5].map(i => [key(i), [{ id: key(i) + ':mood', kind: 'mood', forDate: key(i), lo: i === 3 ? 1 : 1.5, hi: i === 3 ? 1.2 : 5, text: '', basis: '', madeAt: at(i + 1, 12).getTime() }, { id: key(i) + ':wake', kind: 'wake', forDate: key(i), lo: i === 2 ? 600 : 520, hi: i === 2 ? 640 : 560, text: '', basis: '', madeAt: at(i + 1, 12).getTime() }]])) },
   bloom_use_local: range(30, 0).map(i => ({ id: `u${i}`, s: at(i, 8, 30 + (i * 17) % 60).getTime(), e: at(i, 10, 10 + (i * 23) % 50).getTime() })),
 }
+// Many things that go with a mood, some a lot and some a little: climbing most, then painting; long phone days and migraines the other way.
+const web = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, D = range(100, 1).map(i => ({ i, gym: r() < .4, art: r() < .4, read: r() < .4, long: r() < .45, hurt: r() < .25, n: r() }))
+  const level = (d) => Math.max(1, Math.min(5, Math.round(2.9 + d.gym * 1.5 + d.art * .6 + d.read * .3 - d.long * .7 - d.hurt * .8 + d.n * .6)))
+  return { ...full, life_compass: { goals: [] }, journal: [],
+    wellness_checkins: D.map(d => ({ id: 'w' + d.i, date: key(d.i), mood: level(d), energy: d.gym ? 4 : 3 - d.hurt, energyPicked: true, health: d.hurt ? 2 : 4, emotions: level(d) > 3 ? ['hope'] : ['anxiety'], photos: [], ts: iso(d.i, 20) })),
+    wellness_episodes: D.filter(d => d.hurt).map(d => ({ id: 'q' + d.i, effectId: 'fx-migraine', start: iso(d.i, 10), end: iso(d.i, 14) })),
+    time_logs: D.flatMap(d => [['Laundry', 1], ['Climbing', d.gym], ['Painting', d.art], ['Reading papers', d.read]].filter(x => x[1]).map(([title], k) => ({ id: `t${d.i}-${k}`, date: key(d.i), title, mins: 40, createdAt: iso(d.i, 12 + k) }))),
+    bloom_use_local: D.map(d => ({ id: 'u' + d.i, s: at(d.i, 8, Math.round(d.n * 40)).getTime(), e: at(d.i, d.long ? 13 : 10, 5).getTime() })) } })()
 // A little: two moods and one thing done, all this week.
 const thin = { wellness_checkins: [1, 3].map(i => ({ id: 'm' + i, date: key(i), mood: i === 1 ? 4 : 3, emotions: [], photos: [], ts: iso(i, 20) })), wellness_episodes: [], time_logs: [{ id: 'l1', date: key(2), title: 'Watered plants', mins: 20, createdAt: iso(2, 18) }], commitments: [] }
 // Laundry on five days, by hand and long. And something planned once, with a deadline, finished two days ago.
@@ -72,6 +80,22 @@ if (process.env.LOOK) {
   }
   console.log(errors); await browser.close(); server.close(); process.exit(0)
 }
+
+// What goes with a picture you tap.
+for (const [w, h] of WIDTHS) { const p = await start([w, h], web), what = `${w}px, around`; await p.getByTestId('lv-go-mind').click(); await p.waitForTimeout(600)
+  const pic = p.getByTestId('ins-mind').locator('button.pic.mood').first(), high = await p.getByTestId('ins-mind').locator('button.pic').evaluateAll(l => l.every(e => e.getBoundingClientRect().height >= 43.9)); await pic.click()
+  const one = p.getByTestId('around-one'), all = await one.evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return { d: e.dataset.driver, size: +e.dataset.size, s: +e.dataset.s, l: r.left, r: r.right, t: r.top, b: r.bottom } })), of = (d) => all.find(x => x.d === d)
+  ok(`${what}: a mood opens to what comes with it, climbing bigger than reading`, high && of('moved') && of('sym:fx-migraine') && (!of('did:learning') || of('did:learning').s < of('moved').s), all)
+  ok(`${what}: what comes with a better mood and a lower one are apart`, await p.getByTestId('around-more').locator('[data-driver="moved"]').count() === 1 && await p.getByTestId('around-less').locator('[data-driver="sym:fx-migraine"]').count() === 1)
+  ok(`${what}: none is on another or off the screen`, all.every((a, i) => a.l >= 0 && a.r <= w && all.every((b, j) => i === j || a.r <= b.l + 1 || b.r <= a.l + 1 || a.b <= b.t + 1 || b.b <= a.t + 1)) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), all)
+  const mi = p.locator('[data-driver="sym:fx-migraine"]'); await mi.evaluate(e => e.scrollIntoView({ block: 'center' })); await mi.click(); const say = await p.getByTestId('around-say').innerText()
+  ok(`${what}: one says it in words, with its days, and no number out of 5`, /mood tends to be lower on days you log migraine/i.test(say) && /From \d+ days with it and \d+ without/.test(say) && !/\/5|of 5\b|because|causes/i.test(say), say)
+  await p.getByTestId('around-say').getByRole('button', { name: 'This is wrong' }).click(); await p.waitForTimeout(400); ok(`${what}: marked wrong, it goes`, await p.locator('[data-driver="sym:fx-migraine"]').evaluateAll(l => l.every(e => !/on days you log migraine/i.test(e.ariaLabel))))
+  const mid = p.getByTestId('around-close'); await mid.evaluate(e => e.scrollIntoView({ block: 'center' })); await mid.click(); ok(`${what}: the middle goes back to all of them`, await p.getByTestId('around').count() === 0 && await p.locator('button.pic.mood').count() > 1)
+  await p.context().close()
+}
+for (const [w, h] of WIDTHS) { const p = await start([w, h], rich); await p.getByTestId('lv-go-mind').click(); await p.waitForTimeout(600); const b = await p.locator('button.pic').evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height] })); ok(`${w}px: with ten moods and feelings, all are there and big enough to tap`, b.length === 10 && b.every(x => x[0] >= 43.9 && x[1] >= 43.9), b); await p.context().close() }
+{ const p = await start(WIDTHS[0], thin); await p.getByTestId('lv-go-mind').click(); await p.waitForTimeout(500); await p.locator('button.pic.mood').first().click(); ok('a little recorded: it says how many days it has and needs', /There are \d+ days with this recorded\. It takes at least 10/.test(await p.getByTestId('around-none').innerText())); await p.context().close() }
 
 // Where things are on the front, and whether any words are cut or covered.
 const front = (p) => p.evaluate(() => {
