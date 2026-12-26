@@ -41,7 +41,7 @@ function routineTimeRange(tasks) {
   return { start: Math.min(...mins), end: Math.max(...mins) }
 }
 
-// Categories are the shared, user-editable list (Settings → Categories),
+// Categories are the shared, user-editable list (edited on any task sheet),
 // passed in as a prop. This resolves a category id to its label + color + icon.
 function resolveCat(id, categories) {
   const found = (categories || []).find(c => c.id === id)

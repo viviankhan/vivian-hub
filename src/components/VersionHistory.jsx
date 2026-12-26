@@ -96,7 +96,7 @@ export default function VersionHistory() {
   if (busy) {
     return (
       <div>
-        <div className="page-title">Version history</div>
+        <div className="page-title">Saved versions</div>
         <div style={{ padding: '40px 18px', textAlign: 'center', color: 'var(--muted)', fontSize: 14 }}>{busy}</div>
       </div>
     )
@@ -112,7 +112,7 @@ export default function VersionHistory() {
 
   return (
     <div>
-      <div className="page-title">Version history</div>
+      <div className="page-title">Saved versions</div>
       <div className="page-sub">
         Every change you make on this device is saved here for {Math.round(KEEP_MS / 86400000)} days. Restore any version to put all of Bloom back the way it was then — tasks, events, labels, notes, thoughts, trackers, wellness and check-offs. Your look &amp; theme settings aren’t affected.
       </div>

@@ -14,7 +14,7 @@ import { TaskTimeFields } from './TaskSchedule.jsx'
 import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
 import { nowProgress, taskProgress, splitTimePrefix, detachedOccurrenceId } from '../lib/occurrences.js'
-import { Icon, InlineIcon } from './IconPicker.jsx'
+import { Icon, IconPicker, InlineIcon } from './IconPicker.jsx'
 import { venueFromNotes } from '../lib/assistantDetails.js'
 import ColorIconPicker from './ColorIconPicker.jsx'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
@@ -35,7 +35,7 @@ import { isFixed } from '../lib/fixed.js'
 import { cleanDuring } from '../lib/during.js'
 import { activeAccent } from '../lib/appearance.js'
 import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, labelMetaFor } from '../lib/labels.js'
-import { reorderLabels, canReorderLabels, addLabel, canAddLabels, nextSortOrder } from '../lib/labelOrder.js'
+import { reorderLabels, canReorderLabels, addLabel, canAddLabels, canEditLabels, updateLabel, removeLabel, nextSortOrder } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
 import { useSwipeClose } from '../lib/swipeClose.js'
 import SubtaskReorder from './SubtaskReorder.jsx'
@@ -287,7 +287,7 @@ function RecordField({ field, value, onChange, currency = '$' }) {
                 return <button key={o} type="button" onClick={() => onChange(on ? '' : o)} style={chipStyle(on)}>{on ? '✓ ' : ''}{o}</button>
               })}
             </div>
-          : <div style={{ fontSize:11.5, color:'var(--muted)' }}>No options on this field yet — add some in Settings → Labels.</div>)
+          : <div style={{ fontSize:11.5, color:'var(--muted)' }}>No options on this field yet — add some in that folder in Records, under Labels.</div>)
     case 'date':
     case 'startDate':
     case 'endDate':
@@ -418,7 +418,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // The label chain is rearrangeable right here, where you actually notice
   // which labels you reach for: press and hold a chip and drag it up or down
   // its list. The new order is saved against the labels themselves (App
-  // registers the save — see lib/labelOrder.js), so it holds in Settings and on
+  // registers the save — see lib/labelOrder.js), so it holds on
   // every other sheet. A plain tap is untouched: the drag only arms after a
   // short hold. A chip stays inside the section it's shown in — a folder's
   // labels rearrange among themselves, and so do the ones under "Other labels".
@@ -430,8 +430,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     disabled: !canReorderLabels() || !(categories || []).length || cats.length < 2,
   })
   const chainCats = labelDrag.order.map(id => cats.find(c => c.id === id)).filter(Boolean)
-  // Make a new label without leaving the sheet — it's saved like one made in
-  // Settings → Labels, lands at the end of the chain, and is picked for this task.
+  // Make a new label without leaving the sheet: it lands at the end of the chain
+  // and is picked for this task.
   const [addingLabel, setAddingLabel]     = useState(false)
   const [newLabelText, setNewLabelText]   = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#4A9EB5')
@@ -466,6 +466,23 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       return base.includes(id) ? base : [...base, id]
     })
     setNewLabelText(''); setAddingLabel(false)
+  }
+  // Edit labels: while it's on, tapping a label opens its name, color and icon
+  // instead of picking it. This row is the only place labels are managed.
+  const [editingLabels, setEditingLabels] = useState(false)
+  const [labelDraft, setLabelDraft] = useState(null)   // { id, label, color, icon, sure }
+  const labelsEditable = canEditLabels() && (categories || []).length > 0
+  const saveLabelDraft = () => {
+    const { id, color, icon } = labelDraft, label = labelDraft.label.trim()
+    const was = (categories || []).find(c => c.id === id)
+    if (!label) return
+    if (was && (was.label !== label || was.color !== color || (was.icon || '') !== icon)) updateLabel(id, { label, color, icon })
+    setLabelDraft(null)
+  }
+  const deleteLabelDraft = () => {
+    removeLabel(labelDraft.id)
+    setSelectedCats(prev => prev.filter(c => c !== labelDraft.id))
+    setLabelDraft(null)
   }
   const [description, setDescription] = useState(existing?.description ?? rec?.note ?? presetDescription ?? '')
   const [subtasks, setSubtasks]   = useState(() =>
@@ -1301,8 +1318,10 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     const lifted = labelDrag.dragId === c.id
     const dragProps = labelDrag.disabled ? {} : labelDrag.itemProps(c.id)
     return (
-      <button key={c.id} onClick={() => toggleCat(c.id)} {...dragProps}
-        style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border: on ? 'none' : '1px solid var(--border)', background: on ? c.color : 'white', color: on ? 'white' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight: on ? 600 : 400,
+      <button key={c.id} {...dragProps}
+        aria-label={editingLabels ? `Edit ${c.label}` : undefined}
+        onClick={() => editingLabels ? setLabelDraft({ id:c.id, label:c.label || '', color:c.color, icon:c.icon || '', sure:false }) : toggleCat(c.id)}
+        style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border: editingLabels ? `1.5px solid ${labelDraft?.id === c.id ? 'var(--teal)' : c.color}` : on ? 'none' : '1px solid var(--border)', background: on ? c.color : 'white', color: on ? 'white' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight: on ? 600 : 400,
           boxShadow: lifted ? '0 4px 14px rgba(26,58,78,.28)' : (primary ? '0 0 0 2px rgba(0,0,0,.16)' : 'none'),
           opacity: labelDrag.dragging && !lifted ? .6 : 1,
           ...(dragProps.style || {}) }}>
@@ -1370,12 +1389,41 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         {(plainCats.length > 0 || canAddLabels()) && (
           <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
             {plainCats.map(labelChip)}
-            {canAddLabels() && !addingLabel && (
+            {canAddLabels() && !addingLabel && !editingLabels && (
               <button type="button" onClick={() => setAddingLabel(true)}
                 style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px dashed var(--teal)', background:'white', color:'var(--teal)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
                 ＋ New label
               </button>
             )}
+            {labelsEditable && !addingLabel && (
+              <button type="button" data-testid="labels-edit" aria-pressed={editingLabels} onClick={() => { setLabelDraft(null); setEditingLabels(v => !v) }}
+                style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid transparent', background:'none', color:'var(--teal)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700 }}>
+                {editingLabels ? 'Done editing' : 'Edit labels'}
+              </button>
+            )}
+          </div>
+        )}
+        {editingLabels && !labelDraft && (
+          <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:7 }}>Tap a label to rename, recolor or delete it.</div>
+        )}
+        {editingLabels && labelDraft && (
+          <div data-testid="label-editor" style={{ marginTop:10, paddingTop:10, borderTop:'1px solid var(--border)' }}>
+            <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:9 }}>
+              <IconPicker value={labelDraft.icon} onChange={icon => setLabelDraft(d => ({ ...d, icon: icon || '' }))} allowClear size={32} />
+              <span style={{ width:24, height:24, borderRadius:7, background:labelDraft.color, flexShrink:0, boxShadow:'0 0 0 1px rgba(0,0,0,.12)' }} />
+              <input aria-label="Label name" value={labelDraft.label} onChange={e => setLabelDraft(d => ({ ...d, label: e.target.value }))}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveLabelDraft() } if (e.key === 'Escape') { e.stopPropagation(); setLabelDraft(null) } }}
+                style={{ ...inp, flex:1, minWidth:0, fontSize:12.5 }} />
+            </div>
+            <ColorSwatchRow value={labelDraft.color} onChange={color => setLabelDraft(d => ({ ...d, color }))} size={24} />
+            <div style={{ display:'flex', gap:8, marginTop:10, alignItems:'center' }}>
+              <button type="button" onClick={saveLabelDraft} disabled={!labelDraft.label.trim()}
+                style={{ fontSize:12, padding:'8px 16px', borderRadius:10, border:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, background:ROW_ACCENT, color:'white', opacity: labelDraft.label.trim() ? 1 : .5 }}>Save label</button>
+              <button type="button" onClick={() => setLabelDraft(null)}
+                style={{ fontSize:12, padding:'8px 10px', border:'none', background:'none', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Cancel</button>
+              <button type="button" onClick={() => labelDraft.sure ? deleteLabelDraft() : setLabelDraft(d => ({ ...d, sure:true }))}
+                style={{ marginLeft:'auto', fontSize:12, padding:'8px 10px', border:'none', background:'none', color:'var(--coral)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700 }}>{labelDraft.sure ? 'Yes, delete it' : 'Delete'}</button>
+            </div>
           </div>
         )}
         {addingLabel && (
@@ -1400,7 +1448,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         {usingPrediction && (
           <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:7 }}>Predicted from your past tasks — tap to change, or tap it again to leave this task unlabeled.</div>
         )}
-        {!effectiveCats.length && !usingPrediction && (
+        {!effectiveCats.length && !usingPrediction && !editingLabels && (
           <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:7 }}>Optional — leave it unlabeled, or pick a label above.</div>
         )}
         {effectiveCats.length > 1 && (
@@ -1537,7 +1585,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         hint={recordFolderNames.length > 1 ? `${recordFolderNames.length} folders` : 'Records'}
         open={expanded==='record'} onClick={() => toggleRow('record')}>
         <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5, marginBottom:12 }}>
-          Saving writes this into <b style={{ color:'var(--text)' }}>{recordFolderNames.join(' and ')}</b>, where it counts toward that folder’s totals, charts and exports. Change what a label asks for in Settings → Labels.
+          Saving writes this into <b style={{ color:'var(--text)' }}>{recordFolderNames.join(' and ')}</b>, where it counts toward that folder’s totals, charts and exports. Change what a label asks for in that folder, under Labels.
         </div>
         {recordFields.length === 0
           ? <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5 }}>

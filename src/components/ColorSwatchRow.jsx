@@ -35,7 +35,7 @@ export default function ColorSwatchRow({ value, onChange, size = 30 }) {
   const S = { width: size, height: size, borderRadius: '50%', cursor: 'pointer', padding: 0, flexShrink: 0 }
 
   return (
-    <div style={{ display:'flex', gap:10, alignItems:'center', overflowX:'auto', overflowY:'hidden', padding:'4px 0 8px', WebkitOverflowScrolling:'touch' }}>
+    <div style={{ display:'flex', gap:10, alignItems:'center', overflowX:'auto', overflowY:'hidden', padding:'7px 7px 9px', margin:'-3px -7px -1px', WebkitOverflowScrolling:'touch' }}>
       {/* Your roster — tap to use, ✕ to delete. Every swatch here is one you added. */}
       {saved.map(cx => {
         const on = eq(value, cx)

@@ -333,12 +333,6 @@ export default function NotificationsSettings({ events, commitments, recurring =
           </div>
         </div>
       )}
-      {standalone && (
-        <div style={{ ...card, borderColor:'#52B788', background:'#F1FBF5' }}>
-          <div style={{ fontSize:12.5, color:'#2F6B4F', fontWeight:600 }}>✓ Running as an installed app. Reminders can show on your phone.</div>
-        </div>
-      )}
-
       {/* ── The toggle ────────────────────────────────────── */}
       <div style={card}>
         {!supported && (

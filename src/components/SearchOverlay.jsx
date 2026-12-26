@@ -68,7 +68,7 @@ export default function SearchOverlay({ open, onClose, commitments, events, log,
     ...(extra || {}),
     // Before the rest has loaded (or if it can't), the calendar's own data still searches.
     commitments: extra?.commitments?.length ? extra.commitments : commitments,
-    events, log, notes, app: APP_MAP,
+    events, log, notes, app: notes?.trim() ? APP_MAP : APP_MAP.filter(a => a.go.settings !== 'notes'),
     emotionName: (id) => emotionMeta(id)?.name || '',
   }), [extra, commitments, events, log, notes])
 

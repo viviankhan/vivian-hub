@@ -63,8 +63,8 @@ function isSoon(dateStr) {
 }
 
 // Fallback used only for the brief window before the shared categories load,
-// or if the list is somehow empty. The real list comes from Settings →
-// Categories via the `categories` prop.
+// or if the list is somehow empty. The real list comes in
+// through the `categories` prop.
 const DEFAULT_CATEGORIES = [
   { id:'other', label:'Other', color:'#8899AA' },
 ]

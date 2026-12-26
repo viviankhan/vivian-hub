@@ -22,6 +22,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Settings, cleaned out',
+    changes: [
+      'Labels is gone from Settings. When you add or edit a task, open the label row and tap Edit labels to rename, recolor, change the icon or delete one. Hold a label to move it, as before.',
+      'A swipe in Settings should now move Settings, not the page behind it. Each section opens at its top, and the bar at the bottom fits without sliding.',
+      'The theme and background tiles in Look are no longer cut off at the edges.',
+      'Also gone: the Simplified layout, which had stopped doing anything, the note saying Bloom is installed, and the old Notes page if nothing is written on it. The steps for finding a calendar link show only while you add one.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Routes on the map follow real roads',
     changes: [
       'In Insights, Places, a route now follows the roads between its two ends, instead of straight lines between check-ins. It’s the likely way, picked to match your check-ins, so it can differ from the exact streets you took.',

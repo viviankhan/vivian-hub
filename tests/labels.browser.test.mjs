@@ -41,73 +41,59 @@ const errors = []
 page.on('pageerror', e => errors.push(String(e)))
 page.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load resource/i.test(m.text())) errors.push('console: ' + m.text()) })
 
-// Click a button by its exact text — the nav tucks half its tabs behind "More".
-const clickText = (text) => page.evaluate(t => {
-  const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === t)
-  if (!b) throw new Error(`no button “${t}”`)
-  b.click()
-}, text)
-
-const openLabelSettings = async () => {
+const NAMES = ['Lab', 'Class', 'Study', 'Meeting', 'Deadline']
+const openSheet = async () => {
   await page.goto(URL_, { waitUntil: 'networkidle' })
   await page.waitForSelector('#root > *')
-  await page.getByTitle(/settings/i).first().click()
-  await page.getByRole('button', { name: 'Labels', exact: true }).click()
-  await page.waitForSelector('button[aria-label^="Reorder"]')
+  await page.getByText('Add a task', { exact: false }).first().click()
+  await page.waitForTimeout(400)
+  await page.getByText('No label', { exact: false }).first().click()
+  await page.waitForTimeout(300)
 }
-// The chain as the settings list has it — one grip per label, in order.
-const chain = () => page.$$eval('button[aria-label^="Reorder"]', bs =>
-  bs.map(b => b.getAttribute('aria-label').replace(/^Reorder /, '')))
+const chips = (names = NAMES) => page.$$eval('button', (bs, ns) => bs.map(b => b.textContent.trim().replace(/^✓ /, '')).filter(t => ns.includes(t)), names)
+const stored = () => page.evaluate(() => { const k = Object.keys(localStorage).find(x => /(^|[_:])categories$/.test(x)); return JSON.parse(localStorage.getItem(k)) })
 
-// Drag the grip of row `from` onto row `to`.
-const dragGrip = async (from, to) => {
-  const grips = page.locator('button[aria-label^="Reorder"]')
-  const g = await grips.nth(from).boundingBox()
-  const t = await grips.nth(to).boundingBox()
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 12, { steps: 3 })   // past the threshold
-  await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 12 })
-  await page.mouse.up()
-  await page.waitForTimeout(250)
-}
-
-console.log('\n— settings: dragging a label up the chain —')
-await openLabelSettings()
-const before = await chain()
-eq('the chain starts in the seeded order', before.slice(0, 4), ['Lab', 'Class', 'Study', 'Meeting'])
-
-await dragGrip(3, 0)                       // Meeting → the top
-const after = await chain()
-eq('the dragged label is first now', after[0], 'Meeting')
-eq('everything it passed keeps its order', after.slice(1, 4), ['Lab', 'Class', 'Study'])
-eq('no label was lost on the way', after.length, before.length)
-
-console.log('\n— and it survives a reload —')
-await openLabelSettings()
-eq('the saved order is what comes back', await chain(), after)
-
-console.log('\n— the arrow keys move it too —')
-await page.locator('button[aria-label^="Reorder"]').nth(0).focus()
-await page.keyboard.press('ArrowDown')
-await page.waitForTimeout(200)
-eq('the focused label moved down one', (await chain()).slice(0, 2), ['Lab', 'Meeting'])
-
-console.log('\n— the add-task sheet shows the same chain —')
+console.log('\n— Settings no longer has a copy of the labels —')
 await page.goto(URL_, { waitUntil: 'networkidle' })
 await page.waitForSelector('#root > *')
-await page.getByText('Add a task', { exact: false }).first().click()
-await page.waitForTimeout(400)
-await page.getByText('No label', { exact: false }).first().click()
-await page.waitForTimeout(300)
-const chipText = await page.$$eval('button', bs => bs.map(b => b.textContent.trim()))
-const places = ['Lab', 'Meeting', 'Class', 'Study'].map(n => chipText.indexOf(n))
-eq('the chips run in the saved order', places.every((v, i) => v >= 0 && (i === 0 || v > places[i - 1])), true)
+await page.getByTitle(/settings/i).first().click()
+await page.getByTestId('settings-bar').waitFor()
+eq('its bar holds these', (await page.getByTestId('settings-bar').locator('button').allInnerTexts()).map(t => t.trim()).filter(t => t !== 'Account'), ['Look', 'Reminders', 'Calendars', 'Connections', 'More'])
+await page.getByRole('button', { name: 'Close settings' }).click()
 
+console.log('\n— the task sheet: pick, and edit in the same row —')
+await openSheet()
+eq('the chain starts in the seeded order', (await chips()).slice(0, 4), ['Lab', 'Class', 'Study', 'Meeting'])
 await page.getByRole('button', { name: 'Meeting', exact: true }).first().click()
 await page.waitForTimeout(200)
 eq('a plain tap still just picks the label',
   await page.$$eval('button', bs => bs.some(b => b.textContent.trim() === '✓ Meeting')), true)
+
+await page.getByTestId('labels-edit').click()
+await page.getByRole('button', { name: 'Edit Class', exact: true }).click()
+const editor = page.getByTestId('label-editor')
+await editor.getByLabel('Label name').fill('Seminar')
+await editor.locator('input[type=color]').fill('#123456')
+await editor.getByRole('button', { name: 'Save label' }).click()
+await page.waitForTimeout(300)
+const seminar = (await stored()).find(c => c.label === 'Seminar')
+eq('a new name and color are saved on the same label', [seminar?.id, seminar?.color], ['class', '#123456'])
+eq('the label it was editing was not picked', await page.$$eval('button', bs => bs.some(b => b.textContent.trim() === '✓ Seminar')), false)
+
+await page.getByRole('button', { name: 'Edit Meeting', exact: true }).click()
+await editor.getByRole('button', { name: 'Delete', exact: true }).click()
+eq('one tap on Delete asks first', (await stored()).some(c => c.id === 'meeting'), true)
+await editor.getByRole('button', { name: 'Yes, delete it' }).click()
+await page.waitForTimeout(300)
+eq('the second deletes it', (await stored()).some(c => c.id === 'meeting'), false)
+await page.getByRole('button', { name: 'Undo', exact: false }).last().click()
+await page.waitForTimeout(400)
+const back = (await stored()).find(c => c.id === 'meeting')
+eq('Undo puts it back in its place', [back?.label, back?.sortOrder], ['Meeting', 3])
+await page.getByTestId('labels-edit').click()
+await page.getByRole('button', { name: 'Lab', exact: true }).first().click()
+await page.waitForTimeout(150)
+eq('after Done editing a tap picks again', await page.$$eval('button', bs => bs.some(b => b.textContent.trim() === '✓ Lab')), true)
 
 console.log('\n— a saved task: press and hold a chip to carry it —')
 await page.goto(URL_, { waitUntil: 'networkidle' })
@@ -133,10 +119,38 @@ eq('the held chip took the slot it was dropped on',
   menuChips.indexOf('Study') >= 0 && menuChips.indexOf('Study') < menuChips.indexOf('Lab'), true)
 eq('carrying a chip did not also select it', menuChips.includes('✓ Study'), false)
 
-await openLabelSettings()
-const settingsChain = await chain()
-eq('settings agrees with the chips on a saved task',
-  settingsChain.indexOf('Study') < settingsChain.indexOf('Lab'), true)
+await openSheet()
+const chain = await chips()
+eq('a new task shows the same order after a reload', chain.indexOf('Study') < chain.indexOf('Lab'), true)
+
+// On a phone: Settings scrolls by itself, and the page behind it stays put.
+const phone = await browser.newContext({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true })
+const p = await phone.newPage()
+await p.goto(URL_, { waitUntil: 'networkidle' })
+await p.getByRole('button', { name: 'Settings', exact: true }).first().dispatchEvent('click')
+await p.getByTestId('settings-bar').waitFor(); await p.waitForTimeout(400)
+eq('every section fits in the bar, none hidden behind Done', await p.getByTestId('settings-bar').evaluate(e => e.scrollWidth <= e.clientWidth), true)
+const cdp = await phone.newCDPSession(p)
+const behind = await p.evaluate(() => scrollY)
+await cdp.send('Input.synthesizeScrollGesture', { x: 190, y: 400, yDistance: 300 })
+await cdp.send('Input.synthesizeScrollGesture', { x: 190, y: 600, yDistance: -300 })
+await p.waitForTimeout(300)
+eq('a swipe scrolls Settings', await p.getByTestId('settings-scroll').evaluate(e => e.scrollTop > 100), true)
+await p.getByTestId('settings-bar').getByText('Reminders').click(); await p.waitForTimeout(200)
+eq('the next section opens at its top', await p.getByTestId('settings-scroll').evaluate(e => e.scrollTop), 0)
+// Signed in, the bar also has Account.
+eq('the bar still fits with Account in it', await p.getByTestId('settings-bar').evaluate(e => { const b = e.children[0].cloneNode(true); b.lastChild.textContent = 'Account'; e.append(b); const ok = e.scrollWidth <= e.clientWidth; b.remove(); return ok }), true)
+eq('and not the page behind', await p.evaluate(() => scrollY), behind)
+if (process.env.SHOTS_DIR) {
+  const shot = n => p.screenshot({ path: `${process.env.SHOTS_DIR}/${n}.png` })
+  await p.getByTestId('settings-scroll').evaluate(e => { e.scrollTop = 0 }); await p.waitForTimeout(500); await shot('look')
+  await p.getByText('Desktop', { exact: true }).first().scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await shot('look-bg')
+  for (const n of ['Reminders', 'Calendars', 'More']) { await p.getByTestId('settings-bar').getByText(n).click(); await p.waitForTimeout(400); await shot(n) }
+  await p.getByRole('button', { name: 'Close settings' }).click(); await p.locator('.today-fab').click(); await p.waitForTimeout(300); await shot('fab')
+  await page.setViewportSize({ width: 393, height: 760 }); await openSheet().catch(() => {}); 
+  await page.getByTestId('labels-edit').click(); await page.getByRole('button', { name: 'Edit Study', exact: true }).click(); await page.waitForTimeout(300)
+  await page.screenshot({ path: `${process.env.SHOTS_DIR}/labels.png` })
+}
 
 eq('no uncaught errors', errors, [])
 
