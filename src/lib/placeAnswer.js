@@ -39,7 +39,7 @@ export function placeAnswer(question, travelIn, { now = Date.now() } = {}) {
 
   if (asksRoute) {
     const how = HOW.find(h => h[1].test(low)), rows = how ? all.routes.filter(r => r.modes[how[0]]).map(r => ({ ...r, n: r.modes[how[0]] })).sort((a, b) => b.n - a.n) : all.routes
-    const line = (r) => `${nameOfPlace(r.a)} ↔ ${nameOfPlace(r.b)}, ${times(r.n)}${r.mins ? `, usually about ${longFor(r.mins)}` : ''}`
+    const line = (r) => `between ${nameOfPlace(r.a)} and ${nameOfPlace(r.b)}, ${times(r.n)}${r.mins ? `, usually about ${longFor(r.mins)}` : ''}`
     if (!rows.length) return say(how && all.routes.length ? `None of your trips${when} read as ${how[3]}. The route you made most, however you went: ${line(all.routes[0])}.` : `No trips between two places are recorded${when}.`)
     return say(`The route you ${how ? how[2] : 'made'} most${when}: ${line(rows[0])}.${rows.length > 1 ? ` Then ${rows.slice(1, 4).map(line).join('; ')}.` : ''}`)
   }

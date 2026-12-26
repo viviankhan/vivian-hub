@@ -2,7 +2,26 @@
 // Claude adds a new entry here every session where changes are made.
 // Format: { date, summary, changes: [] }
 
+import { InlineIcon } from './IconPicker.jsx'
+import { emojiGlyphId } from '../lib/emojiGlyph.js'
+
+// Older entries name a button by an emoji. Bloom's own icon is drawn in its place.
+const EMOJI = /((?![0-9#*©®™])\p{Emoji}[\uFE0E\uFE0F]?)/u
+const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2 ? emojiGlyphId(bit) : ''; return id ? <InlineIcon key={i} id={id} /> : bit })
+
 const EDIT_LOG = [
+  {
+    date: '2026-12-26',
+    summary: 'A bigger, easier map in Insights, with directions',
+    changes: [
+      'The map in Insights, Places fills more of the screen. Move it with one finger, pinch to zoom, or tap twice to go in and tap with two fingers to go out. You can also tap twice, hold, and slide down or up. It no longer goes blank while it zooms.',
+      'Routes opens zoomed in on the trips you make most. The routes in the list are bold on the map and the rest are faint. Tap a line or its row to go to it. The third button by + and − brings the view back.',
+      'The map, its lines and the list are in your theme’s colors and change with it. The rest of Insights had one fixed teal in places; that follows your theme now too.',
+      'The heavy bars are gone. The list is numbered, with a search box and an order: most or least traveled, most or least recent, furthest or shortest.',
+      'The arrow on a row opens directions in Apple Maps on an iPhone, iPad or Mac, and in Google Maps on anything else. On a route it goes to the other end from where you are. If you’re at neither end, it asks which one.',
+      'The blue arrow emoji between two places is a Bloom icon now. Bloom also checks its own screens for characters a phone would turn into emojis, before a change goes live.',
+    ],
+  },
   {
     date: '2026-12-26',
     summary: 'A new good morning and goodnight with the weather and what to wear, and Bloom can call you by name',
@@ -12,7 +31,7 @@ const EDIT_LOG = [
       'Clothes are laid out together, one over the other, with a line like “Dress warm. Layer up.” Tap them for the forecast and what each piece is.',
       'Your day is a path with a picture for each thing at its time. The big ones, like an exam or an appointment, are larger. Tap one to read it.',
       'Goodnight is the same the other way round: your day in pictures, tomorrow’s clothes and first thing, a quote, “Sleep tight” under tonight’s sky, and your coin.',
-      'You can tell Bloom what to call you, and your pronouns, in Settings, More, Your name. Change or empty them any time. Bloom uses the name for good morning, the clothes, check-ins and goodnight. Both are sent with what you ask the Assistant.',
+      'You can tell Bloom what to call you, and your pronouns, in Settings, More, Your name. Change or empty them any time. Bloom says it once in the morning, at Good morning, and once at night, at Sleep tight. Both are sent with what you ask the Assistant.',
       'Settings, More, Morning & night is where you add or remove parts, turn either one off, and pick °F or °C. The small sliders at the top of the pages go there too. If you usually feel cold or warm, say so there and the clothes change with it.',
       'Tomorrow’s outfit is a part you can add to goodnight. Tap pictures or type it, and it’s there in the morning. Bloom offers to add it once, if a few things about tomorrow say it could help, like an early start and rain. If it goes unused for five goodnights, Bloom offers once to take it out.',
       'The temperature is beside the date on Today. Tap it for the day’s weather and clothes. The night in the layers sidebar has clouds if it was cloudy.',
@@ -25,7 +44,7 @@ const EDIT_LOG = [
     summary: 'The layers sidebar fades where nothing was recorded, and apps, sites and songs show their pictures',
     changes: [
       'In the layers sidebar, a past stretch with nothing recorded fades to clear, so your day shows through and you can tap it. The night you slept, and what’s still to come, stay as they were.',
-      'Apps show their real icon instead of a letter: in the sidebar, on your tasks and time blocks, and in phone time. Bloom looks them up by name in Apple’s App Store. One it can’t find keeps its letters.',
+      'Apps show their real icon instead of a letter: in the sidebar, on your tasks and time blocks, and in phone time. Bloom looks them up by name in Apple’s App Store. One it can’t find keeps its letters. It’s better now at matching ones listed under a longer name, like Google Chrome.',
       'Websites show their icons too. Bloom’s server gets them, so it doesn’t count as a visit in your log and no icon service sees your list.',
       'Songs show their album cover in the day’s song list and on the tasks they played during. If a cover stops loading, Bloom looks for another.',
     ],
@@ -2314,14 +2333,14 @@ export default function Edits() {
       {[...EDIT_LOG].reverse().map((entry, i) => (
         <div key={i} className="edit-entry">
           <div className="edit-header">
-            <span className="serif" style={{ fontSize:16, color:'var(--green-light)', fontWeight:600 }}>{entry.summary}</span>
+            <span className="serif" style={{ fontSize:16, color:'var(--green-light)', fontWeight:600 }}>{withIcons(entry.summary)}</span>
             <span style={{ fontSize:11, color:'var(--green-mid)', letterSpacing:1 }}>{entry.date}</span>
           </div>
           <div style={{ padding:'10px 18px 14px' }}>
             {entry.changes.map((c, j) => (
               <div key={j} className="edit-change">
                 <span style={{ color:'#52B788', flexShrink:0 }}>✓</span>
-                <span>{c}</span>
+                <span>{withIcons(c)}</span>
               </div>
             ))}
           </div>
