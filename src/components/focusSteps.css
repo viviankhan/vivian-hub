@@ -39,10 +39,11 @@
 .fs-row[data-done] .fs-label > span { text-decoration: line-through; }
 .fs-side { flex-shrink: 0; text-align: right; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: .9; }
 .fs-side small { display: block; font-size: 9px; line-height: 1; }
-/* The circle, with a wider place to tap than it looks. */
+/* The circle, with a wider place to tap than it looks. Empty until the step is
+   done, the one you are on included: its row is what stands out. */
 .fs-check { width: 44px; height: 44px; margin: -5px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; }
 .fs-check > span { box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #fff; font-size: 15px; font-weight: 800; line-height: 1; }
-.fs-screen :is(.fs-check[aria-checked="true"], .fs-row[data-now] .fs-check, .fs-step[data-current] > .fs-row .fs-check) > span { background: #fff; color: var(--fb); }
+.fs-screen .fs-check[aria-checked="true"] > span { background: #fff; color: var(--fb); }
 .fs-subs { margin: 9px 0 0 19px; padding-left: 11px; border-left: 1.5px solid rgba(255,255,255,.6); display: grid; gap: 6px; }
 .fs-count { font-size: 11px; font-weight: 700; display: flex; justify-content: space-between; gap: 5px; }
 .fs-subs .fs-row { gap: 0 8px; }

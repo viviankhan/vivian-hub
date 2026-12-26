@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Focus circles stay empty until you finish a step',
+    changes: [
+      'On the Focus page, a step’s circle is empty until you tap it. Before, every circle already had a check mark, and the one you were on was filled in, so it looked done when it wasn’t.',
+      'When you tap it, it fills in with your done icon and the step is crossed off.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Waking up and going to bed are the same wherever you are',
     changes: [
       'It had Home on it, carried over from your old 6:20 Rise and Shine when the 7:00 one replaced it. That’s off now.',

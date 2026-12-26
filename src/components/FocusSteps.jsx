@@ -11,6 +11,7 @@
 // lib/stepTimer.js.
 import { InlineIcon } from './IconPicker.jsx'
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { DoneMark } from './TaskCheck.jsx'
 import './focusSteps.css'
 import FocusRing from './FocusRing.jsx'
 import { ringPieces } from '../lib/focusRing.js'
@@ -319,7 +320,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
       <button type="button" className="fs-label" data-testid="focus-step-name" data-text={text} aria-label={text} aria-current={cur ? 'step' : undefined} onClick={() => { if (!done) pick(key) }}><span>{inside && cur ? '▸ ' : ''}{text}</span></button>
       <span className="fs-side">{done ? (completedTimes[key] > 0 ? `✓ ${fmtLeft(completedTimes[key])}` : '✓') : side}{!done && note && <small>{note}</small>}</span>
       <button type="button" className="fs-check" role="checkbox" aria-checked={done} aria-label={text} data-testid={inside ? 'focus-substep-check' : 'focus-step-check'} onClick={() => done ? reopen(key) : tick(key)}>
-        <span aria-hidden="true" data-circle>✓</span>
+        <span aria-hidden="true" data-circle>{done && <DoneMark size={inside ? 12 : 15} />}</span>
       </button>
     </div>
   )
