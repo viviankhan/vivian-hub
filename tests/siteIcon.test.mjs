@@ -47,6 +47,9 @@ const ids = (...l) => l.map(([trackName, bundleId]) => ({ trackName, bundleId, a
 assert.equal(pickApp(ids(['Firefox Focus', 'org.mozilla.ios.Focus'], ['Firefox Private, Safe Browser', 'org.mozilla.ios.Firefox']), 'Firefox'), 'https://a/org.mozilla.ios.Firefox')
 assert.equal(pickApp(ids(['Google Chrome', 'com.google.chrome.ios']), 'Chrome'), 'https://a/com.google.chrome.ios')
 assert.equal(pickApp(ids(['Notes Plus', 'com.x.notesplus']), 'Notes'), null)
+const rated = (...l) => l.map(([trackName, userRatingCount]) => ({ trackName, userRatingCount, artworkUrl100: 'https://a/' + trackName }))
+assert.equal(pickApp(rated(['Duolingo Helper', 40], ['Duolingo Language Lessons', 2e6]), 'Duolingo'), 'https://a/Duolingo Language Lessons', 'the popular one, not a hanger-on')
+assert.equal(pickApp(rated(['YouTube Music', 5e6]), 'Music'), null)
 assert.equal(pickApp(undefined, 'x'), null)
 assert.match(knownIcon('Bloom'), /apple-touch-icon\.png$/)
 

@@ -2112,6 +2112,14 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .song-rows > .song-row.app-row { grid-template-columns: auto 1fr auto; }
 /* An app's or a site's own icon, over its letters until it loads. */
 .app-badge { position: relative; overflow: hidden; }
+/* Tap an icon to change it: the whole height of its row takes the tap. */
+.icon-pick { position: relative; flex-shrink: 0; padding: 0; border: none; background: none; cursor: pointer; border-radius: 50%; }
+.icon-pick::after { content: ""; position: absolute; inset: -7px -8px; }
+.icon-words { width: 100%; box-sizing: border-box; margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: transparent; color: var(--text); font: 400 16px/1.3 'DM Sans', sans-serif; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 14px 8px; margin: 12px 0; overflow-y: auto; min-height: 0; }
+.icon-grid button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 0; border: none; background: none; cursor: pointer; color: var(--muted); font: 500 11px/1.3 'DM Sans', sans-serif; }
+.icon-grid img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+.icon-grid button > span:last-child { max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .app-badge.tiny { box-shadow: none; }
 .app-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: color-mix(in srgb, var(--teal) 8%, #fff); }
 .song-cover.tiny { display: inline-flex; vertical-align: -3px; border-radius: 3px; font-size: 9px; box-shadow: none; }
