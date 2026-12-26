@@ -54,7 +54,7 @@ try {
   console.log('PASS exact selected mood timestamp')
   await tapAtTaskMiddle(1)
   assert.match(await title.innerText(),/2:00 PM/)
-  await page.getByRole('button',{name:'In pain',exact:true}).tap()
+  await page.getByRole('button',{name:'In pain',exact:true}).tap(); await page.getByTestId('rail-log').tap()
   await page.waitForTimeout(500)
   const episodes = await page.evaluate(()=>JSON.parse(localStorage.getItem('vivian_wellness_episodes')))
   assert.equal(episodes.at(-1).effectId,'fx-pain'); assert.equal(episodes.at(-1).start,'2026-12-25T14:00:00.000Z')

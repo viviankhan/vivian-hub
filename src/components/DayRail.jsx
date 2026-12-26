@@ -55,6 +55,7 @@ import {
 import { getVisits } from '../lib/presence.js'
 import StretchCalendar from './StretchCalendar.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
+import BodyNet from './BodyNet.jsx'
 import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './MoodPick.jsx'
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
@@ -1491,6 +1492,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
         </div>
       )}
       <div className={`rail-fxgrid ${editing ? 'editing' : ''}`}>
+        <BodyNet />
         {options.map(f => {
           const on = isActive(episodes, f.id)
           // Untimed, picking a running condition is meaningless — it's already
@@ -1503,7 +1505,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
                 onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } toggle(f.id) }}
                 onPointerDown={() => !lock && startHold(f.id)} onPointerUp={endHold} onPointerLeave={endHold}
                 onContextMenu={ev => ev.preventDefault()}
-                style={isPicked(f.id) ? { borderColor: f.color, background: `color-mix(in srgb, ${f.color} 16%, #fff)` } : undefined}>
+                style={{ '--fx': f.color }}>
                 <span className="rail-fxpick-ico" style={{ background: f.color, color: iconColorOn(f.color) }}><EffectIcon icon={f.icon} size={15} /></span>
                 <span>{f.name}</span>
               </button>
