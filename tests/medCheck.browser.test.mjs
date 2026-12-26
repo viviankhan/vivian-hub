@@ -419,11 +419,11 @@ console.log('\n— Insights → Places —')
   await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(500)
   await openView(page, 'places')
   ok('the Places view opens', await page.getByTestId('places-empty').isVisible())
-  // The tile with the most time moved in with the other records, under Task records.
+  // How long at each place is on the Places view; the records don't repeat it.
   await page.reload({ waitUntil:'networkidle' }); await page.waitForTimeout(900)
   await page.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await page.waitForTimeout(500)
   await openView(page, 'records')
-  ok('“Most time at” is with the records', await page.getByText('Most time at').isVisible())
+  ok('the task records don’t repeat the other views', await page.getByText('What you didn’t get to').isVisible() && await page.getByText('Most time at').count() === 0)
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ok('no sideways scroll at phone width', wide <= 0, `${wide}px`)
   await page.screenshot({ path: process.env.SHOT || '/dev/null', fullPage: false }).catch(() => {})
