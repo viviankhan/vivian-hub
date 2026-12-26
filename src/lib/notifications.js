@@ -491,7 +491,7 @@ function buildReminders(events = [], commitments = [], recurring = []) {
     }
   }
 
-  for (const list of extraReminders.values()) for (const r of list) out.push({ id: r.id, name: r.name, body: r.body || '', at: r.at, kind: 'moment', url: r.url || BASE })
+  for (const list of extraReminders.values()) for (const r of list) out.push({ id: r.id, name: r.name, body: r.body || '', at: r.at, kind: r.trigger ? 'time' : 'moment', url: r.url || BASE, ...(r.trigger ? { trigger: true, place: null, grp: null } : {}) })
 
   return out
 }

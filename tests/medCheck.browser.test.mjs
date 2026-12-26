@@ -138,6 +138,26 @@ console.log('\n— skip —')
   await ctx.close()
 }
 
+console.log('\n— reminded when home, moved to when Bloom is opened, and the name the blob asks for —')
+{
+  const { ctx, page } = await open()
+  await page.evaluate(() => {
+    const set = (k, v) => localStorage.setItem('vivian_' + k, JSON.stringify(v))
+    set('recurring_tasks_v2', [{ id:'r-med', label:'08:00 — Morning meds', days:[], startDate:'2026-11-06' }])
+    set('recurring_meta', { 'r-med': { freq:'daily', location: { lat: 40, lng: -90, name:'Home', radius: 100, remindOnArrival: true } } })
+  })
+  await reload(page)
+  const moved = () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_timeshift_2026-11-06') || '{}')['r-med'])
+  ok('asked the same day, and moved to now', /Please take your meds\./.test(await sheet(page).innerText()) && /planned today at 8:00 AM, moved to 9:0\d AM/i.test(await sheet(page).innerText()) && await moved() >= 540, await sheet(page).innerText().catch(() => ''))
+  await page.getByTestId('rail-name').click(); await page.getByTestId('call-nick').fill('Ro'); await page.getByTestId('name-done').click(); await page.waitForTimeout(300)
+  ok('with the name you gave the blob, which asks once', /Please take your meds, Ro\./.test(await sheet(page).innerText()) && !(await page.getByTestId('rail-name').count()))
+  await page.getByTestId('med-put-back').click(); await page.waitForTimeout(300)
+  ok('put back', await moved() === 480 && !/moved to/.test(await sheet(page).innerText()))
+  await reload(page)
+  ok('and not moved again that day', await moved() === 480 && await sheet(page).isVisible())
+  await ctx.close()
+}
+
 console.log('\n— ask me later —')
 {
   const { ctx, page } = await open()

@@ -39,5 +39,20 @@ eq('then again', ids(pendingMedChecks({ doses: doses('2026-11-06'), snoozed: { '
 eq('Not yet waits an hour, every time', [askAgainAt({}, true, 0), askAgainAt({ taskTicked: true }, false, 0)], [3600000, 3600000])
 eq('a dose whose task is ticked isn’t asked a third time', askAgainAt({ taskTicked: true }, true, 0), Number.MAX_SAFE_INTEGER)
 
+{
+  const { plannedMins, moveDose, putDoseBack, takeNow } = await import(resolve(REPO, 'src/lib/medCheck.js'))
+  eq('planned time: the plan, or where you moved it', [plannedMins('m', {}, '21:30'), plannedMins('m', { m: 1380 }, '21:30'), plannedMins('m', {}, null)], [1290, 1380, null])
+  const moved = moveDose({ other: 5 }, 'm', 1290, 1400)
+  eq('a move Bloom made doesn’t put off the asking', [moved.m, plannedMins('m', moved, '21:30')], [1400, 1290])
+  eq('moved again on the next opening, it still knows the first time', plannedMins('m', moveDose(moved, 'm', plannedMins('m', moved, '21:30'), 1420), '21:30'), 1290)
+  eq('your own later move wins', plannedMins('m', { ...moved, m: 1425 }, '21:30'), 1425)
+  eq('put back, and left alone', putDoseBack(moved, 'm'), { other: 5, m: 1290, 'medstay:m': 1 })
+  const home = (now, away) => pendingMedChecks({ doses: [{ id: 'm', date: '2026-11-06', time: '21:30', away }], now: ms(now) }).length
+  eq('home: asked half an hour after. Elsewhere: not for two hours', [home('2026-11-06T22:00', false), home('2026-11-06T22:00', true), home('2026-11-06T23:30', true)], [1, 0, 1])
+  const last = { yesterday: true, time: '21:30', dueMs: ms('2026-11-06T21:30') }
+  eq('last evening’s dose just after midnight is still for now; by morning it is only asked about', [takeNow(last, ms('2026-11-07T00:20')), takeNow(last, ms('2026-11-07T04:00')), takeNow(last, ms('2026-11-07T08:00'))], [true, false, false])
+  eq('a weekly step of a ticked med is never “please take”', takeNow({ taskTicked: true }), false)
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

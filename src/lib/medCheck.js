@@ -32,6 +32,37 @@ const toMs = (date, time) => {
 // ticked comes back once, then not again.
 export const askAgainAt = (dose, askedBefore, now = Date.now()) => dose?.taskTicked && askedBefore ? Number.MAX_SAFE_INTEGER : now + 60 * 60000
 
+// ── "Please take your meds" ───────────────────────────────────
+// Vivian (2026-12-26): Bloom should know she hasn't taken them, and move them to
+// when she next opens it, saying "please take your meds, X".
+//
+// When a dose is asked about, in minutes: its planned time, or the time you
+// moved it to yourself. A time Bloom moved it to doesn't count, or moving it
+// would put off the asking. `shifts` is the day's moved times; Bloom's own move
+// leaves medwas:<id> (the time before) and medto:<id> beside it.
+export const plannedMins = (id, shifts = {}, time = null) => {
+  const own = shifts[id] === shifts['medto:' + id] ? shifts['medwas:' + id] : shifts[id]
+  if (Number.isFinite(own)) return own
+  const [h, m] = String(time || '').split(':').map(Number)
+  return time && Number.isFinite(h) ? h * 60 + (m || 0) : null
+}
+// The day's times with a dose moved to `mins`, and with it put back (for good, that day).
+export const moveDose = (shifts, id, was, mins) => ({ ...shifts, [id]: mins, ['medwas:' + id]: was, ['medto:' + id]: mins })
+export function putDoseBack(shifts, id) {
+  const next = { ...shifts, [id]: shifts['medwas:' + id], ['medstay:' + id]: 1 }
+  delete next['medwas:' + id]; delete next['medto:' + id]
+  return next
+}
+// Meds reminded about at a place wait while you're known to be somewhere else,
+// but no longer than this past their time.
+export const AWAY_WAIT_MIN = 120
+// Is it a dose to take now, not one to look back on? Today's, or after midnight
+// last evening's. A step of a medication already ticked is only asked about.
+export function takeNow(dose, now = Date.now()) {
+  if (!dose || dose.taskTicked) return false
+  return !dose.yesterday || (!!dose.time && new Date(now).getHours() < 5 && now - dose.dueMs < 6 * 3600000)
+}
+
 export function pendingMedChecks({ doses = [], answered = () => false, snoozed = {}, now = Date.now(), graceMin = MED_CHECK_GRACE_MIN }) {
   const today = dayKey(now)
   const yesterday = dayKey(new Date(now).setHours(12) - 86400000)
@@ -41,7 +72,7 @@ export function pendingMedChecks({ doses = [], answered = () => false, snoozed =
     .filter(d => !(snoozed[`${d.date}_${d.id}`] > now))
     // Today: once its time + grace has passed. An untimed dose is asked
     // about the next day, as yesterday's.
-    .filter(d => d.date === yesterday || (d.time && now >= toMs(d.date, d.time) + graceMin * 60000))
+    .filter(d => d.date === yesterday || (d.time && now >= toMs(d.date, d.time) + Math.max(graceMin, d.away ? AWAY_WAIT_MIN : 0) * 60000))
     .map(d => ({ ...d, dueMs: toMs(d.date, d.time), yesterday: d.date === yesterday }))
     .sort((a, b) => a.dueMs - b.dueMs)
 }

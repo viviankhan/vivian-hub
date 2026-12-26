@@ -17,6 +17,8 @@ import { useLifelogVersion } from './DayNote.jsx'
 import DoseTime from './DoseTime.jsx'
 import DoseCant from './DoseCant.jsx'
 import { doseLabel } from '../lib/doseTime.js'
+import { takeNow } from '../lib/medCheck.js'
+import { called } from '../lib/callYou.js'
 import { noteKey } from '../lib/lifelogPure.js'
 
 export const MED_SKIPPED_EVENT = 'bloom-med-skipped'
@@ -120,7 +122,7 @@ export function useMedNotes() {
 // "Can't take it" leaves the dose open: not taken, not skipped, not asked about
 // again. If you take it later, its details add that to this same dose.
 const clock12 = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-export function MedDue({ pending = [], isTaken = () => true, onAnswer, onLater, onTime }) {
+export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [], isTaken = () => true, onAnswer, onLater, onTime }) {
   const [cant, setCant] = useState(null)
   const [when, setWhen] = useState(null)   // the dose just ticked, while its time can be added
   const [error, setError] = useState('')
@@ -136,10 +138,14 @@ export function MedDue({ pending = [], isTaken = () => true, onAnswer, onLater, 
   if (cant) return <CantCard dose={cant} onAnswer={onAnswer} onDone={() => setCant(null)} />
   const dose = pending[0]
   if (!dose) return said ? <section className="med-due" data-testid="med-said" role="status"><p>{said}</p></section> : null
+  const moved = movedTo(dose)
   const due = `${dose.yesterday ? 'yesterday' : 'today'}${dose.time ? ` at ${clock12(dose.dueMs)}` : ''}`
   return (
     <section className="med-due" data-testid="med-due" aria-label="Medication reminder">
-      <p><InlineIcon id="capsule" size={16} /> <strong>{dose.title || 'Your meds'}</strong>, planned {due}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}</p>
+      {takeNow(dose) ? <>
+        <p><InlineIcon id="capsule" size={16} /> <strong data-testid="med-please">{called('Please take your meds.', nick)}</strong></p>
+        <p className="med-plan">{dose.title || 'Your meds'}, planned {due}{moved != null ? `, moved to ${clock12(moved)}` : ''}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}{moved != null && <> <button type="button" className="mind-link inline" data-testid="med-put-back" onClick={() => onPutBack(dose)}>Put it back</button></>}</p>
+      </> : <p><InlineIcon id="capsule" size={16} /> <strong>{dose.title || 'Your meds'}</strong>, planned {due}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}</p>}
       <div className="med-answers">
         <button type="button" data-testid="med-took" onClick={() => { setError(''); setWhen(dose); onAnswer(dose, 'took') }}>Taken</button>
         <button type="button" data-testid="med-later" onClick={() => onLater(dose)}>Not yet</button>

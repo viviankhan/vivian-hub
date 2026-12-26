@@ -8,7 +8,8 @@
 //     recurring   repeating tasks, already joined with their meta
 //     from, to    'YYYY-MM-DD', both included, by this device's calendar
 //   → oldest first: { key, taskId, stepId, title, date, time, dueMs, intervalDays,
-//       status, reason, takenAtMs, delayedMs, taskTicked }
+//       status, reason, takenAtMs, delayedMs, taskTicked, plannedTime }
+//     plannedTime  the time on the plan, also for one reminded on arrival (whose `time` is null)
 //
 // status, always from your own taps, never from the clock or a place:
 //   taken        ticked. takenAtMs is when, only if you gave a time.
@@ -103,7 +104,7 @@ export function doseRecords({ recurring = [], exceptions = {}, completions = {},
         const takenAtMs = doseTakenAt({ done, note })
         out.push({
           key, taskId: task.id, stepId: step?.id || null, title: step ? step.text.trim() : title || 'Medication',
-          date, time, dueMs, intervalDays: every,
+          date, time, plannedTime: labelTime || null, dueMs, intervalDays: every,
           status: answer || (now < (dueMs ?? atTime(nextDay(date), 0, 0)) ? 'notYet' : 'unanswered'),
           reason: (answer === 'unavailable' || answer === 'taken') && UNAVAILABLE_REASONS.includes(note?.unavailableReason) ? note.unavailableReason : null,
           takenAtMs, delayedMs: takenAtMs != null && dueMs != null ? takenAtMs - dueMs : null,

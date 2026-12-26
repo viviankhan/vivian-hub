@@ -28,6 +28,7 @@ import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import { Closet } from './Wardrobe.jsx'
+import CallYou from './CallYou.jsx'
 import { GoodnightSheet, MorningSheet, WeatherSheet } from './Daybreak.jsx'
 import { WeatherPic } from './WeatherPics.jsx'
 import { aheadFor, dayBeads, dayPictures, firstTomorrow, outfitClues, outfitUnused, partsOf, togglePart } from '../lib/daybreak.js'
@@ -73,7 +74,7 @@ import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
-import { goodnightDue, upcomingGoodnights, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
@@ -114,6 +115,7 @@ export function useMindWatch({
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null,
   persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null, openDaybreak = null, closeSettings = null,
+  medsLeft = () => false, medsVer = '',   // is a dose planned before then still not checked off (App.jsx)
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -647,14 +649,27 @@ export function useMindWatch({
   }, [])
   // When you'd need to be asleep for the coming morning's first thing. Kept
   // on the server too, so the phone can be told while Bloom is closed.
-  const plan = useMemo(() => {
+  const needBy = useMemo(() => {
     const scheduledOn = scheduledRef.current
     if (!scheduledOn || !ready) return null
     const date = new Date(now).getHours() >= 12 ? shiftDay(today, 1) : today
     return sleepPlan({ tasks: scheduledOn(date).filter(t => !t.block), date, needHours: rules.sleepNeedHours })
   }, [planVer, ready, today, rules.sleepNeedHours, Math.floor(now / 3600000)])   // eslint-disable-line react-hooks/exhaustive-deps
-  const planKey = plan ? `${plan.date}|${plan.firstStart}|${plan.bedBy}|${plan.title}` : ''
-  useEffect(() => { if (ready && mind) setSleepPlan(plan).catch(() => {}) }, [planKey, ready, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
+  // When to ask on the night that ends `date`, read from the schedule (lib/goodnight.js sleepAskMs).
+  const askAt = useCallback((date) => {
+    const scheduledOn = scheduledRef.current, next = shiftDay(date, 1)
+    const rows = (d) => (scheduledOn && ready ? scheduledOn(d) : [])
+    return sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime, readyMins: rules.readyMins })
+  }, [planVer, ready, rules.wakeTime, rules.readyMins])   // eslint-disable-line react-hooks/exhaustive-deps
+  // `bedAt` is your own bedtime that night, the one goodnight goes by. One time
+  // for everything that says it's late, here and in place-hook.
+  const plan = useMemo(() => {
+    if (!needBy) return null
+    const bedAt = askAt(shiftDay(needBy.date, -1))
+    return Number.isFinite(bedAt) ? { ...needBy, bedAt } : needBy
+  }, [needBy, askAt])
+  const planKey = plan ? `${plan.date}|${plan.firstStart}|${plan.bedBy}|${plan.bedAt}|${plan.title}|${rules.goodnight}` : ''
+  useEffect(() => { if (ready && mind) setSleepPlan(plan && { ...plan, off: !rules.goodnight }).catch(() => {}) }, [planKey, ready, !!mind])   // eslint-disable-line react-hooks/exhaustive-deps
   // The next time you wake, which an alarm Shortcut is handed (lib/goodnight.js
   // nextWake). Kept on the server too, so a Shortcut can read it while Bloom is closed.
   const upNext = useMemo(() => {
@@ -704,14 +719,9 @@ export function useMindWatch({
   const openUntimedRef = useRef(openUntimedOn)
   openUntimedRef.current = openUntimedOn
   const [nightForced, setNightForced] = useState(false)
+  const [naming, setNaming] = useState(false)
   const badges = mind?.badges
   const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
-  // When to ask on the night that ends `date`, read from the schedule (lib/goodnight.js sleepAskMs).
-  const askAt = useCallback((date) => {
-    const scheduledOn = scheduledRef.current, next = shiftDay(date, 1)
-    const rows = (d) => (scheduledOn && ready ? scheduledOn(d) : [])
-    return sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime, readyMins: rules.readyMins })
-  }, [planVer, ready, rules.wakeTime, rules.readyMins])   // eslint-disable-line react-hooks/exhaustive-deps
   const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, seen: nightSeen }) : null), [mind, rules.goodnight, askAt, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightOpen || nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
@@ -754,13 +764,10 @@ export function useMindWatch({
   const saveBadge = useCallback((date, badge) => saveMind(m => ({ ...m, badges: { ...(m.badges || {}), [date]: { ...badge, at: m.badges?.[date]?.at ?? Date.now() } } })), [saveMind])
   // The reminder for it, so it reaches you with Bloom closed (lib/notifications.js).
   // It can only say that the recap is ready: the day isn't over when it is queued.
-  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${planVer}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}`
+  const nightQueueKey = `${rules.goodnight}|${rules.wakeTime}|${planVer}|${ready}|${today}|${nightSeen(today)}|${nightSeen(shiftDay(today, -1))}|${mind?.you?.nick || ''}|${medsVer}`
   useEffect(() => {
     if (!mind) return
-    setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }).map(g => ({
-      id: `goodnight:${g.date}`, at: g.at, name: 'Bloom',
-      body: 'Bloom wants to go to sleep with you.', url: import.meta.env.BASE_URL || '/',
-    })))
+    setExtraReminders('goodnight', !rules.goodnight ? [] : nightReminders({ now: Date.now(), askAt, seen: nightSeen, medsLeft, nick: mind.you?.nick, url: import.meta.env.BASE_URL || '/' }))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Looking after you (lib/care.js) ──────────────────────────
@@ -926,6 +933,8 @@ export function useMindWatch({
     feltTicked.current = done
   }, [felt, recentTasks])
   const offers = []
+  // The blob asks what to call you, once. After that it's in Settings → More → Your name.
+  const nameAsk = mind && !naming && !mind.you?.nick && !mind.you?.pronouns && !('name:off' in (mind.answered || {})) ? { start: () => setNaming(true) } : null
   const quiet = (key) => `quiet:${key}` in (mind?.answered || {})
   // `sheet` is what a tap opens. `now` are answers that need no sheet.
   // "Dismiss" puts that one away for good. "Not yet" and "Ask later" are the ones that come back.
@@ -937,7 +946,12 @@ export function useMindWatch({
     ] })
   }
   let overlay = null
-  if (felt) overlay = <HowItFelt key={felt.key} item={felt} checkInProps={checkInProps} onSkip={() => setFelt(null)}
+  if (naming && mind) overlay = (
+    <div className="mind-scrim"><div className="mind-sheet" role="dialog" aria-label="Your name" data-testid="name-ask">
+      <CallYou you={mind.you} onYou={(you) => saveMind(m => ({ ...m, you }))} />
+      <button type="button" className="rail-log" data-testid="name-done" onClick={() => { markAnswered(['name:off']); setNaming(false) }}>{mind.you?.nick || mind.you?.pronouns ? 'Done' : 'Skip'}</button>
+    </div></div>)
+  else if (felt) overlay = <HowItFelt key={felt.key} item={felt} checkInProps={checkInProps} onSkip={() => setFelt(null)}
     onSave={(moment, how) => { saveCheckIn([{ ...moment, aboutAt: felt.startMs }], { kind: 'event', key: `event:${felt.key}`, about: felt.title, eventKey: felt.key }, how); setFelt(null) }} />
   else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
   // Bedtime's own check-in is left out when you answered one in the last half hour.
@@ -1238,7 +1252,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { nameAsk, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

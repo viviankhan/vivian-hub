@@ -3210,6 +3210,8 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 /* A dose that's due: hard to miss, never in the way (components/MedCare.jsx). */
 .med-due { margin: 10px 0 12px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--forest); background: var(--card, white); font-size: 14px; line-height: 1.45; color: var(--text); }
 .med-due p, .dose-taken p { margin: 0; }
+.med-due .med-plan { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.med-due .med-plan button { min-height: 0; border: 0; border-radius: 0; font: inherit; font-weight: 600; text-decoration: underline; }
 .med-due button, .dose-taken button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
 
 /* Four answers, two to a row, so none is left alone on a line. */

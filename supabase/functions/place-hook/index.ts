@@ -206,23 +206,58 @@ async function sendPush(userId: string, note: { title: string; body: string; url
     return sent
   } catch { return 0 }
 }
+// The rule is src/lib/usage.js, copied here because this function deploys as
+// one file (tests/bedNudge.test.mjs keeps them equal).
+// <front-app>
+// The app you are in at `now`, or '' when that can't be told. rows: the last few
+// hours of signals, [{ task_id, at }]. "Opened" and "closed" are worked out as in
+// relabel (src/lib/usage.js), not taken from the label. An app nothing has been heard from in
+// a long while may have missed its "closed", so it isn't named. Apps that are
+// meant to be on at night, or while driving, are never named.
+const FRONT_VIDEO = /crunchyroll|netflix|prime video|youtube|hulu|disney|max\b|twitch|tiktok|plex|vlc|tubi|peacock|paramount/i
+const FRONT_LEAVE = /spotify|music|podcast|audible|calm|headspace|sleep|clock|alarm|maps|waze|phone|facetime|bloom/i
+function frontApp(rows: any, now: number): string {
+  const list = (rows || []).map((r: any) => ({ id: String(r.task_id || ''), t: Date.parse(r.at) })).filter((r: any) => r.t <= now).sort((a: any, b: any) => a.t - b.t)
+  let front: any = null, prev: any = null, video: any = null, switched = 0
+  const seen = new Set()
+  for (const { id, t } of list) {
+    if (id === 'asleep') { front = null; video = null; continue }
+    const m = /^(open|close):(.+)$/.exec(id)
+    if (!m) continue
+    const app = m[2].trim()
+    if (FRONT_VIDEO.test(app)) { video = m[1] === 'open' ? { app, t } : video && video.app === app ? null : video; if (m[1] === 'open') front = null; continue }
+    const first = !seen.has(app)
+    seen.add(app)
+    if (first && m[1] === 'close') continue
+    if (front && front.app === app) { prev = front; front = null; switched = t; continue }
+    if (prev && prev.app === app && t - switched <= 2000) { prev = null; continue }
+    prev = front; front = { app, t }; switched = t
+  }
+  const at = front && now - front.t < 90 * 60000 ? front : video && now - video.t < 180 * 60000 ? video : null
+  return at && !FRONT_LEAVE.test(at.app) ? at.app : ''
+}
+// </front-app>
+
 async function maybeNudge(userId: string, stored: string) {
   try {
     const [what, app = ''] = stored.split(':')
     if (what !== 'open' && what !== 'close') return
     let kind = '', body = ''
-    // Up past when you'd need to be asleep for tomorrow's first thing (the app
-    // keeps that plan in kv_store 'sleep_plan'; see lib/mind.js sleepPlan).
+    // Past bedtime and in an app: say which one to leave, once a night. The app
+    // keeps the plan in kv_store 'sleep_plan' (components/Mind.jsx). Not in the
+    // first quarter hour: goodnight itself has only just been sent.
     if (what === 'open') {
       const kq = await db(`kv_store?user_id=eq.${userId}&key=eq.sleep_plan&select=value`)
       const [row] = kq.ok ? await kq.json() : []
-      const plan = row?.value
-      if (plan && Number.isFinite(plan.bedBy) && Number.isFinite(plan.firstStart) && Date.now() > plan.bedBy && Date.now() < plan.firstStart) {
+      const plan = row?.value, bed = plan?.bedAt ?? plan?.bedBy, up = plan?.firstStart ?? bed + 6 * 3600 * 1000
+      if (plan && !plan.off && Number.isFinite(bed) && Date.now() > bed + 15 * 60000 && Date.now() < up - 3600 * 1000) {
+        const sq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&at=gt.${encodeURIComponent(new Date(Date.now() - 4 * 3600 * 1000).toISOString())}&select=task_id,at&order=at.desc&limit=300`)
+        const inApp = frontApp(sq.ok ? await sq.json() : [], Date.now() + 5000)
         const bq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.${encodeURIComponent('nudge:bed')}&select=at&order=at.desc&limit=1`)
         const [b] = bq.ok ? await bq.json() : []
-        if (!b || Date.now() - Date.parse(b.at) > 10 * 3600 * 1000) {
+        if (inApp && inApp === app && (!b || Date.now() - Date.parse(b.at) > 10 * 3600 * 1000)) {
           await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId, kind: 'signal', task_id: 'nudge:bed' }) })
-          await sendPush(userId, { title: 'Bloom', body: `Still up, and ${String(plan.title || 'your first thing').slice(0, 60)} is at ${String(plan.firstLabel || 'morning').slice(0, 12)}. Want to talk?`, url: './?checkin=1', tag: 'bloom-checkin' })
+          await sendPush(userId, { title: 'It’s past bedtime', body: `Time to exit ${app}.`, url: './', tag: 'bloom-bed' })
           return
         }
       }

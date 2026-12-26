@@ -137,6 +137,7 @@ export default function DayRail({
   pushUndo = null, asOneUndo = (run) => run(),
   momentLogged = null,   // (was, next) says what was just saved, with Undo (App.jsx)
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
+  nameAsk = null,   // { start } until the blob has asked what to call you (components/Mind.jsx)
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
   foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
   onLogFood = null, // (day) opens Log food, set to that day when it isn't today
@@ -724,6 +725,7 @@ export default function DayRail({
   }
 
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
+  const wantsName = isToday && !!nameAsk && !bedtime?.due && !menu && !sheet && !moodDetail
   const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
 
   return (
@@ -863,6 +865,9 @@ export default function DayRail({
           aria-expanded={menu} aria-label={isToday ? 'Log something' : `Log something for ${dayLabel(dateKey)}`}>
           <GuideBlob size={54} tint="#8FB0D8" speaking={menu} />
         </button>
+        {wantsName && (
+          <button type="button" className="rail-bang" data-testid="rail-name" aria-label="Bloom wants to know what to call you." onClick={() => nameAsk.start()}><span className="rail-zzz" aria-hidden="true">Your name?</span></button>
+        )}
         {bang && (
           <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
         )}
