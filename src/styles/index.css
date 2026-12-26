@@ -3213,19 +3213,24 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 @keyframes routine-pick-pulse { 0%,100% { outline-color:var(--forest, #2f7055); } 50% { outline-color:transparent; } }
 @media (prefers-reduced-motion: reduce) { .component-pulse { animation:none; } }
 
+/* The quiet lines on Today, a gradient of the theme's own colors. */
+.work-off, .do-now { --line-wash: linear-gradient(120deg, color-mix(in srgb, var(--teal) 30%, var(--cream)), color-mix(in srgb, var(--teal) 14%, var(--cream)) 55%, color-mix(in srgb, var(--forest) 16%, var(--cream))); }
+.work-off { --border: color-mix(in srgb, var(--teal) 30%, var(--cream)); --muted: color-mix(in srgb, var(--forest) 78%, var(--cream)); }
+.do-now { --muted: color-mix(in srgb, var(--forest) 78%, var(--cream)); }
 /* The line on a day Work came off (components/WorkOff.jsx). */
-.work-off { margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, white); font-size: 13px; line-height: 1.45; color: var(--text); }
+.work-off { margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 0; background: var(--line-wash); font-size: 13px; line-height: 1.45; color: var(--text); }
 /* The blob and the mood clouds drift down the left edge: these stay above them, so their buttons can be tapped. */
 .work-off, .med-due, .offer-more { position: relative; z-index: 46; }
 .work-off p { margin: 0; }
 .offer-more { display: block; margin: 0 0 12px; padding: 10px 4px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .offer-sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
 .fit-list { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
-.went input { width: 100%; height: 46px; box-sizing: border-box; margin-top: 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: 14px; font: 400 16px/1.4 'DM Sans', sans-serif; color: var(--text); background: transparent; } .went label { display: block; margin-top: 10px; }
-.went textarea { display: block; width: 100%; height: 64px; min-height: 64px; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; font: 400 16px/1.4 'DM Sans', sans-serif; color: var(--text); background: transparent; }
+.went > p { padding-right: 34px; } .went .went-x { background: none; position: absolute; top: 0; right: 0; width: 44px; padding: 0; border: 0; font-size: 22px; font-weight: 400; line-height: 1; color: var(--muted); }
+.went input { width: 100%; height: 46px; box-sizing: border-box; margin-top: 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: 14px; font: 400 16px/1.4 'DM Sans', sans-serif; color: var(--text); background: color-mix(in srgb, var(--cream) 72%, transparent); } .went label { display: block; margin-top: 10px; }
+.went textarea { display: block; width: 100%; height: 64px; min-height: 64px; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; font: 400 16px/1.4 'DM Sans', sans-serif; color: var(--text); background: color-mix(in srgb, var(--cream) 72%, transparent); }
 [data-testid="guessed-why"] { margin: 6px 0 0; font-size: 13.5px; } [data-testid="guessed-why"] p { margin: 0; flex: 1 1 100%; }
 .work-off-actions, .work-off-more { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 8px; }
-.work-off button { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 600 13px 'DM Sans', sans-serif; cursor: pointer; }
+.work-off button { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: color-mix(in srgb, var(--cream) 72%, transparent); color: var(--text); font: 600 13px 'DM Sans', sans-serif; cursor: pointer; }
 .work-off button:disabled { opacity: .5; cursor: default; }
 .work-off-more label { flex: 1; min-width: 150px; font-size: 12px; color: var(--muted); }
 .work-off-more input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 4px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 16px 'DM Sans', sans-serif; }
@@ -3279,7 +3284,7 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .line-item { padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
 .work-off .line-main { border: 0; background: var(--forest); color: var(--green-light); font-weight: 700; }
 /* What the day's own schedule says is next: the line when nothing is asking. */
-.do-now { position: relative; z-index: 46; margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--card, white); line-height: 1.35; }
+.do-now { position: relative; z-index: 46; margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 0; background: var(--line-wash); line-height: 1.35; }
 .do-now small { display: block; font-size: 12px; color: var(--muted); }
 .do-now strong { display: block; font-size: 15px; font-weight: 650; }
 /* A timer is running: this is its display. */

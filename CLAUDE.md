@@ -185,16 +185,12 @@ where these places can be found is a maybe, for later.
 - `src/App.jsx` holds the app's state and wiring; `src/components/` the screens; `src/lib/` the logic, most of it pure
   and unit-tested; `src/styles/index.css` all the styles; `supabase/functions/` the edge functions; the `*.md` files at
   the top level are setup guides for Vivian.
-- `npm ci`, then `npm run build`. `npm test` runs the unit tests (plain Node scripts in `tests/*.test.mjs`).
-  `npm run test:browser` builds and runs the browser tests (`tests/*.browser.test.mjs`); they import `playwright`,
-  which is not in `package.json` and has to be available on the machine.
-- **Quick check first, bigger runs when they're worth it.** Before a change goes live: build, `npm test`, and the one or
-  two browser tests for the screen that changed, about a minute in all. Then merge. Vivian (2026-12-26) had asked for the
-  big runs to go, because they slowed every small change, and later that day said "Maybe these big tests aren't horrible
-  for big projects", and to soften this rule. So for a big change, a fuller run is fine when it seems useful, preferably
-  in the background after it's live, fixing what it finds. Don't keep her waiting on tests or report on them at length.
-  For a change that could lose or corrupt what she has recorded (saving, sync, migrations), run the tests for that part
-  before it goes live.
+- `npm ci`, then `npm run build`. `npm test` runs the unit tests (plain Node scripts in `tests/*.test.mjs`), in a few seconds.
+- **No big browser tests in this repo.** Vivian (2026-12-26), of the 130 or so that were here and a GitHub run of them: "YOURE SUPPOSED TO REMOVE ALL
+  THOSE BOGUS TESTS IN GITHUB". They were deleted; don't add them back, and don't add a GitHub workflow that runs tests. If a merge brings some
+  back, delete them again. To look at a screen before it goes live, use a throwaway script outside the repo.
+- **Before a change goes live:** build and `npm test`, look at the screen that changed, then merge. Don't keep her waiting on tests or report on them
+  at length. For a change that could lose or corrupt what she has recorded (saving, sync, migrations), the unit tests for that part have to pass first.
 - Every change the person can see gets an entry at the top of `src/components/Edits.jsx`, written for Vivian, not for
   developers (that file's own header asks for this).
 - Comments in the code say what a thing is for in plain words. Keep to that.
