@@ -4,7 +4,7 @@
 // photos of a task (a screenshot of an email, a syllabus page, a flyer, a
 // handwritten list) and/or documents (a syllabus or agenda as a PDF or Word
 // file, read by lib/docText.js) plus a snapshot of the user's current tasks to the
-// parse-event Supabase Edge Function (which asks Gemini to plan actions) and
+// parse-event Supabase Edge Function (which asks an AI model to plan actions) and
 // returns { summary, actions }. The app shows the plan for confirmation, then
 // applies it. The AI key lives only on the server — never in this public bundle.
 // ─────────────────────────────────────────────────────────────

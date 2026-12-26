@@ -78,6 +78,6 @@
 .step-split ul + .step-menu-row { border-top: 1px solid color-mix(in srgb, var(--text) 12%, #fff); }
 /* The blob and the round buttons on Today step aside while one is open, and
    while a split offer's two choices are where those buttons float. */
-body:has(.step-menu:not(.step-split), .step-split[data-under]) :is(.today-fab, .today-fab-menu, .rail-blob) { visibility: hidden; }
+body:has(.step-menu:not(.step-split), .step-split[data-under]) :is(.today-fab, .today-fab-menu, .rail-blob, .layer-bar:not(.open)) { visibility: hidden; }
 /* No blue flash over the whole step when something in it is tapped. */
 [data-testid="checklist"], [data-testid="checklist"] *, [data-task-row], .fs-screen * { -webkit-tap-highlight-color: transparent; }

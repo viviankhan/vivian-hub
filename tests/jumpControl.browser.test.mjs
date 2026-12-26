@@ -246,7 +246,7 @@ const PLACES = [
   { n:'MCAT', tab:'mcat', go:async () => {} },
   { n:'Events', tab:'events', go:async () => {} },
   { n:'Recurring', tab:'recurring', go:async p => { await p.getByRole('button', { name:'Sat', exact:true }).or(p.getByRole('button', { name:'All', exact:true })).first().click(); await p.waitForTimeout(250) } },
-  { n:'Insights', tab:'informatics', go:async p => { await p.getByTestId('lv-map').waitFor(); await p.waitForTimeout(400) } },
+  { n:'Insights', tab:'informatics', fits:true, go:async p => { await p.getByTestId('lv-map').waitFor(); await p.waitForTimeout(400) } },
   { n:'Insights, a view opened in it', tab:'informatics', more:LOGGED, go:async p => { await openView(p, 'time'); await p.waitForTimeout(400) } },
   { n:'Records', tab:'records', go:async () => {} },
   { n:'Records, inside a folder', tab:'records', go:async p => { await openBook(p); await p.locator('main').getByRole('button', { name:/^Entries/ }).click(); await p.waitForTimeout(300) } },
@@ -273,6 +273,9 @@ async function everything(width, place, site) {
     ok(`${at} nothing before scrolling`, await jump(p).count() === 0, await name(p))
     const still = await fixed(p, place.sel), moved = async when => { const now = await fixed(p, place.sel); for (const k in still) if (now[k] !== still[k]) strayed.push([when, k, still[k], now[k]]) }, strayed = []
     let m = await measure(p, place.sel)
+    // Its front fits on one screen: nothing to scroll, so no button.
+    if (place.fits && !m.none && m.most < 200) { let seen = 0; for (const d of [600, -30, 60, -40]) { await scrollBy(p, d); seen += await jump(p).count() }
+      ok(`${at} fits on the screen (${Math.round(m.most)}px to scroll), so no button`, !seen, [m, seen]); return }
     if (m.none || m.most < 230) { ok(`${at} is long enough to test`, false, m); return }
     const wheel = async (d) => { await p.mouse.move((m.left + m.right) / 2, (m.top + m.bottom) / 2 + 20); await p.mouse.wheel(0, d); await settle(p) }
     const deep = Math.min(m.most, Math.max(900, 0)); for (let y = 0; y < deep; y += 300) await wheel(300)
@@ -416,7 +419,7 @@ await part('only with something to scroll, never with the keyboard up, each page
       ok(`${w} · it goes when the keyboard comes up, and is there again after`, before === 'Scroll to top' && !up && await name(p) === 'Scroll to top', [before, up, await name(p)])
       await ctx.close() }
     { const { ctx, p } = await open(w, { page:'mcat' }), at = {}
-      const names = ['MCAT', 'Events', 'Records', 'Today', 'Insights']
+      const names = ['MCAT', 'Events', 'Records', 'Today', 'Thoughts']   // five with something to scroll
       for (const [i, n] of names.entries()) { await go(p, n); await p.waitForTimeout(400); await scrollBy(p, 310 + 90 * i); await scrollBy(p, -30); at[n] = await y(p) }
       const off = []
       for (const n of [...names].reverse()) {
@@ -484,7 +487,7 @@ await part('on Today', async () => {
 // The button is still there with the layers sidebar open, in front of it. At
 // 320×568 there may be no clear spot at all; then it stays away.
 await part('beside the open layer buttons', async () => {
-  for (const [w, h] of [[320, 568], [390, 664], [390, 780], [430, 932]]) for (const on of ['{}', '{"apps":true,"places":true,"mood":true,"songs":true}']) {
+  for (const [w, h] of [[320, 568], [390, 664], [390, 780], [430, 932]]) for (const on of ['{}', '{"apps":true,"places":true,"songs":true}']) {
     const { ctx, p } = await open(w, { height:h, more:{ bloom_day_layers:`{"open":true,"on":${on}}` } })
     if (await p.getByTestId('layer-handle').getAttribute('aria-expanded') !== 'true') await p.getByTestId('layer-handle').click()
     await scrollBy(p, 700); let there = 0; const wrong = []
@@ -494,7 +497,7 @@ await part('beside the open layer buttons', async () => {
       there++; wrong.push(...(await over(p)).filter(o => !/^not in its place/.test(o)))
     }
     const n = await p.locator('.layer-btn').count()
-    ok(`${w}×${h}, layers ${on === '{}' ? 'off' : 'on'}: ${there} of 8 there, over nothing`, n === 4 && (h === 568 || there >= 6) && !wrong.length, [n, there, wrong])
+    ok(`${w}×${h}, layers ${on === '{}' ? 'off' : 'on'}: ${there} of 8 there, over nothing`, n === 3 && (h === 568 || there >= 6) && !wrong.length, [n, there, wrong])
     await scrollBy(p, 40); await scrollBy(p, -20); await shot(p, `today-layers-open-${on === '{}' ? 'none' : 'all'}-on-${w}x${h}`)
     await ctx.close()
   }

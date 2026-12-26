@@ -3,22 +3,18 @@
 // The planner's AI assistant. The app posts a natural-language command and/or
 // photos (a screenshot of an email, a syllabus page, a flyer, a handwritten
 // list) and/or documents (a syllabus or event agenda as a PDF or Word file)
-// plus a snapshot of the user's current tasks; this asks Google Gemini to
+// plus a snapshot of the user's current tasks; this asks an open AI model to
 // return a PLAN of actions (create a task, add/check subtasks on an existing
 // one, mark a task done, reschedule). The app shows the plan for confirmation,
 // then applies it. The plan itself never touches your tasks; the only writes
 // are to `assistant_jobs`, for requests sent to be read in the background.
 //
-// The flash models are multimodal, so the same call reads the pictures: photos
-// ride along as inline_data parts next to the prompt. Either a command or at
-// least one photo is required; with a photo alone, the instruction is simply
-// "schedule what this describes". A PDF rides along the same way (Gemini reads
-// PDFs natively, scans and tables included); a Word file arrives as text the
-// app already pulled out of it, and goes into the prompt.
+// The same call reads pictures: they ride along next to the prompt. Either a
+// command or at least one photo is required; with a photo alone, the
+// instruction is simply "schedule what this describes". A PDF or Word file
+// arrives as text the app already pulled out of it on the phone.
 //
-// Free to run on Gemini's free tier. Supply your own key as a secret (never in
-// the app's public code):
-//     supabase secrets set GEMINI_API_KEY=your_key_here
+// Needs the ai_door table (below), then:
 //     supabase functions deploy parse-event
 //
 // Runs on Supabase Edge Functions (Deno). verify_jwt is off (see config.toml)
@@ -35,10 +31,6 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-// 2.0-flash first — it's the steadiest free model; 2.5-flash is popular and
-// more often overloaded. We fall through the list on any transient error.
-const MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-1.5-flash']
-const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') || ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 
@@ -52,90 +44,110 @@ const MONTHS = [
   ['jan'], ['feb'], ['mar'], ['apr'], ['may'], ['jun'], ['jul'], ['aug'], ['sep'], ['oct'], ['nov'], ['dec'],
 ]
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
-// Documents: up to three, a PDF sent whole or any document as its text. PDFs
-// and photos share one base64 budget, under Gemini's 20 MB inline limit.
+// Documents: up to three, as text.
 const MAX_DOCS = 3
-const MAX_FILE_BYTES = 14_000_000
 const MAX_DOC_TEXT = 200_000
 
-// The last model name that actually worked, remembered across invocations on a
-// warm instance. Without it, a key that doesn't have any of the hardcoded names
-// pays 4 failed 404 probes + a ListModels lookup on EVERY request; with it, we
-// jump straight to the known-good model and it's fast. Reset only on a cold start.
-let cachedModel = ''
-
-// One flat action shape covers every kind (the app reads `kind` and uses the
-// fields that apply). Structured output keeps Gemini honest about the format.
-const RESPONSE_SCHEMA = {
-  type: 'object',
-  properties: {
-    summary: { type: 'string', description: 'One short sentence describing the whole plan in plain language.' },
-    actions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          kind:         { type: 'string', enum: ['create', 'event', 'addSubtasks', 'addDetails', 'setDone', 'reschedule', 'skip', 'repeat'], description: 'Which action.' },
-          taskId:       { type: 'string', description: 'For addSubtasks/addDetails/setDone/reschedule: the id of an existing task from the provided list. Never invent one.' },
-          title:        { type: 'string', description: 'For create/event: the new task or event name.' },
-          date:         { type: 'string', description: 'YYYY-MM-DD (create/reschedule), or for an event the START date, or "".' },
-          time:         { type: 'string', description: 'HH:MM 24h (create/reschedule), or "".' },
-          endDate:      { type: 'string', description: 'For event: the END date YYYY-MM-DD (same as start for a single all-day event), or "".' },
-          allDay:       { type: 'boolean', description: 'For event: true when it spans whole days (a trip, an absence). Almost always true.' },
-          startTime:    { type: 'string', description: 'For a timed event: HH:MM 24h start, or "".' },
-          endTime:      { type: 'string', description: 'For a timed event: HH:MM 24h end, or "".' },
-          durationMins: { type: 'integer', description: 'Minutes for a create/reschedule, or 0.' },
-          inbox:        { type: 'boolean', description: 'For create: true when the user wants it in their Inbox with no day yet ("inbox task", "put it in my inbox", "saved task", "no day yet", "for someday"). Then date and time are "". Else false.' },
-          fixed:        { type: 'boolean', description: 'For create: true when it happens at a set time the user cannot move on their own (a class, meeting, appointment, shift, interview, exam, reservation, flight, anything other people are also attending or a hard deadline). false when they could do it at any time (a chore, errand, study block, workout, reminder to self).' },
-          categoryIds:  { type: 'array', items: { type: 'string' }, description: 'For create: matching category ids from the list.' },
-          description:  { type: 'string', description: 'For create: a tidy write-up. Else "".' },
-          icon:         { type: 'string', description: 'For create: one or two plain words naming a simple pictogram that fits it ("tooth", "dumbbell", "book", "flask", "plane", "cake"). Else "".' },
-          subtasks: {
-            type: 'array',
-            description: 'For create/addSubtasks: steps the user DOES and ticks off ("read chapter 4", "call to confirm"). Never where/when/who/links/IDs — those are details.',
-            items: { type: 'object', properties: { text: { type: 'string' }, done: { type: 'boolean' } }, required: ['text'] },
-          },
-          details:      { type: 'array', items: { type: 'string' }, description: 'For addDetails: lines to add to an existing task\'s notes — location, how to join (links, meeting IDs, passcodes), presenter, host, contact.' },
-          reminders:    { type: 'array', items: { type: 'integer' }, description: 'For create: reminder lead minutes before start, ONLY when the user asked for specific reminders; else [] (their own defaults apply).' },
-          done:         { type: 'boolean', description: 'For setDone: true to complete, false to un-complete.' },
-          repeat: {
-            type: 'object',
-            description: 'For create (or kind repeat): how it recurs, or omit for a one-off.',
-            properties: {
-              freq:     { type: 'string', enum: ['daily', 'weekly', 'monthly', 'yearly'] },
-              interval: { type: 'integer' },
-              days:     { type: 'array', items: { type: 'string' } },
-              endDate:  { type: 'string' },
-            },
-          },
-        },
-        required: ['kind'],
-      },
-    },
-  },
-  required: ['summary', 'actions'],
+// ── The AI: Gemma 4, an open model, run by Cloudflare (Workers AI) ──
+// Chosen because Cloudflare says it doesn't train on what is sent:
+// https://developers.cloudflare.com/workers-ai/platform/data-usage/
+// Free up to a daily allowance, then it stops. Nothing falls back to a service
+// that trains on what it's sent. It is reached through a small private Worker
+// (cloudflare/bloom-ai.js); its address and key sit in the ai_door table, which
+// only these functions can read (supabase_ai_door.sql).
+// The same block is in parse-event, parse-receipt and parse-meal.
+let door: { url: string; key: string } | null = null
+async function aiDoor() {
+  if (door || !SERVICE_KEY) return door
+  const headers: Record<string, string> = { apikey: SERVICE_KEY }
+  if (SERVICE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SERVICE_KEY}`
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/ai_door?select=url,key`, { headers })
+    const row = r.ok ? (await r.json())?.[0] : null
+    if (row?.key && /^https:/.test(row?.url || '')) door = { url: row.url, key: row.key }
+  } catch { /* not reachable just now: asked again next time */ }
+  return door
+}
+type Picture = { data: string; mimeType: string }
+// → what it said, whether it was cut short, and a status: 504 too slow, 0 no answer.
+async function askAi(prompt: string, pictures: Picture[], { temperature = 0.1, maxTokens = 2000, ms = 60_000 } = {}): Promise<{ text: string; cut: boolean; status: number }> {
+  try {
+    const at = await aiDoor()
+    if (!at) return { text: '', cut: false, status: 0 }
+    const r = await fetch(at.url, {
+      method: 'POST', signal: AbortSignal.timeout(ms), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${at.key}` },
+      body: JSON.stringify({
+        temperature, max_completion_tokens: maxTokens,
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...pictures.map(p => ({ type: 'image_url', image_url: { url: `data:${p.mimeType};base64,${p.data}` } }))] }],
+        chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_object' },
+      }),
+    })
+    // Only the number is logged, never what was sent or said.
+    if (!r.ok) { console.error('[ai] status', r.status); return { text: '', cut: false, status: r.status } }
+    const c = (await r.json())?.choices?.[0]
+    return { text: typeof c?.message?.content === 'string' ? c.message.content : '', cut: c?.finish_reason === 'length', status: 200 }
+  } catch (e) {
+    const slow = /Timeout|Abort/.test((e as Error)?.name || '')
+    console.error('[ai]', slow ? 'too slow' : 'unreachable')
+    return { text: '', cut: false, status: slow ? 504 : 0 }
+  }
 }
 
 type Task = { id: string; title: string; date?: string; time?: string; done?: boolean; subtasks?: { text: string; done: boolean }[]; categoryIds?: string[]; durationMins?: number; fixed?: boolean; note?: string; repeats?: boolean }
 
 // The platform ends a request at 150s with a bare error that has no CORS
-// headers — the app can't read it and just sees "couldn't reach". Each model
-// call gets a time limit and the whole run a budget well inside that, so a
-// slow or stuck model ends in an answer the app can show.
-const BUDGET_MS = 110_000
-const PER_MODEL_MS = 60_000
+// headers — the app can't read it and just sees "couldn't reach". So the AI gets
+// a time limit well inside that, and a slow one ends in an answer it can show.
+const AI_MS = 110_000
+
+// The words people use for a day, and the date each means when `now` is today.
+// "Friday" is the first one after today; "next Friday" is the one in the
+// Monday-to-Sunday week after this one. The model gets some of these wrong.
+const DAY_WORDS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const addDays = (day: string, n: number) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const weekday = (day: string) => new Date(day + 'T12:00:00Z').getUTCDay()
+function daysSaid(now: string): Record<string, string> {
+  const out: Record<string, string> = { today: now, tomorrow: addDays(now, 1), yesterday: addDays(now, -1) }
+  for (let n = 1; n <= 7; n++) out[DAY_WORDS[weekday(addDays(now, n))]] = addDays(now, n)
+  const monday = addDays(now, 7 - ((weekday(now) + 6) % 7))
+  for (let n = 0; n < 7; n++) out['next ' + DAY_WORDS[weekday(addDays(monday, n))]] = addDays(monday, n)
+  return out
+}
+// "on Fri at noon" → "friday"; "" for anything with a date in it, or not plain.
+function plainDay(words: string): string {
+  const w = String(words || '').toLowerCase().replace(/\b(at|by|from)? ?\d{1,2}(:\d\d)? ?(am|pm|o.?clock)\b/g, ' ').replace(/\bat \d{1,2}(:\d\d)?\b/g, ' ')
+  if (/\d/.test(w)) return ''
+  const day = w.replace(/\btonight\b/g, 'today').replace(/\b(tmrw|tmr)\b/g, 'tomorrow').replace(/[^a-z ]/g, ' ')
+    .replace(/\b(on|by|at|this|coming|the|due|from|until|till|to|through|morning|afternoon|evening|night|noon|midnight|early|late|first thing)\b/g, ' ').trim().replace(/\s+/g, ' ')
+    .replace(/\b(sun|mon|tue|tues|wed|weds|thu|thur|thurs|fri|sat)\b/g, a => DAY_WORDS.find(d => d.startsWith(a.slice(0, 3))) || a)
+  return /^(today|tomorrow|yesterday|(next )?(sun|mon|tues|wednes|thurs|fri|satur)day)$/.test(day) ? day : ''
+}
+
+// The date typed words give: worked out when they're plain ("friday", "in three
+// days"). Otherwise the AI's own date, moved to the nearest day of the weekday
+// it was named with ("in two weeks on wednesday"). '' leaves it as it is.
+const COUNTS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+function typedDay(words: string, said: Record<string, string>, guess: string): string {
+  const plain = said[plainDay(words)]
+  if (plain) return plain
+  const w = words.toLowerCase(), ahead = w.match(/^in (an?|\w+) (day|week)s?( time)?$/)
+  const n = !ahead ? 0 : /^an?$/.test(ahead[1]) ? 1 : COUNTS.indexOf(ahead[1]) > 0 ? COUNTS.indexOf(ahead[1]) : Number(ahead[1]) || 0
+  if (n > 0 && n < 100) return addDays(said.today, n * (ahead![2] === 'week' ? 7 : 1))
+  const named = DAY_WORDS.filter(d => new RegExp(`\\b${d}\\b`).test(w))
+  if (named.length !== 1 || /\d/.test(w) || !guess) return ''
+  return [0, -1, 1, -2, 2, -3, 3].map(k => addDays(guess, k)).find(d => DAY_WORDS[weekday(d)] === named[0]) || ''
+}
 
 // Reads one request and answers with the plan. Called directly for the app's
 // direct request, and from a background job (see runJob below).
 async function plan(req: Request): Promise<Response> {
- const startedAt = Date.now()
  try {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-  if (!GEMINI_KEY) return json({ error: 'The AI key is not set up. Add a GEMINI_API_KEY secret, then redeploy.' }, 503)
+  if (!(await aiDoor())) return json({ error: 'The assistant isn’t switched on yet.' }, 503)
 
   // verify_jwt is off (for the CORS preflight), and every call spends the
-  // Gemini key, so only a signed-in Bloom user may make one.
+  // free allowance, so only a signed-in Bloom user may make one.
   const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: req.headers.get('authorization') || '' } })
   if (!who.ok) return json({ error: 'Sign in first.' }, 401)
   const caller = await who.json().catch(() => null)
@@ -155,7 +167,7 @@ async function plan(req: Request): Promise<Response> {
 
   // Photos of a task: base64 bytes, either bare or as { data, mimeType }. The
   // app downscales before sending, so anything huge here is a mistake — reject
-  // it with a readable message rather than letting Gemini time out.
+  // it with a readable message rather than letting it time out.
   const images = (Array.isArray(body.images) ? body.images : [])
     .slice(0, MAX_IMAGES)
     .map(im => (typeof im === 'string' ? { data: im, mimeType: '' } : { data: String(im?.data || ''), mimeType: String(im?.mimeType || '') }))
@@ -166,26 +178,20 @@ async function plan(req: Request): Promise<Response> {
     }))
     .filter(im => im.data)
 
-  // Documents: a PDF as base64 (sent to Gemini as the file), or any document
-  // as text the app extracted (a Word file, or a PDF too big to send whole).
-  const docs = (Array.isArray(body.documents) ? body.documents : [])
-    .slice(0, MAX_DOCS)
-    .map(d => ({
-      name: String(d?.name || 'document').replace(/[\r\n"]/g, ' ').slice(0, 120),
-      data: d?.mimeType === 'application/pdf' ? String(d?.data || '').replace(/^data:[^,]*,/, '').trim() : '',
-      text: typeof d?.text === 'string' ? d.text : '',
-    }))
-    .filter(d => d.data || d.text.trim())
-  const pdfDocs = docs.filter(d => d.data)
-  const textDocs = docs.filter(d => !d.data)
+  // Documents, as text the app pulled out. A PDF still sent as a file is from an
+  // older copy of Bloom, open since before that.
+  const sent = Array.isArray(body.documents) ? body.documents.slice(0, MAX_DOCS) : []
+  if (sent.some(d => d?.data && !String(d?.text || '').trim())) return json({ error: 'Close Bloom and open it again, then add that PDF once more.' }, 400)
+  const docs = sent
+    .map(d => ({ name: String(d?.name || 'document').replace(/[\r\n"]/g, ' ').slice(0, 120), text: typeof d?.text === 'string' ? d.text : '' }))
+    .filter(d => d.text.trim())
+  const textDocs = docs
   const docText = textDocs.reduce((n, d) => n + d.text.length, 0)
   if (docText > MAX_DOC_TEXT) return json({ error: 'Those documents are too long — try one at a time, or just the schedule pages.' }, 413)
 
   if (!command && !images.length && !docs.length) return json({ error: 'Nothing to do — type an instruction, paste an event, or add a photo or document.' }, 400)
   const imageBytes = images.reduce((n, im) => n + im.data.length, 0)
   if (imageBytes > MAX_IMAGE_BYTES) return json({ error: 'Those photos are too large — try fewer, or smaller ones.' }, 413)
-  const fileBytes = imageBytes + pdfDocs.reduce((n, d) => n + d.data.length, 0)
-  if (fileBytes > MAX_FILE_BYTES) return json({ error: 'Those files are too large together — try one document at a time.' }, 413)
 
   const today = (body.today || new Date().toISOString().slice(0, 10)).slice(0, 10)
   // The clock time it was asked. Between midnight and 5 AM people still mean
@@ -194,6 +200,9 @@ async function plan(req: Request): Promise<Response> {
   const nowTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(body.nowTime || '')) ? String(body.nowTime) : ''
   const lateNight = !!nowTime && Number(nowTime.slice(0, 2)) < 5
   const yesterday = (() => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) })()
+  // What each word for a day means right now. The model is told, and what it
+  // answers is checked against the same thing below.
+  const said = daysSaid(lateNight ? yesterday : today)
   const cats = Array.isArray(body.categories) ? body.categories.slice(0, 40) : []
   const tasks = Array.isArray(body.tasks) ? body.tasks.slice(0, 300) : []
 
@@ -271,8 +280,9 @@ ${command ? "- The user's instruction below says what to do with the document; w
   const prompt =
 `You are the assistant for a personal planner. Turn the user's instruction${attached ? ' and ' + attached : ''} into a PLAN of concrete actions the app will carry out after they confirm.
 
-Today is ${today} (the user's local date)${nowTime ? `, and it is ${nowTime} there` : ''}. Resolve relative dates against it.${lateNight ? `
-It is the middle of the night, so the user has very likely not slept yet and is still living ${yesterday}: when they say "today" or "tonight" they mean ${yesterday}, "tomorrow" means ${today}, and "yesterday" means the day before ${yesterday}. A weekday name still means that weekday's date. Say which date you took "today" to be in the summary.` : ''}
+Today is ${today} (the user's local date)${nowTime ? `, and it is ${nowTime} there` : ''}. Resolve relative dates against it.
+Days, already worked out: ${Object.entries(said).map(([w, d]) => `${w} = ${d}`).join('; ')}.${lateNight ? `
+It is the middle of the night, so the user has very likely not slept yet and is still living ${yesterday}: when they say "today" or "tonight" they mean ${yesterday}, "tomorrow" means ${today}, and "yesterday" means the day before ${yesterday}. A weekday name still means that weekday's date. ` : ''}
 ${photoNote}${docNote}${docTextBlock}
 CATEGORIES (use ids only where a category applies):
 ${catList}
@@ -287,7 +297,7 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
 - create — a new single-day TASK (something to do on one day):
   {"kind":"create","title":"Dentist","date":"2026-08-25","dateFrom":"Tues Aug 25","time":"15:00","durationMins":60,"categoryIds":[],"description":"Bring insurance card","icon":"tooth","subtasks":[{"text":"call to confirm","done":false}],"reminders":[]}
 - event — a multi-day calendar EVENT spanning a range of days (a trip, a vacation, someone away/out, a conference — anything covering more than one day or phrased as an absence/trip/period). date is the START day, endDate the END day:
-  {"kind":"event","title":"Danya trip to Mexico","date":"2026-08-14","dateFrom":"14–18th","endDate":"2026-08-18","allDay":true}
+  {"kind":"event","title":"Danya trip to Mexico","date":"2026-08-14","dateFrom":"14–18th","endDate":"2026-08-18","endFrom":"18th","allDay":true}
 - create in the INBOX — a task with no day yet, waiting until the user gives it one. inbox:true, date "", time "", and keep its length:
   {"kind":"create","title":"Refill LN2","inbox":true,"date":"","dateFrom":"","time":"","durationMins":20,"categoryIds":[],"description":"","icon":"flask","subtasks":[],"reminders":[]}
 - create that REPEATS — add a "repeat" object. Birthdays and anniversaries are ALWAYS yearly; "every Monday and Wednesday" is weekly with those days; "every day"/"daily" is daily; "on the 1st of every month" is monthly; "every other week" is interval 2. date is the FIRST occurrence on or after today (for a birthday, its next date). endDate only when an end is stated:
@@ -302,7 +312,7 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
 - setDone — mark an existing task complete/incomplete:
   {"kind":"setDone","taskId":"<existing id>","done":true}
 - reschedule — change an existing task's date/time:
-  {"kind":"reschedule","taskId":"<existing id>","date":"2026-08-26","time":"09:00","durationMins":30}
+  {"kind":"reschedule","taskId":"<existing id>","date":"2026-08-26","dateFrom":"Wednesday","time":"09:00","durationMins":30}
 - skip — cancel an existing task (one day of a repeating task, or a one-off) that isn't happening and doesn't move anywhere:
   {"kind":"skip","taskId":"<existing id>"}
 
@@ -320,14 +330,14 @@ Rules:
 - WORK THAT DEPENDS ON EARLIER STEPS (lab experiments, protocols, prep → run → analyze): read the titles and times as a pipeline. A prep step (thaw, block, stain, prepare, set up) feeds the run that follows it; a run feeds its export or analysis. When the user says when they will now do each step ("I'll run them Wednesday, prep Thursday, run Friday"), place every affected task on the day of its step and keep each one's time unless a time is given, rather than shifting everything by the same amount. A booking or slot the user names ("I booked the Cytek 12–5 Friday") is when that day's instrument steps happen: move those tasks into the slot, keeping their order and the gaps between them, and leave tasks already inside it alone.
 - Choosing create vs event: if it happens on ONE day, use create (a task). If it covers MORE THAN ONE day, or reads as a trip / vacation / absence / stretch of days, use event and set date=start, endDate=end. Resolve durations like "6 weeks" into an actual endDate from today. When only a start is given for a clearly multi-day thing and no end is stated, make a sensible endDate rather than collapsing it to one day.
 - INBOX: when the user calls it an inbox task or a saved task, says to put it in their inbox, or says it has no day yet, make each such create with inbox:true, date "" and time "" — it goes in their Inbox, not on a day. Keep the length they gave in durationMins. If they also named a day ("tomorrow"), still leave date "" and start the description with that day as a date ("For Thu, Dec 10."), so they can see when they meant it. "No time yet" alone, with a day and no mention of the inbox, is a create on that day with time "" (not inbox).
-- On every create and event, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date. When the date came from a photographed message, also give "sentOn": the day that message was sent (YYYY-MM-DD), else "".
+- On every create, event and reschedule, "dateFrom" is the exact words in the instruction or photo that gave you the date ("Sat Oct 12", "tomorrow", "9/9"). If nothing stated a date, dateFrom is "" and so is date. On an event, "endFrom" is the same for the end day ("the following Tuesday", "18th"). When the date came from a photographed message, also give "sentOn": the day that message was sent (YYYY-MM-DD), else "".
 - Every date MUST be a literal YYYY-MM-DD string (e.g. "2026-08-14"), never words like "August 14th".
 - The instruction may describe SEVERAL things at once — produce one action for each. Two people/plans mentioned means (at least) two actions.
 - Anything that recurs gets a "repeat" object — never create it as a one-off and never make separate copies for each date. Leave "repeat" out only for something that happens once.
 - Subtasks are steps the user does and ticks off. Details about an event — location/room, a video link, meeting ID, passcode, presenter, speaker, host, contact — are NEVER subtasks: put them in "description" on a create, or use addDetails for an existing task.
 - For any single-day meeting, class, appointment, conference session, or talk, set "isMeeting":true on its create. Before returning it, scan the full source again for its room/building/address and online join instructions, even if the source splits those details across pages or puts them in a header or footer. Use a shared venue only when the source clearly applies it to that session. Put the exact in-person details on their own "Location: ..." line and the exact online details on their own "Join: ..." line in description, before speaker bios or other background. Preserve both for a hybrid meeting. A speaker's affiliation, organizer's office, and prior session's room are not evidence of this venue. Leave either line out if the source does not provide it or it is unreadable; do not guess.
 - Only use information present or clearly implied. Never fabricate specifics.
-- "reminders" is ALWAYS [] unless the user's instruction asks for specific reminders ("remind me 2 hours before"). An empty list means the user's own default reminders from their settings apply — never choose reminders for them.
+- "reminders" is [] unless the user's instruction asks for specific reminders. When it does, list each as whole minutes before the start: "remind me 2 hours before" is [120], "the day before and 10 minutes before" is [1440,10]. An empty list means the user's own default reminders from their settings apply — never choose reminders for them.
 - Write "summary" as one plain-language sentence a person can confirm at a glance.
 
 EXAMPLE (for a day where today is 2026-08-19):
@@ -343,112 +353,13 @@ INSTRUCTION:
 ${command || fallbackCommand}
 """`
 
-  const reqBody = JSON.stringify({
-    contents: [{ parts: [
-      { text: prompt },
-      // Photos ride alongside the prompt; the flash models read them directly.
-      ...images.map(im => ({ inline_data: { mime_type: im.mimeType, data: im.data } })),
-      // A PDF goes in whole; Gemini reads its pages (and its tables) itself.
-      ...pdfDocs.map(d => ({ inline_data: { mime_type: 'application/pdf', data: d.data } })),
-    ] }],
-    // NB: no responseSchema. Gemini's structured-output mode reliably fills only
-    // required fields and drops the rest on a schema this size — it was omitting
-    // event dates entirely. Plain JSON mode + explicit per-kind templates in the
-    // prompt gets complete objects out of the free flash models.
-    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
-  })
-
-  let resp: Response | null = null
-  let lastDetail = ''
-  let lastStatus = 0
-  let hardStop: Response | null = null
-
-  // Try a generateContent call against each model in turn; stop at the first
-  // that works. Records status/detail so the caller can decide what to do when
-  // none work. Returns true on success (sets `resp`), false otherwise.
-  const tryModels = async (models: string[]): Promise<boolean> => {
-    for (const model of models) {
-      const left = BUDGET_MS - (Date.now() - startedAt)
-      if (left < 5_000) { lastStatus = 504; lastDetail = 'out of time'; return false }
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`
-      let r: Response
-      try {
-        r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: reqBody, signal: AbortSignal.timeout(Math.min(PER_MODEL_MS, left)) })
-      } catch (e) {
-        // Too slow → the next model may be quicker. Anything else is the network.
-        if ((e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError') { lastStatus = 504; lastDetail = `${model} timed out`; continue }
-        hardStop = json({ error: `Couldn't reach the AI service: ${(e as Error)?.message || e}` }, 502)
-        return false
-      }
-      if (r.ok) { resp = r; cachedModel = model; return true }
-      lastDetail = await r.text().catch(() => '')
-      lastStatus = r.status
-      // Hard stops — a different model won't help these:
-      if (r.status === 400 && /API key not valid/i.test(lastDetail)) { hardStop = json({ error: 'The Gemini API key is invalid. Set a valid GEMINI_API_KEY secret and redeploy.' }, 502); return false }
-      if (r.status === 403) { hardStop = json({ error: 'Gemini access is blocked for this key (403). Enable the Generative Language API for the key.', detail: lastDetail.slice(0, 300) }, 502); return false }
-      // Everything else — 404 (model missing), 429 (rate limit), 500/502/503
-      // (overloaded/transient) — just try the next model in the list.
-    }
-    return false
-  }
-
-  // Ask the key which models it can actually use, so we're not guessing at
-  // names. Different keys/projects expose different model sets, and Google
-  // retires names over time — a fixed list can go stale and 404 on everything.
-  // Returns free-tier flash/pro models that support generateContent, best
-  // first, or [] if the listing fails.
-  const discoverModels = async (): Promise<string[]> => {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(GEMINI_KEY)}&pageSize=200`)
-      if (!r.ok) return []
-      const d: any = await r.json().catch(() => null)
-      const all: any[] = Array.isArray(d?.models) ? d.models : []
-      const usable = all
-        .filter(m => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-        .map(m => String(m?.name || '').replace(/^models\//, ''))
-        .filter(n => /gemini/i.test(n) && /flash|pro/i.test(n) && !/vision|embedding|aqa|thinking|exp|tts|image|audio/i.test(n))
-      // Prefer flash (fast + free) and newer versions; skip anything we already tried.
-      const rank = (n: string) => (/flash/i.test(n) ? 0 : 1) * 100 + (/2\.5/.test(n) ? 0 : /2\.0/.test(n) ? 1 : 2)
-      return usable.sort((a, b) => rank(a) - rank(b)).filter(n => !MODELS.includes(n)).slice(0, 6)
-    } catch { return [] }
-  }
-
-  // Fast path: on a warm instance we already know a model that works for this
-  // key — go straight to it and skip the failed-probe tax.
-  // Photos go to 2.5-flash first: 2.0-flash skipped cards on a crowded
-  // screenshot (two same-titled visits on one day came back as one).
-  const order = images.length ? ['gemini-2.5-flash', ...MODELS.filter(m => m !== 'gemini-2.5-flash')] : MODELS
-  const triedCached = !!cachedModel && (!images.length || cachedModel === order[0])
-  if (triedCached) await tryModels([cachedModel])
-  if (!resp && !hardStop) await tryModels(order.filter(m => !(triedCached && m === cachedModel)))
-  // If the whole hardcoded list came back 404 (names the key doesn't recognize),
-  // discover the key's real model set and try those before giving up.
-  if (!resp && !hardStop && lastStatus === 404) {
-    const discovered = await discoverModels()
-    if (discovered.length) await tryModels(discovered)
-  }
-  if (hardStop) return hardStop
-  if (!resp) {
-    if (lastStatus === 504) {
-      return json({ error: 'The AI took too long to read this — tap Try again. If it keeps happening, send fewer photos at once.', detail: lastDetail }, 504)
-    }
-    if ([429, 500, 502, 503].includes(lastStatus)) {
-      return json({ error: 'The free AI models are busy right now — please try again in a few seconds.', detail: lastDetail.slice(0, 300) }, 503)
-    }
-    if (lastStatus === 404) {
-      return json({ error: 'None of the Gemini models were available for your key. Make sure your key is from Google AI Studio with the Generative Language API enabled.', detail: lastDetail.slice(0, 300) }, 502)
-    }
-    return json({ error: `AI service error (${lastStatus}).`, detail: lastDetail.slice(0, 300) }, 502)
-  }
-
-  let data: any
-  try { data = await resp.json() } catch { return json({ error: 'AI returned a malformed response.' }, 502) }
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text
-  if (!raw) {
-    const blocked = data?.promptFeedback?.blockReason
-    const what = images.length ? (command ? 'this' : 'this photo') : docs.length ? (command ? 'this' : 'this document') : 'this text'
-    return json({ error: blocked ? `The AI declined ${what} (${blocked}).` : 'The AI returned nothing usable.' }, 502)
-  }
+  // NB: no schema is sent. A schema this size had fields left out of the answer
+  // (event dates went missing); the shapes in the prompt get complete ones.
+  const { text: raw, cut, status } = await askAi(prompt, images, { temperature: 0.2, maxTokens: 12_000, ms: AI_MS })
+  if (status === 504) return json({ error: 'The AI took too long to read this — tap Try again. If it keeps happening, send fewer photos at once.' }, 504)
+  if (status === 429) return json({ error: 'Today’s free AI allowance is used up, or it’s busy. Try again in a minute; the allowance is back at midnight UTC.' }, 503)
+  if (status !== 200) return json({ error: 'The assistant couldn’t be reached — please try again in a minute.', detail: `status ${status}` }, 502)
+  if (!raw) return json({ error: 'The AI returned nothing usable.' }, 502)
 
   // Without responseSchema the model almost always returns bare JSON, but strip
   // a stray ```json fence or leading prose just in case, and fall back to the
@@ -462,10 +373,10 @@ ${command || fallbackCommand}
     try { parsed = m ? JSON.parse(m[0]) : null } catch { parsed = null }
     // A long syllabus can hold more items than one reply has room for; the
     // plan is then cut off mid-JSON. Say so, and how to get it in parts.
-    if (!parsed && data?.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+    if (!parsed && cut) {
       return json({ error: 'That has more items than I can plan in one go. Ask for part of it — e.g. “just the exams and assignments”, or “September and October”.' }, 422)
     }
-    if (!parsed) return json({ error: 'AI returned unparseable JSON.', detail: cleaned.slice(0, 300) }, 502)
+    if (!parsed) return json({ error: 'AI returned unparseable JSON.' }, 502)
   }
 
   const validCats = new Set(cats.map(c => c.id))
@@ -542,7 +453,7 @@ ${command || fallbackCommand}
       if (end < start) end = start            // never let the range invert
       const allDay = a.allDay !== false
       actions.push({
-        kind, title, startDate: start, endDate: end, allDay, dateFrom: String(a.dateFrom || '').trim().slice(0, 120), sentOn: clampDate(a.sentOn),
+        kind, title, startDate: start, endDate: end, allDay, endFrom: String(a.endFrom || '').trim().slice(0, 120), dateFrom: String(a.dateFrom || '').trim().slice(0, 120), sentOn: clampDate(a.sentOn),
         startTime: allDay ? '' : clampTime(a.startTime),
         endTime:   allDay ? '' : clampTime(a.endTime),
       })
@@ -568,8 +479,40 @@ ${command || fallbackCommand}
       if (!validTaskIds.has(a.taskId)) continue
       const date = clampDate(a.date), time = clampTime(a.time)
       if (!date && !time) continue
-      actions.push({ kind, taskId: a.taskId, date, time, durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0 })
+      actions.push({ kind, taskId: a.taskId, date, dateFrom: date ? String(a.dateFrom || '').trim().slice(0, 120) : '', time, durationMins: Number.isFinite(a.durationMins) ? Math.max(0, Math.min(1440, Math.round(a.durationMins))) : 0 })
     }
+  }
+
+  // A day the person typed in plain words is worked out here, whatever the model
+  // made of it. Words read off a photo or a document count from another day, so
+  // those are left alone.
+  const typed = command.toLowerCase()
+  let corrected = false
+  const dayTyped = (a: any) => (a.dateFrom && !a.sentOn && !a.inbox && typed.includes(a.dateFrom.toLowerCase()) ? typedDay(a.dateFrom, said, a.date || a.startDate || '') : '')
+  for (const a of actions) {
+    if (a.kind === 'create') {
+      const day = a.repeat ? '' : dayTyped(a)
+      if (day && day !== a.date) { a.date = day; corrected = true }
+      // A weekly one starts on one of its own days.
+      if (a.repeat?.days?.length && a.date) {
+        for (let n = 0; n < 7 && !a.repeat.days.includes(DAY_WORDS[weekday(a.date)]); n++) { a.date = addDays(a.date, 1); corrected = true }
+      }
+    } else if (a.kind === 'event') {
+      const day = dayTyped(a), was = a.startDate + a.endDate
+      const long = Math.round((Date.parse(a.endDate) - Date.parse(a.startDate)) / 864e5)
+      if (day) { a.startDate = day; a.endDate = addDays(day, long) }
+      // "to the following Tuesday" is the first Tuesday from the start on.
+      const last = typed.includes(a.endFrom.toLowerCase()) ? plainDay(a.endFrom.replace(/\bfollowing\b/gi, '')) : ''
+      if (/day$/.test(last) && !/^(next|to|yes)/.test(last)) {
+        for (let n = 0; n < 7; n++) if (DAY_WORDS[weekday(addDays(a.startDate, n))] === last) a.endDate = addDays(a.startDate, n)
+      } else if (said[last] >= a.startDate) a.endDate = said[last]
+      if (was !== a.startDate + a.endDate) corrected = true
+    } else if (a.kind === 'reschedule') {
+      const day = dayTyped(a)
+      if (day && day !== a.date) { a.date = day; corrected = true }
+      delete a.dateFrom
+    }
+    delete a.endFrom
   }
 
   // A photo with no readable date — or a date that lives on a different photo
@@ -610,7 +553,11 @@ ${command || fallbackCommand}
     .filter((c: { date: string; time: string; title: string }) => c.date && c.time && c.title)
     .slice(0, 60)
 
-  const summary = String(parsed.summary || '').trim().slice(0, 300)
+  // The model's own sentence would still name the day it got wrong.
+  const nice = (d: string) => (d ? ' ' + new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '')
+  const summary = (corrected
+    ? actions.map(a => (a.title || tasks.find(t => t.id === a.taskId)?.title || '') + nice(a.date || a.startDate)).filter(Boolean).join('; ')
+    : String(parsed.summary || '').trim()).slice(0, 300)
   if (!actions.length && !seen.length) {
     // The model gave a summary but no action we could use. Echo what it actually
     // returned so the failure is diagnosable instead of a mystery empty plan.
@@ -626,7 +573,7 @@ ${command || fallbackCommand}
 }
 
 // ── Background jobs: send it and close the app ──────────────────
-// A phone freezes a closed app, and a request that was waiting on Gemini dies
+// A phone freezes a closed app, and a request that was waiting on the AI dies
 // with it. So the app can instead file its request in `assistant_jobs`
 // (supabase_assistant_jobs.sql) as { jobId, job }: this answers at once
 // and reads the request in the background, writing the answer back to the row

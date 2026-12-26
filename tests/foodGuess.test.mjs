@@ -6,7 +6,7 @@ import { photoFacts } from '../src/lib/photoFacts.js'
 import { guessFood, guessSlot, placeAt, usualMeals } from '../src/lib/foodGuess.js'
 import { SLOTS, mealOn } from '../src/lib/meals.js'
 import { careFor, dayFacts } from '../src/lib/care.js'
-import { calorieEstimate, mealEvidenceFromFood, photoRange, photoRecord, photoState } from '../src/lib/foodIntake.js'
+import { calorieEstimate, mealEvidenceFromFood, photoRecord, photoState } from '../src/lib/foodIntake.js'
 
 const T = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
 const woke = (...xs) => xs.map(wakeMs => ({ wakeMs }))
@@ -86,12 +86,11 @@ assert.equal(placeAt({ at:T(18, 19), lat:50, lng:50, stops }), null, 'somewhere 
 // ── The whole entry ──
 const base = { id:'p', addedAt:T(18, 20), nights:woke(T(18, 7)), stops }
 let e = guessFood({ ...base, read:bowl, facts:{ takenAt:T(18, 12, 30) } })
-assert.deepEqual([e.food, e.slot, e.eatenAt, e.place, e.timeFrom, e.photoKcal], ['Chicken rice bowl', 'lunch', T(18, 12, 30), 'Test Cafe', 'photo', [600, 850]], 'an old photo lands at its own time')
+assert.deepEqual([e.food, e.slot, e.eatenAt, e.place, e.timeFrom, e.nutrition?.kcal], ['Chicken rice bowl', 'lunch', T(18, 12, 30), 'Test Cafe', 'photo', [600, 850]], 'an old photo lands at its own time')
 const rec = photoRecord(e, { now:T(18, 20) })
 assert.deepEqual([photoState(rec), rec.inferred, rec.amount, rec.servings], ['eaten', true, undefined, null], 'worked out, and no portion claimed')
 assert.equal(calorieEstimate(rec), null, 'a photo’s range is never the label’s number')
-assert.equal(photoRange({ photoKcal:[900, 100] }), null)
-assert.equal(guessFood({ ...base, read:{ ...bowl, kcalLow:200, kcalHigh:900 }, facts:{ takenAt:T(18, 12) } }).photoKcal, null, 'too wide to say anything')
+assert.equal(guessFood({ ...base, read:{ ...bowl, kcalLow:200, kcalHigh:900 }, facts:{ takenAt:T(18, 12) } }).nutrition, null, 'too wide to say anything')
 assert.equal(guessFood({ ...base, read:bowl, source:'camera' }).timeFrom, 'camera')
 for (const facts of [{}, { takenAt:T(19, 9) }]) {
   e = guessFood({ ...base, read:bowl, facts })
@@ -99,7 +98,7 @@ for (const facts of [{}, { takenAt:T(19, 9) }]) {
 }
 for (const kind of ['package', 'ingredients', 'menu', 'shelf', 'screenshot', 'shared', 'unsure']) {
   e = guessFood({ ...base, read:kind === 'shared' ? { ...bowl, shared:true } : kind === 'unsure' ? { ...bowl, sure:'low' } : { ...bowl, kind }, facts:{ takenAt:T(18, 12, 30) } })
-  assert.deepEqual([e.eatenAt, photoState(photoRecord(e, { now:T(18, 20) })), e.photoKcal], [null, 'ask', null], kind)
+  assert.deepEqual([e.eatenAt, photoState(photoRecord(e, { now:T(18, 20) })), !!e.nutrition], [null, 'ask', kind === 'package'], kind)
 }
 for (const read of [null, { ...bowl, kind:'none', name:'' }]) {
   const r = photoRecord(guessFood({ ...base, read, facts:{ takenAt:T(18, 12) } }), { now:T(18, 20) })
@@ -132,34 +131,42 @@ globalThis.Deno = { env:{ get:k => env[k] }, serve:f => { handler = f } }
 const realFetch = globalThis.fetch
 globalThis.fetch = async (url, o) => {
   if (String(url).includes('/auth/')) return new Response(who || '{}', { status:who ? 200 : 401 })
+  if (String(url).includes('/ai_door')) return new Response('[{"url":"https://door.example","key":"k"}]')
   if (String(url).includes('/rpc/')) return quota()
   sent.push(JSON.parse(o.body))
   if (status !== 200) return new Response('provider words about the photo', { status })
-  return new Response(JSON.stringify({ candidates:[{ content:{ parts:[{ text:reply }] } }] }))
+  return new Response(JSON.stringify({ choices:[{ message:{ content:reply } }] }))
 }
 const load = async (vars) => {
   env = vars
   const file = new URL(`./.parseMeal.${Math.random().toString(36).slice(2)}.tmp.mjs`, import.meta.url)
   writeFileSync(file, code); try { await import(file.href) } finally { rmSync(file) }
 }
-const VARS = { GEMINI_API_KEY:'k', SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a', SUPABASE_SERVICE_ROLE_KEY:'s' }
+const VARS = { SUPABASE_URL:'http://x', SUPABASE_ANON_KEY:'a', SUPABASE_SERVICE_ROLE_KEY:'s' }
 const seg = (m, ...d) => [0xff, m, 0, d.length + 2, ...d]
 const pic = (...extra) => Buffer.from([0xff, 0xd8, ...seg(0xe0, 74, 70, 73, 70, 0), ...extra.flat(), ...seg(0xda, 1), ...Array(100).fill(7), 0xff, 0xd9]).toString('base64')
 const good = pic()
 const call = async (body, method = 'POST') => { const r = await handler(new Request('http://x', { method, ...(method === 'POST' ? { body:JSON.stringify(body) } : {}) })); return [r.status, await r.json()] }
-// Off until someone has checked the terms: nothing is read or sent on.
-for (const vars of [VARS, { ...VARS, MEAL_PHOTOS:'yes' }, { ...VARS, MEAL_PHOTOS:'paid-terms-checked', SUPABASE_SERVICE_ROLE_KEY:'' }]) {
+// Off without its key: nothing is read or sent on.
+for (const vars of [{ ...VARS, SUPABASE_SERVICE_ROLE_KEY:'' }]) {
   await load(vars)
   assert.deepEqual(await call(null, 'GET'), [200, { available:false }]); assert.equal((await call({ image:good }))[0], 503)
 }
 assert.equal(sent.length, 0)
-await load({ ...VARS, MEAL_PHOTOS:'paid-terms-checked' })
+await load(VARS)
 assert.deepEqual(await call(null, 'GET'), [200, { available:true }])
-reply = JSON.stringify({ kind:'meal', name:'  Rice   bowl ', items:[{ name:'Rice', amount:'1 cup' }, {}], size:'huge', fits:['lunch', 'tea'], shared:true, kcalLow:900, kcalHigh:'600', sure:'yes', extra:1 })
-assert.deepEqual(await call({ image:good }), [200, { kind:'meal', name:'Rice bowl', items:[{ name:'Rice', amount:'1 cup' }], size:'meal', fits:['lunch'], shared:true, kcalLow:600, kcalHigh:900, sure:'low' }])
-assert.equal(sent[0].contents[0].parts[1].inline_data.data, good)
+reply = JSON.stringify({ kind:'meal', name:'  Rice   bowl ', items:[{ name:'Rice', amount:'1 cup' }, {}], size:'huge', fits:['lunch', 'tea'], shared:true, portion:' 1  bowl ', kcalLow:900, kcalHigh:'600', nutrients:{ protein:'20', fiber:3.14, sodium:-1, junk:4, caffeine:null }, sure:'yes', extra:1 })
+assert.deepEqual(await call({ image:good }), [200, { kind:'meal', name:'Rice bowl', items:[{ name:'Rice', amount:'1 cup' }], size:'meal', fits:['lunch'], shared:true, portion:'1 bowl', kcalLow:600, kcalHigh:900, nutrients:{ protein:20, fiber:3.1 }, sure:'low' }])
+assert.equal(sent[0].messages[0].content[1].image_url.url, 'data:image/jpeg;base64,' + good)
 reply = '{"kind":"meal","kcalLow":500}'
 assert.deepEqual((await call({ image:good }))[1].kcalHigh, 0, 'half a range is no range')
+// A word instead of a photo: only the words go, as a quoted string.
+sent = []; reply = '{"kind":"meal","name":"Black coffee","portion":"1 cup","kcalLow":0,"kcalHigh":5,"nutrients":{"caffeine":95},"sure":"high"}'
+let coffee = await call({ food:'  black\n coffee " ' })
+assert.deepEqual([coffee[0], coffee[1].kcalHigh, coffee[1].nutrients.caffeine, sent[0].messages[0].content.length], [200, 5, 95, 1])
+assert.ok(sent[0].messages[0].content[0].text.endsWith(JSON.stringify('black coffee "')))
+sent = []
+for (const body of [{ food:'x'.repeat(101) }, { food:'toast', image:good }, { food:'  ' }, { food:7 }]) assert.equal((await call(body))[0], 400)
 sent = []
 // Only a plain JPEG with no camera details, from someone signed in, within a count that could be checked.
 for (const image of [undefined, 7, 'aaaa', 'not base64!', 'data:image/jpeg;base64,' + good, pic(seg(0xe1, 69, 120)), pic(seg(0xfe, 65)), Buffer.from('\x89PNG' + 'x'.repeat(200), 'latin1').toString('base64')]) assert.equal((await call({ image }))[0], 400, String(image).slice(0, 30))

@@ -49,7 +49,7 @@ In Supabase → **SQL editor**, run **`supabase_papers.sql`**. It creates the
 
 ### 2. PDF → walkthrough
 
-This uses the same Gemini key as the ✨ assistant (see `AI_SETUP.md`):
+This uses its own Google Gemini key, from https://aistudio.google.com/apikey:
 
 ```bash
 supabase functions deploy paper-walkthrough

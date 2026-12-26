@@ -30,8 +30,9 @@ import MorningCard from './MorningSession.jsx'
 import { morningLine } from '../lib/morningWords.js'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { dbGet, dbMergeSet, currentStorageUser } from '../lib/storage.js'
+import { deletePhoto } from '../lib/photos.js'
 import FoodLog from './FoodLog.jsx'
-import { SLOT_WORD, useFoodPhoto, whenWords } from './FoodPhoto.jsx'
+import { SLOT_WORD, mealFace, useFoodPhoto, whenWords } from './FoodPhoto.jsx'
 import { mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
 import { removeFoodPhoto, sweepFoodPhotos, writeFoodPhoto } from '../lib/foodPhotoCache.js'
 import { getJournal } from '../lib/lifelog.js'
@@ -97,6 +98,7 @@ function readMusicCache(source) {
   } catch { return [] }
 }
 
+const unusedFaces = () => { try { return JSON.parse(localStorage.getItem('bloom_faces_unused')) || [] } catch { return [] } }
 export function useMindWatch({
   ready, now, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
@@ -127,7 +129,24 @@ export function useMindWatch({
     document.addEventListener('visibilitychange', visible)
     return () => { alive = false; document.removeEventListener('visibilitychange', visible) }
   }, [ready])
-  const saveFoodChange = async (id, record, expectedUpdatedAt) => {
+  // A round picture no meal uses any more is deleted, a minute on, so Undo can
+  // still bring it back. The list outlives closing Bloom.
+  const dropFace = id => { try { localStorage.setItem('bloom_faces_unused', JSON.stringify([...unusedFaces(), { id, at: Date.now(), owner: currentStorageUser() }])) } catch {} }
+  useEffect(() => {
+    if (!foods) return
+    const sweep = () => {
+      const all = unusedFaces(); if (!all.length) return
+      const mine = all.filter(x => x.owner === currentStorageUser() && Date.now() - x.at > 60000), used = new Set(Object.values(foodsNow.current || {}).map(r => r.face))
+      mine.filter(x => !used.has(x.id)).forEach(x => deletePhoto(x.id))
+      if (mine.length) try { localStorage.setItem('bloom_faces_unused', JSON.stringify(all.filter(x => !mine.includes(x)))) } catch {}
+    }
+    sweep()
+    const t = setInterval(sweep, 65000)
+    return () => clearInterval(t)
+  }, [!!foods])   // eslint-disable-line react-hooks/exhaustive-deps
+  // One that never got saved is dropped the same way.
+  const saveFoodChange = async (...a) => { let done = false; try { return done = await writeFood(...a) } finally { if (!done && a[1]?.face) dropFace(a[1].face) } }
+  const writeFood = async (id, record, expectedUpdatedAt) => {
     const owner = currentStorageUser()
     if (!foods || !owner) return false
     const raw = await dbGet('wellness_food_intake')
@@ -136,6 +155,8 @@ export function useMindWatch({
     if (!next) throw new Error('This food entry changed on another screen. Close this draft and reopen the latest entry.')
     await dbMergeSet('wellness_food_intake', next, raw || {})
     if (owner !== currentStorageUser()) return false
+    const face = foodsNow.current?.[id]?.face
+    if (face && face !== record?.face) dropFace(face)
     setFoods(prev => {
       const current = { ...prev }
       if (record) current[id] = record
@@ -999,6 +1020,8 @@ export function useMindWatch({
       return got
     }}
     onSave={async (record, before, image) => {
+      record = foodPhoto.recall(record)
+      if (image && record.photoAt != null && !record.face) record = { ...record, ...await mealFace(image, record.crop) }
       const ate = record.eatenAt != null && dayKeyOf(record.eatenAt) === today
       try { if (!await saveFoodChange(record.id, record, before?.updatedAt ?? null)) throw new Error('Write failed') }
       catch (e) {
@@ -1009,6 +1032,8 @@ export function useMindWatch({
       }
       if (record.maybe) { foodPhoto.askSame(record, image); return true }
       const also = ate ? ask?.onAte() : null
+      // Its calories are being filled in: the card has the Undo.
+      if (foodPhoto.fill(record, { before, also })) return true
       const said = [record.foodNameMissing && !record.guess ? '' : record.food, record.eatenAt == null ? 'not eaten' : `${SLOT_WORD[record.slot]}, ${whenWords(record.eatenAt)}`].filter(Boolean).join(' · ')
       pushUndo?.(`${before && !before.foodNameMissing ? 'Saved' : 'Logged'} ${said}`, foodUndo(record.id, before, image, record, also), { sentence: true })
       return true
@@ -1147,7 +1172,8 @@ export function useMindWatch({
     const bare = Object.values(foods).find(r => r.foodNameMissing && !r.guess && r.eatenAt != null && r.slot === slot && dayKeyOf(r.eatenAt) === today)
     setFoodOpen({ startId: bare?.id || null })
   } : null
-  return { card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  const openMeal = id => setFoodOpen({ editId: id })
+  return { foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

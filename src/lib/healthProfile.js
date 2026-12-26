@@ -24,7 +24,7 @@ import { medTasks, medAdherence } from './recall.js'
 import { isGoodState, DEFAULT_EFFECTS, emotionMeta } from './wellness.js'
 import { mealRecord, SLOTS } from './meals.js'
 import { mealTexts } from './care.js'
-import { calorieEstimate, mealEvidenceFromFood } from './foodIntake.js'
+import { calorieEstimate, mealEvidenceFromFood, nutritionWords } from './foodIntake.js'
 
 const DAY = 86400000
 const LEFT_ON = 16 * 3600000
@@ -130,10 +130,10 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
   const mealMisses = new Map()   // date → [slot] breakfast/lunch with nothing recorded
   for (const m of meals) for (const d of m.missedDates) mealMisses.set(d, [...(mealMisses.get(d) || []), SLOTS.find(x => x.id === m.slot)])
 
-  // What was eaten, newest first. Calories only where you checked a label and
-  // gave a portion, so they are never added up as if they were the whole day.
+  // What was eaten, newest first. Calories are an estimate, or a label's
+  // where you checked one, and never added up as if they were the whole day.
   const food = foods.filter(f => inRange(f.eatenAt)).sort((x, y) => y.eatenAt - x.eatenAt)
-    .map(f => ({ id: f.id, at: f.eatenAt, name: f.foodNameMissing ? '' : f.food, slot: f.slot, kcal: calorieEstimate(f) }))
+    .map(f => ({ id: f.id, at: f.eatenAt, name: f.foodNameMissing ? '' : f.food, slot: f.slot, kcal: calorieEstimate(f), facts: nutritionWords(f)?.main || '' }))
 
   // ── Medications ──────────────────────────────────────────────
   const meds = medAdherence(data, a, b, now).filter(m => m.due)

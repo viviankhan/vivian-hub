@@ -26,9 +26,8 @@ reading (titled with the course, e.g. "BIO 210 — Quiz 1"), plus the class
 meetings as one weekly repeating task that ends on the last day of classes. From
 an agenda it plans each session at its own time, with the speaker and room in
 the description. Add an instruction to narrow it down — "just the exams and due
-dates", "only Day 2". A PDF is sent as the file itself, so Gemini reads its
-tables and even scanned pages; a Word file is turned into text in the browser
-first. Old `.doc` files can't be read — save them as `.docx` or PDF.
+dates", "only Day 2". A PDF or Word file is turned into text in the browser
+first, so a scanned PDF needs photos of its pages instead. Old `.doc` files can't be read — save them as `.docx` or PDF.
 
 **Or ask about your days.** Questions are answered on the spot, on your phone,
 from what Bloom already has. They never go into the queue and never reach the
@@ -75,29 +74,23 @@ accepted, or deleted, and **Clear queue** empties it. A request the phone cut
 off mid-read is simply asked again the next time Bloom opens. New tasks also
 come with an icon picked to match them, which you can change in **Edit**.
 
-It runs on **Google Gemini's free tier**. The AI key stays on the server (a
-Supabase Edge Function), never in the app's public code. You just do this once.
+It runs on **Gemma 4, an open model, on Cloudflare Workers AI's free plan**. The
+key stays on the server (a Supabase Edge Function), never in the app's public
+code. You just do this once.
 
-## 1. Get a free Gemini API key
+Claude set this up on 2026-12-26, so there is nothing to do unless you start over.
 
-1. Go to **https://aistudio.google.com/apikey** (sign in with a Google account).
-2. Click **Create API key**. Copy it.
+## 1. The private AI door on Cloudflare
 
-The free tier is plenty for personal use (generous daily limit, no card needed).
+`cloudflare/bloom-ai.js` is a small Worker on a free Cloudflare account. Deploy
+it with an AI binding called `AI`, logs off, and a text variable `KEY_HASH`.
 
-## 2. Give the key to your Supabase project (as a secret)
+## 2. Tell Supabase where it is
 
-You need the [Supabase CLI](https://supabase.com/docs/guides/cli) once. From the
-project folder:
-
-```bash
-supabase login                       # first time only
-supabase link --project-ref fdvfpbhrojniiqqdnoii   # your project ref
-supabase secrets set GEMINI_API_KEY=PASTE_YOUR_KEY_HERE
-```
-
-The secret lives only in Supabase — it is never committed and never shipped to
-the browser.
+Paste `supabase_ai_door.sql` into **Supabase → SQL Editor** and run it. It makes
+a key, keeps it in a table only the server functions can read, and shows the
+`KEY_HASH` to give the Worker. Put the Worker's address in that row's `url`.
+Neither the address nor the key belongs in this repository, which is public.
 
 ## 3. Deploy the function
 
@@ -110,8 +103,8 @@ That's it. Open the app, tap **✨** on Today, paste something, and tap
 
 ### Same key also powers receipt scanning
 
-The **B&B** tab's "Scan a receipt" feature reuses this exact key. To turn it on,
-deploy one more function with the secret you already set:
+The **B&B** tab's "Scan a receipt" feature reuses this setup. To turn it on,
+deploy one more function:
 
 ```bash
 supabase functions deploy parse-receipt
@@ -134,15 +127,14 @@ the function directly, the old way, and works only while it stays open.
 
 ## Notes
 
-- **Cost:** free within Gemini's free tier. If you ever hit the rate limit, the
-  app shows a friendly "try again in a moment" message.
+- **Cost:** free up to Cloudflare's daily allowance, which resets at midnight UTC.
+  After that the app says it's used up.
 - **Privacy:** the text you paste and any photo or document you add are sent to
-  Google Gemini to be structured. Nothing is saved to your planner until you
+  Gemma, an open model run by Cloudflare. Cloudflare says it doesn't train on them. Nothing is saved to your planner until you
   review the draft and tap Save, and the photo or file itself is never stored.
-- **Model:** `gemini-2.0-flash`. To change it, edit `MODEL` in
-  `supabase/functions/parse-event/index.ts` and redeploy. The flash models read
-  pictures and PDFs as well as text, so photo and document support need no extra
-  setup — the same `parse-event` deploy covers them. (After updating the app,
+- **Model:** `@cf/google/gemma-4-26b-a4b-it`. To change it, edit
+  `cloudflare/bloom-ai.js`. It reads pictures as well as text.
+  (After updating the app,
   redeploy `parse-event` once so it accepts documents — and so it suggests an
   icon for each new task; without the redeploy icons are still matched from
   the task's title, just less often.)

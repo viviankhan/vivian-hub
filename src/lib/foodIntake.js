@@ -1,6 +1,7 @@
 // The food log's entries. One is made from what you type, or worked out from a
-// photo (lib/foodGuess.js); then `guess` keeps what was worked out, `place`
-// where it was, and `photoKcal` a rough range that is never a label's number.
+// photo (lib/foodGuess.js); then `guess` keeps what was worked out and `place`
+// where it was. `nutrition` is the estimate for one portion, from the photo or
+// the word you typed; it is never a label's number.
 export const FOOD_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack', 'meal']
 
 export const foodAmount = (v) => {
@@ -11,22 +12,7 @@ export const foodAmount = (v) => {
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 
-// Accept only a single, plainly labeled Calories value. Dual-column labels,
-// kcal/kJ conversions, conflicting or missing values require manual checking.
-export function suggestLabelCalories(text) {
-  const lines = String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean)
-  const calorieLines = lines.map((line, i) => [line,i]).filter(([line]) => /^Calories\b/i.test(line) && !/^Calories from\b/i.test(line))
-  if (calorieLines.length !== 1) return null
-  const [line,i] = calorieLines[0]
-  const bare = /^Calories\s*:?$/i.test(line)
-  const nextRow = lines[i + (bare ? 2 : 1)]
-  if (/^[0-9]+(?:\s*kcal)?$/i.test(nextRow || '')) return null
-  const source = bare ? lines[i+1] : line.replace(/^Calories\s*:?\s*/i, '')
-  if (!/^[0-9]{1,4}(?:\s*kcal)?$/i.test(source || '')) return null
-  const n = parseInt(source, 10)
-  return n <= 5000 ? n : null
-}
-
+// From a package label you checked and the servings you gave, on older entries.
 export function calorieEstimate(record) {
   if (record?.eatenAt == null || record?.servings == null || record?.labelKcal == null ||
       record?.labelSource !== 'package-confirmed' || !Number.isFinite(record.servings) ||
@@ -35,11 +21,45 @@ export function calorieEstimate(record) {
   return Math.round(result * 10) / 10
 }
 
-// The rough range read off a photo: [low, high] kcal, or null.
-export function photoRange(record) {
-  const [lo, hi] = Array.isArray(record?.photoKcal) ? record.photoKcal : []
-  return Number.isFinite(lo) && Number.isFinite(hi) && lo > 0 && hi >= lo && hi <= 6000 ? [lo, hi] : null
+// The estimate for one portion: { kcal: [low, high], portion, and what is known
+// of the nutrients }, or null when there is no calorie range worth showing.
+// Grams, but sodium and caffeine are milligrams.
+const NUTRIENTS = { protein: 400, fiber: 150, carbs: 1000, fat: 500, satFat: 300, sugar: 800, sodium: 20000, caffeine: 2000, alcohol: 400 }
+export function nutritionOf(n) {
+  const [lo, hi] = Array.isArray(n?.kcal) ? n.kcal : []
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo < 0 || hi <= 0 || hi < lo || hi > 6000 || (hi > 50 && hi / lo > 2.5)) return null
+  const known = Object.entries(NUTRIENTS).filter(([k, max]) => Number.isFinite(n[k]) && n[k] >= 0 && n[k] <= max).map(([k]) => [k, n[k]])
+  return { kcal: [lo, hi], portion: String(n.portion || '').trim().slice(0, 40), ...Object.fromEntries(known) }
 }
+// In words, for the part of it you had: { main, rest }, or null.
+const SHARE = { most: 0.75, half: 0.5, little: 0.25 }
+export function nutritionWords(record) {
+  const n = nutritionOf(record?.nutrition)
+  if (!n) return null
+  const part = SHARE[record.amount] || 1, share = v => v * part, near = v => { const x = share(v); return x < 100 ? Math.round(x) : Math.round(x / 10) * 10 }
+  const [lo, hi] = n.kcal.map(near)
+  const say = (k, unit, word) => n[k] == null ? '' : `${share(n[k]) > 0 && share(n[k]) < 1 ? 'under 1' : near(n[k])} ${unit} ${word}`
+  const some = (k, unit, word) => n[k] > 0 ? say(k, unit, word) : ''
+  return {
+    main: [hi <= 5 ? 'Under 5 kcal' : lo === hi ? `About ${hi} kcal` : `About ${lo}–${hi} kcal`, say('protein', 'g', 'protein'), say('fiber', 'g', 'fiber'), some('caffeine', 'mg', 'caffeine'), some('alcohol', 'g', 'alcohol')].filter(Boolean).join(' · '),
+    rest: [say('carbs', 'g', 'carbs'), say('fat', 'g', 'fat'), say('satFat', 'g', 'saturated fat'), say('sugar', 'g', 'added sugar'), say('sodium', 'mg', 'sodium')].filter(Boolean).join(' · '),
+    portion: n.portion,
+  }
+}
+// The estimate already made for something you've had before under the same name.
+export function knownNutrition(entries, food) {
+  const key = String(food || '').trim().toLowerCase()
+  if (!key) return null
+  const hit = Object.values(entries || {}).filter(r => r && !r.foodNameMissing && String(r.food).trim().toLowerCase() === key && nutritionOf(r.nutrition)).sort((a, b) => b.updatedAt - a.updatedAt)[0]
+  return hit ? nutritionOf(hit.nutrition) : null
+}
+// `face` is the id of the small round picture on the timeline, `crop` the part
+// of the photo it shows (lib/photoFace.js).
+const extras = d => ({
+  ...(d?.face ? { face: String(d.face) } : {}), ...(d?.crop ? { crop: d.crop } : {}),
+  ...(FOOD_AMOUNTS.some(([id]) => id === d?.amount) ? { amount: d.amount } : {}),
+  ...(nutritionOf(d?.nutrition) ? { nutrition: nutritionOf(d.nutrition) } : {}),
+})
 
 // What an entry made from a photo carries on top of the rest.
 //   inferred: Bloom worked it out and you haven't confirmed it
@@ -56,8 +76,6 @@ function fromPhoto(d) {
     timeFrom: d.timeFrom || 'added', place: String(d.place || '').trim().slice(0, 80), placeNear: !!d.placeNear,
     ...(['yes', 'notyet', 'no'].includes(d.answer) ? { answer: d.answer } : {}),
     ...(d.maybe ? { maybe: String(d.maybe) } : {}),
-    ...(FOOD_AMOUNTS.some(([id]) => id === d.amount) ? { amount: d.amount } : {}),
-    ...(photoRange(d) ? { photoKcal: photoRange(d) } : {}),
   }
 }
 // The entry itself. It can be saved with no name, and with no time eaten.
@@ -69,7 +87,7 @@ export function photoRecord(draft, { now = Date.now() } = {}) {
     recordedAt: past(draft.recordedAt) ? draft.recordedAt : now, updatedAt: now,
     photoAt: past(draft.photoAt) ? draft.photoAt : now, photoSource: draft.photoSource === 'camera' ? 'camera' : 'import',
     eatenAt: draft.answer !== 'no' && past(draft.eatenAt) ? draft.eatenAt : null,
-    servings: null, labelKcal: null, servingSize: '', labelSource: null, ...fromPhoto(draft),
+    servings: null, labelKcal: null, servingSize: '', labelSource: null, ...fromPhoto(draft), ...extras(draft),
   }
 }
 // Where an entry from a photo stands:
@@ -104,7 +122,7 @@ export function foodRecord(draft, { now = Date.now(), confirm = false } = {}) {
     servings, labelKcal: draft.labelConfirmed ? kcal : null,
     servingSize: draft.labelConfirmed ? String(draft.servingSize || '').trim().slice(0, 80) : '',
     labelSource: draft.labelConfirmed ? 'package-confirmed' : null,
-    ...fromPhoto(draft),
+    ...fromPhoto(draft), ...extras(draft),
   }
 }
 

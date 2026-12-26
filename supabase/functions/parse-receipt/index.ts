@@ -1,13 +1,12 @@
 // supabase/functions/parse-receipt/index.ts
 // ─────────────────────────────────────────────────────────────
 // Receipt scanner for the B&B tracker. The app posts a downscaled receipt photo
-// (base64) plus the user's known expense categories; this asks Google Gemini's
-// vision model to read the receipt and return the structured fields the expense
+// (base64) plus the user's known expense categories; this asks an open
+// model run by Cloudflare to read the receipt and return the structured fields the expense
 // form pre-fills. The app shows the draft for review — nothing here writes to
 // the database.
 //
-// Reuses the SAME server-side key as parse-event:
-//     supabase secrets set GEMINI_API_KEY=your_key_here
+// Needs the ai_door table (below).
 //     supabase functions deploy parse-receipt
 //
 // Runs on Supabase Edge Functions (Deno). verify_jwt is off (see config.toml)
@@ -22,10 +21,6 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-// Flash models are multimodal and free-tier; fall through the list on any
-// transient error, same as parse-event.
-const MODELS = ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-1.5-flash']
-const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') || ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const ANON = Deno.env.get('SUPABASE_ANON_KEY') || ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -52,16 +47,60 @@ const dailyLimit = (name: string, fallback: number) => {
 }
 const quotaError = (what: string) =>
   json({ error: `You’ve reached today’s limit for ${what}. It resets at midnight (UTC).`, status: 'quota' }, 429)
-let cachedModel = ''
+
+// ── The AI: Gemma 4, an open model, run by Cloudflare (Workers AI) ──
+// Chosen because Cloudflare says it doesn't train on what is sent:
+// https://developers.cloudflare.com/workers-ai/platform/data-usage/
+// Free up to a daily allowance, then it stops. Nothing falls back to a service
+// that trains on what it's sent. It is reached through a small private Worker
+// (cloudflare/bloom-ai.js); its address and key sit in the ai_door table, which
+// only these functions can read (supabase_ai_door.sql).
+// The same block is in parse-event, parse-receipt and parse-meal.
+let door: { url: string; key: string } | null = null
+async function aiDoor() {
+  if (door || !SERVICE_KEY) return door
+  const headers: Record<string, string> = { apikey: SERVICE_KEY }
+  if (SERVICE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SERVICE_KEY}`
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/ai_door?select=url,key`, { headers })
+    const row = r.ok ? (await r.json())?.[0] : null
+    if (row?.key && /^https:/.test(row?.url || '')) door = { url: row.url, key: row.key }
+  } catch { /* not reachable just now: asked again next time */ }
+  return door
+}
+type Picture = { data: string; mimeType: string }
+// → what it said, whether it was cut short, and a status: 504 too slow, 0 no answer.
+async function askAi(prompt: string, pictures: Picture[], { temperature = 0.1, maxTokens = 2000, ms = 60_000 } = {}): Promise<{ text: string; cut: boolean; status: number }> {
+  try {
+    const at = await aiDoor()
+    if (!at) return { text: '', cut: false, status: 0 }
+    const r = await fetch(at.url, {
+      method: 'POST', signal: AbortSignal.timeout(ms), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${at.key}` },
+      body: JSON.stringify({
+        temperature, max_completion_tokens: maxTokens,
+        messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, ...pictures.map(p => ({ type: 'image_url', image_url: { url: `data:${p.mimeType};base64,${p.data}` } }))] }],
+        chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_object' },
+      }),
+    })
+    // Only the number is logged, never what was sent or said.
+    if (!r.ok) { console.error('[ai] status', r.status); return { text: '', cut: false, status: r.status } }
+    const c = (await r.json())?.choices?.[0]
+    return { text: typeof c?.message?.content === 'string' ? c.message.content : '', cut: c?.finish_reason === 'length', status: 200 }
+  } catch (e) {
+    const slow = /Timeout|Abort/.test((e as Error)?.name || '')
+    console.error('[ai]', slow ? 'too slow' : 'unreachable')
+    return { text: '', cut: false, status: slow ? 504 : 0 }
+  }
+}
 
 Deno.serve(async (req) => {
  try {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
-  if (!GEMINI_KEY) return json({ error: 'The AI key is not set up. Add a GEMINI_API_KEY secret, then redeploy.' }, 503)
+  if (!(await aiDoor())) return json({ error: 'The receipt reader isn’t switched on yet.' }, 503)
 
   // verify_jwt is off (for the CORS preflight), and every call spends the
-  // Gemini key, so only a signed-in Bloom user may make one.
+  // free allowance, so only a signed-in Bloom user may make one.
   const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: req.headers.get('authorization') || '' } })
   if (!who.ok) return json({ error: 'Sign in first.' }, 401)
   const caller = await who.json().catch(() => null)
@@ -93,74 +132,10 @@ Rules:
 - "lineItems": up to 15 notable items with their amounts; [] if not itemized or unclear.
 - Only use what is visible on the receipt. Never invent a total or a date. If the image is not a receipt, return the shape with empty strings and total 0.`
 
-  const reqBody = JSON.stringify({
-    contents: [{ parts: [
-      { text: prompt },
-      { inline_data: { mime_type: 'image/jpeg', data: image } },
-    ] }],
-    generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
-  })
-
-  let resp: Response | null = null
-  let lastDetail = ''
-  let lastStatus = 0
-  let hardStop: Response | null = null
-
-  const tryModels = async (models: string[]): Promise<boolean> => {
-    for (const model of models) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_KEY)}`
-      let r: Response
-      try {
-        r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: reqBody })
-      } catch (e) {
-        hardStop = json({ error: `Couldn't reach the AI service: ${(e as Error)?.message || e}` }, 502)
-        return false
-      }
-      if (r.ok) { resp = r; cachedModel = model; return true }
-      lastDetail = await r.text().catch(() => '')
-      lastStatus = r.status
-      if (r.status === 400 && /API key not valid/i.test(lastDetail)) { hardStop = json({ error: 'The Gemini API key is invalid. Set a valid GEMINI_API_KEY secret and redeploy.' }, 502); return false }
-      if (r.status === 403) { hardStop = json({ error: 'Gemini access is blocked for this key (403). Enable the Generative Language API for the key.', detail: lastDetail.slice(0, 300) }, 502); return false }
-      // 404 / 429 / 5xx — try the next model.
-    }
-    return false
-  }
-
-  const discoverModels = async (): Promise<string[]> => {
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(GEMINI_KEY)}&pageSize=200`)
-      if (!r.ok) return []
-      const d: any = await r.json().catch(() => null)
-      const all: any[] = Array.isArray(d?.models) ? d.models : []
-      const usable = all
-        .filter(m => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-        .map(m => String(m?.name || '').replace(/^models\//, ''))
-        .filter(n => /gemini/i.test(n) && /flash|pro/i.test(n) && !/embedding|aqa|tts|audio/i.test(n))
-      const rank = (n: string) => (/flash/i.test(n) ? 0 : 1) * 100 + (/2\.5/.test(n) ? 0 : /2\.0/.test(n) ? 1 : 2)
-      return usable.sort((a, b) => rank(a) - rank(b)).filter(n => !MODELS.includes(n)).slice(0, 6)
-    } catch { return [] }
-  }
-
-  if (cachedModel) await tryModels([cachedModel])
-  if (!resp && !hardStop) await tryModels(MODELS.filter(m => m !== cachedModel))
-  if (!resp && !hardStop && lastStatus === 404) {
-    const discovered = await discoverModels()
-    if (discovered.length) await tryModels(discovered)
-  }
-  if (hardStop) return hardStop
-  if (!resp) {
-    if ([429, 500, 502, 503].includes(lastStatus)) return json({ error: 'The free AI models are busy right now — please try again in a few seconds.', detail: lastDetail.slice(0, 300) }, 503)
-    if (lastStatus === 404) return json({ error: 'None of the Gemini models were available for your key. Make sure your key is from Google AI Studio with the Generative Language API enabled.', detail: lastDetail.slice(0, 300) }, 502)
-    return json({ error: `AI service error (${lastStatus}).`, detail: lastDetail.slice(0, 300) }, 502)
-  }
-
-  let data: any
-  try { data = await resp.json() } catch { return json({ error: 'AI returned a malformed response.' }, 502) }
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text
-  if (!raw) {
-    const blocked = data?.promptFeedback?.blockReason
-    return json({ error: blocked ? `The AI declined this image (${blocked}).` : 'The AI returned nothing usable.' }, 502)
-  }
+  const { text: raw, status } = await askAi(prompt, [{ data: image.replace(/^data:[^,]*,/, ''), mimeType: 'image/jpeg' }], { maxTokens: 2500 })
+  if (status === 429) return json({ error: 'Today’s free AI allowance is used up, or it’s busy. Try again in a minute; the allowance is back at midnight UTC.' }, 503)
+  if (status !== 200) return json({ error: 'The receipt couldn’t be read right now. Try again in a minute.', status }, 502)
+  if (!raw) return json({ error: 'The AI returned nothing usable.' }, 502)
 
   let parsed: any
   const cleaned = String(raw).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
@@ -169,7 +144,7 @@ Rules:
   } catch {
     const m = cleaned.match(/\{[\s\S]*\}/)
     try { parsed = m ? JSON.parse(m[0]) : null } catch { parsed = null }
-    if (!parsed) return json({ error: 'AI returned unparseable JSON.', detail: cleaned.slice(0, 300) }, 502)
+    if (!parsed) return json({ error: 'AI returned unparseable JSON.' }, 502)
   }
 
   // Normalize + clamp.

@@ -5,15 +5,40 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
-    summary: 'A shorter side menu you can swipe, and small fixes',
+    summary: 'A shorter side menu you can swipe, food fills itself in, and a private AI for the Assistant and receipts',
     changes: [
       'The side menu is shorter: Today, Calendar, Thoughts, Wellness and Insights, then Papers and MCAT, then Settings. The dots, the drag handles and the help box are gone.',
       'Swipe right anywhere on a page to bring the menu in, and swipe left to put it away.',
       'Recurring, Events and Records are in Settings, under More. Everything in them is as it was, and search still opens them. Saved tasks is in + on Today.',
       'To put a page on your bottom bar, hold it in the menu and drag it down.',
+      'Log food is one box now. Take a photo or type a word, then Save. Bloom fills in the calories, protein, fiber and the rest for a usual portion of that food, and caffeine or alcohol if there’s any. If you type an amount, like “half a bagel”, it uses that. The numbers are estimates.',
+      'The package label form and everything else that was under More are gone. To fix the meal or time, tap it. Earlier opens foods you’ve already logged.',
+      'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',
+      'Meals are on your timeline now, as a round bubble at the time you ate. With a photo, Bloom zooms in on the food and uses that. Without one, you get an icon for the food, like a bowl for soup. Tap it to open the meal.',
+      'A task with a photo uses it as its icon, unless you picked an icon yourself. The photo under “How did it go?” is that day’s icon.',
+      'If a round photo isn’t showing the right part, tap Move photo. Drag it, or pinch to zoom. For a meal, tap its photo while the meal is open. That works while the full photo is on your phone, up to seven days.',
+      'Gemma, a free open AI model run by Cloudflare, does the estimating. Bloom asks you once before it sends anything, and only the photo or the food you typed goes. You can turn it off in Settings, More, Food.',
+      'The Assistant and the receipt scanner use Gemma on Cloudflare now, not Google Gemini. Cloudflare says it doesn’t train AI on what’s sent. A PDF goes as its text only, so for a scanned one, add photos of the pages. The paper reader still uses Google Gemini.',
+      'When you type a day in words, like Friday, tomorrow or next Thursday, Bloom works out the date itself. It doesn’t leave that to the AI, which gets some wrong.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: '"Now" and the blob sit at the right time when only time blocks are left in the day',
+    changes: [
+      'When everything still to come is a time block (Shower, After work, Wind down), "now" and the blob sat at the very bottom of the day, below the last block. They now sit at the current time, above the blocks still to come',
+      'Right when something inside a block ends, "now" sits under it, at the top of the block\'s empty rest, instead of below it',
+      'A block split by "now" shows its ⋯ once instead of twice',
+    ]
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Small fixes across the day',
+    changes: [
+      'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day. The sidebar is slimmer too: with everything on, it’s about two thirds as wide as it was.',
+      'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is. The three sit together in one white box in line with ⋯ and +, and nothing in the sidebar runs under them.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
       'The button for the top or for now is back on Today while the layers sidebar is open, in front of the white. It had been switched off there.',
-      'Log food has smaller text and shorter boxes, so more of your day shows behind it. Under More, Package label and Earlier food are matching rows in one white box now, not loose links with big gaps.',
       'Ticked tasks that overlap now fade like every other ticked task, so your background shows through them. Where two of them cross, their colors mix.',
       'A task with another task inside it, like a drive with laundry in it, is just a block now. It used to be drawn as a block and a pill at once.',
     ],

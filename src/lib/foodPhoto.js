@@ -1,9 +1,10 @@
 // A food photo on its way into the log: the choice to use photo recognition,
 // what is read off the file on the phone, and the one call that sends a copy.
 //
-// Nothing is sent until you choose "Use photo recognition". Only a redrawn copy
-// goes (redrawing drops the camera's details: place, time, phone) and nothing
-// beside it. A photo is sent once, when you add it, and never again by itself.
+// Nothing is sent until you choose "Fill it in for me". For a photo, only a
+// redrawn copy goes (redrawing drops the camera's details: place, time, phone);
+// for a word, only what you typed as the food. Nothing goes beside it, and each
+// is sent once, when you add it, and never again by itself.
 import { compressPhoto } from './photos.js'
 import { photoFacts } from './photoFacts.js'
 
@@ -24,7 +25,14 @@ export async function foodAiReady() {
   return ready === true
 }
 
-// Kept on this device, for this account. Only a yes is kept.
+// What's known already, without asking the server again.
+export const foodAiKnown = () => ready === true && navigator.onLine !== false
+
+// Kept on this device, for this account. Only a yes is kept, and that typing a
+// food has asked once, so it doesn't ask each time.
+const askedFor = owner => 'bloom_food_ai_asked:' + (owner || '')
+export function foodAiAsked(owner) { try { return localStorage.getItem(askedFor(owner)) === 'yes' } catch { return true } }
+export function setFoodAiAsked(owner) { try { localStorage.setItem(askedFor(owner), 'yes') } catch {} }
 const keyFor = owner => 'bloom_food_ai:' + (owner || '')
 export const FOOD_AI_EVENT = 'bloom-food-ai'
 export function foodAiOn(owner) { try { return localStorage.getItem(keyFor(owner)) === 'yes' } catch { return false } }
@@ -61,8 +69,11 @@ export async function openFoodPhoto(file) {
   return { id, facts, source: 'import', image: bareJpeg(await compressPhoto(file)) }
 }
 
-// What is on the photo, or null when it couldn't be read for any reason.
-export async function readFoodPhotoContents(image, owner) {
+// What is on the photo, or what a word usually comes to, or null when it
+// couldn't be read for any reason.
+export const readFoodPhotoContents = (image, owner) => ask({ image: image.slice(image.indexOf(',') + 1) }, owner)
+export const readFoodWords = (food, owner) => ask({ food }, owner)
+async function ask(what, owner) {
   if (!foodAiOn(owner) || !(await foodAiReady())) return null
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(), 30000)
@@ -75,7 +86,7 @@ export async function readFoodPhotoContents(image, owner) {
     if (!session?.access_token || !foodAiOn(owner)) return null
     const r = await fetch(ENDPOINT, {
       method: 'POST', signal: stop.signal, headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ image: image.slice(image.indexOf(',') + 1) }),
+      body: JSON.stringify(what),
     })
     if (!r.ok) return null
     const read = await r.json()
