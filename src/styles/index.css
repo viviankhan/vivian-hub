@@ -2044,25 +2044,12 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* ── Layers of the day (components/DayLayers.jsx) ─────────────────────
    The lanes sit over the right of the timeline and let taps through; only
    their marks take them. */
-/* The sidebar's colours are the theme's own, so they change with it: a soft tint
-   when the phone is light, and a deep version when it's dark. */
+/* The sidebar's colours are the theme's own, so they change with it. */
 .day-rail {
   --side: color-mix(in srgb, var(--teal) 17%, #FAF8F4);
   --side-box: color-mix(in srgb, var(--teal) 7%, #FDFCFA);
   --side-ink: var(--forest);
   --side-edge: color-mix(in srgb, var(--teal) 26%, #fff);
-  --side-on: var(--forest);   /* a layer that's on */
-  --side-line: 0%;      /* how far the lines are lifted toward white */
-}
-@media (prefers-color-scheme: dark) {
-  .day-rail {
-    --side: color-mix(in srgb, var(--forest) 62%, #0E1116);
-    --side-box: color-mix(in srgb, var(--forest) 84%, #0E1116);
-    --side-ink: color-mix(in srgb, var(--teal) 26%, #fff);
-    --side-edge: color-mix(in srgb, var(--teal) 45%, var(--forest));
-    --side-on: color-mix(in srgb, var(--teal) 72%, var(--forest));
-    --side-line: 38%;
-  }
 }
 .day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
 .day-rail > .layer-bar { z-index: 101; }
@@ -2072,8 +2059,8 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .morning-greeting, .move-list) { z-index: 0; }
 .layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 38px; pointer-events: none; }
 .layer-mark { position: absolute; margin-right: 4px; width: 22px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
-.layer-trail { position: absolute; left: 9.5px; top: 11px; bottom: 0; width: 3px; border-radius: 3px; --l: color-mix(in srgb, #fff var(--side-line), var(--c)); background: linear-gradient(var(--l), color-mix(in srgb, var(--l) 30%, transparent)); opacity: .85; }
-.layer-mark.travel .layer-trail { background: repeating-linear-gradient(var(--l) 0 5px, transparent 5px 9px); }
+.layer-trail { position: absolute; left: 9.5px; top: 11px; bottom: 0; width: 3px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
+.layer-mark.travel .layer-trail { background: repeating-linear-gradient(var(--c) 0 5px, transparent 5px 9px); }
 /* A thumb-sized place to tap around each mark, as wide as its lane, so two side
    by side never share any. An icon is always its own, however close the next is. */
 .layer-mark::after { content: ""; position: absolute; inset: -11px -8px; }
@@ -2114,8 +2101,12 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .night-sparkle { animation: night-sparkle 4.6s ease-in-out infinite; }
 @keyframes night-sparkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .night-sparkle { animation: none; } }
+/* A shooting star: across in a second, then a long wait for the next. */
+.night-falling { opacity: 0; animation: night-falling 13s linear infinite; }
+@keyframes night-falling { 0% { opacity: 0; transform: translateX(-50px); } 2% { opacity: 1; } 7% { opacity: 0; transform: translateX(90px); } 100% { opacity: 0; transform: translateX(90px); } }
+@media (prefers-reduced-motion: reduce) { .night-falling { animation: none; } }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
-.layer-night-moon { position: absolute; right: 16px; top: 5px; color: #FBEFCB; filter: drop-shadow(0 0 5px rgba(251,239,203,.65)); }
+.layer-night-moon { position: absolute; }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--side-ink); background: var(--side-box); border-radius: 999px; padding: 4px 8px; }
 /* Insights → Places: the globe, the street map it opens into, and the list. */
 /* The little globe at the top right of Insights, under its title. */
@@ -2175,7 +2166,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .spot-none { position: absolute; inset: 0 0 60px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .spot-credit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; border-radius: 6px 0 0 0; background: rgba(255,255,255,.82); color: #4a5560; font-size: 9.5px; text-decoration: none; }
 .spot-open { display: block; padding: 12px; text-align: center; color: var(--forest); font-weight: 650; text-decoration: none; }
-.layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.1 'DM Sans', sans-serif; color: var(--forest); background: color-mix(in srgb, var(--teal) 28%, #fff); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
+.layer-tip { position: absolute; transform: translateY(-2px); z-index: 5; pointer-events: auto; white-space: pre-line; text-align: left; max-width: 230px; overflow: hidden; border: none; border-radius: 14px; padding: 6px 11px; font: 600 11.5px/1.35 'DM Sans', sans-serif; color: var(--forest); background: color-mix(in srgb, var(--teal) 28%, #fff); box-shadow: 0 6px 18px rgba(20,30,40,.25); cursor: pointer; }
 /* The bar: a handle on the right edge of the screen, low enough for a thumb,
    with room under it for the jump button and then ⋯ and +. Open, the three
    layers stack up above it, so the handle itself stays put. */
@@ -2188,7 +2179,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .layer-btn { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--side-edge); background: transparent; color: var(--side-ink); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 /* Slim to look at, with a taller target for a thumb. They stand in one line with the jump button, ⋯ and + below them. */
 .layer-btn::after { content: ""; position: absolute; inset: -6px -8px; }
-.layer-btn.on { background: var(--side-on); border-color: var(--side-on); color: #fff; }
+.layer-btn.on { background: var(--forest); border-color: var(--forest); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .layer-btns { animation: none; } }
 .rail-media { position: absolute; left: 3px; top: 0; bottom: 0; width: 10px; pointer-events: none; }
 .rail-media > * { pointer-events: auto; }

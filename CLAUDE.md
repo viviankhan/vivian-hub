@@ -46,7 +46,8 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 
 - Use the theme's variables (`--teal`, `--forest`, and mixes of them), never a fixed colour or plain white for a surface.
   For a shade per name there is `themeShade` in `src/lib/usage.js`.
-- Bloom has no dark mode of its own yet. The layers sidebar follows the phone's setting.
+- Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
+  later thing." So build for light, from the variables, so that dark can come later in one place.
 
 ## How Bloom should think
 

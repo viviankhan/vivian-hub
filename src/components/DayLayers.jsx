@@ -20,19 +20,21 @@
 //
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
-import NightSky from './NightSky'
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
 import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
 import { themeShade } from '../lib/usage.js'
+import { skyFor, skyWords } from '../lib/nightSky.js'
 import { dayPath } from '../lib/dayPath.js'
+import { getSavedPlaces } from '../lib/places.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { tripMode, modeMeta } from '../lib/ride.js'
 import { feelFor } from '../lib/songFeel.js'
 import { FeelSheet, feelLine, useOwnArt, useSongPrefs } from './NowPlaying.jsx'
 import { Icon } from './IconPicker.jsx'
+import NightSky from './NightSky.jsx'
 import SpotMap, { SPOT_MAP_H } from './SpotMap.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
@@ -247,6 +249,13 @@ function Lane({ id, marks, frac, right, onOpen, openAt = null }) {
   )
 }
 
+// Where you were that night, as near as is known: it decides whether an eclipse
+// could be seen, and how many meteors. Your last stop before then, or a saved place.
+function whereAt(stops, ms) {
+  const known = (stops || []).filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng) && s.start <= ms && ms - s.start < 7 * 86400000)
+  return known.sort((a, b) => b.start - a.start)[0] || getSavedPlaces().find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng)) || null
+}
+
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
 export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], feels = [], onRate = null }) {
   const [tip, setTip] = useState(null)
@@ -271,7 +280,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const places = useMemo(() => (on.places
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
-  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }) : []), [layers.open, sessions, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }).map(z => ({ ...z, sky: skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)) })) : []), [layers.open, sessions, stops, from])   // eslint-disable-line react-hooks/exhaustive-deps
   const moods = useMemo(() => (layers.open ? moodRuns(ribbonPieces(moodStops(checkins, { from, to }), sleeps, until)) : []), [layers.open, checkins, sleeps, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
@@ -316,14 +325,15 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         </svg>
       )}
       {/* Asleep: the night sky behind the lanes, from when the phone went down
-          to when it was picked up. Tap it for the times. */}
+          to when it was picked up. The moon and any meteors are that
+          night's own. Tap it for the times and what was up there. */}
       {sleeps.map((z, i) => {
         const a = frac(z.s), b = frac(z.e), mins = Math.round((z.fullE - z.fullS) / 60000)
         return (
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
             style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW }}
-            onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, 24), right: panelW + 6, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
-            <NightSky />
+            onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, 60), right: panelW + 6, text: [`Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m`, ...skyWords(z.sky, clock)].join('\n') }) }}>
+            <NightSky sky={z.sky} />
           </button>
         )
       })}

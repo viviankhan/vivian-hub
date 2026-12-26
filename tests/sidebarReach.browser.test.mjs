@@ -77,14 +77,13 @@ for (const width of [320,390,430]) {
     localStorage.setItem('bloom_day_layers',JSON.stringify({open:true,on:{}}))
   })
   await page.reload({waitUntil:'networkidle'}); await page.waitForTimeout(400)
-  // Frosted, and tinted with the theme: it changes when the theme does, and is deep when the phone is dark.
+  // Frosted, and tinted with the theme: it changes when the theme does.
   const look=()=>page.getByTestId('layer-panel').evaluate(e=>{const s=getComputedStyle(e),c=document.createElement('canvas').getContext('2d',{willReadFrequently:true});c.fillStyle=s.backgroundColor;c.fillRect(0,0,1,1);const [r,g,b,a]=c.getImageData(0,0,1,1).data;return {r,g,b,a:a/255,rest:[s.backdropFilter,s.boxShadow.includes('-3px 0px 16px'),s.pointerEvents].join('|')}})
   const theme=(teal,deep)=>page.evaluate(([a,b])=>{const r=document.documentElement.style;r.setProperty('--teal',a);r.setProperty('--forest',b)},[teal,deep]), light=c=>(c.r+c.g+c.b)/3
   const mine=await page.evaluate(()=>['--teal','--forest'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()))
   const cool=await look(); assert.equal(cool.rest,'blur(10px)|true|auto'); assert.ok(cool.a>.88&&light(cool)>200&&cool.b>cool.r,'a pale tint of the theme, not white: '+JSON.stringify(cool))
   await theme('#E8956F','#7E4636'); const warm=await look(); assert.ok(warm.r>warm.b+8,'another theme, another tint: '+JSON.stringify(warm))
-  await page.emulateMedia({colorScheme:'dark'}); const deep=await look(); assert.ok(light(deep)<110&&deep.r>deep.b,'deep when the phone is dark: '+JSON.stringify(deep))
-  await page.emulateMedia({colorScheme:'light'}); await theme(...mine)
+  await theme(...mine)
   assert.ok(await page.getByTestId('do-now-card').count(),'there is a card that could stick out')
   let looked=0
   for(const y of [0,120,300,500]) {
