@@ -12,7 +12,6 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
-<<<<<<< HEAD
     summary: 'A bigger, easier map in Insights, with directions',
     changes: [
       'The map in Insights, Places fills more of the screen. Move it with one finger, pinch to zoom, or tap twice to go in and tap with two fingers to go out. You can also tap twice, hold, and slide down or up. It no longer goes blank while it zooms.',
@@ -21,7 +20,10 @@ const EDIT_LOG = [
       'The heavy bars are gone. The list is numbered, with a search box and an order: most or least traveled, most or least recent, furthest or shortest.',
       'The arrow on a row opens directions in Apple Maps on an iPhone, iPad or Mac, and in Google Maps on anything else. On a route it goes to the other end from where you are. If you’re at neither end, it asks which one.',
       'The blue arrow emoji between two places is a Bloom icon now. Bloom also checks its own screens for characters a phone would turn into emojis, before a change goes live.',
-=======
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A new good morning and goodnight with the weather and what to wear, and Bloom can call you by name',
     changes: [
       'Good morning is a few full-screen pages that fade one into the next, each with one picture and very few words: Good morning, a quote, the weather with what to wear, and your day. It waits as one line on Today until noon. Tap Open, then tap the arrow or swipe.',
@@ -55,7 +57,6 @@ const EDIT_LOG = [
       'Recording an app takes one Shortcuts automation now, not two. Tick both Is Opened and Is Closed and paste one link. Automations you already made still work.',
       'The top shows when your location and your apps last came in, and which apps are reporting.',
       'The older ways to set these up are gone from the page, because these cover them. So are the copies of these steps in Reminders and in the task editor.',
->>>>>>> origin/main
     ],
   },
   {
