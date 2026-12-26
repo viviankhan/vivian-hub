@@ -178,6 +178,17 @@ export function campOpen({ now = Date.now(), askAt = () => null, answered = {}, 
   return null
 }
 
+// A night at the campfire ends in good morning: the next time Bloom is opened after
+// the waking time, whether the fire was left in the night or not. Once said it's said,
+// and it's no longer morning after noon, or two hours after a later waking time.
+// → the date whose good morning it is, or null
+export function morningReady({ now = Date.now(), answered = {}, mornings = {}, wakeOn = () => null } = {}) {
+  const today = dayKeyOf(now), at = Number(answered[`asleep:${shiftDay(today, -1)}`]) || 0, wake = wakeOn(today)
+  if (!at || at > now || mornings[today]) return null
+  const up = Math.min(wake > at ? wake : at + SLEEP_BEFORE_WAKE_MIN * MIN, at + SLEEP_MAX_H * 60 * MIN)
+  return now >= up && now < Math.max(atHour(today, 12), up + 120 * MIN) ? today : null
+}
+
 // What goes in the notification queue around each night (sent by
 // supabase/functions/send-reminders, which adds the app you're in):
 //   half an hour before   "Bedtime is in 30 minutes", and your meds if they're not checked off
