@@ -54,6 +54,61 @@ const LATE_GRACE_MS = 10 * 60 * 1000 // 10 minutes
 // arrives at 4 PM even though we sent it on time.
 const PUSH_TTL_SECONDS = Math.round(LATE_GRACE_MS / 1000)
 
+// Near bedtime the reminder can say which app to leave. Only this function knows
+// that, at the moment it sends (the rest of the words come from the app).
+//   wind:<date>       half an hour before: adds the app
+//   goodnight:<date>  bedtime: adds the app
+//   stillup:<date>    half an hour after: sent only if you're in an app, and not
+//                     if place-hook already said so tonight ('nudge:bed')
+// The rule is src/lib/usage.js, copied here because this function deploys as
+// one file (tests/bedNudge.test.mjs keeps them equal).
+// <front-app>
+// The app you are in at `now`, or '' when that can't be told. rows: the last few
+// hours of signals, [{ task_id, at }]. "Opened" and "closed" are worked out as in
+// relabel (src/lib/usage.js), not taken from the label. An app nothing has been heard from in
+// a long while may have missed its "closed", so it isn't named. Apps that are
+// meant to be on at night, or while driving, are never named.
+const FRONT_VIDEO = /crunchyroll|netflix|prime video|youtube|hulu|disney|max\b|twitch|tiktok|plex|vlc|tubi|peacock|paramount/i
+const FRONT_LEAVE = /spotify|music|podcast|audible|calm|headspace|sleep|clock|alarm|maps|waze|phone|facetime|bloom/i
+function frontApp(rows: any, now: number): string {
+  const list = (rows || []).map((r: any) => ({ id: String(r.task_id || ''), t: Date.parse(r.at) })).filter((r: any) => r.t <= now).sort((a: any, b: any) => a.t - b.t)
+  let front: any = null, prev: any = null, video: any = null, switched = 0
+  const seen = new Set()
+  for (const { id, t } of list) {
+    if (id === 'asleep') { front = null; video = null; continue }
+    const m = /^(open|close):(.+)$/.exec(id)
+    if (!m) continue
+    const app = m[2].trim()
+    if (FRONT_VIDEO.test(app)) { video = m[1] === 'open' ? { app, t } : video && video.app === app ? null : video; if (m[1] === 'open') front = null; continue }
+    const first = !seen.has(app)
+    seen.add(app)
+    if (first && m[1] === 'close') continue
+    if (front && front.app === app) { prev = front; front = null; switched = t; continue }
+    if (prev && prev.app === app && t - switched <= 2000) { prev = null; continue }
+    prev = front; front = { app, t }; switched = t
+  }
+  const at = front && now - front.t < 90 * 60000 ? front : video && now - video.t < 180 * 60000 ? video : null
+  return at && !FRONT_LEAVE.test(at.app) ? at.app : ''
+}
+// </front-app>
+
+// deno-lint-ignore no-explicit-any
+async function atBedtime(r: any): Promise<{ title: string; body: string } | null> {
+  const kind = (/^(wind|goodnight|stillup):/.exec(String(r.tag)) || [])[1]
+  if (!kind) return { title: r.title, body: r.body }
+  const { data } = await supabase.from('place_events').select('task_id,at').eq('user_id', r.user_id).eq('kind', 'signal')
+    .gt('at', new Date(Date.now() - 4 * 3600 * 1000).toISOString()).order('at', { ascending: false }).limit(300)
+  const app = frontApp(data ?? [], Date.now())
+  if (kind === 'wind') return { title: r.title, body: [app && `You’re in ${app}. Finish up there soon.`, r.body].filter(Boolean).join(' ') }
+  if (kind === 'goodnight') return { title: r.title, body: app ? `Time to exit ${app}. ${r.body}` : r.body }
+  if (!app) return null
+  const { data: said } = await supabase.from('place_events').select('at').eq('user_id', r.user_id).eq('kind', 'signal').eq('task_id', 'nudge:bed')
+    .gt('at', new Date(Date.now() - 10 * 3600 * 1000).toISOString()).limit(1)
+  if (said?.length) return null
+  await supabase.from('place_events').insert({ user_id: r.user_id, kind: 'signal', task_id: 'nudge:bed' })
+  return { title: r.title, body: `Time to exit ${app}.` }
+}
+
 Deno.serve(async () => {
   const now = Date.now()
   const nowISO = new Date(now).toISOString()
@@ -87,10 +142,12 @@ Deno.serve(async () => {
       const { data: there } = await supabase.rpc('bloom_user_at', { p_user: r.user_id, p_place: r.place })
       if (!there) { notThere++; continue }
     }
+    const words = await atBedtime(r)
+    if (!words) { notThere++; continue }
     try {
       await webpush.sendNotification(
         sub,
-        JSON.stringify({ title: row.title, body: row.body, url: row.url, tag: row.tag }),
+        JSON.stringify({ title: words.title, body: words.body, url: row.url, tag: row.tag }),
         { TTL: PUSH_TTL_SECONDS },
       )
       // Sent: its arrival twin won't fire as well.

@@ -14,6 +14,7 @@
 // Pure: no storage, no clock beyond the `now` handed in. tests/goodnight.test.mjs.
 // ─────────────────────────────────────────────────────────────
 
+import { called } from './callYou.js'
 import { atHour, shiftDay, dayKeyOf, clockOffsetMins } from './sleep.js'
 
 const MIN = 60000
@@ -139,6 +140,25 @@ export function upcomingGoodnights({ now = Date.now(), bedtime = '', days = 7, s
     if (Number.isFinite(at) && at > now && !seen(date)) out.push({ date, at })
   }
   return out.slice(0, days)
+}
+
+// What goes in the notification queue around each night (sent by
+// supabase/functions/send-reminders, which adds the app you're in):
+//   half an hour before   "Bedtime is in 30 minutes", and your meds if they're not checked off
+//   at bedtime            goodnight
+//   half an hour after    only from the cloud, and only if you're still in an app
+//   medsLeft(date, untilMs) → true when a dose planned before then isn't checked off
+export const WIND_MIN = 30
+export function nightReminders({ now = Date.now(), askAt, seen = () => false, medsLeft = () => false, nick = '', url = '/' } = {}) {
+  const out = []
+  for (const { date, at } of upcomingGoodnights({ now, askAt, seen })) {
+    const wind = at - WIND_MIN * MIN
+    if (wind > now) out.push({ id: `wind:${date}`, at: wind, name: 'Bedtime is in 30 minutes', url,
+      body: medsLeft(date, at) ? `${called('Please take your meds', nick)}, if you haven’t.` : '' })
+    out.push({ id: `goodnight:${date}`, at, name: 'Bloom', body: 'Bloom wants to go to sleep with you.', url })
+    out.push({ id: `stillup:${date}`, at: at + WIND_MIN * MIN, name: 'It’s past bedtime', body: '', url, trigger: true })
+  }
+  return out
 }
 
 // ── The coin ───────────────────────────────────────────────────

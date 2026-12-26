@@ -97,7 +97,7 @@ import SyncStatus from './components/SyncStatus.jsx'
 import { isOnline, pendingCount } from './lib/offline.js'
 import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.js'
 import { buildLabelModel, historyFromData } from './lib/predictLabel.js'
-import { geolocationSupported, watchArrivals } from './lib/geofence.js'
+import { geolocationSupported, watchArrivals, distanceMeters } from './lib/geofence.js'
 import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
 import { TRIP_FRESH_MS } from './lib/placeStamps.js'
 import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
@@ -106,7 +106,7 @@ import { routineBlocksPlan } from './lib/routineBlocks.js'
 import { guessFixed, isFixed } from './lib/fixed.js'
 import { cleanDuring } from './lib/during.js'
 import { placeOf } from './lib/placeClash.js'
-import { pullDayMoves, pushDayMoves, DAY_MOVES_EVENT } from './lib/dayMoves.js'
+import { pullDayMoves, pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from './lib/dayMoves.js'
 import { fridayRepairPlan, fridayEventPins, FRIDAY, FRIDAY_PINS_KEY, REPAIR_KEY } from './lib/fridayRepair.js'
 import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib/bloomUse.js'
 import { bloomAppSessions } from './lib/bloomUsePure.js'
@@ -117,7 +117,7 @@ import { noteKey, doseMarks } from './lib/lifelogPure.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
 import { saidDidntHappen } from './lib/notDone.js'
 import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
-import { pendingMedChecks, dayKey, askAgainAt } from './lib/medCheck.js'
+import { pendingMedChecks, dayKey, askAgainAt, plannedMins, moveDose, putDoseBack, takeNow } from './lib/medCheck.js'
 import { DOSE_ANSWER_EVENT } from './components/DoseCant.jsx'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
@@ -265,6 +265,10 @@ function AccountPanel() {
     </div>
   )
 }
+
+// A day's moved times on this device, and minutes as 'HH:MM'.
+const readShifts = (date) => { try { return JSON.parse(localStorage.getItem('vivian_timeshift_' + date) || '{}') || {} } catch { return {} } }
+const hhmmOf = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
 
 // ── Settings Drawer ────────────────────────────────────────────
 function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, motions, pickMotions, admin, persistArt, onOpenPage }) {
@@ -1412,7 +1416,8 @@ export default function App() {
         if (completions[`${key}_${o.id}`]) continue     // already done that day
         if (removed.has(o.id)) continue                 // taken off that day (or pushed to the next)
         // Shifted on Today → remind at the shifted time.
-        const ov = shifts[o.id]
+        // A dose Bloom moved to when you opened it was already asked about: no new reminder.
+        const ov = shifts['medto:' + o.id] === shifts[o.id] ? shifts['medwas:' + o.id] ?? shifts[o.id] : shifts[o.id]
         const time = Number.isFinite(ov) ? `${String(Math.floor(ov / 60)).padStart(2, '0')}:${String(ov % 60).padStart(2, '0')}` : o._time
         // A med with no answer yet also gets "Did you take it?" a little after
         // its time (lib/medCheck.js); answering drops it from the queue.
@@ -1444,18 +1449,64 @@ export default function App() {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [])
   const [medSnooze, setMedSnooze] = useState(() => { try { return JSON.parse(localStorage.getItem('bloom_med_snooze') || '{}') } catch { return {} } })
+  const lastSpot = useMemo(() => placeEvents.filter(e => e.kind === 'ping' && Number.isFinite(e.lat)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1) || null, [placeEvents])
   const pendingMeds = useMemo(() => {
     if (loading) return []
     const enriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) }))
     // A weekly dose kept as a step is asked about by itself. One reminded on
-    // arrival has no fixed moment to follow up on, so it is asked about the
-    // next day (lib/doseRecords.js gives it no time).
+    // arrival is asked about after its planned time too, unless your phone was
+    // last seen somewhere else (lib/medCheck.js AWAY_WAIT_MIN).
     const { medIds, dayNotes } = lifelogSnapshot()
     const doses = doseRecords({ recurring: enriched, exceptions: scheduleExceptions, completions, dayNotes, medIds, from: dayKey(new Date(medNow).setHours(12) - 86400000), to: dayKey(medNow), now: medNow })
-      .map(d => ({ ...d, id: doseId(d.taskId, d.stepId), cat: enriched.find(t => t.id === d.taskId)?.cat }))
+      .map(d => {
+        const task = enriched.find(t => t.id === d.taskId), mins = plannedMins(d.taskId, readShifts(d.date), d.plannedTime)
+        const at = task?.location?.remindOnArrival ? task.location : null
+        return { ...d, id: doseId(d.taskId, d.stepId), cat: task?.cat, time: mins == null ? null : hhmmOf(mins),
+          away: !!at && !!lastSpot && medNow - Date.parse(lastSpot.at) < 12 * 3600000 && distanceMeters(lastSpot, at) > (at.radius || 150) + 50 }
+      })
     const answered = new Set(doses.filter(d => !['unanswered', 'notYet'].includes(d.status)).map(d => d.key))
     return pendingMedChecks({ doses, answered: (date, id) => answered.has(`${date}_${id}`), snoozed: medSnooze, now: medNow })
-  }, [loading, recurringTaskRows, recurringMeta, scheduleExceptions, completions, medSnooze, medNow, lifelogVer])
+  }, [loading, recurringTaskRows, recurringMeta, scheduleExceptions, completions, medSnooze, medNow, lifelogVer, dayEditsVer, lastSpot])
+  // Opening Bloom with today's dose still not checked off moves it to now, on
+  // Today too. Once per opening; "Put it back" leaves it alone for the day.
+  const saveShifts = useCallback((date, next) => {
+    let removed = []
+    try { removed = JSON.parse(localStorage.getItem('vivian_deleted_' + date) || '[]'); localStorage.setItem('vivian_timeshift_' + date, JSON.stringify(next)) } catch {}
+    pushDayMoves(date, next, removed)
+    try { window.dispatchEvent(new Event(DAY_MOVES_EVENT)); window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
+  }, [])
+  const [opening, setOpening] = useState(0)
+  useEffect(() => {
+    const h = () => { if (!document.hidden) setOpening(n => n + 1) }
+    document.addEventListener('visibilitychange', h)
+    return () => document.removeEventListener('visibilitychange', h)
+  }, [])
+  const medMoved = useRef({})
+  const askedDose = pendingMeds[0]
+  useEffect(() => {
+    const d = askedDose
+    if (!d || d.stepId || d.yesterday || !d.time || !takeNow(d) || document.hidden || !dayMovesPulled()) return
+    const once = `${d.date}_${d.id}`, shifts = readShifts(d.date), n = new Date()
+    if (medMoved.current[once] === opening || shifts['medstay:' + d.id] || partDays[d.date]?.hidden.has(d.id)) return
+    medMoved.current[once] = opening
+    const [h, m] = d.time.split(':').map(Number), mins = n.getHours() * 60 + n.getMinutes()
+    if (shifts[d.id] !== mins) saveShifts(d.date, moveDose(shifts, d.id, h * 60 + m, mins))
+  }, [askedDose, opening, saveShifts, partDays, dayEditsVer])
+  const medMovedTo = useCallback((d) => {
+    const s = readShifts(d.date), to = s['medto:' + d.id]
+    return Number.isFinite(to) && s[d.id] === to ? new Date(`${d.date}T${hhmmOf(to)}:00`).getTime() : null
+  }, [dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  const putMedBack = useCallback((d) => saveShifts(d.date, putDoseBack(readShifts(d.date), d.id)), [saveShifts])
+  // For the reminder before bed: is a dose planned before then not checked off?
+  const medsLeft = useCallback((date, untilMs) => {
+    const enriched = recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), { medIds, dayNotes } = lifelogSnapshot()
+    return doseRecords({ recurring: enriched, exceptions: scheduleExceptions, completions, dayNotes, medIds, from: date, to: date, now: Date.now() })
+      .some(d => {
+        if (d.stepId || !['unanswered', 'notYet'].includes(d.status)) return false
+        const mins = plannedMins(d.taskId, readShifts(date), d.plannedTime)
+        return mins == null || new Date(`${date}T00:00:00`).getTime() + mins * 60000 <= untilMs
+      })
+  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, lifelogVer, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Where you are vs. what you planned ───────────────────────
   // Tasks with a place are checked against your check-ins and what the open
@@ -3151,8 +3202,10 @@ export default function App() {
   const setAsideRef = useRef(null)
   const didntHappenRef = useRef(null)
   const placeAskKeys = useMemo(() => locReview.filter(t => t.action === 'ask').map(t => t.key), [locReview])
+  // Changes when an answer about today's doses would change the reminder before bed.
+  const medsVer = useMemo(() => [0, 1, 2, 3, 4, 5, 6].map(i => { const d = dayKey(new Date().setHours(12) + i * 86400000); return medsLeft(d, Infinity) ? 1 : 0 }).join(''), [medsLeft, medNow])
   const mindWatch = useMindWatch({
-    momentLogged,
+    momentLogged, medsLeft, medsVer,
     ready: !loading && placeEventsRead, now: medNow, todayVisible: tab === 'today',
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
@@ -3753,12 +3806,12 @@ export default function App() {
       </header>
 
       <main className="content">
-        <MedDue pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} onLater={laterMedCheck} />
+        <MedDue nick={mindWatch.daybreak?.you?.nick} movedTo={medMovedTo} onPutBack={putMedBack} pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} onLater={laterMedCheck} />
         {momentEdit && <MomentDetails key={momentEdit.checkinId} {...mindWatch.checkInProps} checkinId={momentEdit.checkinId} checkins={wlCheckins} episodes={wlEpisodes}
           onSave={saveMomentDetails} onClose={() => setMomentEdit(null)} />}
         <MedSkipSheet onAnswer={answerMedCheck} checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
-        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
+        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} nameAsk={mindWatch.nameAsk} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}

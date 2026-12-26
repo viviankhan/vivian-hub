@@ -25,7 +25,7 @@ test('a weekly step inside a daily medication is a dose of its own', () => {
   assert.equal(zens()[0].intervalDays, 7)
   assert.equal(all.find(d => !d.stepId).intervalDays, 1)
   assert.equal(all.some(d => d.stepId === 'v'), false, 'a step on every day is part of the task’s dose')
-  assert.deepEqual(zens()[0], { key: '2026-11-04_am~z', taskId: 'am', stepId: 'z', title: 'Zentrol', date: '2026-11-04', time: '08:00', dueMs: ms('2026-11-04T08:00'), intervalDays: 7, status: 'unanswered', reason: null, takenAtMs: null, delayedMs: null, taskTicked: false })
+  assert.deepEqual(zens()[0], { key: '2026-11-04_am~z', taskId: 'am', stepId: 'z', title: 'Zentrol', date: '2026-11-04', time: '08:00', plannedTime: '08:00', dueMs: ms('2026-11-04T08:00'), intervalDays: 7, status: 'unanswered', reason: null, takenAtMs: null, delayedMs: null, taskTicked: false })
 })
 test('oldest first, the task before its step', () => {
   const all = run()

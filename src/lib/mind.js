@@ -245,7 +245,7 @@ export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null,
   if (!rules.askCheckins || !today) return null
   // Up past when you'd need to be asleep for tomorrow's start: this one is
   // asked whatever else was asked today, once a night.
-  if (plan && now > plan.bedBy && now < plan.firstStart && !(`nudge:${plan.date}:bed` in (answered || {})) && !justCheckedIn(checkins, now)) {
+  if (plan && now > (plan.bedAt ?? plan.bedBy) && now < plan.firstStart && !(`nudge:${plan.date}:bed` in (answered || {})) && !justCheckedIn(checkins, now)) {
     const left = Math.max(0, Math.round((plan.firstStart - now) / 60000))
     return { kind: 'nudge', key: `nudge:${plan.date}:bed`, keys: [`nudge:${plan.date}:bed`], talk: true,
       reason: `${plan.title} is at ${plan.firstLabel}. If you slept right now you’d get ${hmText(left)}.` }

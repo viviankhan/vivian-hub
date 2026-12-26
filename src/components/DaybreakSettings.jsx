@@ -27,7 +27,7 @@ export default function DaybreakSettings({ daybreak }) {
   return <div className="db-settings" data-testid="daybreak-settings">
     <div className="page-title">Morning & night</div>
     <Group when="morning" title="Good morning" hint="A line on Today when you’re up, until noon. Tap it to open." on={rules.morning} onOn={v => setRules({ morning: v })} parts={rules.parts} onParts={parts => setRules({ parts })} onShow={() => show('morning')} />
-    <Group when="night" title="Goodnight" hint="The blob on Today thinks “Zzz” near bedtime. Tap it to open." on={rules.goodnight} onOn={v => setRules({ goodnight: v })} parts={rules.parts} onParts={parts => setRules({ parts })} onShow={() => show('night')} />
+    <Group when="night" title="Goodnight" hint="The blob on Today thinks “Zzz” near bedtime. Tap it to open. It also sends a reminder half an hour before, and tells you which app to exit." on={rules.goodnight} onOn={v => setRules({ goodnight: v })} parts={rules.parts} onParts={parts => setRules({ parts })} onShow={() => show('night')} />
     <section className="db-group" data-testid="db-weather">
       <header><span><h3>Weather</h3><small>For the clothes, the skies, and the temperature by the date.</small></span><Switch on={rules.weather} onChange={v => setRules({ weather: v })} label="Weather" testId="db-on-weather" /></header>
       {rules.weather && <>

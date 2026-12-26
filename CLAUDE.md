@@ -111,7 +111,16 @@ never a tile or a repeated shape. Look at the finished picture before showing it
 Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to
 them in a personalized fashion". Both are in Settings → More → Your name and empty until filled in. The same day, of the
 name on every page: "Good morning, nickname and then dress warm, layer up. Is better than spamming the name." So Bloom says it once in
-the morning ("Good morning, X") and once at night ("Sleep tight, X"), and nowhere else unless she asks.
+the morning ("Good morning, X") and once at night ("Sleep tight, X"), and nowhere else unless she asks. She asked for one
+more that day: "please take your meds, X". And "Bloom should ask for that information through the blob", so the blob asks once
+(`nameAsk` in `Mind.jsx`).
+
+## Bedtime and meds
+
+Vivian (2026-12-26): Bloom should "nudge me gently that I need to sleep soon" and "tell me to exit X app", and know that she
+hasn't taken her meds and "reschedule for when I next open the app". One bedtime, from her schedule, goes by `sleepAskMs`. The
+reminders are `nightReminders` in `src/lib/goodnight.js`; `send-reminders` and `place-hook` add the app (`frontApp`, copied from
+`src/lib/usage.js`; a change there has to be copied and both functions deployed). At most one after bedtime. The meds part is `src/lib/medCheck.js`.
 
 ## Working in the repo
 

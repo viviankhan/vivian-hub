@@ -17,6 +17,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'A nudge before bed, your meds, and the blob asks your name',
+    changes: [
+      'Half an hour before the bedtime on your schedule, Bloom tells you it’s coming. If your meds aren’t checked off, it asks you to take them.',
+      'If you’re in an app Bloom can see, it names it: “Time to exit LinkedIn.” It can say so at bedtime, and once more if you’re still in one after. It can only see the apps you set up in Shortcuts, and it can’t close them for you.',
+      'If your meds aren’t checked off when you open Bloom, it says “Please take your meds” with your name, and moves them to now on Today. “Put it back” undoes the move.',
+      'Meds set to remind you when you get home are now asked about the same night. Before, Bloom waited until the next day.',
+      'The blob asks what to call you and your pronouns. Tap “Your name?” next to it.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Focus Now is at the top of a task',
     changes: [
       'On Today, Focus Now and Start now sit right under the task’s name, above its steps, so you don’t have to scroll past a long checklist to reach them.',
