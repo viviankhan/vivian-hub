@@ -23,11 +23,6 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
-    summary: 'The blob asks about the little good things',
-    ],
-  },
-  {
-    date: '2026-12-26',
     summary: 'Any task can go in any block',
     changes: [
       'Every task on your day can be picked as a component: Clock In, long ones, ones with a person or a place, ones with no time, ones whose time went by, even one that’s in another block.',
@@ -49,9 +44,9 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
-    summary: 'Where you are doesn’t move your tasks',
+    summary: 'Being somewhere else doesn’t take tasks off your day',
     changes: [
-      'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything. Your tasks stay where you put them.',
+      'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything.',
       'If you weren’t there, its circle just stays empty, and Bloom doesn’t ask about it.',
     ],
   },
