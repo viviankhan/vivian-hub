@@ -25,7 +25,7 @@ async function open({ kind = 'cloudy', hour = 11, set = {}, still = false } = {}
   const { ctx, page, order, shot } = await open({ kind: 'snow' })
   ok('by default: the theme’s own, with the weather over it', await order() === 'bubbles,weather', await order()); await shot('w-snow')
   ok('it never blocks a tap', await page.evaluate(() => { let n = 0; for (let y = 60; y < 800; y += 37) for (let x = 10; x < 390; x += 31) if (document.elementFromPoint(x, y)?.closest('[data-motion]')) n++; return n }) === 0)
-  await page.getByRole('button', { name: 'Settings', exact: true }).first().click(); await page.waitForTimeout(400)
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click(); await page.getByTestId('settings-list').locator('b', { hasText: /^Look$/ }).click(); await page.waitForTimeout(400)
   await page.getByTestId('motion-petals').scrollIntoViewIfNeeded(); await page.getByTestId('motion-petals').tap(); await page.waitForTimeout(200)
   ok('the next one tapped is in front', await order() === 'bubbles,weather,petals', await order()); await shot('w-picks')
   await page.getByTestId('motion-weather').tap(); await page.getByTestId('motion-weather').tap(); await page.waitForTimeout(200)

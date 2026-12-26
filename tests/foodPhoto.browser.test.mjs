@@ -185,7 +185,7 @@ await part('a photo of clothes fills your wardrobe', 'w', async () => {
   const rules = { morning:false, wakeTime:'07:26', care:false, askCheckins:false, askMissed:false, askLate:false, askApps:false, askLateNights:false, askBody:false, parts:{ night:{ outfit:true } } }
   const { ctx, page } = await open({ data:{ kv_store:[{ user_id:UID, key:'wellness_mind', value:{ since:at(1, 0).getTime(), rules } }] } })
   const saved = async () => { await page.clock.runFor(1500); await page.waitForTimeout(350); return table('kv_store').find(r => r.key === 'wellness_mind').value }
-  const more = async (name) => { await page.goto(ORIGIN + BASE); await page.waitForLoadState('networkidle'); await page.getByRole('button', { name:'Settings' }).first().click(); await page.getByRole('button', { name:'More', exact:true }).last().click(); await page.getByTestId('settings-more').getByRole('button', { name }).first().click(); await page.clock.runFor(600) }
+  const more = async (name) => { await page.goto(ORIGIN + BASE); await page.waitForLoadState('networkidle'); await page.getByRole('button', { name:'Settings' }).first().click(); await page.getByTestId('settings-list').getByRole('button', { name }).first().click(); await page.clock.runFor(600) }
   const night = async () => { await page.goto(ORIGIN + BASE); await page.waitForLoadState('networkidle'); await page.clock.runFor(1000); await page.getByTestId('rail-bang').click(); await page.waitForTimeout(300); if (await page.getByTestId('nudge-skip').count()) await page.getByTestId('nudge-skip').click(); for (let i = 0; i < 9 && !(await page.locator('.fl-page.in [data-testid=outfit]').count()); i++) { await page.clock.runFor(1600); await page.evaluate(() => document.querySelector('[data-testid=flow-next]')?.click()); await page.clock.runFor(1600) } }
   await page.clock.setSystemTime(at(10, 23, 0)); await night()
   if (SHOTS) await page.screenshot({ path:SHOTS + '/wd-0.png' })
@@ -207,7 +207,7 @@ await part('a photo of clothes fills your wardrobe', 'w', async () => {
   reader.reply = { kind:'clothes', clothes:[] }; picker = page.waitForEvent('filechooser'); await page.getByTestId('wd-add').tap(); await (await picker).setFiles({ name:'c.jpg', mimeType:'image/jpeg', buffer:await plate(page) })
   ok('a photo with no clothes says so', /No clothes found/.test(await page.locator('.wd-said').innerText())); reader.status = 502; reader.reply = {}
   picker = page.waitForEvent('filechooser'); await page.getByTestId('wd-add').tap(); await (await picker).setFiles({ name:'d.jpg', mimeType:'image/jpeg', buffer:await plate(page) }); await page.getByText('couldn’t be read').waitFor(); ok('one that can’t be read says so, and changes nothing', Object.keys((await saved()).wardrobe).length === 3)
-  // Settings → More → Wardrobe: change a piece, take one out, add by hand.
+  // Settings → Wardrobe: change a piece, take one out, add by hand.
   await more(/^Wardrobe/)
   const w = page.getByTestId('wardrobe'); await w.waitFor(); await page.clock.runFor(800); await shot(page, 'wd-page')
   await w.getByLabel('Rose skirt').tap(); await page.getByTestId('wd-editor').waitFor(); await page.clock.runFor(600); await shot(page, 'wd-edit')

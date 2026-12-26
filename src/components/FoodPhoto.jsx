@@ -262,7 +262,7 @@ function FoodCard({ view, ate, onChange, onUndo, onAnswer, onNow, onJoin, onApar
   </section>
 }
 
-// Settings → More → Food. Turning it on goes through the same choice.
+// Settings → Food. Turning it on goes through the same choice.
 export function FoodPhotoSettings() {
   const owner = currentStorageUser(), ok = useFoodAi()
   const [on, setOn] = useState(() => foodAiOn(owner))

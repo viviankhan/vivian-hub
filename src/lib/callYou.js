@@ -1,6 +1,6 @@
 // src/lib/callYou.js
 // What Bloom calls you, and your pronouns. Both are yours to fill in or leave
-// empty (Settings → More → Your name), and kept with the rest of your records.
+// empty (Settings → Your name), and kept with the rest of your records.
 //   called('Good morning', 'Viv') → 'Good morning, Viv'
 //   fill('{name} did {their} best', you) → for your own goodnight lines
 // Bloom says "you" to you, so pronouns are only for words about you.

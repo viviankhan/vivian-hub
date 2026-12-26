@@ -933,7 +933,7 @@ export function useMindWatch({
     feltTicked.current = done
   }, [felt, recentTasks])
   const offers = []
-  // The blob asks what to call you, once. After that it's in Settings → More → Your name.
+  // The blob asks what to call you, once. After that it's in Settings → Your name.
   const nameAsk = mind && !naming && !mind.you?.nick && !mind.you?.pronouns && !('name:off' in (mind.answered || {})) ? { start: () => setNaming(true) } : null
   const quiet = (key) => `quiet:${key}` in (mind?.answered || {})
   // `sheet` is what a tap opens. `now` are answers that need no sheet.
@@ -1244,7 +1244,7 @@ export function useMindWatch({
     const text = cur ? degrees(cur.temp, wxF) : degrees(day.hi, wxF)
     return <button type="button" className="wx-chip" data-testid="wx-chip" aria-label={`Weather, ${text}`} onClick={() => setWeatherOpen(date)}><WeatherPic kind={cur?.kind || day.kind} day={cur ? cur.day : true} size={26} />{text}</button>
   }
-  // For Settings → More → Morning & night (components/DaybreakSettings.jsx).
+  // For Settings → Morning & night (components/DaybreakSettings.jsx).
   const daybreak = mind ? {
     closet,
     you: mind.you, onYou: (you) => saveMind(m => ({ ...m, you })),
@@ -1935,7 +1935,7 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
           <span>Up by, when nothing is scheduled</span>
           <input type="time" className="mind-time" value={rules.wakeTime} data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />
         </label>
-        <p className="mind-note">Goodnight is ready when tonight’s sleep starts on your schedule, or eight and a half hours before tomorrow’s wake time. The time here is for mornings with nothing scheduled, or when you’re up before your first thing. What’s in goodnight, and turning it off, is in Settings → More → Morning & night.</p>
+        <p className="mind-note">Goodnight is ready when tonight’s sleep starts on your schedule, or eight and a half hours before tomorrow’s wake time. The time here is for mornings with nothing scheduled, or when you’re up before your first thing. What’s in goodnight, and turning it off, is in Settings → Morning & night.</p>
         <label className="mind-field">
           <span>Shortcut to run after Done</span>
           <input type="text" value={rules.sleepShortcut} placeholder="Bloom Sleep" maxLength={60} autoCapitalize="off" autoCorrect="off" spellCheck={false} data-testid="ms-shortcut" onChange={e => onRules({ sleepShortcut: e.target.value })} />

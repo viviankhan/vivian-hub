@@ -248,10 +248,10 @@ for (const width of [320, 390, 430]) {
   console.log('\n— Settings —')
   const page = await open('today')
   await page.locator('[aria-label="Settings"]:visible').first().click(); await page.waitForTimeout(400)
-  await page.getByRole('button', { name:'Reminders' }).last().click(); await page.waitForTimeout(400)
+  await page.getByTestId('settings-list').locator('b', { hasText: 'Reminders' }).click(); await page.waitForTimeout(400)
   const rows = page.getByTestId('saved-place')
   await reveals(page, 'saved places', { rows, first:rows.filter({ hasText:'Library' }), key:'bloom_saved_places', id:'pl-1' })
-  await page.getByRole('button', { name:'Calendars' }).last().click(); await page.waitForTimeout(400)
+  await page.getByTestId('settings-back').click(); await page.getByTestId('settings-list').locator('b', { hasText: 'Calendars' }).click(); await page.waitForTimeout(400)
   await asks(page, 'subscribed calendars', { row:page.getByTestId('ext-calendar-row'), key:'external_calendars', question:'Remove', no:'No', yes:'Remove', gone:v => v.length === 0 })
   await page.context().close()
 }

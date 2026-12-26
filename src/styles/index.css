@@ -3264,3 +3264,15 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .motion-tile > span { position: relative; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 20px; color: var(--forest); background: color-mix(in srgb, var(--teal) 12%, var(--cream)); transition: background .25s; }
 .motion-tile[aria-pressed=true] { color: var(--text); } .motion-tile[aria-pressed=true] > span { background: linear-gradient(140deg, color-mix(in srgb, var(--teal) 46%, var(--cream)), color-mix(in srgb, var(--lavender) 60%, var(--cream))); box-shadow: 0 0 0 2.5px var(--teal); }
 .motion-tile b { position: absolute; top: -7px; right: -7px; min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; font-size: 13px; color: #fff; background: var(--teal); }
+
+/* ── Settings: one list, in groups ────────────────────────────── */
+.set-list section + section { margin-top: 20px; }
+.set-list h3 { margin: 0 4px 7px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.set-group { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--teal) 4%, white); }
+.set-group button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 10px 14px; border: none; background: none; text-align: left; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+.set-group button + button { border-top: 1px solid var(--border); }
+.set-group b { flex-shrink: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.set-group span { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-group i { font-style: normal; font-size: 18px; color: var(--muted); }
+.set-back { height: 100%; min-height: 44px; border: none; background: none; padding: 0 14px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; color: var(--teal); cursor: pointer; }
+[data-testid="rail-name"] .rail-zzz { bottom: 4px; }   /* the card above would cover its top */

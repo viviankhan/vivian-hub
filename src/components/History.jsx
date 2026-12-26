@@ -1,5 +1,5 @@
 // src/components/History.jsx
-// Settings → More → Undo history: a running list of the edits you've made to your
+// Settings → Undo history: a running list of the edits you've made to your
 // tasks and events — adds, edits, and deletes — newest first. Each row can be
 // undone ("delete this edit"), which reverses just that change; leaving it alone
 // keeps it. Check-offs are intentionally not listed (they're not edits).

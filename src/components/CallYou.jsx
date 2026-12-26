@@ -1,4 +1,4 @@
-// Settings → More → Your name: what Bloom calls you, and your pronouns.
+// Settings → Your name: what Bloom calls you, and your pronouns.
 import { useState } from 'react'
 import { SETS, called } from '../lib/callYou.js'
 import '../styles/daybreak.css'

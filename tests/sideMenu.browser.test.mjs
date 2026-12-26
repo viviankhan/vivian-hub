@@ -100,12 +100,11 @@ for (const [width, height] of [[320, 568], [402, 874]]) {
 
   for (const [name, id] of [['Recurring', 'recurring'], ['Events', 'events'], ['Records', 'records']]) {
     await page.getByRole('button', { name:'Settings', exact:true }).first().click()
-    await page.getByRole('button', { name:'More', exact:true }).last().click()
     if (SHOTS && id === 'recurring') await page.screenshot({ path: join(SHOTS, `more-${width}.png`) })
     await swipe(10, mid, width * .8, mid)
     ok('no swipe through Settings', await shut())
-    await page.getByTestId('settings-more').locator('button').filter({ hasText: name }).first().click(); await page.waitForTimeout(300)
-    ok(`${name} opens from Settings → More`, await page.locator('.page-title', { hasText: name }).first().isVisible() && await page.getByTestId('settings-more').count() === 0 && await page.evaluate(() => localStorage.getItem('vivian_last_tab')) === id)
+    await page.getByTestId('settings-list').locator('button').filter({ hasText: name }).first().click(); await page.waitForTimeout(300)
+    ok(`${name} opens from Settings`, await page.locator('.page-title', { hasText: name }).first().isVisible() && await page.getByTestId('settings-list').count() === 0 && await page.evaluate(() => localStorage.getItem('vivian_last_tab')) === id)
   }
 
   // What already moves sideways under the finger keeps that touch.

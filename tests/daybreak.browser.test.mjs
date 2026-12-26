@@ -241,7 +241,7 @@ if (part('name')) {
 console.log('\n— your name —')
 for (const width of [320, 390]) {
   const { ctx, page, mind } = await open({ width })
-  await page.getByRole('button', { name: 'Settings', exact: true }).first().click(); await page.waitForTimeout(300); await page.locator('nav button', { hasText: 'More' }).last().click(); await page.getByText('Your name', { exact: true }).click(); await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click(); await page.waitForTimeout(300); await page.getByText('Your name', { exact: true }).click(); await page.waitForTimeout(300)
   ok(`${width}: empty until filled in`, await page.getByTestId('call-nick').inputValue() === '' && await page.getByTestId('call-say').innerText() === 'Good morning')
   await page.getByTestId('call-nick').fill('Sunny'); await page.getByTestId('call-she').tap(); await page.waitForTimeout(300)
   let you = (await mind()).you; ok(`${width}: kept, and shown as it will be said`, you.nick === 'Sunny' && you.pronouns === 'she/her' && await page.getByTestId('call-say').innerText() === 'Good morning, Sunny', you)

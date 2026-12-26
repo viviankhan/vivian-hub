@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Settings is one list',
+    changes: [
+      'Everything in Settings is in one list with four groups: You, Planner, App and Looking back. The row of tabs along the bottom and the long “More” page are gone.',
+      'Your name and pronouns are at the very top.',
+      'The gear always opens the list. “‹ Settings” at the bottom takes you back to it.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A nudge before bed, your meds, and the blob asks your name',
     changes: [
       'Half an hour before the bedtime on your schedule, Bloom tells you it’s coming. If your meds aren’t checked off, it asks you to take them.',
