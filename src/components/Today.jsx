@@ -2570,19 +2570,27 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const over = blocks.filter(workRunsOver)
     return over.length ? Math.min(...over.map(b => b.plannedEnd ?? b.end)) : null
   }
+  // Work ends now, with how to undo that.
+  const endWorkNow = (b) => {
+    if (!b.isCommitment || !updateCommitment) return
+    const was = (commitments || []).find(c => c.id === b.id)?.durationMins ?? null
+    updateCommitment(b.id, { durationMins: Math.max(1, Math.round(now - b.start)) })
+    pushUndo?.(`ended “${b.label}”`, () => { updateCommitment(b.id, { durationMins: was }) })
+  }
   // You marked Work done after its end: it ends now. What comes after it has
   // already been moving along behind it (the catch-up below); anything still
   // planned before now moves to now.
-  const finishWork = (b) => {
+  // One Undo for all of it: the tick, the length, and what moved.
+  const finishWork = (b) => asOneUndo(() => {
     const markDone = !(hasCompletionRecord(blockAsTask(b)) && isDoneCheck(b.id, b.isCommitment))
+    syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, markDone)
     if (markDone && workRunsOver(b)) {
       const from = (b.plannedEnd ?? b.end) - 0.5
       const delta = catchUpDelta(slideItems(b.id), { from, pivotId: b.id, to: Math.ceil(now) })
       if (delta > 0) slideRestLater({ id: b.id, title: b.label, label: b.label, _mins: b.start, routine: null }, from, delta)
-      if (b.isCommitment && updateCommitment) updateCommitment(b.id, { durationMins: Math.max(1, Math.round(now - b.start)) })
+      endWorkNow(b)
     }
-    syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, markDone)
-  }
+  })
   // Starting something planned after Work while Work runs over means you've
   // left: Work ends now and is marked done, without moving anything (the
   // start itself moves what it needs to).
@@ -2591,8 +2599,10 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     let left = false
     for (const b of blocks) {
       if (!b.overrun || !workRunsOver(b) || task._mins < (b.plannedEnd ?? b.end)) continue
-      if (b.isCommitment && updateCommitment) updateCommitment(b.id, { durationMins: Math.max(1, Math.round(now - b.start)) })
-      syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, true)
+      asOneUndo(() => {
+        syncToggle(b.id, b.label, b.cat, b.isCommitment ? null : dateKey, true)
+        endWorkNow(b)
+      })
       left = true
     }
     return left
@@ -4992,31 +5002,56 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // cleared so the finished pill isn't left with a trailing gap.
   // A row's length: the task's own duration, or — for a later piece of a task
   // done in pieces — just that piece's.
+  // Gives back the save, and how to undo it (only the length goes back).
   const setRowDur = (task, mins) => {
-    if (!task._slot) { updateCommitment(task.id, { durationMins: mins }); return }
     const c = (commitments || []).find(x => x.id === task.id)
-    const slots = (Array.isArray(c?.extraSlots) ? c.extraSlots : []).filter(x => x && x.time)
-    if (!slots[task._slot - 1]) return
-    updateCommitment(task.id, { extraSlots: slots.map((x, i) => i === task._slot - 1 ? { ...x, durationMins: mins } : x) })
+    if (!c) return null
+    if (!task._slot) {
+      const was = c.durationMins ?? null
+      return { saved: updateCommitment(task.id, { durationMins: mins }), back: () => { updateCommitment(task.id, { durationMins: was }) } }
+    }
+    const at = task._slot - 1
+    const slotsOf = (x) => (Array.isArray(x?.extraSlots) ? x.extraSlots : []).filter(y => y && y.time)
+    const slots = slotsOf(c), was = slots[at]?.durationMins ?? null
+    if (!slots[at]) return null
+    const put = (list, m) => updateCommitment(task.id, { extraSlots: list.map((x, i) => i === at ? { ...x, durationMins: m } : x) })
+    return { saved: put(slots, mins), back: () => { put(slotsOf(savedNow.current.commitments.find(x => x.id === task.id)), was) } }
   }
+  // Tasks as they are now, for an Undo tapped after something else changed.
+  const savedNow = useRef({})
+  savedNow.current = { commitments: commitments || [], recurring: recurringTasks || [] }
   // "Use N min": set the task's length to what its steps usually take. A
-  // repeating task changes for the whole series.
+  // repeating task changes for the whole series. Undo puts the length back.
   const applyStepDuration = (task, mins) => {
     if (task.isPart) { const ref = parsePartOccId(task.id); if (ref) editBlockParts(task.partOf, l => setPartMins(l, ref.partId, mins)); return }
-    if (task.isCommitment && updateCommitment) { setRowDur(task, mins); return }
+    const said = `“${task.title || stripTimePrefix(task.label || '') || 'Task'}” is ${mins} min now`
+    if (task.isCommitment && updateCommitment) {
+      const set = setRowDur(task, mins)
+      if (set) Promise.resolve(set.saved).then(ok => { if (ok !== false) pushUndo?.(said + '.', set.back, { sentence: true }) })
+      return
+    }
     if (task.isRecurring && updateRecurringTask) {
       const tmpl = (recurringTasks || []).find(t => t.id === (task.recurringId || task.id))
-      if (tmpl) updateRecurringTask(tmpl.id, { ...tmpl, durationMins: mins })
+      if (!tmpl) return
+      updateRecurringTask(tmpl.id, { ...tmpl, durationMins: mins })
+      pushUndo?.(said + ', every time it repeats.', () => {
+        const cur = savedNow.current.recurring.find(t => t.id === tmpl.id)
+        if (cur) updateRecurringTask(cur.id, { ...cur, durationMins: tmpl.durationMins ?? null })
+      }, { sentence: true })
     }
   }
   // Finished with steps still open: said as it is, with how many were ticked.
   const finishedNote = (task, count) => count && count.ticked < count.total
     ? `${repeats(task) ? 'Routine' : 'Task'} finished. ${count.ticked} of ${count.total} steps ticked.` : null
   const handleEndNow = (task, elapsedMins, count = null) => {
-    if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { keepSteps: true, note: finishedNote(task, count) })
-    if (task.isCommitment && updateCommitment && task._dur && !partPositions[task.id]) {
-      setRowDur(task, Math.max(1, Math.round(elapsedMins || 0)))
-    }
+    // One Undo for both: the tick, and the length it was cut to.
+    asOneUndo(() => {
+      if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { keepSteps: true, note: finishedNote(task, count) })
+      if (task.isCommitment && updateCommitment && task._dur && !partPositions[task.id]) {
+        const set = setRowDur(task, Math.max(1, Math.round(elapsedMins || 0)))
+        if (set) pushUndo?.(`ended “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, set.back)
+      }
+    })
     const key = pauseKeyFor(task)
     if (focusPauses[key]) { const n = { ...focusPauses }; delete n[key]; persistFocusPauses(n) }
     closeFocus(task, { ended:true })
