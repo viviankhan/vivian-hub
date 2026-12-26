@@ -13,6 +13,7 @@
 //
 // Pure: tests/daybreak.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { normalizeLooks } from './looks.js'
 import { moodScene, bodyScene } from './scene.js'
 import { moodMeta, emotionMeta, ENERGY } from './wellness.js'
 import { rated } from './ratingWords.js'
@@ -129,11 +130,12 @@ export function dayPictures({ date, checkins = [], symptoms = [], effects = [], 
 
 // ── Tomorrow's outfit ─────────────────────────────────────────
 // Kept by the day it's for: { items, note, lo, hi, shown, at }. `shown` is what
-// was suggested; one with nothing picked is a night it was passed over.
+// was suggested; one with nothing picked is a night it was passed over. `looks` is
+// what you had on, from photos (lib/looks.js); a day with one is kept for good.
 export function normalizeOutfits(v) {
-  return Object.fromEntries(Object.entries(obj(v)).filter(([d, o]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && o && typeof o === 'object').sort().slice(-120).map(([d, o]) => [d, {
+  return Object.fromEntries(Object.entries(obj(v)).filter(([d, o]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && o && typeof o === 'object').sort().filter(([, o], i, all) => i >= all.length - 120 || o.looks?.length).map(([d, o]) => [d, {
     items: (Array.isArray(o.items) ? o.items : []).map(String).slice(0, 14), note: String(o.note || '').slice(0, 140), shown: (Array.isArray(o.shown) ? o.shown : []).map(String).slice(0, 10),
-    ...(Number.isFinite(o.lo) && Number.isFinite(o.hi) ? { lo: o.lo, hi: o.hi } : {}), at: Number(o.at) || 0,
+    ...(Number.isFinite(o.lo) && Number.isFinite(o.hi) ? { lo: o.lo, hi: o.hi } : {}), ...(o.looks?.length ? { looks: normalizeLooks(o.looks) } : {}), at: Number(o.at) || 0,
   }]))
 }
 export const hasOutfit = (o) => !!o && (o.items?.length > 0 || !!o.note)

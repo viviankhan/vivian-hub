@@ -110,13 +110,19 @@ export async function setDayNote(date, taskId, patch, meta = {}) {
 // ── Journal ────────────────────────────────────────────────────
 
 export async function getJournal() { return load('journal') }
-export async function addJournalEntry({ text = '', photos = [], mood = null } = {}) {
+export async function addJournalEntry({ text = '', photos = [], mood = null, at = null, via = '' } = {}) {
   const all = await load('journal')
-  const entry = { id: 'j-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: new Date().toISOString(), text: text.trim(), photos }
+  const entry = { id: 'j-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: new Date(at || Date.now()).toISOString(), text: text.trim(), photos }
+  if (via) entry.via = via   // 'photo': a picture added from the blob, on the timeline too
   if (mood) entry.mood = mood
-  const p = placeNow(); if (p) entry.place = p
-  await save('journal', [entry, ...all])
+  // Where you are now is only where it was for one from just now.
+  const p = !at || Date.now() - at < 600000 ? placeNow() : ''; if (p) entry.place = p
+  await save('journal', [entry, ...all].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)))
   return entry
+}
+export async function changeJournalEntry(id, patch) {
+  const all = await load('journal')
+  await save('journal', all.map(j => (j.id === id ? { ...j, ...patch } : j)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)))
 }
 export async function deleteJournalEntry(id) {
   const all = await load('journal')

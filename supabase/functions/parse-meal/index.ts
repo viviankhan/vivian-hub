@@ -1,7 +1,7 @@
 // supabase/functions/parse-meal/index.ts
 // ─────────────────────────────────────────────────────────────
 // Reads one food photo, or the food someone typed. Also the clothes in a photo,
-// when asked for those (look: 'clothes'). The app posts a downscaled
+// when asked for those (look: 'clothes'), or which of the two it is (look: 'any'). The app posts a downscaled
 // photo (base64) or those words, and nothing else: no place, no sleep, no name.
 // Gemma 4, an open model run by Cloudflare, says what it is, about how
 // much, a rough calorie range and
@@ -140,15 +140,17 @@ Deno.serve(async (req) => {
   if (!(await underQuota(caller.id, 'meal', dailyLimit('AI_DAILY_MEALS', 40)))) return json({ error: 'No more photos can be read today.', status: 'quota' }, 429)
 
   // The clothes in a photo, for your wardrobe (src/lib/wardrobe.js). Nothing about the person.
-  if (body.look === 'clothes' && !food) {
+  // look: 'any' also says what the photo is of, for the blob's photo button.
+  if ((body.look === 'clothes' || body.look === 'any') && !food) {
+    const any = body.look === 'any'
     const kinds = ['coat', 'jacket', 'raincoat', 'sweater', 'longsleeve', 'tee', 'trousers', 'shorts', 'skirt', 'dress', 'boots', 'rainboots', 'shoes', 'sandals', 'hat', 'gloves', 'scarf', 'umbrella', 'sunglasses', 'sunhat']
     const { text: said, status: how } = await askAi(
-`You are looking at one photo a person took of clothes: laid out, hanging, or being worn. List the clothes, for their own wardrobe.
+`${any ? 'You are looking at one photo a person took for their own daily log. Say what it is of, and if it is of clothes, list them for their wardrobe.' : 'You are looking at one photo a person took of clothes: laid out, hanging, or being worn. List the clothes, for their own wardrobe.'}
 Return a single JSON object (no prose, no markdown) of exactly this shape:
-{"clothes":[{"kind":"sweater","color":"#3f7a5a","color2":"","pattern":"plain","name":"Green cable sweater"}]}
+{${any ? '"what":"clothes",' : ''}"clothes":[{"kind":"sweater","color":"#3f7a5a","color2":"","pattern":"plain","name":"Green cable sweater"}]}
 
 Rules:
-- One entry for each separate piece you can clearly see, 10 at most. A pair of shoes, gloves or socks is one piece. Leave out what you can't make out, underwear, socks, bags and jewelry.
+${any ? '- "what": "clothes" if it is of what one person is wearing, such as a mirror photo or looking down at an outfit, or of clothes laid out; "food" if it is mainly of something to eat or drink; "other" for anything else, such as a view, a pet, a group of people or a screen. When it is not "clothes", "clothes" is [].\n' : ''}- One entry for each separate piece you can clearly see, 10 at most. A pair of shoes, gloves or socks is one piece. Leave out what you can't make out, underwear, socks, bags and jewelry.
 - "kind": the nearest of ${kinds.join(', ')}. A hoodie, cardigan or fleece is sweater; a blazer or denim jacket is jacket; a blouse or button-up shirt is longsleeve; a tank top is tee; jeans and leggings are trousers; sneakers, flats and heels are shoes; any warm boot is boots; a beanie is hat; a cap or brimmed hat is sunhat.
 - "color": the piece's main color as a hex code, as it would look in even daylight, not in shadow. "color2": the second color of a pattern, else "".
 - "pattern": "plain", "stripes", "checks", "dots" or "floral", the nearest.
@@ -160,7 +162,7 @@ Rules:
     if (!Array.isArray(got?.clothes)) return json({ error: 'The photo couldn’t be read right now.', status: how }, 502)
     const hex = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : '')
     // deno-lint-ignore no-explicit-any
-    return json({ kind: 'clothes', clothes: got.clothes.slice(0, 10).map((c: any) => ({ kind: String(c?.kind), color: hex(c?.color), color2: hex(c?.color2), pattern: ['stripes', 'checks', 'dots', 'floral'].includes(c?.pattern) ? c.pattern : 'plain', name: String(c?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) })).filter((c: { kind: string; color: string }) => kinds.includes(c.kind) && c.color) })
+    return json({ kind: 'clothes', ...(any ? { what: ['clothes', 'food'].includes(got.what) ? got.what : 'other' } : {}), clothes: got.clothes.slice(0, 10).map((c: any) => ({ kind: String(c?.kind), color: hex(c?.color), color2: hex(c?.color2), pattern: ['stripes', 'checks', 'dots', 'floral'].includes(c?.pattern) ? c.pattern : 'plain', name: String(c?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) })).filter((c: { kind: string; color: string }) => kinds.includes(c.kind) && c.color) })
   }
 
   const nutrition =

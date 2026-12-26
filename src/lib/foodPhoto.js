@@ -86,6 +86,12 @@ export async function readClothesPhoto(image, owner) {
   const r = await ask({ image: image.slice(image.indexOf(',') + 1), look: 'clothes' }, owner, clothesAiOn)
   return Array.isArray(r?.clothes) ? r.clothes : null
 }
+// What a photo is of, and the clothes when it's those (components/PhotoLog.jsx).
+// → { what: 'clothes' | 'food' | 'other', clothes } or null when it couldn't be told.
+export async function sortPhoto(image, owner) {
+  const r = await ask({ image: image.slice(image.indexOf(',') + 1), look: 'any' }, owner, clothesAiOn)
+  return ['clothes', 'food', 'other'].includes(r?.what) ? { what: r.what, clothes: Array.isArray(r.clothes) ? r.clothes : [] } : null
+}
 async function ask(what, owner, may = foodAiOn) {
   if (!may(owner) || !(await foodAiReady())) return null
   const stop = new AbortController()

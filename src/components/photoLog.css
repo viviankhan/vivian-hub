@@ -1,0 +1,11 @@
+/* The blob's photo button (PhotoLog.jsx). The card and rows are the food log's (foodPhoto.css). */
+.food-body.pl-body { display: grid; gap: 10px; align-content: start; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.pl-body > * { min-width: 0; }
+.pl-body p { margin: 0; font: 400 15px/1.5 'DM Sans', sans-serif; color: var(--text); }
+.pl-body a { color: var(--forest); }
+.pl-body .food-rows, .pl-body .food-quiet { margin: 0; }
+.pl-pics { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.pl-pics button { flex: none; padding: 0; border: 0; background: none; cursor: pointer; }
+.pl-pics img { flex: none; display: block; height: min(34vh, 260px); max-width: 78vw; border-radius: 14px; object-fit: cover; }
+.pl-pieces { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-pieces button { width: 72px; height: 72px; display: grid; place-items: center; padding: 4px; border: 0; border-radius: 16px; cursor: pointer; background: color-mix(in srgb, var(--teal) 10%, var(--cream)); }

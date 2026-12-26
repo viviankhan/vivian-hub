@@ -3,7 +3,7 @@
 // The unintrusive wellness rail down the left of the Today tab. A luminescent
 // "mind" blob rides the left edge at the current time and drifts down as the day
 // goes on. Tapping it dims the rest of the screen (a film tinted to your accent)
-// and brings out a few round buttons: mood, sleep when it applies, and food.
+// and brings out a few round buttons: mood, sleep when it applies, food, and a photo of anything.
 // The blob says nothing of its own there. Mood opens one sheet for how you are:
 // a mood moment (with an optional note about *why*) and a physical/mental
 // condition (with an optional description), either or both, logged together.
@@ -144,6 +144,8 @@ export default function DayRail({
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
   foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
   onLogFood = null, // (day) opens Log food, set to that day when it isn't today
+  pics = [], onOpenPic = null, // what you wore and other photos, at their time: [{ id, at, pic, icon, say }] (PhotoLog.jsx)
+  onPhoto = null,   // (day) picks photos and works out what they are
 }) {
   // The day this rail represents. Today is interactive (the blob logs new
   // moments); a past day is a read-only record of what was tracked then.
@@ -509,6 +511,7 @@ export default function DayRail({
       ...todayEpisodes.map(e => ({ type: 'fx', key: e.id, frac: fracInDay(e.carried ? dayStartMs : Date.parse(e.start), dayStartMs), data: e })),
       // What you ate, at the time you had it.
       ...Object.values(foods || {}).filter(f => f.eatenAt >= dayStartMs && f.eatenAt < dayEndMs).map(f => ({ type: 'food', key: f.id, frac: fracInDay(f.eatenAt, dayStartMs), data: f })),
+      ...pics.filter(p => p.at >= dayStartMs && p.at < dayEndMs).map(p => ({ type: 'pic', key: p.id, frac: fracInDay(p.at, dayStartMs), data: p })),
     ].sort((a, b) => a.frac - b.frac)
     let cluster = -1, prev = -Infinity
     return list.map(m => {
@@ -516,11 +519,11 @@ export default function DayRail({
       prev = m.frac
       return { ...m, cluster }
     })
-  }, [todayMoments, todayEpisodes, foods, dayStartMs, dayEndMs])
+  }, [todayMoments, todayEpisodes, foods, pics, dayStartMs, dayEndMs])
 
   // Everything the blob is currently holding — moods and status icons alike —
   // so each gets its own angle on the crown.
-  const markerAt = (m) => m.type === 'food' ? m.data.eatenAt : (m.type === 'fx' && m.data.carried ? dayStartMs : Date.parse(m.type === 'mood' ? m.data.ts : m.data.start))
+  const markerAt = (m) => m.type === 'food' ? m.data.eatenAt : m.type === 'pic' ? m.data.at : (m.type === 'fx' && m.data.carried ? dayStartMs : Date.parse(m.type === 'mood' ? m.data.ts : m.data.start))
   const heldMarks = markers.filter(m => heldAloft(markerAt(m))).map(m => m.key)
 
   // ── Actions ──────────────────────────────────────────────
@@ -859,6 +862,15 @@ export default function DayRail({
             </button>
           )
         }
+        if (m.type === 'pic') {
+          const p = m.data, drawn = <Icon value={p.icon} size={19} color="currentColor" />
+          return (
+            <button key={m.key} type="button" className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-pic" style={held ? heldStyle : restStyle}
+              title={p.say} aria-label={p.say} onClick={() => onOpenPic?.(p)}>
+              {p.pic ? <PhotoFace value={photoIcon(p.pic)} size={34} fallback={drawn} /> : drawn}
+            </button>
+          )
+        }
         const e = m.data
         return (
           <button key={m.key} className={`rail-mark rail-fx ${e.end ? '' : 'live'} ${e.carried ? 'carried' : ''} ${held ? 'held' : ''}`}
@@ -929,6 +941,8 @@ export default function DayRail({
               isToday && campfire && { id: 'fire', icon: 'flame', testId: 'rail-fire', label: 'Sit by the campfire', onClick: () => { closeAll(); campfire.visit() } },
               // A meal.
               onLogFood && { id: 'food', icon: 'utensils', testId: 'log-food', label: 'Log food', onClick: () => { closeAll(); onLogFood(isToday ? undefined : dateKey) } },
+              // A photo of anything: Bloom works out what it is.
+              onPhoto && { id: 'photo', icon: 'camera', testId: 'log-photo', label: 'Add photos of what you’re wearing, food or anything else', onClick: () => { closeAll(); onPhoto(isToday ? undefined : dateKey) } },
             ].filter(Boolean)} />
           )}
           {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
@@ -966,10 +980,10 @@ function BlobMenu({ anchor, items }) {
   const first = useRef(null)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
   const foot = window.innerHeight - anchor.top < 96, head = anchor.top < 100
-  const three = items.length > 2, four = items.length > 3
+  const three = items.length > 2, four = items.length > 3, five = items.length > 4
   // Where the first one goes, how far to the next, and how far from the blob. A
-  // quarter turn, by an edge, holds three only a little further out, and four further still.
-  const [from, step, r] = four ? (foot || head ? [foot ? -90 : 0, 30, 106] : [-80, 50, 78]) : foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
+  // quarter turn, by an edge, holds three only a little further out, and four or five further still.
+  const [from, step, r] = five ? (foot || head ? [foot ? -90 : 0, 22.5, 142] : [-88, 44, 82]) : four ? (foot || head ? [foot ? -90 : 0, 30, 106] : [-80, 50, 78]) : foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
   return (
     <div className="rail-anchor" role="group" aria-label="Log" style={{ left: anchor.left, top: anchor.top }}>
       <div className="rail-anchor-blob" aria-hidden="true"><GuideBlob size={54} tint="#8FB0D8" speaking /></div>

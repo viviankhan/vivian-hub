@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'A photo button on the blob',
+    changes: [
+      'Tap the blob, then Photo, and pick one or a few. Bloom works out if it’s what you’re wearing, food or something else, and logs it at the time the photo was taken. If the photo doesn’t say when that was, it uses now, and you can change it.',
+      'Clothes are logged as “Got dressed”, with the pieces it found added to your wardrobe. Several photos of the same outfit count once, and changing later in the day is kept separately.',
+      'Food goes to your food log like before. Anything else is kept in your thought journal.',
+      'They’re all on the timeline as small round photos. Tap one to see it, change its time or remove it. The card that comes up has Undo, and “It’s something else” if Bloom got it wrong.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Bloom opens at now',
     changes: [
       'Opening Bloom puts Today at the current time, in the middle of the screen, instead of at the top of the page. The top is still there when you scroll up.',

@@ -42,6 +42,7 @@ import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
 import { dbGet, dbMergeSet, currentStorageUser } from '../lib/storage.js'
 import { deletePhoto } from '../lib/photos.js'
 import FoodLog from './FoodLog.jsx'
+import { usePhotoLog } from './PhotoLog.jsx'
 import { SLOT_WORD, mealFace, useFoodPhoto, whenWords } from './FoodPhoto.jsx'
 import { mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
 import { removeFoodPhoto, sweepFoodPhotos, writeFoodPhoto } from '../lib/foodPhotoCache.js'
@@ -634,6 +635,9 @@ export function useMindWatch({
   // A piece set to null is taken out.
   const savePieces = useCallback((patch) => saveMind(m => ({ ...m, wardrobe: Object.fromEntries(Object.entries({ ...(m.wardrobe || {}), ...patch }).filter(x => x[1])) })), [saveMind])
   const closet = useMemo(() => ({ wardrobe: mind?.wardrobe || {}, onPieces: savePieces }), [mind?.wardrobe, savePieces])
+  // Photos of what you're wearing, food or anything else, from the blob.
+  const foodFromPhoto = useRef(null)
+  const photoLog = usePhotoLog({ mind, saveMind, closet, today, food: foodFromPhoto, feels: (date) => { const d = wxDay(date); return d ? { lo: d.feelsLo, hi: d.feelsHi } : {} } })
   const saveOutfit = useCallback((date, o) => saveMind(m => ({ ...m, outfits: { ...(m.outfits || {}), [date]: { ...o, at: Date.now() } } })), [saveMind])
 
   const options = useMemo(() => selectableEmotions(), [emotionPrefs])
@@ -1298,6 +1302,11 @@ export function useMindWatch({
     setFoodOpen({ startId: bare?.id || null })
   } : null
   const openMeal = id => setFoodOpen({ editId: id })
+  // One of the photos from the blob is of food (PhotoLog.jsx): it goes where a food photo goes.
+  foodFromPhoto.current = foods ? async (file, dayAt) => {
+    const got = await foodPhoto.take(file, { typed: !!dayAt, wait: true, onLocal: photo => setFoodOpen({ photo }) })
+    if (got?.same) setFoodOpen({ editId: got.same.id }); else if (got) setFoodOpen({ photo: got, dayAt })
+  } : null
   // The weather beside a date on Today, for today and the days there's a forecast for.
   const weatherChip = (date) => {
     if (!mind || !wx.fc || date < today) return null
@@ -1314,7 +1323,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

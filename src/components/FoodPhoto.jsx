@@ -98,7 +98,8 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
   //   → { photo, image } for the sheet to add to what's on it; nothing is saved
   //   → null: Bloom is reading it, or asking whether it may, and the sheet closes
   // typed: you've said what it was, so there is nothing to read.
-  const take = async (file, { typed = false, onLogged = null, onLocal = null } = {}) => {
+  // wait: finish this one first; more photos are coming.
+  const take = async (file, { typed = false, wait = false, onLogged = null, onLocal = null } = {}) => {
     const mine = ++run.current, owner = currentStorageUser(), addedAt = Date.now()
     const opened = await openFoodPhoto(file)
     const same = Object.values(foodsNow.current || {}).find(r => r.id === opened.id || r.guess?.photo === opened.id)
@@ -107,7 +108,7 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
     const plain = () => ({ image: job.image, photo: guessFood({ id: job.id, facts: job.facts, source: job.source, addedAt, entries: foodsNow.current, ...context() }) })
     if (typed || !(await foodAiReady()) || mine !== run.current) return plain()
     logged.current = onLogged
-    if (foodAiOn(owner)) go(job)
+    if (foodAiOn(owner)) { const read = go(job); if (wait) await read }
     else setView({ step: 'consent', job, onLocal: () => { setFoodAiAsked(owner); setView(null); onLocal?.(plain()) } })
     return null
   }
