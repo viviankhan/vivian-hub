@@ -803,9 +803,8 @@ export function useMindWatch({
   const careWeekView = useMemo(() => weekView({ facts: careWeek, nights }), [careWeek, nights])
 
   const fxList = effects && effects.length ? effects : DEFAULT_EFFECTS
-  // `quick`: one tap saved it, so the message says what, with Undo and Add
-  // details. Undo brings the question back too (`marks` are its answers).
-  const saveCheckIn = (moments, ask, { quick = false, marks = [], undo } = {}) => {
+  // The message says what was saved, with Undo. Undo brings the question back too (`marks` are its answers).
+  const saveCheckIn = (moments, ask, { marks = [], undo } = {}) => {
     const stamp = new Date()
     const eventPrompt = ask.kind === 'late'
     let nextEpisodes = episodes, nextCheckins = checkins, nextGame = game
@@ -825,7 +824,7 @@ export function useMindWatch({
     if (nextCheckins !== checkins) persistCheckins?.(nextCheckins)
     if (nextGame !== game) persistGame?.(nextGame)
     if (ask.keys) markAnswered(ask.keys)
-    if (quick) momentLogged?.({ checkins, episodes, game }, { checkins: nextCheckins, episodes: nextEpisodes, game: nextGame }, () => {
+    momentLogged?.({ checkins, episodes, game }, { checkins: nextCheckins, episodes: nextEpisodes, game: nextGame }, () => {
       const gone = [...(ask.keys || []), ...marks]
       if (gone.length) saveMind(m => ({ ...m, answered: Object.fromEntries(Object.entries(m.answered || {}).filter(([k]) => !gone.includes(k))) }))
       undo?.()
@@ -1494,8 +1493,8 @@ function HowItFelt({ item, checkInProps, onSave, onSkip }) {
   return (
     <PromptSheet title="How did it feel?" testId="felt-sheet">
       <div className="mind-sub">{item.title}</div>
-      <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} onQuick={moment => onSave(moment, { quick: true })} />
-      {mood && <button type="button" className="rail-log" data-testid="felt-save" onClick={() => onSave({ mood })}>Save</button>}
+      <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} />
+      <button type="button" className="rail-log" data-testid="felt-save" disabled={!mood} onClick={() => onSave({ mood })}>Save</button>
       <div className="mind-links"><button type="button" className="mind-link" data-testid="felt-skip" onClick={onSkip}>Skip</button></div>
     </PromptSheet>
   )

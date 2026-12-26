@@ -548,7 +548,7 @@ export default function BloomWellness({
     if (out.checkins) persistCheckins(out.checkins)
     if (out.episodes) persistEpisodes(out.episodes)
     if (out.game) persistGame(out.game)
-    if (moment.quick) momentLogged?.({ checkins, episodes, game }, out)
+    momentLogged?.({ checkins, episodes, game }, out)
     if (out.reward) {
       setReward(out.reward)
       setTimeout(() => setReward(null), 4200)

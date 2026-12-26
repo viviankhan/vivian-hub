@@ -46,7 +46,6 @@ ok('only the running gap offers to log elapsed time', await logNow.count() === 1
 await page.getByRole('button', { name: /20m left\. Log time so far/ }).click({ timeout:3500 })
 const moment = page.locator('.rail-sheet')
 ok('a 50-minute running gap opens only its elapsed 30 minutes', /12:30 PM to 1:00 PM/.test(await moment.locator('.rail-sheet-title').innerText()))
-await page.getByTestId('moment-details').click()
 await page.getByTestId('mood-1').click()
 await page.getByPlaceholder('What were you doing? (optional)').fill('Sad and staring at my phone')
 await page.getByTestId('rail-log').click()

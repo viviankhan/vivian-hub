@@ -1842,8 +1842,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 /* While the buttons are out, a message low on the screen waits behind them. */
 body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* The body-and-mind half of the cloud's sheet, under the mood. */
-.rail-fx-part { margin-top: 16px; padding-top: 4px; border-top: 1px solid var(--border); }
-.rail-fx-part > .rail-emos-ask { margin-bottom: 10px; }
+.rail-fx-part { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 @keyframes rail-pop { from { opacity: 0; transform: translate(-16px, 4px) scale(.4); } to { opacity: 1; transform: none; } }
 /* ── Sheets (mood moment / status effect) ─────────────────────── */
 .rail-sheet { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 340;
@@ -1859,19 +1858,15 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .rail-moodpick > :not(span) { max-width: 100%; }
 .rail-moodpick.on { background: #fff; }
 .rail-moodpick.on span { color: var(--forest); }
-/* One tap: the conditions you log most, under the faces, then a way to the rest. */
-.rail-often { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
-.rail-often button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 14px 6px 8px; border: 1px solid var(--border); border-radius: 999px; background: #fff;
-  color: var(--text); font: 600 13px/1.2 'DM Sans', sans-serif; cursor: pointer; }
-.rail-often .rail-fxpick-ico { width: 24px; height: 24px; }
-.rail-more { display: block; min-height: 44px; margin: 8px auto -8px; padding: 0 16px; border: none; background: none; color: var(--teal); font: 600 13px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+/* The title and × stay in reach while the details scroll. */
+.rail-sheet-head { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -8px -8px 12px 0; padding: 4px 0; background: var(--cream); }
+.rail-sheet-head .rail-sheet-title { margin: 0; text-align: left; }
+.rail-sheet-close { flex: none; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--cream); color: var(--forest); font-family: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
 .rail-sheet:focus { outline: none; }
-/* What was saved, then its two buttons; they go under the words when there isn't room beside them. */
-.undo-acts { display: contents; }
-.bloom-undo-toast[data-more] { flex-wrap: wrap; row-gap: 4px; }
-.bloom-undo-toast[data-more] > span { flex: 0 1 auto; max-width: 100%; }
-[data-more] .undo-acts { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-.undo-more { flex-shrink: 0; min-height: 32px; padding: 0 2px; border: none; background: none; color: #fff; font: 600 13px/1.2 'DM Sans', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* However many conditions are picked, saving is always in reach. */
+.rail-sheet:not(.in-sheet) > .rail-save { position: sticky; bottom: -4px; z-index: 3; box-shadow: 0 0 0 6px var(--cream); }
+.rail-sheet:not(.in-sheet) > .rail-save:disabled { opacity: 1; background: color-mix(in srgb, var(--forest) 45%, var(--cream)); }
+.rail-fx-part .rail-note { min-height: 56px; }
 .rail-addnote { margin: 14px auto 0; display: block; border: 1px dashed var(--border); background: none; color: var(--teal); font-weight: 600; font-size: 12.5px; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-family: inherit; }
 .rail-emos { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 10px; justify-content: center; }
 .rail-emo { border: 1.5px solid var(--border); background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
