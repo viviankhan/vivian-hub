@@ -5256,7 +5256,7 @@ export default function Today({ nameAsk = null, weatherChip = null, foods = null
     if (c && deleteCommitment) { deleteCommitment(id); what = 'Deleted block' }
     else if (tmpl) {
       if (scope === 'day' && skipRecurringOccurrence) {
-        skipRecurringOccurrence(id, dateKey); what = 'Skipped block for the day'
+        skipRecurringOccurrence(id, dateKey); what = 'Removed block for the day'
       } else if (scope === 'future' && updateRecurringTask) {
         // updateRecurringTask rebuilds the whole row, so pass the full template
         // plus the new end date or the other columns get wiped. (endDate is
@@ -5622,7 +5622,7 @@ export default function Today({ nameAsk = null, weatherChip = null, foods = null
         pushUndo?.(`deleted “${name}”`, () => putBack(task.id))
       }
     })
-    if (appendLog&&reason) appendLog({date:dateKey,dateLabel:dayLabel(dateKey),label:`${task.isRecurring?'Skipped':'Deleted'}: ${task.label||task.text} — ${reason}`,tag:'deleted',ts:new Date().toISOString()})
+    if (appendLog&&reason) appendLog({date:dateKey,dateLabel:dayLabel(dateKey),label:`${task.isRecurring?'Removed':'Deleted'}: ${task.label||task.text} — ${reason}`,tag:'deleted',ts:new Date().toISOString()})
   }
   // Show the wellness rail for today and any past day (a read-only record of
   // what was tracked then); future days have nothing to show, so no rail.

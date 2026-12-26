@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // A dose you haven't checked off isn't assumed taken. Once its time has gone
 // by (plus a little grace), Bloom asks. Taken ticks it, and you can add when
-// (lib/doseTime.js); Skipped marks it skipped; Can't take it leaves it open
+// (lib/doseTime.js); Didn't get to it is kept as skipped; Can't take it leaves it open
 // and stops the asking. Yesterday's unanswered doses are asked about too, so a night you
 // forgot doesn't quietly count either way; older days are left alone.
 //

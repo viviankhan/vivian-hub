@@ -291,6 +291,7 @@ const BLOBS = {
 
 function Eyes({ kind }) {
   const s = { fill: 'none', stroke: FEAT, strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  if (kind === 'shut') return <><path d="M33,49 Q38.5,53.5 44,49" {...s} /><path d="M56,49 Q61.5,53.5 67,49" {...s} /></>
   if (kind === 'dots') return <>
     <circle cx="38" cy="49" r="2.9" fill={FEAT} /><circle cx="62" cy="49" r="2.9" fill={FEAT} />
   </>
@@ -414,7 +415,7 @@ export function cloudFill(v, { emotions = [], health = null } = {}) {
 // each: a tagged feeling gives it that feeling's colour (and weather), healthy
 // ↔ sick lightens or darkens it, energy puffs it up or shrinks it. See
 // wellness.js ("What a cloud looks like").
-export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, energy = null, animate = false }) {
+export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, energy = null, animate = false, nap = false }) {   // nap: its eyes are shut
   const uid = useId().replace(/:/g, '')
   const b = BLOBS[v] || BLOBS[3]
   const puffs = cloudPuffs(SHAPES[v] || SHAPES[3])
@@ -444,7 +445,7 @@ export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, ener
           <Puffs puffs={puffs} fill={body} fillOpacity="0.82" />
           <Watercolor clipId={clipId} blurId={blurId} top={lighten(body, 0.32)} pool={pool} cheek={cheek} cheekO={b.cheekO} />
           {weather.includes('fog') && <g clipPath={`url(#${clipId})`} stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity="0.55"><path d="M14 66 h72" /><path d="M22 77 h56" /></g>}
-          <Eyes kind={b.eyes} />
+          <Eyes kind={nap ? 'shut' : b.eyes} />
           <Mouth kind={b.mouth} />
           <StarMist colors={mistColors(emotions)} count={16} seed={v * 7 + 1} markScale={mistScale} minOpacity={mistScale > 1.2 ? 0.5 : 0.3} />
         </g>

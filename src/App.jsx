@@ -1471,16 +1471,18 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', h)
   }, [])
   const medMoved = useRef({})
+  const [asleep, setAsleep] = useState(null)   // sleep mode is up; null until that's known
   const askedDose = pendingMeds[0]
   useEffect(() => {
     const d = askedDose
-    if (!d || d.stepId || d.yesterday || !d.time || !takeNow(d) || document.hidden || !dayMovesPulled()) return
+    // Not behind the night sky, where you wouldn't see it. It waits until you're up.
+    if (asleep !== false || !d || d.stepId || d.yesterday || !d.time || !takeNow(d) || document.hidden || !dayMovesPulled()) return
     const once = `${d.date}_${d.id}`, shifts = readShifts(d.date), n = new Date()
     if (medMoved.current[once] === opening || shifts['medstay:' + d.id] || partDays[d.date]?.hidden.has(d.id)) return
     medMoved.current[once] = opening
     const [h, m] = d.time.split(':').map(Number), mins = n.getHours() * 60 + n.getMinutes()
     if (shifts[d.id] !== mins) saveShifts(d.date, moveDose(shifts, d.id, h * 60 + m, mins))
-  }, [askedDose, opening, saveShifts, partDays, dayEditsVer])
+  }, [asleep, askedDose, opening, saveShifts, partDays, dayEditsVer])
   const medMovedTo = useCallback((d) => {
     const s = readShifts(d.date), to = s['medto:' + d.id]
     return Number.isFinite(to) && s[d.id] === to ? new Date(`${d.date}T${hhmmOf(to)}:00`).getTime() : null
@@ -3215,6 +3217,7 @@ export default function App() {
     pushUndo,
     openDaybreak: () => { setSettingsFocus(null); setSettingsTab('daybreak'); setSettingsOpen(true) }, closeSettings: () => setSettingsOpen(false),
   })
+  useEffect(() => setAsleep(mindWatch.asleep), [mindWatch.asleep])
   // Custom-art uploads: the Art Studio mutates the in-memory override store
   // (lib/art.js) for an instant re-render, then hands us the whole map to sync.
   const persistArt         = useCallback(map  => { setArtOverrides(map).catch(reportSaveError) }, [])

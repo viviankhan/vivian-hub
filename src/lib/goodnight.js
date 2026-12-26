@@ -142,6 +142,27 @@ export function upcomingGoodnights({ now = Date.now(), bedtime = '', days = 7, s
   return out.slice(0, days)
 }
 
+// ── Sleep mode ─────────────────────────────────────────────────
+// Once goodnight is said, Bloom is only the night sky until you wake
+// (components/Daybreak.jsx SleepMode). → { date, until } or null when you're up.
+//   answered  asleep:<date> when goodnight was said, awake:<date> when you left
+//   mornings  a good morning opened since then also means you're up
+//   wakeOn(date) → when you wake that morning (wakeFor), or null
+// With no waking time it lasts as long as Bloom's own night, and never past 12 hours.
+export const SLEEP_MAX_H = 12
+export function asleepNow({ now = Date.now(), answered = {}, mornings = {}, wakeOn = () => null } = {}) {
+  const today = dayKeyOf(now)
+  for (const date of [today, shiftDay(today, -1)]) {
+    const at = Number(answered[`asleep:${date}`]) || 0, next = shiftDay(date, 1)
+    if (!at || at > now) continue
+    if (Math.max(Number(answered[`awake:${date}`]) || 0, Number(mornings[next]?.at) || 0) >= at) return null
+    const wake = wakeOn(next)
+    const until = Math.min(wake > at ? wake : at + SLEEP_BEFORE_WAKE_MIN * MIN, at + SLEEP_MAX_H * 60 * MIN)
+    return now < until ? { date, until } : null
+  }
+  return null
+}
+
 // What goes in the notification queue around each night (sent by
 // supabase/functions/send-reminders, which adds the app you're in):
 //   half an hour before   "Bedtime is in 30 minutes", and your meds if they're not checked off

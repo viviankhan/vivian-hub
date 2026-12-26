@@ -13,6 +13,10 @@ import { SleepSheetClose } from './PromptCheckIn.jsx'
 import { Scene } from './InsightPictures.jsx'
 import { Moon } from './NightSky.jsx'
 import LiveSky from './LiveSky.jsx'
+import Campfire from './Campfire.jsx'
+import CampLife from './CampLife.jsx'
+import { campNow } from '../lib/camp.js'
+import { groundNow } from '../lib/ground.js'
 import { Garment, Outfit } from './Clothes.jsx'
 import { AddClothes, PieceEditor, useCloset } from './Wardrobe.jsx'
 import { mineOf, pieceOf, piecesOf } from '../lib/wardrobe.js'
@@ -248,7 +252,7 @@ export function OutfitPart({ date, day, prefs, outfits, onOutfit }) {
 }
 
 // ── Goodnight (lib/goodnight.js) ──────────────────────────────
-export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null, shortcut = '', alarm = null, prefs, nick, outfits, onOutfit, onSpot, onGoodnight, onPick, onSkip, onClose, onEdit }) {
+export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null, shortcut = '', alarm = null, prefs, nick, outfits, onOutfit, onSpot, onGoodnight, onPick, onSkip, onDone, onClose, onEdit }) {
   const wx = useWeather(), has = (id) => parts.includes(id), now = Date.now(), outside = useSky(wx, now), { out, sky } = outside
   // A coin already saved keeps its symbol, and its finished-day look as a
   // memento; "Everything you planned is done" is only said while it is true
@@ -259,11 +263,11 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
   const [picking, setPicking] = useState(false)
   const [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none'))
   const pick = (c) => { const n = { ...c, metal: badge.metal, full: badge.full }; setBadge(n); onPick(n) }
-  // Done closes the sheet and, when a Shortcut is named in settings, opens it.
+  // Done goes on to sleep mode and, when a Shortcut is named in settings, opens it.
   // An alarm Shortcut comes first: it is handed the wake time ('7:30 AM') and
   // sets the iPhone alarm (it can end by running the sleep Shortcut too).
   const done = () => {
-    onClose()
+    onDone()
     const link = alarm ? shortcutRunLink(alarm.name, alarm.label) : shortcut ? shortcutLink(shortcut) : ''
     if (link) { try { window.location.href = link } catch {} }
   }
@@ -313,4 +317,25 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
       {shows(id) && <Outside outside={outside} look={look(id)} clear={id === 'night'} />}
       <i className="fl-dark" style={{ opacity: (id === 'coin' && light) || (after(id) && !sees) ? 1 : 0 }} />
     </>} />
+}
+
+// ── Sleep mode (lib/goodnight.js asleepNow) ───────────────────
+// After "Sleep tight": the sky as it really is over a campfire, with what grows
+// there this season and the weather on it, and nothing else, until you wake.
+// The way out shows for a few seconds, goes, and comes back with a tap. The
+// picture dims once it's gone, so it isn't bright in a dark room.
+// Around the fire is the day it was (CampLife.jsx): its clothes, medal and moods.
+export function SleepMode({ now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
+  const box = useRef(null), wx = useWeather(), outside = useSky(wx, now), weather = nowWeather(wx.fc, now), look = lookOf(outside, weather)
+  const camp = campNow({ now, lat: wx.spot?.lat, weather, ground: groundNow(wx.fc, now, wx.spot?.lat), phase: outside.out.phase })
+  const [stir, setStir] = useState(1), wake = () => setStir(n => Math.abs(n) + 1)
+  useSheet(box, onWake, 'sleep')
+  useEffect(() => { if (stir < 0) return; const t = setTimeout(() => setStir(-stir), 6000); return () => clearTimeout(t) }, [stir])
+  return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={wake} onKeyDown={wake}>
+    <Outside outside={outside} look={look} clear />
+    <Campfire camp={camp} />
+    <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} late={now - since > 1800000} />
+    <i className="slp-dim" />
+    <button type="button" className="fl-word" data-autofocus data-testid="sleep-wake" onClick={onWake}>Open Bloom</button>
+  </div>
 }
