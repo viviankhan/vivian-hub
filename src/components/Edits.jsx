@@ -5,6 +5,15 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: '"Now" and the blob sit at the right time when only time blocks are left in the day',
+    changes: [
+      'When everything still to come is a time block (Shower, After work, Wind down), "now" and the blob sat at the very bottom of the day, below the last block. They now sit at the current time, above the blocks still to come',
+      'Right when something inside a block ends, "now" sits under it, at the top of the block\'s empty rest, instead of below it',
+      'A block split by "now" shows its ⋯ once instead of twice',
+    ]
+  },
+  {
+    date: '2026-12-26',
     summary: 'Small fixes across the day',
     changes: [
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
@@ -1024,15 +1033,6 @@ const EDIT_LOG = [
       'The 📋 Saved tasks sheet now has folders across the top for All, 📥 Inbox (with how many are in it) and 📋 Saved. All lists your saved tasks, then the Inbox under its own heading. Search looks in both',
       'Tap an Inbox task there to give it a time today (Start now or Different time), and it leaves the Inbox. "✓ Already done" checks it off as it is',
       'When you finish a task that was in the Inbox for 3 days or more, even if you gave it a day first, a card drops in at the top with its name and "In the Inbox 8 days. Done." while blooms open around it. Tap it, or wait a few seconds, and it goes',
-    ]
-  },
-  {
-    date: '2026-12-09',
-    summary: '"Now" and the blob sit at the right time when only time blocks are left in the day',
-    changes: [
-      'When everything still to come is a time block (Shower, After work, Wind down), "now" and the blob sat at the very bottom of the day, below the last block. They now sit at the current time, above the blocks still to come',
-      'Right when something inside a block ends, "now" sits under it, at the top of the block\'s empty rest, instead of below it',
-      'A block split by "now" shows its ⋯ once instead of twice',
     ]
   },
   {
