@@ -15,6 +15,28 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Location and app use are quicker to set up',
+    changes: [
+      'In Settings, Connections, Location & phone signals, one button on your phone sets up OwnTracks. It also adds your saved places, so you don’t add them there one by one. Tap it again after you save a new place.',
+      'Recording an app takes one Shortcuts automation now, not two. Tick both Is Opened and Is Closed and paste one link. Automations you already made still work.',
+      'The top shows when your location and your apps last came in, and which apps are reporting.',
+      'The older ways to set these up are gone from the page, because these cover them. So are the copies of these steps in Reminders and in the task editor.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Logging how you are is back to the full sheet, with as many conditions as you like',
+    changes: [
+      'Tapping a face or a condition no longer saves and closes. The whole sheet is there again: pick what fits, add what you like, then tap the button at the bottom to save.',
+      'You can pick more than one condition. Each one gets its own strength, note and photo.',
+      'There’s an × at the top to close it without saving.',
+      'The sheet wears your theme now: its soft colors are behind everything, and the conditions are glass tiles, each in a slightly different shade of it.',
+      'After you save, Undo takes back everything you saved together.',
+      'Bloom’s own check-ins and the Wellness page are back to this too.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Connecting your websites takes one key and one button per device',
     changes: [
       'In Settings, Connections, Websites, you paste one NextDNS key and Bloom finds the rest. If your account has no configuration yet, Bloom makes one.',

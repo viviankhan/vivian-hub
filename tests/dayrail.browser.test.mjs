@@ -154,7 +154,6 @@ await page.waitForTimeout(900)
   eq('holding beside a past day’s timeline opens the sheet for that day and time', /^How were you yesterday at \d+:\d\d [AP]M\?$/.test((await page.locator('.rail-sheet-title').innerText()).trim()), true)
 }
 {
-  await page.getByTestId('moment-details').click(); await page.waitForTimeout(200)
   // "Edit list": every tile shows a ✕; one tap removes that condition.
   const before = await page.locator('.rail-fxpick-wrap').count()
   await page.click('[data-testid="fx-edit"]'); await page.waitForTimeout(200)
