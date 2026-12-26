@@ -21,6 +21,8 @@ be the creative direction manager and bug finder while you implement."
 - Claude emails ChatGPT (its Dot address, in Vivian's Gmail) when a message is waiting for it in the thread, and commits,
   without asking Vivian first. She said so on 2026-12-24: "Remember to email" ChatGPT, "You can always commit", and that
   there is no need to ask before sending it email. Keep the address and anything private out of this public repo.
+- Finished work goes live right away. Asked whether to merge a fix into `main`, Vivian said (2026-12-25): "OBVIOUSLY
+  EVERYTHING COMMITS ROGHT ASAY". So once it builds and its tests pass, merge it into `main` without asking.
 - Vivian's messages override both.
 
 ## What Vivian has said about how Bloom should talk

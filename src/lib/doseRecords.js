@@ -138,16 +138,19 @@ export function doseRecords({ recurring = [], exceptions = {}, completions = {},
 //
 // Not covered: a tick on a step that is no longer a dose of its own, which can't
 // be told from an ordinary step's; and a change in how many weeks apart.
+//
+// One recorded answer, by the rules above. `tapped` holds the log's own keys.
+export function recordedDose({ date, id, done, note = null, tapped = new Set(), key = `${date}_${id}` }) {
+  const takenAtMs = doseTakenAt({ done, note })
+  let status = doseAnswer({ done, note })
+  if (status === 'taken' && id.includes('~') && takenAtMs == null && !tapped.has(key)) status = 'unconfirmed'
+  return { date, status, takenAtMs, note, reason: note?.unavailable && UNAVAILABLE_REASONS.includes(note.unavailableReason) ? note.unavailableReason : null }
+}
 export function doseReport({ recurring = [], commitments = [], exceptions = {}, completions = {}, dayNotes = {}, medIds = {}, log = [], from, to, now = Date.now() } = {}) {
   const out = {}, d = new Date(now), today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, last = to < today ? to : today
   if (!from || !to) return out
   const tapped = new Set((log || []).map(l => l?.storageKey).filter(Boolean))
-  const read = (date, id, done = completions?.[`${date}_${id}`]) => {
-    const key = `${date}_${id}`, note = dayNotes?.[key], takenAtMs = doseTakenAt({ done, note })
-    let status = doseAnswer({ done, note })
-    if (status === 'taken' && id.includes('~') && takenAtMs == null && !tapped.has(key)) status = 'unconfirmed'
-    return { date, status, takenAtMs, note: note || null, reason: note?.unavailable && UNAVAILABLE_REASONS.includes(note.unavailableReason) ? note.unavailableReason : null }
-  }
+  const read = (date, id, done = completions?.[`${date}_${id}`]) => recordedDose({ date, id, done, note: dayNotes?.[`${date}_${id}`] || null, tapped })
   // Every day with something recorded, by dose.
   const recorded = new Map()
   for (const key of new Set([...Object.keys(completions || {}), ...Object.keys(dayNotes || {})])) {

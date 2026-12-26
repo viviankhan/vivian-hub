@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { currentStorageUser, confirmedRepeatChecks, getSavedRepeats, insertSavedRepeat, suppressSavedRepeat, updateSavedRepeat } from './storage.js'
 import { repeatSaveReview, savedMatch, taskName, templateFromRepeat } from './savedTasks.js'
+import { missing } from './coverage.js'
 import { isMedSync } from './lifelog.js'
 
 // Repeating tasks ticked off on several days get a copy in Saved tasks
@@ -40,6 +41,8 @@ export default function useSavedRepeats({ loading, series, completions, exceptio
         if (before == null || !alive || currentStorageUser() !== uid) return
         // A single batch of independent, insert-if-absent rows. Never queue an
         // automatic write offline; re-evaluate using current history later.
+        // Nor from a list of ticks or tasks that was cut off (lib/coverage.js).
+        const found = missing(['completions', 'recurring_tasks']) === 'no' ? latest.current : { add:[], covered:[] }
         const existing = new Set(before.map(row => row.source))
         // Every name already copied, or deleted, once: the copy's name, the
         // name kept with a deleted one, and the repeating task's own name.
@@ -49,9 +52,9 @@ export default function useSavedRepeats({ loading, series, completions, exceptio
           taken.add(nameKey(taskName(seriesRef.current.find(t => t.id === row.source))))
         }
         taken.delete('')
-        const fresh = latest.current.add.filter(({ task }) => !existing.has(task.id))
+        const fresh = found.add.filter(({ task }) => !existing.has(task.id))
         const proposals = fresh.filter(({ task }) => !taken.has(nameKey(taskName(task)))).slice(0, 10)
-        const covered = [...latest.current.covered.filter(({ task }) => !existing.has(task.id)),
+        const covered = [...found.covered.filter(({ task }) => !existing.has(task.id)),
           ...fresh.filter(({ task }) => taken.has(nameKey(taskName(task))))]
           .map(({ task }) => ({ source:task.id, name:taskName(task) }))
         const additions = (await confirmedRepeatChecks(proposals)).map(({ task }) => ({

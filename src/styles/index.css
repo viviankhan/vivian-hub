@@ -1859,8 +1859,8 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 .rail-overlay { position: fixed; inset: 0; z-index: 1000; }
 .rail-film { position: absolute; inset: 0; border: none;
   background: color-mix(in srgb, var(--teal, #4C9A87) 24%, transparent); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
-/* The blob's buttons (BlobMenu in DayRail.jsx): all alike, in the theme's own
-   colour, close around the blob so they stay off the day. */
+/* The blob's buttons (BlobMenu in DayRail.jsx): the mood cloud, and the rest in
+   the theme's own colour, close around the blob so they stay off the day. */
 .rail-anchor { position: absolute; width: 0; height: 0; }
 .rail-anchor-blob { position: absolute; left: -27px; top: -27px; filter: drop-shadow(0 3px 10px rgba(80,110,150,.4)); }
 .rail-bub { position: absolute; width: 54px; height: 54px; padding: 0; border: none; cursor: pointer; border-radius: 50%;
@@ -1868,8 +1868,10 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
   background: #fff; color: var(--teal); font: 700 10.5px/1.1 'DM Sans', sans-serif; box-shadow: 0 4px 14px rgba(40,60,90,.22);
   animation: rail-pop .22s ease-out both; }
 .rail-bub span { color: var(--forest); }
+/* Mood is the cloud itself, a little bigger, as it always was. */
+.rail-bub-cloud { width: 58px; height: 58px; box-shadow: 0 6px 20px rgba(40,60,90,.3); animation: rail-pop .28s cubic-bezier(.34,1.56,.64,1) both; }
 .rail-bub:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .rail-bub { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rail-bub, .rail-bub-cloud { animation: none; } }
 /* While the buttons are out, a message low on the screen waits behind them. */
 body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* The body-and-mind half of the cloud's sheet, under the mood. */
@@ -2076,7 +2078,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
    The lanes sit over the right of the timeline and let taps through; only
    their marks take them. */
 .day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
-.day-rail > .layer-bar { z-index: 45; }
+.day-rail > .layer-bar { z-index: 101; }
 .layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: rgba(252,251,249,.9); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; }
 /* Open, the white sidebar is in front of the whole day: these cards sit above
    everything else on the page, and must not stick out over it. */
