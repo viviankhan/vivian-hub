@@ -8,20 +8,23 @@
 //   appMarks(sessions, day)     one per stretch an app was open
 //   songMarks(plays, day)       songs played close together are one stretch
 //   placeMarks(rows)            stays and trips (lib/dayPath.js rows)
-//   moodStops(checkins, day)    the check-ins, for the mood ribbon
+//   sleepSpans(sessions, day)   the night, shaded behind the lanes
 //
 // Pure: tests/dayLanes.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { appColor } from './usage.js'
-import { cloudTint, cloudShade, moodMeta } from './wellness.js'
 
 const MIN = 60000
 export const LAYERS = [
   { id: 'apps', label: 'Apps' },
   { id: 'places', label: 'Places' },
-  { id: 'mood', label: 'Mood and body' },
   { id: 'songs', label: 'Songs' },
 ]
+
+// How wide the sidebar is: `strip` for the buttons, then a slim lane, just an
+// icon wide, for each layer that has something in it.
+export const LANE_W = 20
+export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + count * LANE_W + (count ? 4 : 0) })
 
 // Side-by-side columns for marks that overlap in time.
 export function spread(marks, max = 3) {
@@ -113,19 +116,6 @@ export function placeMarks(rows) {
   }))
 }
 
-// The check-ins as points along the day: colour from the feelings tagged,
-// lightness from healthy ↔ sick, width from energy.
-export function moodStops(checkins, { from, to }) {
-  return (checkins || []).map(c => ({ at: Date.parse(c.ts), c }))
-    .filter(x => Number.isFinite(x.at) && x.at >= from && x.at < to)
-    .sort((a, b) => a.at - b.at)
-    .map(({ at, c }) => ({
-      at, color: cloudShade((c.emotions || []).length ? cloudTint(c.emotions) : moodMeta(c.mood).color, c.health ?? null),
-      width: Math.round(4 + 3 * (Math.max(1, Math.min(5, Number(c.energy && c.energy !== 3 ? c.energy : (c.moodFine ?? c.mood)) || 3)) - 1)),
-      checkin: c,
-    }))
-}
-
 // When you were asleep, read off the phone: the longest stretch of at least
 // three hours with no app open that begins between 8 PM the evening before
 // and 6 AM. It starts when you actually put the phone down (not at a planned
@@ -149,26 +139,6 @@ export function sleepSpans(sessions, { from, to }) {
     const s = Math.max(best.fullS, from), e = Math.min(best.fullE, to)
     if (e > s) out.push({ s, e, ...best })
   }
-  return out
-}
-
-// The mood ribbon's pieces: from each check-in toward the next, but never
-// through sleep. A piece that would run into the night stops where you put
-// the phone down; nothing is drawn again until you check in after waking.
-// A check-in logged in the small hours (you woke and said so) still shows,
-// briefly, on its own.
-export function ribbonPieces(stops, sleeps, until) {
-  const out = []
-  stops.forEach((m, i) => {
-    const next = stops[i + 1]
-    let e = next ? next.at : Math.min(m.at + 2 * HOUR, Math.max(until, m.at + 20 * MIN))
-    let to = next ? next.color : null, w1 = next ? next.width : 2
-    const inSleep = (sleeps || []).find(z => m.at >= z.s && m.at < z.e)
-    const ahead = (sleeps || []).filter(z => z.s >= m.at && z.s < e).sort((a, b) => a.s - b.s)[0]
-    if (inSleep) { e = Math.min(e, m.at + 20 * MIN); to = null; w1 = 2 }
-    else if (ahead) { e = Math.max(ahead.s, m.at + 5 * MIN); to = null; w1 = 2 }
-    out.push({ s: m.at, e, from: m.color, to, w0: m.width, w1, checkin: m.checkin })
-  })
   return out
 }
 

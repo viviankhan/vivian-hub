@@ -4,7 +4,7 @@
 // slim bar on the right edge of the screen that switches them on and off.
 //
 //   ‹            the handle: slides the bar out, and away again
-//   ▦  📍  ☁  ♪   apps · places · mood and body · songs
+//   ▦  📍  ☁  ♪   apps · places · songs
 //
 // The tab is its own space: open, it is a frosted column down the right of the
 // day, and each layer you switch on gets a lane INSIDE it, lined up with the
@@ -12,16 +12,16 @@
 // from a task to what was going on. Closed, nothing is drawn on the day. A mark is its icon
 // with a trail in its colour running for as long as it lasted: an app's badge
 // and how long it was open, a pin and how long you stayed, a note and the
-// stretch of songs. Mood is a ribbon: its colour the feelings you tagged, its
-// lightness healthy ↔ sick, its width your energy, sliding from one check-in
-// to the next; conditions (a headache, cramps) run beside it.
+// stretch of songs. Mood and body are not here: they live on the line down the
+// left of the day (DayRail.jsx), and only there. The night you slept is a
+// starry shading behind the lanes, not a lane, so it has no button.
 //
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, sleepSpans, ribbonPieces, coverColor, coverFallbackColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, sleepSpans, laneLayout, coverColor, coverFallbackColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
@@ -53,7 +53,6 @@ export function useDayLayers() {
 const ICON = {
   apps: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></>,
   places: <><path d="M12 21s-6.5-5.6-6.5-10.4a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z" /><circle cx="12" cy="10.5" r="2.3" /></>,
-  mood: <path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.6 4.5 4.5 0 0 0 7 18.5z" />,
   songs: <><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></>,
 }
 
@@ -71,7 +70,7 @@ export function LayerBar({ layers, edge = 0 }) {
           {LAYERS.map(l => (
             <button key={l.id} type="button" className={`layer-btn ${on[l.id] ? 'on' : ''}`} data-testid={`layer-${l.id}`}
               aria-pressed={!!on[l.id]} aria-label={l.label} title={l.label} onClick={() => toggle(l.id)}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{ICON[l.id]}</svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{ICON[l.id]}</svg>
             </button>
           ))}
         </div>
@@ -243,7 +242,7 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
 }
 
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
-export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], episodes = [], fxIcon = null, feels = [], onRate = null }) {
+export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], feels = [], onRate = null }) {
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
@@ -255,9 +254,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const places = useMemo(() => (on.places
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
-  const moods = useMemo(() => (on.mood ? moodStops(checkins, { from, to }) : []), [on.mood, checkins, from])   // eslint-disable-line react-hooks/exhaustive-deps
-  const sleeps = useMemo(() => (on.mood ? sleepSpans(sessions, { from, to }) : []), [on.mood, sessions, from])   // eslint-disable-line react-hooks/exhaustive-deps
-  const pieces = useMemo(() => ribbonPieces(moods, sleeps, until), [moods, sleeps, until])
+  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }) : []), [layers.open, sessions, from])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
   // The lanes live in the side tab: closed, there is nothing on the day.
@@ -265,64 +262,35 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // Lanes stack inward from the right, clear of the tick circles; a layer
   // with nothing in it takes no room.
   // A layer with nothing recorded draws nothing; one quiet line says so.
-  const has = { apps: apps.length, places: places.length, songs: songs.length, mood: moods.length + episodes.length + sleeps.length }
+  const has = { apps: apps.length, places: places.length, songs: songs.length }
   const bare = active.filter(l => !has[l.id]).map(l => l.label.toLowerCase())
   const empty = () => null
   const shown = active.filter(l => has[l.id])
   // The buttons take the panel's right-hand strip (BTN_STRIP wide); the lanes
   // start clear of it, so a button never sits on top of a mark.
-  const BTN_STRIP = 62
-  const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * 34
-  const panelW = BTN_STRIP + shown.length * 34 + (shown.length ? 6 : 0)
+  const BTN_STRIP = 38
+  const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
+  const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (
     <div className="rail-layers" data-testid="rail-layers" style={{ width }}>
       {/* The tab's own space: a frosted column down the right of the day. The
           lanes sit in it, lined up with the tasks beside it, not on them. */}
       <div className="layer-panel" data-testid="layer-panel" style={{ width: panelW }} />
+      {/* Asleep: the night sky behind the lanes, from when the phone went down
+          to when it was picked up. Tap it for the times. */}
+      {sleeps.map((z, i) => {
+        const a = frac(z.s), b = frac(z.e), mins = Math.round((z.fullE - z.fullS) / 60000)
+        return (
+          <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
+            style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW }}
+            onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: panelW + 6, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
+            <span className="layer-night-moon"><InlineIcon id="moon" size={13} /></span>
+          </button>
+        )
+      })}
       {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onTip={setTip} onOpen={setAppSheet} /> : empty('apps'))}
       {on.places && (places.length ? <Lane id="places" marks={places} frac={frac} right={rightOf('places')} onTip={setTip} /> : empty('places'))}
       {on.songs && (songs.length ? <Lane id="songs" marks={songs} frac={frac} right={rightOf('songs')} onTip={setTip} onOpen={setSongSheet} /> : empty('songs'))}
-      {on.mood && (moods.length || episodes.length || sleeps.length ? (
-        <div className="layer-lane" data-testid="lane-mood" style={{ right: rightOf('mood') }}>
-          {/* The ribbon: from each check-in to the next, colour sliding and width easing. */}
-          {/* Asleep: no mood here, only the night itself, from when the phone
-              went down to when it was picked up. */}
-          {sleeps.map((z, i) => {
-            const a = frac(z.s), b = frac(z.e)
-            const mins = Math.round((z.fullE - z.fullS) / 60000)
-            return (
-              <button key={'z' + i} type="button" className="layer-sleep" data-testid="layer-sleep" aria-label="Asleep"
-                style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)` }}
-                onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 30, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
-                <span className="layer-sleep-moon"><InlineIcon id="moon" size={13} /></span>
-                <span className="layer-sleep-z">z<i>z</i><b>z</b></span>
-              </button>
-            )
-          })}
-          {pieces.map((m, i) => {
-            const a = frac(m.s), b = frac(m.e)
-            return (
-              <button key={'r' + i} type="button" className="layer-ribbon" aria-label={`Check-in at ${clock(m.s)}`}
-                style={{ top: `${a * 100}%`, height: `max(10px, ${(b - a) * 100}%)`,
-                  background: `linear-gradient(${m.from}, ${m.to || 'transparent'})`,
-                  clipPath: `polygon(${10 - m.w0 / 2}px 0, ${10 + m.w0 / 2}px 0, ${10 + m.w1 / 2}px 100%, ${10 - m.w1 / 2}px 100%)` }}
-                onClick={(e) => { e.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 30, text: `Mood ${Number(m.checkin.moodFine ?? m.checkin.mood).toFixed(1)}${m.checkin.health != null ? ` · health ${Number(m.checkin.health).toFixed(1)}` : ''} · ${clock(m.s)}` }) }} />
-            )
-          })}
-          {episodes.map((e, i) => {
-            const s = Math.max(Date.parse(e.start), from), en = e.end ? Math.min(Date.parse(e.end), to) : until
-            const a = frac(s), b = frac(Math.max(en, s))
-            return (
-              <button key={'e' + i} type="button" className="layer-mark" aria-label={e.fx.name}
-                style={{ top: `${a * 100}%`, height: `max(18px, ${(b - a) * 100}%)`, right: 22 + (i % 2) * 12, '--c': e.fx.color }}
-                onClick={(ev) => { ev.stopPropagation(); setTip({ top: a, right: rightOf('mood') + 48, text: `${e.fx.name} · ${clock(s)}${e.end ? ' – ' + clock(en) : ' – now'}` }) }}>
-                <span className="layer-trail" />
-                <span className="layer-icon">{fxIcon ? fxIcon(e.fx) : '•'}</span>
-              </button>
-            )
-          })}
-        </div>
-      ) : empty('mood'))}
       {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%`, right: panelW + 6 }}>nothing recorded for {bare.join(', ')}</span>}
       {/* Over the whole app, not inside the lane's own layer. */}
       {appSheet && createPortal(<AppSheet mark={appSheet} onClose={() => setAppSheet(null)} />, document.body)}
