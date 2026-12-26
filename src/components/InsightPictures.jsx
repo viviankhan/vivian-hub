@@ -256,7 +256,7 @@ export function Patterns({ list, open, onOpen, body, table, today }) {
 const SIDES = { mood: ['Better mood with', 'Lower mood with'], energy: ['More energy with', 'Less energy with'], body: ['Felt physically better with', 'Felt physically worse with'] }
 export const aroundOf = (it) => (it.kind === 'mood' ? 'mood' : it.kind === 'energy' ? 'energy' : it.kind === 'health' ? 'body' : it.kind === 'feeling' ? 'feel:' + it.id : it.kind === 'symptom' ? 'sym:' + it.id : null)
 const STAGE = { held: 'This held up on later days.', checking: 'Bloom is checking this on new days.', seen: 'Bloom hasn’t checked this on new days yet.', loose: 'This could still be chance.' }
-export function Around({ it, found, w, effects, today, texts, onClose, foot }) {
+export function Around({ it, found, w, effects, today, texts, onClose, foot, times = null }) {
   const [open, setOpen] = useState(null), box = useRef(null), names = SIDES[aroundOf(it)] || ['More often with', 'Less often with']
   useEffect(() => { box.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: 'nearest' }) }, [])
   const sides = [[names[0], found.more, 'more'], [names[1], found.less, 'less']]
@@ -274,9 +274,34 @@ export function Around({ it, found, w, effects, today, texts, onClose, foot }) {
     {side(sides[0])}
     <button type="button" className="around-mid" data-testid="around-close" onClick={onClose} aria-label={`${wordOf(it)}. Back to all of them`}><Pic it={it} size={it.kind === 'mood' ? 96 : 74} /><b>{wordOf(it)}</b><span className="shut" aria-hidden="true">✕</span></button>
     {side(sides[1])}
+    {times && <Data d={times} />}
     {none ? <p className="you-quiet pic-note" data-testid="around-none">{found.compared ? 'No clear pattern yet.' : 'Not enough comparable days yet.'}</p>
       : <p className="you-quiet pic-note">Larger icons show stronger associations. Faded links are less certain. A link doesn’t establish a cause.</p>}
   </section>
+}
+
+// What one says when it's opened. Vivian (2026-12-26): "Less than usual. What's
+// usual? When I click on it, I expect that data." So: this week beside the usual,
+// and each day of it. For a symptom, the times it came and what those days shared.
+const LEVELS = ['mood', 'energy', 'body'], brief = (m) => clock(m).replace(':00', '').replace(/ (A|P)M/, (_, a) => a.toLowerCase())
+const FROM = { wake: 'From when you first pick up your phone.', bed: 'From when your phone was last used.', work: 'From when your phone was at work.' }
+const said1 = (d, v) => (LEVELS.includes(d.key) ? cap(rated(v, d.key)) : ['wake', 'bed'].includes(d.key) ? clock(v) : `${hm(v)} a day`)
+export function Data({ d }) {
+  const day = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' }), art = (v, size) => (d.key === 'mood' ? <MoodCloud v={step(v)} size={size} /> : d.key === 'energy' ? <Battery v={v} size={size * .8} /> : null)
+  if (d.kind === 'times') return <div className="data" data-testid="data-times">
+    {d.shared.length > 0 && <p>Those days often had <b>{d.shared.join(', ')}</b> too.</p>}
+    {d.every > 1 && <p>It comes about every {d.every} days.</p>}
+    {d.times.map((t, i) => <div key={i} className="data-time"><b>{shortDay(t.date)}</b><span>{t.at}{t.mins ? `, for ${hm(t.mins)}` : ''}</span>
+      <span className="data-with">{t.mood != null && <span><MoodCloud v={step(t.mood)} size={24} />{rated(t.mood)}</span>}{t.energy != null && <span><Battery v={t.energy} size={20} />{rated(t.energy, 'energy')}</span>}{t.also.map(n => <span key={n}>{n}</span>)}</span>
+      {t.note && <span className="day-quote">“{t.note}”</span>}</div>)}
+  </div>
+  const count = d.kind === 'count', times = (n) => (n === 0 ? 'None' : `${n} day${n === 1 ? '' : 's'}`)
+  return <div className="data" data-testid="data-usual">
+    <div className="data-two">{[['This week', d.now], ['Usually', d.before]].map(([name, v]) => <div key={name}><small>{name}</small>{v != null && art(v, 54)}<b>{v == null ? 'Not enough earlier days yet' : count ? (name === 'Usually' ? `About ${times(Math.round(v))} a week` : times(v)) : said1(d, v)}</b></div>)}</div>
+    <div className="data-days">{d.days.map(x => <span key={x.date}>{x.v == null ? <em /> : count ? <Icon value="glyph:run" size={20} color="#6d63a3" /> : art(x.v, 30) || <b>{['wake', 'bed'].includes(d.key) ? brief(x.v) : hm(x.v).replace(/ .*/, '')}</b>}<small>{day(x.date)}</small></span>)}</div>
+    {count && d.days.filter(x => x.names.length).map(x => <p key={x.date}><b>{new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' })}</b> {x.names.join(', ')}</p>)}
+    {FROM[d.key] && <p className="you-quiet">{FROM[d.key]}</p>}
+  </div>
 }
 
 // The picture for one thing on a page.

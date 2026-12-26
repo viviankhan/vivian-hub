@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Tap an insight and see what your usual is',
+    changes: [
+      'Tap one in Insights and it shows this week next to your usual, and each day of the week. Exercise names what you did and when.',
+      '“You’ve been starting earlier” now says you’ve been beginning your morning routine earlier, with the times.',
+      'A symptom says what its days often had in common, and lists the last times it came, with your mood, energy and what you wrote. If all Bloom knows is when you last logged it, it stays under More.',
+      '“See all of it” is gone. The Health, mood and food page is short now: one chart and your symptoms, with medications and food folded away.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The mood clouds and feelings are glass too',
     changes: [
       'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',

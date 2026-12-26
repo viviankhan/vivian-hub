@@ -96,6 +96,7 @@ ok('nothing runs off the side', await page.evaluate(() => document.documentEleme
 
 console.log('— food on Mind & body —')
 await openView(page, 'body'); await page.waitForTimeout(800)
+await page.getByTestId('hp-food').locator('summary').click().catch(() => {})
 const food = await page.getByTestId('hp-food').innerText().catch(() => '')
 ok('what you logged is listed, and an estimate it doesn’t have isn’t made up', /Lentil soup/.test(food) && /calories unknown/.test(food), food)
 await page.getByTestId('hp-food').scrollIntoViewIfNeeded().catch(() => {}); await shot(page, 'hp-food')
