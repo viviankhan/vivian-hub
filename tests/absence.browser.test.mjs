@@ -220,7 +220,7 @@ await rulePage.waitForTimeout(400)
 await rulePage.locator('.nav-btn', { hasText: 'Wellness' }).first().click()
 await rulePage.waitForTimeout(800)
 // The rule sits in the Journal view, under Patterns.
-await rulePage.locator('.seg-btn', { hasText: 'Journal' }).first().click()
+await rulePage.locator('.seg-btn', { hasText: 'Past days' }).first().click()
 await rulePage.waitForTimeout(400)
 const card = rulePage.locator('.wl-card', { hasText: 'When I go quiet' })
 ok('the wellness tab carries the rule', await card.count() > 0)

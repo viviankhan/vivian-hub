@@ -62,7 +62,7 @@ export function EarlierNote({ offer, gone, tried, wall = null, moved = false, ca
         <button type="button" onClick={onNo}>Not a pattern</button>
         <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}>See evidence</button>
       </div>
-      {open && <ul className="fit-list">{offer.days.slice(-12).reverse().map((d, i) => <li key={i}>{dayName(d.date)}, {clock(d.mins)}: {d.done ? 'ticked' : 'not ticked'}</li>)}
+      {open && <ul className="fit-list">{offer.days.slice(-12).reverse().map((d, i) => <li key={i}>{dayName(d.date)}, {clock(d.mins)}: {d.done ? 'done' : 'didn’t get to it'}</li>)}
         {offer.days.length > 12 && <li>and {offer.days.length - 12} earlier</li>}</ul>}
       {open && <p>Older days: {first.early.done} of {first.early.of} earlier, {first.late.done} of {first.late.of} later. Newer days: {then.early.done} of {then.early.of} earlier, {then.late.done} of {then.late.of} later.</p>}
       {open && <p>If something wasn’t ticked off, it might still have happened. I’m comparing what you marked, not assuming the rest didn’t get done.</p>}

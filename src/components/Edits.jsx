@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'One circle: tap for done, tap twice for “Didn’t get to it”',
+    changes: [
+      'One tap on a task’s circle is done, and it fills in with a check mark. Two taps is “Didn’t get to it”: a light circle with a small dash. Empty means nothing was said. The same tap again clears it, and so does Undo.',
+      'It works the same on Today, in Anytime, inside blocks, on the Calendar and for meds. Days that haven’t come yet only have the one tap.',
+      'Missed, canceled, skipped and “didn’t happen” are all one thing now, called “Didn’t get to it”. The ones you marked before read that way too. “Can’t take it” is still there for a med, because the dose stays open.',
+      'An empty circle is no longer counted as missed anywhere. Only what you marked is.',
+      'Pick your done icon in Settings → Look → Done icon. Each theme keeps its own.',
+      'Wellness no longer repeats what Insights shows: its mood chart, patterns and time by condition are gone, with one link to Insights. Its Journal tab is now “Past days”, so only the Thought journal is called a journal. Task records lost the number tiles that repeated other pages.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The meds card looks like Bloom',
     changes: [
       'The meds card on Today is in your theme’s colors, with no outline. Taken is the main button, Not yet is beside it, and Skipped and Can’t take it are quieter below.',

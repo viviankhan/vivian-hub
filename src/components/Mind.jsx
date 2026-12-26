@@ -20,7 +20,7 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
-import { CANCEL_TASK, MISSED_TASK } from '../lib/notDone.js'
+import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PromptCheckIn, { PromptSheet, SleepSheetClose } from './PromptCheckIn.jsx'
 import { MomentSheet, momentValues } from './DayRail.jsx'
@@ -469,10 +469,11 @@ export function useMindWatch({
     const t = Date.now()
     for (let i = HISTORY_DAYS - 1; i >= 0; i--) {
       const key = shiftDay(today, -i)
-      const tasks = scheduledOn(key).filter(x => !x.block && !(x.dose && !x.done))   // a dose with no answer isn't a miss
+      const tasks = scheduledOn(key).filter(x => !x.block && !(x.dose && !x.done && !x.notDone))   // a dose with no answer says nothing
       const over = tasks.filter(x => (x.endMs ?? x.startMs) < t)
-      const missed = over.filter(x => !x.done)
-      out[key] = { scheduled: over.length, missed: missed.length, missedStudy: missed.filter(x => isStudy(x, rules.studyWords)).map(x => x.title) }
+      // An empty circle says nothing, so it isn't counted either way.
+      const missed = over.filter(x => x.notDone && !x.done)
+      out[key] = { scheduled: over.filter(x => x.done || x.notDone).length, missed: missed.length, missedStudy: missed.filter(x => isStudy(x, rules.studyWords)).map(x => x.title) }
     }
     return out
   }, [planVer, today, ready, rules.studyWords])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -913,8 +914,7 @@ export function useMindWatch({
       }
       return <DidItHappen key={ask.key} items={ask.items} today={today} onLater={later} onClose={onClose}
         onDid={item => { try { markDone?.(item) } catch {} ; if (!moodLogged(item, checkins)) setFelt(item); stay() }}
-        onMissed={async item => { stay(); try { await markDidnt?.(item, false) } catch {} }}
-        onDidnt={async item => { stay(); try { await markDidnt?.(item, true) } catch {} }} />
+        onMissed={async item => { stay(); try { await markDidnt?.(item) } catch {} }} />
     }
     return <LateSheet key={ask.key} item={ask.item} checkInProps={checkInProps} onSave={onSave}
       onLater={snooze} onNever={onNever} onClose={onClose} />
@@ -1434,7 +1434,7 @@ function WeekCare({ week, today }) {
 // ── "Did it happen?" ───────────────────────────────────────────
 // Only the question and its answers. No mood here: that is asked after, and
 // only when it happened.
-function DidItHappen({ items, today, onDid, onMissed, onDidnt, onLater, onClose }) {
+function DidItHappen({ items, today, onDid, onMissed, onLater, onClose }) {
   const [busy, setBusy] = useState(false)   // one tap, one answer
   const answer = async (fn, item) => { if (busy) return; setBusy(true); try { await fn(item) } finally { setBusy(false) } }
   const when = (t) => { const d = dayName(dayKeyOf(t.startMs), today); return `${d[0].toUpperCase()}${d.slice(1)} ${fmtClock(t.startMs)}` }
@@ -1443,8 +1443,7 @@ function DidItHappen({ items, today, onDid, onMissed, onDidnt, onLater, onClose 
   const buttons = (t) => (
     <div className="did-answers">
       <button type="button" data-testid="did-happen" aria-label={one ? undefined : `${t.title}: done`} onClick={() => answer(onDid, t)}>Done</button>
-      <button type="button" data-testid="missed-task" aria-label={one ? undefined : `${t.title}: ${MISSED_TASK}`} onClick={() => answer(onMissed, t)}>{one ? MISSED_TASK : 'Missed'}</button>
-      <button type="button" data-testid="cancel-task" aria-label={one ? undefined : `${t.title}: ${CANCEL_TASK}`} onClick={() => answer(onDidnt, t)}>{one ? CANCEL_TASK : 'Cancel'}</button>
+      <button type="button" data-testid="missed-task" aria-label={one ? undefined : `${t.title}: ${NOT_DONE_LABEL}`} onClick={() => answer(onMissed, t)}>{NOT_DONE_LABEL}</button>
     </div>
   )
   return (
@@ -1918,10 +1917,10 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
       <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 7 on`}>
         <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}
           more="When the day gives a reason: late phone use, long video, back from the gym, nothing logged, or up too late for tomorrow.">Mood check-ins</Toggle>
-        <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>After a missed plan</Toggle>
+        <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>After a plan left empty</Toggle>
         <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>When I arrive late</Toggle>
         <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}
-          more="Asks how your body feels after a low mood, or when the day shows a rough pattern: late-night phone, hours of video, little sleep, missed plans.">Body check after a rough day</Toggle>
+          more="Asks how your body feels after a low mood, or when the day shows a rough pattern: late-night phone, hours of video, little sleep, plans you didn’t get to.">Body check after a rough day</Toggle>
         <Toggle on={rules.care} onChange={v => onRules({ care: v })}
           more="“Have you eaten?” when you log hungry, or when no meal is recorded by the afternoon or evening; an easier day after a rough stretch, with plans you can move to the inbox; and This week. At most twice a day, 8 AM to 10 PM, never after goodnight.">Look after me</Toggle>
         <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}
@@ -1953,7 +1952,7 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
         <Toggle on={rules.logPlaces} onChange={v => onRules({ logPlaces: v })}
           more="Time at places like a gym or a restaurant goes in as an activity.">Log time at places</Toggle>
         <label className="mind-field wide">
-          <span>Study words <i className="ms-hint">a missed task with one counts as skipped study</i></span>
+          <span>Study words <i className="ms-hint">a task with one of these counts as study</i></span>
           <input type="text" value={words} onChange={e => setWords(e.target.value)}
             onBlur={() => onRules({ studyWords: words.split(',').map(w => w.trim()).filter(Boolean) })} />
         </label>

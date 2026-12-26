@@ -264,12 +264,12 @@ eq('and count toward the day', (await tally())[1], 4)
 const before = (await tally())[0]
 await studyCheck().click()
 await page.waitForTimeout(300)
-eq('ticking study marks it done', await studyCheck().getAttribute('aria-pressed'), 'true')
+eq('ticking study marks it done', await studyCheck().getAttribute('aria-checked'), 'true')
 eq('the tally goes up by one', (await tally())[0], before + 1)
 eq('no add sheet opened behind the tap', await sheetOpen(), false)
 await studyCheck().click()
 await page.waitForTimeout(300)
-eq('and it unticks again', await studyCheck().getAttribute('aria-pressed'), 'false')
+eq('and it unticks again', await studyCheck().getAttribute('aria-checked'), 'false')
 
 // ── Two blocks that overlap without nesting ────────────────────
 // Work 8:30–5 and Work 9:10–5:40 (one left behind by an edit): each band says

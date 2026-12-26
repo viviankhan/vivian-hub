@@ -9,6 +9,7 @@
 //     of Novaline", "need a refill") stays on Today's lines until you say it's
 //     handled.
 // ─────────────────────────────────────────────────────────────
+import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import PromptCheckIn from './PromptCheckIn.jsx'
@@ -63,9 +64,9 @@ export function MedSkipSheet({ checkInProps, saveCheckIn, onAnswer }) {
   const mark = () => { setDayNote(skip.date, skip.taskId, { skipped: true, takenAt: null }, { title: skip.title }).catch(() => {}); setSkip(null) }
   if (!noting) return (
     <section className="med-due" data-testid="med-unticked">
-      <p>{skip.title || 'Your medication'} isn’t ticked now. Did you skip it?</p>
+      <p>{skip.title || 'Your medication'} isn’t ticked now.</p>
       <div className="med-answers">
-        <button type="button" data-testid="med-unticked-skip" onClick={mark}>Skipped</button>
+        <button type="button" data-testid="med-unticked-skip" onClick={mark}>{NOT_DONE_LABEL}</button>
         <button type="button" data-testid="med-unticked-not" onClick={() => setSkip(null)}>Not yet</button>
         <button type="button" data-testid="med-unticked-cant" onClick={() => { const dose = { id: skip.taskId, date: skip.date, title: skip.title }; onAnswer(dose, 'cant'); setCant(dose); setSkip(null) }}>Can’t take it</button>
         <button type="button" data-testid="med-unticked-note" onClick={() => setNoting(true)}>Add a note</button>
@@ -89,7 +90,7 @@ function MedSkipCheckIn({ skip, checkInProps, saveCheckIn, onClose }) {
     setDayNote(skip.date, skip.taskId, {
       skipped: true, takenAt: null, ...(mood ? { mood: mood.mood } : {}), text: (text ?? previous?.text ?? '').trim(),
     }, { title: skip.title }).catch(() => {})
-    saveCheckIn(moments, { kind: 'med', about: `Skipped ${skip.title || 'medication'}` }, { ...how, undo: () => {
+    saveCheckIn(moments, { kind: 'med', about: `Didn’t get to ${skip.title || 'medication'}` }, { ...how, undo: () => {
       setDayNote(skip.date, skip.taskId, { skipped: !!previous?.skipped, takenAt: previous?.takenAt ?? null, mood: previous?.mood ?? null, text: previous?.text || '',
         ...(previous?.unavailable ? { unavailable: true, unavailableReason: previous.unavailableReason || null } : {}) }, { title: skip.title }).catch(() => {})
     } })
@@ -99,7 +100,7 @@ function MedSkipCheckIn({ skip, checkInProps, saveCheckIn, onClose }) {
     setDayNote(skip.date, skip.taskId, { skipped: true, takenAt: null }, { title: skip.title }).catch(() => {})
     onClose()
   }
-  return <PromptCheckIn title="How are you, right now?" reason={`Skipped ${skip.title || 'your medication'}.`}
+  return <PromptCheckIn title="How are you, right now?" reason={`${skip.title || 'Your medication'}: ${NOT_DONE_LABEL.toLowerCase()}.`}
     pastAt={skip.aboutAt} testId="med-skip-sheet" scrimClass="med-check-in" checkInProps={checkInProps}
     onSave={save} onLater={justMark} allowEmpty={!!(text ?? previous?.text ?? '').trim()}
     extra={<textarea className="rail-note" value={text ?? previous?.text ?? ''} onChange={e => setText(e.target.value)}
@@ -148,7 +149,7 @@ export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [
       <div className="med-answers">
         <button type="button" className="yes" data-testid="med-took" onClick={() => { setError(''); setWhen(dose); onAnswer(dose, 'took') }}>Taken</button>
         <button type="button" data-testid="med-later" onClick={() => onLater(dose)}>Not yet</button>
-        <button type="button" className="quiet" data-testid="med-skip" onClick={() => onAnswer(dose, 'skip')}>Skipped</button>
+        <button type="button" className="quiet" data-testid="med-skip" onClick={() => onAnswer(dose, 'skip')}>{NOT_DONE_LABEL}</button>
         <button type="button" className="quiet" data-testid="med-cant" onClick={() => { onAnswer(dose, 'cant'); setCant(dose) }}>{dose.yesterday ? 'Couldn’t take it' : 'Can’t take it'}</button>
       </div>
     </section>

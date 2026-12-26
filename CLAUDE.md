@@ -88,6 +88,16 @@ one thing is held or reached in several places, and fixes patched one place or a
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → Morning & night.
 
+## The circle on a task
+
+Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),
+double tap is for acknowledged but not completed and empty means either forgot or not on bloom." And every way of saying missed or skipped "should
+be considered the same way", in wording "soft and non punishing but clear": "Didn't get to it. That's nice."
+
+- One component, `TaskCheck.jsx`; the words and rules are in `src/lib/notDone.js`. Don't add another word or another circle for this.
+- `saidNotDone` reads every old note (`notDone`, `didntHappen`, `skipped`) as the same thing. A med's "Can't take it" is separate: the dose stays open.
+- An empty circle is never counted as missed.
+
 ## Weather and the sky
 
 Vivian (2026-12-26): "why is weather drifting across the page…?", of a version that moved clouds and rain over Today; pages of

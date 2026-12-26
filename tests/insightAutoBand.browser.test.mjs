@@ -36,7 +36,7 @@ try {
       one('done','Checked event','07:30',20),
     ])
     set('commitment_meta',{}); set('completions',{done:true})
-    set('wellness_checkins',[]); set('day_notes',{})
+    set('wellness_checkins',[]); set('day_notes',{'2026-12-17_control':{notDone:true}})
   })
   await page.reload({waitUntil:'networkidle'})
   const outer = page.getByText('COMMUNITY AFTERNOON',{exact:true}).first()
@@ -45,7 +45,7 @@ try {
   await band.waitFor({state:'visible',timeout:5000})
   ok('nested event is rendered as a completed Timeline block', await band.evaluate(el => {
     const region=el.closest('[data-time-span]')
-    return !!region && [...region.querySelectorAll('[title]')].some(x=>x.title==='Mark not done' && x.getAttribute('aria-pressed')==='true') && el.style.textDecoration==='line-through'
+    return !!region && [...region.querySelectorAll('[title]')].some(x=>x.title==='Mark not done' && x.getAttribute('aria-checked')==='true') && el.style.textDecoration==='line-through'
   }), await band.evaluate(el=>el.closest('[data-time-span]')?.innerText))
   await page.locator('.nav-btn',{hasText:'Insights'}).first().dispatchEvent('click')
   await openView(page, 'records')
@@ -53,7 +53,7 @@ try {
   await oneOff.waitFor({state:'attached'})
   const entries=await oneOff.locator('li').allTextContents()
   ok('checked nested event is not listed as missed', !entries.some(s=>s.includes('Volunteer reception')), entries)
-  ok('unchecked ordinary task still counts', entries.some(s=>/Return library book.*unchecked/.test(s)),entries)
+  ok('one she marked still counts', entries.some(s=>/Return library book/.test(s)),entries)
   ok('explicitly completed event still does not count', !entries.some(s=>s.includes('Checked event')),entries)
   ok('auto check did not fabricate a saved completion', await page.evaluate(()=>{
     const ticks=JSON.parse(localStorage.getItem('vivian_completions')||'{}')

@@ -21,7 +21,7 @@ import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { isPhotoIcon, photoOfDay, taskPhoto } from '../lib/photoFace.js'
 import { snapshot as lifelogSnapshot } from '../lib/lifelog.js'
-import { CANCEL_TASK, MISSED_TASK } from '../lib/notDone.js'
+import { NOT_DONE_LABEL, CLEAR_LABEL } from '../lib/notDone.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, setItemReminders, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
 import { AlertPicker, alertName } from './AlertPicker.jsx'
@@ -2101,9 +2101,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                   {onDuplicate && <MenuRow icon={<DupIcon />} label="Duplicate" onClick={() => runMenu(onDuplicate)} />}
                   {onMoveToThoughts && <MenuRow icon={<NoteIcon2 />} label="Move to Thoughts" onClick={() => runMenu(onMoveToThoughts)} />}
                   {onSaveToSaved && <MenuRow icon={<SaveIcon />} label="Save to Saved tasks" onClick={saveToSaved} />}
-                  {/* Missed or canceled, for this day (lib/notDone.js). */}
-                  {onNotDone && <MenuRow testId="mark-not-done" icon={<SkipDayIcon />} label={notDoneOn ? `Take off “${notDoneOn}”` : MISSED_TASK} onClick={() => runMenu(onNotDone)} />}
-                  {onCancelTask && <MenuRow testId="cancel-task" icon={<SkipDayIcon />} label={CANCEL_TASK} onClick={() => runMenu(onCancelTask)} />}
+                  {/* The same as two taps on its circle (lib/notDone.js). */}
+                  {onNotDone && <MenuRow testId="mark-not-done" icon={<SkipDayIcon />} label={notDoneOn ? CLEAR_LABEL : NOT_DONE_LABEL} onClick={() => runMenu(onNotDone)} />}
                   {/* Off the day, with no day or time: that is what Inbox tasks lists. */}
                   {onMoveToInbox && <MenuRow icon={<CalIcon />} label="Move to Inbox tasks" onClick={() => runMenu(onMoveToInbox)} />}
                   {(onDelete || canScopedDelete || onDeleteWhy) && <div style={{ height:1, background:'#EEEAF1', margin:'4px 0' }} />}

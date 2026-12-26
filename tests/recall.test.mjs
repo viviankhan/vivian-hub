@@ -80,15 +80,15 @@ console.log('\n— medications —')
 {
   ok('this week starts Monday, so Sunday’s skip is last week', /recorded 2 of 2 scheduled doses as taken this week/.test(A('Did I take my meds this week?').text), A('Did I take my meds this week?').text)
   const a = A('Did I take my meds?')
-  ok('counts the skipped day', /Novaline: recorded 6 of 7 scheduled doses as taken in the last 7 days; skipped Sunday/.test(a.text), a.text)
+  ok('counts the skipped day', /Novaline: recorded 6 of 7 scheduled doses as taken in the last 7 days; didn’t get to it Sunday/.test(a.text), a.text)
   {
     const { '2026-11-02_med1': _, ...rest } = data.completions
     const u = R.answerRecall('Did I take my meds?', { ...data, completions: rest }, NOW)
-    ok('an unanswered day is not counted as taken', /recorded 5 of 7 scheduled doses as taken.*skipped Sunday.*no answer recorded yesterday/.test(u.text), u.text)
+    ok('an unanswered day is not counted as taken', /recorded 5 of 7 scheduled doses as taken.*didn’t get to it Sunday.*no answer recorded yesterday/.test(u.text), u.text)
     const t = R.answerRecall('Did I take my meds today?', { ...data, completions: { ...data.completions, '2026-11-03_med1': undefined } }, NOW)
     ok('today, not answered yet, is still open', !/no answer/.test(t.text), t.text)
   }
-  ok('lists the skip with its mood', a.items?.some(i => /Skipped Novaline/.test(i.title) && /Low/.test(i.meta)), JSON.stringify(a.items))
+  ok('lists the skip with its mood', a.items?.some(i => /Didn’t get to Novaline/.test(i.title) && /Low/.test(i.meta)), JSON.stringify(a.items))
   const r = A('when did I run out of Novaline?')
   ok('ran out → the note', /Ran out of Novaline/.test(r.text) || r.items?.some(i => /Ran out/.test(i.text)), r.text)
   ok('the med name alone routes to meds', /Novaline/.test(A('how has novaline been going').text))

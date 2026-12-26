@@ -112,7 +112,6 @@ and one GitHub secret). See `PAPERS.md`.
 
 **To update your schedule or add flashcards:**
 Claude edits one of two files:
-- `src/data/schedule.js` — for schedule, todos, calendar events
 - `src/data/flashcards.js` — for study content
 
 You download that one file, replace it in your repo (drag-drop on GitHub), and it auto-deploys in ~2 minutes.

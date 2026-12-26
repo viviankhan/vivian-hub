@@ -75,7 +75,7 @@ export function answer(question, { rows = [], records = [], findings = [], now =
     if (rec?.arrive != null) bits.push(`at work by ${fmt(rec.arrive)}`)
     if (rec?.phone != null) bits.push(`${dur(rec.phone)} on the phone`)
     if (rec?.mood != null) bits.push(`mood ${rated(rec.mood)}`)
-    if (rec?.planned) bits.push(`${rec.planned - rec.missed} of ${rec.planned} planned things done`)
+    if (rec?.planned) bits.push(`${rec.planned - rec.missed} done${rec.missed ? `, ${rec.missed} you didn’t get to` : ''}`)
     return { text: day.length || bits.length ? `${win.label[0].toUpperCase() + win.label.slice(1)}: ${bits.join(', ') || 'no phone or mood records'}. ${day.length} thing${day.length === 1 ? '' : 's'} recorded that day.` : `Nothing is recorded for ${win.label}.`, rows: day.slice(0, 12) }
   }
   // Everything else is about something: find it, then count the way that was asked.

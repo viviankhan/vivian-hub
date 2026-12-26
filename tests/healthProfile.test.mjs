@@ -66,7 +66,7 @@ assert.deepEqual(h.notes.map(n => n.text), ['Sweaty, rock in my stomach, heartbe
 assert.deepEqual(h.with.map(w => w.line), [
   'No breakfast was recorded that day on 2 of the 2 times.',
   'No lunch was recorded that day on 2 of the 2 times.',
-  'A dose was marked skipped that day or the day before on 2 of the 2 times.',
+  'You didn’t get to a dose that day or the day before on 2 of the 2 times.',
 ], 'a low mood on only 1 of 2 days is not said')
 assert.equal(h.leftOn, 0)
 assert.equal(p.mental[0].usual, null, 'once is not "usually"')

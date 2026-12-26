@@ -38,6 +38,7 @@ await page.evaluate(() => {
   set('completions', done)
   const notes = {}
   for (const i of [1, 2, 3, 4, 5, 6]) notes[key(i) + '_r-b'] = { date: key(i), taskId: 'r-b', notDone: true }
+  for (const id of ['call-back', 'future', 'during', 'removed', 'dismissed', 'moved', 'split']) notes[key(0) + '_' + id] = { date: key(0), taskId: id, notDone: true }
   set('day_notes', notes)
   set('recurring_exceptions', { ['r-b@' + key(5)]: true })
   const repeats = JSON.parse(localStorage.getItem('vivian_recurring_tasks_v2'))
@@ -82,19 +83,19 @@ ok('and, with a week of records, when in the day it dips', found.some(t => /give
 ok('does not render old task guesses', !found.some(t => /plan that slips most|of what you plan/i.test(t)) && !/Old guess/.test(await text()))
 await openView(page, 'records')
 const pattern = page.getByTestId('task-pattern')
-ok('4 ended misses including unchecked, excluding canceled/deferred dates', await pattern.count() === 1 && /Breakfast.*4 of 5 ended occurrences not checked off/s.test(await pattern.innerText()), await pattern.allInnerTexts())
+ok('3 marked, excluding canceled and deferred dates and the empty one', await pattern.count() === 1 && /Breakfast.*3 of the 4 times with an answer/s.test(await pattern.innerText()), await pattern.allInnerTexts())
 await pattern.locator('summary').click()
-ok('shows marked, unchecked and checked-off dates separately', /Marked missed: Dec 5, Dec 6, Dec 7[\s\S]*Unchecked when time ended: Dec 8[\s\S]*Checked off: Dec 4/.test(await pattern.innerText()), await pattern.innerText())
+ok('shows marked, unchecked and checked-off dates separately', /Didn’t get to it: Dec 5, Dec 6, Dec 7[\s\S]*Left empty: Dec 8[\s\S]*Done: Dec 4/.test(await pattern.innerText()), await pattern.innerText())
 const oneOff = page.getByTestId('task-one-offs')
 await oneOff.locator('summary').click()
-ok('only eligible one-off counts; paused Focus, final shifted slot, future, running, automatic and moved-out rows excluded', (await oneOff.locator('li').allInnerTexts()).join('') === 'Call back, Dec 8: unchecked when time ended', await oneOff.innerText())
+ok('only eligible one-off counts; paused Focus, final shifted slot, future, running, automatic and moved-out rows excluded', (await oneOff.locator('li').allInnerTexts()).join('') === 'Call back, Dec 8', await oneOff.locator('li').allTextContents())
 ok('new backdated repeat did not create historical misses', !(await pattern.allInnerTexts()).some(s => /Recent repeat/.test(s)))
-ok('total separates inferred misses and automatic checks', /5 missed \(3 marked, 2 unchecked\).*1 auto-checked/.test(await page.getByTestId('task-patterns-coverage').innerText()), await page.getByTestId('task-patterns-coverage').innerText())
-ok('inference does not create a missed or completion record', await page.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('vivian_day_notes') || '{}')).some(k=>k.endsWith('_call-back')) &&
+ok('the total keeps marked, automatic and empty apart', /4 you didn’t get to.*1 ticked by the clock.*1 left empty/.test(await page.getByTestId('task-patterns-coverage').innerText()), await page.getByTestId('task-patterns-coverage').innerText())
+ok('an empty circle is not written down as anything', await page.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem('vivian_day_notes') || '{}')).some(k=>k.endsWith('2026-12-08_r-b')) &&
   !('call-back' in JSON.parse(localStorage.getItem('vivian_completions') || '{}'))))
 await page.getByRole('tab', { name: 'Custom…' }).click()
 await page.locator('.tf-custom input').first().fill('2026-12-07')
-ok('narrower dates with two misses do not show a repeated pattern', await pattern.count() === 0 && await page.getByText('No repeated misses in this range yet.').isVisible())
+ok('narrower dates with two misses do not show a repeated pattern', await pattern.count() === 0 && await page.getByText('Nothing repeated in this range.').isVisible())
 await page.getByRole('tab', { name: '7 days' }).click()
 ok('restoring the timeframe restores the evidence', await pattern.count() === 1)
 ok('no horizontal overflow at phone width', await page.locator('.task-patterns').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
@@ -121,7 +122,7 @@ await openView(page, 'records')
 await page.clock.fastForward(13 * 60 * 1000)
 const liveOneOff = page.getByTestId('task-one-offs'); await liveOneOff.evaluate(e => { e.open = true })
 ok('unchecked active task becomes missed only after its scheduled end without a reload',
-  (await liveOneOff.locator('li').allTextContents()).some(line => /Still in progress.*unchecked/.test(line)), await liveOneOff.innerText())
+  (await liveOneOff.locator('li').allTextContents()).some(line => /Still in progress/.test(line)), await liveOneOff.innerText())
 await page.evaluate(() => {
   const pauses = JSON.parse(localStorage.getItem('bloom_focus_pauses'))
   const key = Object.keys(pauses).find(k => k.endsWith(':paused'))
@@ -130,7 +131,7 @@ await page.evaluate(() => {
   window.dispatchEvent(new Event('bloom-day-edits'))
 })
 ok('closing Focus makes the elapsed unchecked task eligible without resetting its pause history',
-  (await liveOneOff.locator('li').allTextContents()).some(line => /Active paused Focus.*unchecked/.test(line)))
+  /2 left empty/.test(await page.getByTestId('task-patterns-coverage').innerText()))
 ok('split task stays ineligible before the final shifted segment', !(await liveOneOff.locator('li').allTextContents()).some(line => /Later split slot/.test(line)))
 // A second fixture: at least five distinct, past days on each side.
 await page.evaluate(() => {
@@ -161,7 +162,7 @@ await compare.locator('summary').click()
 const compared = await compare.innerText()
 ok('comparison gives both logged averages and evidence coverage', /mood good on average, from 6 of 7 days/.test(compared) && /mood low on average, from 6 of 7 days/.test(compared), compared)
 ok('comparison filters unchecked and automatic outcomes, shows no private notes and does not assert causation', !/Private note/.test(compared) &&
-  /excludes unchecked tasks, automatic checkmarks/.test(compared) && /doesn’t tell us whether/.test(compared))
+  /leaves out empty circles, ticks by the clock/.test(compared) && /doesn’t tell us whether/.test(compared))
 ok('comparison fits at phone width', await compare.evaluate(el => el.scrollWidth <= el.clientWidth+1))
 // The current Timeline shortened a 60-minute plan to the five observed step
 // minutes; while still inside the nominal hour, Insights uses the shown end.
@@ -180,8 +181,11 @@ const stepClock = await page.locator('[data-task-row="step-clock"]').innerText()
 ok('Timeline renders the observed five-minute window', /2:45 – 2:50 PM \(5 min\)/.test(stepClock), stepClock)
 await page.locator('.nav-btn', { hasText:'Insights' }).first().dispatchEvent('click')
 await page.waitForTimeout(600); await openView(page, 'records')
-ok('Insights uses that shortened window instead of the old nominal hour',
-  (await page.getByTestId('task-one-offs').locator('li').allTextContents()).some(line => /Step-adjusted appointment.*unchecked/.test(line)))
+// It is counted from 2:50 on, so passing 3:45, the nominal end, adds nothing.
+const emptyNow = async () => (await page.getByTestId('task-patterns-coverage').innerText()).match(/(\d+) left empty/)?.[1]
+const countedAt = await emptyNow()
+await page.clock.fastForward(45 * 60 * 1000); await page.waitForTimeout(300)
+ok('Insights uses that shortened window instead of the old nominal hour', !!countedAt && await emptyNow() === countedAt, [countedAt, await emptyNow()])
 await ctx.close(); await browser.close(); server.close()
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

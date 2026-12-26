@@ -115,7 +115,8 @@ import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_
 import { LIFELOG_EVENT, loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
 import { noteKey, doseMarks } from './lib/lifelogPure.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
-import { saidDidntHappen } from './lib/notDone.js'
+import { NOT_DONE_LABEL, saidNotDone } from './lib/notDone.js'
+import { DONE_ICON_EVENT } from './lib/doneIcon.js'
 import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey, askAgainAt, plannedMins, moveDose, putDoseBack, takeNow } from './lib/medCheck.js'
 import { DOSE_ANSWER_EVENT } from './components/DoseCant.jsx'
@@ -345,7 +346,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
                 ))}
               </div>
             )}
-            {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} motions={motions} onMotions={pickMotions} />}
+            {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} motions={motions} onMotions={pickMotions} onDoneIcon={pushPrefs} />}
 
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} pushUndo={pushUndo} />}
             {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
@@ -676,6 +677,7 @@ export default function App() {
           setMobileBackgroundState(getMobileBackgroundPref()); setMobileCustomBgState(getMobileCustomBackground())
           setLayoutState(getLayoutPref()); setSoundState(getSoundEnabled())
           setMotionState(getMotions())
+          try { window.dispatchEvent(new Event(DONE_ICON_EVENT)) } catch {}
           applySavedAppearance()   // re-apply theme/season/background/font/layout from the hydrated values
           // Nudge components that read their own device-local stores to refresh.
           try { window.dispatchEvent(new Event(RECURRING_FILTER_EVENT)) } catch {}
@@ -1564,7 +1566,7 @@ export default function App() {
     // "Didn't get to it" marks for the day (lib/notDone.js): a recorded miss.
     const dayNotes = lifelogSnapshot().dayNotes || {}
     const note = (id) => dayNotes[noteKey(date, id)]
-    const marked = (id) => note(id)?.notDone === true
+    const marked = (id) => saidNotDone(note(id))
     const deferredPrefix = 'deferred:' + date + ':'
     const deferred = new Set(commitments.filter(c => typeof c.id === 'string' && c.id.startsWith(deferredPrefix)).map(c => c.id.slice(deferredPrefix.length)))
     const shifts = readDay('vivian_timeshift_' + date, {})
@@ -1606,7 +1608,7 @@ export default function App() {
         place: Number.isFinite(m.location?.lat) ? m.location : null,
         startMs, endMs: insightEnd?.endMs ?? timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
         openTimer: !!timer && timer.endAt == null,
-        hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), didntHappen: saidDidntHappen(note(c.id)), noteMood: note(c.id)?.mood ?? null, auto: !!part || !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
+        hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), noteMood: note(c.id)?.mood ?? null, auto: !!part || !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
       describe(out.at(-1), { ...c, ...m }, c.durationMins, timer)
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
@@ -1620,7 +1622,7 @@ export default function App() {
         startMs, endMs: (forInsights && observedInsightEnd(date, o.id, startMs, o._dur)) || startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
         // Keep the explicit completion visible to Insights even during miss-note cleanup.
         explicitCompletion: completions[`${date}_${o.id}`] === true, endKnown: Number.isFinite(o._dur) && o._dur > 0,
-        hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), didntHappen: saidDidntHappen(note(o.id)), noteMood: note(o.id)?.mood ?? null, auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
+        hasRecord: `${date}_${o.id}` in completions || marked(o.id), done: !marked(o.id) && !!completions[`${date}_${o.id}`], notDone: marked(o.id), noteMood: note(o.id)?.mood ?? null, auto: !!o.autoComplete || (!!o.routine && routineIdSet.has(o.routine)) })
       describe(out.at(-1), o, o._dur)
     }
     // The timeline ticks some tasks by the clock, with no tap: ones set to
@@ -1664,7 +1666,7 @@ export default function App() {
     // One already marked "Didn't get to it" has its answer. Where you were says
     // nothing about a dose, so it never moves one.
     const dayNotes = lifelogSnapshot().dayNotes || {}
-    return reviewLocatedTasks(tasks.filter(t => !isMedSync(t.id) && !dayNotes[noteKey(t.date, t.id)]?.notDone), locEvidence, { now: medNow, decided: k => k in inbox.decided })
+    return reviewLocatedTasks(tasks.filter(t => !isMedSync(t.id) && !saidNotDone(dayNotes[noteKey(t.date, t.id)])), locEvidence, { now: medNow, decided: k => k in inbox.decided })
   }, [loading, placeEventsRead, locatedTasksOn, locEvidence, medNow, inbox, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const pendingAsks = locReview.filter(t => t.action === 'ask')
   const todayLined = useMemo(() => lineUp(locatedTasksOn(dayKey(medNow)), locEvidence, medNow), [locatedTasksOn, locEvidence, medNow])
@@ -3187,7 +3189,7 @@ export default function App() {
     if (go.tab) setTab(go.tab)
   }
   const setAsideRef = useRef(null)
-  const didntHappenRef = useRef(null)
+  const markNotDoneRef = useRef(null)
   const placeAskKeys = useMemo(() => locReview.filter(t => t.action === 'ask').map(t => t.key), [locReview])
   // Changes when an answer about today's doses would change the reminder before bed.
   const medsVer = useMemo(() => [0, 1, 2, 3, 4, 5, 6].map(i => { const d = dayKey(new Date().setHours(12) + i * 86400000); return medsLeft(d, Infinity) ? 1 : 0 }).join(''), [medsLeft, medNow])
@@ -3202,8 +3204,8 @@ export default function App() {
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
-    // Missed or canceled: record that, and leave the task on its day.
-    markDidnt: (t, canceled) => didntHappenRef.current?.(t, canceled),
+    // Didn't get to it: record that, and leave the task on its day.
+    markDidnt: (t) => markNotDoneRef.current?.(t),
     // Already asked about by where your phone was (didYouDoOffer), so not asked twice.
     askedElsewhere: placeAskKeys,
     // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
@@ -3366,8 +3368,8 @@ export default function App() {
     if (nowDone && !isStepTickId(id) && !opts.keepSteps && !takenBack) reopenSteps = checkOffSubtasks(id, date)
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
     if (nowDone && !isStepTickId(id)) {
-      const markDate = date || commitments.find(c => c.id === id)?.date
-      if (markDate) getDayNote(markDate, id).then(n => { if (n?.notDone) setDayNote(markDate, id, { notDone: false, didntHappen: false }) }).catch(() => {})
+      const markDate = date || opts.day || commitments.find(c => c.id === id)?.date
+      if (markDate) getDayNote(markDate, id).then(n => { if (saidNotDone(n)) return setDayNote(markDate, id, { notDone: false, didntHappen: false, skipped: false }) }).catch(() => {})
     }
 
     // A medication gets extra care: un-ticking it asks how you're doing (and
@@ -3459,9 +3461,9 @@ export default function App() {
       setCompletions_(prev => { const next = { ...prev }; if (v === undefined) delete next[key]; else next[key] = v; return next })
       setCompletion(key, v === true, { keep: v !== undefined }).then(() => window.dispatchEvent(new Event(LIFELOG_EVENT))).catch(reportSaveError)
     }
-    const next = answer === 'skip' ? { skipped: true, takenAt: null } : answer === 'cant' ? { unavailable: true, unavailableReason: null } : { skipped: false, unavailable: false, unavailableReason: null }
+    const next = answer === 'skip' ? { skipped: true, takenAt: null, notDone: false, didntHappen: false } : answer === 'cant' ? { unavailable: true, unavailableReason: null } : { skipped: false, unavailable: false, unavailableReason: null, notDone: false, didntHappen: false }
     asOneUndo(() => {
-      pushUndo(answer === 'skip' ? `Skipped ${title}.` : answer === 'cant' ? `Can’t take ${title}.` : `Cleared the answer for ${title}.`, () => {
+      pushUndo(answer === 'skip' ? `${title}: ${NOT_DONE_LABEL.toLowerCase()}.` : answer === 'cant' ? `Can’t take ${title}.` : `Cleared the answer for ${title}.`, () => {
         if (was !== true && was !== completionsRef.current[key]) tick(was)
         setDayNote(date, id, marks, { title }).catch(reportSaveError)
       }, { sentence: true })
@@ -3519,16 +3521,30 @@ export default function App() {
     decide(t.key, 'done').catch(() => {})
   }, [syncToggle])
   const didNotDo = useCallback((t) => { moveToInbox(t, 'said-no').catch(() => {}) }, [moveToInbox])
-  // Missed or canceled: the day keeps the task, marked so
-  // (lib/notDone.js), and nothing goes to the inbox.
-  const didntHappen = useCallback(async (t, canceled = false) => {
-    try {
-      await setDayNote(t.date, t.id, { notDone: true, didntHappen: canceled }, { title: t.title, time: t.time || '', durationMins: Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null })
-      pushUndo(canceled ? `Canceled ${t.title}.` : `${t.title} is marked as missed.`, () => setDayNote(t.date, t.id, { notDone: false, didntHappen: false }).catch(reportSaveError), { sentence: true })
-    } catch (e) { reportSaveError(e); throw e }
-  }, [pushUndo])
-  didntHappenRef.current = didntHappen
-  const didntDo = useCallback((t, canceled) => { didntHappen(t, canceled).then(() => decide(t.key, 'not-done')).catch(() => {}) }, [didntHappen])
+  // "Didn't get to it" (lib/notDone.js), from wherever you say it: the circle,
+  // a task's menu, "Did it happen?", the location question. The day keeps the
+  // task, marked so, and nothing goes to the inbox. A tick comes off with it,
+  // and one Undo puts both back. t: { id, date, title, cat, time, mins }, and
+  // `once` when its tick isn't kept by day (a one-off, a synced event).
+  const markNotDone = useCallback(async (t, on = true) => {
+    const id = importedAdoptions?.[t.id] || t.id, { date, title } = t, oneOff = commitmentsRef.current.find(c => c.id === id)
+    if (isMedSync(id) || isMedSync(String(id).split('~')[0])) { answerMedCheck({ id, date, title, cat: t.cat }, on ? 'skip' : 'clear'); return }
+    const once = !!oneOff || !!t.once, was = lifelogSnapshot().dayNotes[noteKey(date, id)]
+    const before = { notDone: !!was?.notDone, didntHappen: !!was?.didntHappen, skipped: !!was?.skipped }
+    const meta = { title, time: t.time || '', durationMins: t.mins ?? (Number.isFinite(t.endMs) ? Math.round((t.endMs - t.startMs) / 60000) : null) }
+    let saved
+    asOneUndo(() => {
+      pushUndo(on ? `${title}: ${NOT_DONE_LABEL.toLowerCase()}.` : `${title}: cleared.`, () => { saved.then(() => setDayNote(date, id, before, meta)).catch(reportSaveError) }, { sentence: true })
+      if (on && (oneOff?.done || t.ticked || completionsRef.current[once ? id : `${date}_${id}`] === true)) syncToggle(id, title, t.cat, once ? null : date, false, { quiet: true })
+    })
+    saved = setDayNote(date, id, { notDone: !!on, didntHappen: false, skipped: false }, meta)
+    try { await saved } catch (e) { reportSaveError(e); throw e }
+  }, [answerMedCheck, asOneUndo, importedAdoptions, pushUndo, syncToggle])
+  markNotDoneRef.current = markNotDone
+  // Did you say so for this task on this day? A synced event you added to the
+  // schedule is the task it became.
+  const isNotDone = useCallback((id, date) => saidNotDone(lifelogSnapshot().dayNotes[noteKey(date, importedAdoptions?.[id] || id)]), [importedAdoptions])
+  const didntDo = useCallback((t) => { markNotDone(t).then(() => decide(t.key, 'not-done')).catch(() => {}) }, [markNotDone])
   const inboxToday = useCallback((i) => {
     const today = dayKey(Date.now())
     if (i.kind === 'commitment') updateCommitment(i.taskId, { date: today, time: null })
@@ -3703,7 +3719,7 @@ export default function App() {
   const sharedProps = {
     // Every consumer reads todos[k] || weekState[k] — both point at the same
     // completions object rather than keeping two copies in sync.
-    todos: ticks, weekState: ticks, syncToggle, clearCompletion, pushUndo, asOneUndo,
+    todos: ticks, weekState: ticks, syncToggle, markNotDone, isNotDone, clearCompletion, pushUndo, asOneUndo,
     log, appendLog, notes, updateNotes,
     fcProgress, updateFcProgress, fcStudied, updateFcStudied,
     scheduled, addScheduledTask,
@@ -3832,7 +3848,7 @@ export default function App() {
           treasures={wlTreasures} persistTreasures={persistWlTreasures}
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
-          log={log} onOpenInsights={() => setTab('informatics')} /></ScreenGuard>}
+          log={log} onOpenInsights={() => { try { localStorage.setItem('bloom_insights_open', 'body') } catch {} ; setInsightsNonce(n => n + 1); setTab('informatics') }} /></ScreenGuard>}
         {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { openingAnItem(); setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} mapStops={mapStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} nights={mindWatch.nights} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
         {tab==='records' && <ScreenGuard name="records"><Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}

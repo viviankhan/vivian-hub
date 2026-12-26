@@ -1,3 +1,5 @@
+import TaskCheck, { DoneMark } from './TaskCheck.jsx'
+import { useLifelogVersion } from './DayNote.jsx'
 import { placedPartClock } from '../lib/containerParts.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
@@ -64,11 +66,14 @@ function endTimeFrom(start, mins) {
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 
-export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}}), commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
+export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}}), commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, markNotDone, isNotDone = null, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
   // monthOffset shifts by whole months from the current month: 0 = this month,
   // -1 = last month, +1 = next month, and so on — unbounded either way.
   const [monthOffset, setMonthOffset] = useState(0)
   const [selected, setSelected] = useState(null)
+  useLifelogVersion()
+  // "Didn't get to it" (lib/notDone.js), for a day that has come.
+  const missOn = (t) => (markNotDone && selected <= todayStr() ? on => markNotDone({ ...t, date:selected }, on) : null)
   const [adding, setAdding] = useState(false)
   // Redraw when block parts load or change (they live in their own synced store).
   const [, setPartsVer] = useState(0)
@@ -379,6 +384,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
     if (timer && timer.endAt == null) return false
     if (todos && key in todos) return !!todos[key]
     if (!e.isRecurring && e.done) return true
+    if (isNotDone?.(e.id, dateStr)) return false
     const autoRoutine = e.routine && routineIdSet.has(e.routine)
     const inBlock = e._mins != null && (dayBlocks || []).some(b => e._mins >= b.start && e._mins < b.end)
     if ((e.autoComplete === true || autoRoutine || inBlock) && e._mins != null) {
@@ -651,10 +657,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
             return (
             <div key={'sp'+i} style={{ display:'flex', gap:10, alignItems:'center', padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${ev.color}18`, borderLeft:`4px solid ${ev.color}`, border:`1px solid ${ev.color}44`, opacity: impDone ? .6 : 1 }}>
               {ev.external && syncToggle && (
-                <div onClick={() => syncToggle(impKey, ev.label || 'Busy', null, null, !impDone)} role="checkbox" aria-checked={impDone}
-                  style={{ width:18, height:18, borderRadius:5, flexShrink:0, cursor:'pointer', border: impDone ? 'none' : `2px solid ${ev.color}`, background: impDone ? ev.color : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  {impDone && <span style={{ color:'white', fontSize:10, fontWeight:700 }}>✓</span>}
-                </div>
+                <TaskCheck name={ev.label} done={impDone} missed={!!isNotDone?.(impKey, selected)} color={ev.color} size={20}
+                  onDone={next => syncToggle(impKey, ev.label || 'Busy', null, null, next, { day:selected })} onMissed={missOn({ id:impKey, once:true, title:ev.label || 'Busy', cat:'', time:ev.allDay ? '' : ev.startTime, ticked:impDone })} />
               )}
               {ev.icon && <Icon value={ev.icon} size={14} />}
               <div style={{ flex:1, minWidth:0 }}>
@@ -681,10 +685,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
             <div key={i} {...rowPress(selected, e.id, () => setEditing(e.raw))}
               style={{ padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${e.color}14`, border:`1px solid ${e.color}44`, opacity: done ? .6 : 1, cursor:'pointer' }}>
               <div style={{ display:'flex', gap:10, alignItems:'center' }}>
-                <div {...stopRow} onClick={(ev) => { ev.stopPropagation(); syncToggle && syncToggle(e.id, e.text, e.raw.cat, null, !done) }} role="checkbox" aria-checked={done} title={done ? 'Mark not done' : 'Mark done'}
-                  style={{ width:18, height:18, borderRadius:5, flexShrink:0, cursor:'pointer', border: done ? 'none' : `2px solid ${e.color}`, background: done ? e.color : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                  {done && <span style={{ color:'white', fontSize:10, fontWeight:700 }}>✓</span>}
-                </div>
+                <span {...stopRow}><TaskCheck name={e.text} done={done} missed={!done && !!isNotDone?.(e.id, selected)} color={e.color} size={20}
+                  onDone={next => syncToggle?.(e.id, e.text, e.raw.cat, null, next)} onMissed={e.raw.block ? null : missOn({ id:e.id, once:true, title:e.text, cat:e.raw.cat, time:e.raw.time, mins:e._dur || e.raw.durationMins || null })} /></span>
                 <span style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, letterSpacing:1, textTransform:'uppercase', color:e.color, minWidth:70, fontWeight:600 }}>
                   {e.icon && <Icon value={e.icon} size={12} />}{e.catLabel}
                 </span>
@@ -701,7 +703,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
                     <div key={s.id} {...stopRow} onClick={(ev) => { ev.stopPropagation(); toggleSubtask(e.raw, s.id) }}
                       style={{ display:'flex', alignItems:'center', gap:8, marginBottom:4, cursor:'pointer' }}>
                       <div style={{ width:15, height:15, borderRadius:4, flexShrink:0, border: s.done ? 'none' : `2px solid ${e.color}`, background: s.done ? e.color : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                        {s.done && <span style={{ color:'white', fontSize:9, fontWeight:700 }}>✓</span>}
+                        {s.done && <DoneMark size={9} color="white" />}
                       </div>
                       <span style={{ fontSize:12.5, color: s.done ? 'var(--muted)' : 'var(--text)', textDecoration: s.done ? 'line-through' : 'none' }}>{s.text}</span>
                     </div>
@@ -717,10 +719,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
             return (
             <div key={'rec'+i} {...rowPress(selected, e.id, () => e.isPart ? openInToday?.(selected, e.id) : openRecurring(e.id, selected))}
               style={{ display:'flex', gap:10, alignItems:'center', padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${e.color}14`, border:`1px solid ${e.color}44`, opacity: done ? .6 : 1, cursor:'pointer' }}>
-              <div {...stopRow} onClick={(ev) => { ev.stopPropagation(); syncToggle && syncToggle(e.id, e.text, e.cat, selected, !done) }} role="checkbox" aria-checked={done} title={done ? 'Mark not done' : 'Mark done'}
-                style={{ width:18, height:18, borderRadius:5, flexShrink:0, cursor:'pointer', border: done ? 'none' : `2px solid ${e.color}`, background: done ? e.color : 'transparent', display:'flex', alignItems:'center', justifyContent:'center' }}>
-                {done && <span style={{ color:'white', fontSize:10, fontWeight:700 }}>✓</span>}
-              </div>
+              <span {...stopRow}><TaskCheck name={splitTimePrefix(e.label || e.text || '').title} done={done} missed={!done && !!isNotDone?.(e.id, selected)} color={e.color} size={20}
+                onDone={next => syncToggle?.(e.id, e.text, e.cat, selected, next)} onMissed={missOn({ id:e.id, title:splitTimePrefix(e.label || e.text || '').title, cat:e.cat, mins:e._dur || null })} /></span>
               <span style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, letterSpacing:1, textTransform:'uppercase', color:e.color, minWidth:70, fontWeight:600 }}>
                 {e.icon && <Icon value={e.icon} size={12} />}{e.catLabel}
               </span>

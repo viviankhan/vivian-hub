@@ -7,6 +7,7 @@
 // What's written here is what the ✨ assistant reads back when you ask
 // "how did jogging feel?".
 // ─────────────────────────────────────────────────────────────
+import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useEffect, useRef, useState } from 'react'
 import { getDayNote, setDayNote, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { MOODS } from '../lib/wellness.js'
@@ -78,7 +79,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
         <div style={{ fontSize:10.5, color:'var(--muted)' }}>{saved}</div>
       </div>
       <textarea value={text} onChange={e => onText(e.target.value)} onBlur={flush} disabled={!loaded}
-        placeholder={isMed ? 'Side effects, ran out, skipped it on purpose… anything worth knowing.' : 'What it was like, how you felt, anything you’ll want to remember.'}
+        placeholder={isMed ? 'Side effects, ran out, didn’t take it on purpose… anything worth knowing.' : 'What it was like, how you felt, anything you’ll want to remember.'}
         rows={3}
         style={{ width:'100%', fontSize:14, padding:'8px 0 2px', border:'none', background:'transparent', resize:'vertical', lineHeight:1.5, fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
       <div style={{ display:'flex', gap:6, flexWrap:'wrap', margin:'6px 0 8px' }} role="group" aria-label="Mood">
@@ -157,7 +158,7 @@ function DoseLine({ dose, named, meta }) {
   )
   return (
     <div className="dose-taken" data-testid={answer ? 'dose-skipped' : 'dose-open'}>
-      <p>{name}{answer ? 'You marked this dose skipped.' : saidLater(dose) ? 'You marked this dose for later.' : 'No answer yet'}</p>
+      <p>{name}{answer ? `${NOT_DONE_LABEL}.` : saidLater(dose) ? 'You marked this dose for later.' : 'No answer yet'}</p>
       <div className="work-off-actions">{answer ? back : <button type="button" data-testid="dose-cant-take" onClick={() => say('cant')}>Can’t take it</button>}</div>
     </div>
   )

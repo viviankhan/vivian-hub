@@ -1,33 +1,35 @@
-// tests/notDone.test.mjs — what a row shows for "I didn't get to it".
+// tests/notDone.test.mjs — what a circle says: done, didn't get to it, or nothing.
 import assert from 'node:assert/strict'
-import { notDoneState, NOT_DONE_LABEL, notDoneLabel, saidDidntHappen } from '../src/lib/notDone.js'
+import { notDoneState, NOT_DONE_LABEL, notDoneLabel, saidNotDone, tapTo, doubleTapTo } from '../src/lib/notDone.js'
 
 let n = 0
 const t = (name, fn) => { fn(); n++; console.log('ok -', name) }
 
-t('a marked task on today says so', () => assert.equal(notDoneState({ marked: true, today: true, endMins: 900, now: 600 }), 'marked'))
-t('a marked task on a past day says so', () => assert.equal(notDoneState({ marked: true, pastDay: true }), 'marked'))
-t('a mark on a day that has not come is ignored', () => assert.equal(notDoneState({ marked: true }), null))
-t('an unticked task on a past day counts', () => assert.equal(notDoneState({ pastDay: true }), 'unchecked'))
-t('a ticked task on a past day does not', () => assert.equal(notDoneState({ pastDay: true, done: true }), null))
-t('today, an untouched task past its time keeps its usual look', () => assert.equal(notDoneState({ today: true, endMins: 600, now: 700 }), null))
-t('today, a task you un-ticked after its time counts', () => assert.equal(notDoneState({ today: true, hasRecord: true, endMins: 600, now: 700 }), 'unchecked'))
-t('today, an un-ticked task still ahead does not', () => assert.equal(notDoneState({ today: true, hasRecord: true, endMins: 800, now: 700 }), null))
-t('blocks and untimed tasks never get it', () => {
-  assert.equal(notDoneState({ pastDay: true, block: true }), null)
-  assert.equal(notDoneState({ pastDay: true, timed: false }), null)
+t('one tap is done, whatever it was; again takes it off', () => assert.deepEqual(['empty', 'missed', 'done'].map(tapTo), ['done', 'done', 'empty']))
+t('two taps are didn’t get to it, whatever it was; again takes it off', () => assert.deepEqual(['empty', 'done', 'missed'].map(doubleTapTo), ['missed', 'missed', 'empty']))
+t('said on today or a past day, it shows', () => {
+  assert.equal(notDoneState({ marked: true, today: true }), 'marked')
+  assert.equal(notDoneState({ marked: true, pastDay: true }), 'marked')
+  assert.equal(notDoneState({ marked: true }), null)
 })
-t('a timer still running is not a miss', () => assert.equal(notDoneState({ pastDay: true, openTimer: true }), null))
-t('the label', () => assert.equal(NOT_DONE_LABEL, 'Missed'))
-t('"It didn’t happen" has its own words; an older mark keeps its own', () => {
-  assert.equal(notDoneLabel(notDoneState({ marked: true, didntHappen: true, pastDay: true })), 'Canceled')
-  assert.equal(notDoneLabel(notDoneState({ marked: true, pastDay: true })), NOT_DONE_LABEL)
-  assert.equal(saidDidntHappen({ notDone: true, didntHappen: true }), true)
-  assert.equal(saidDidntHappen({ notDone: true }), false)
-  assert.equal(saidDidntHappen({ notDone: false, didntHappen: true }), false)
+t('an empty circle says nothing, on any day', () => {
+  assert.equal(notDoneState({ pastDay: true }), null)
+  assert.equal(notDoneState({ today: true }), null)
+  assert.equal(notDoneState({ pastDay: true, dose: { answer: null } }), null)
 })
-t('a dose says what was recorded, never that you didn’t get to it', () => {
-  const on = (answer, o = { pastDay: true }) => { const s = notDoneState({ ...o, dose: { answer } }); return s && notDoneLabel(s) }
-  assert.deepEqual([on('skipped'), on('unavailable'), on('unavailable', { today: true }), on(null), on(null, { today: true, hasRecord: true, endMins: 1, now: 2 })], ['Skipped', 'Couldn’t take it', 'Can’t take it', 'No answer yet', null])
+t('done wins', () => assert.equal(notDoneState({ marked: true, done: true, pastDay: true }), null))
+t('blocks and running timers never get it', () => {
+  assert.equal(notDoneState({ marked: true, pastDay: true, block: true }), null)
+  assert.equal(notDoneState({ marked: true, pastDay: true, openTimer: true }), null)
+})
+t('missed, canceled and skipped are one thing with one name, old notes too', () => {
+  for (const note of [{ notDone: true }, { notDone: true, didntHappen: true }, { skipped: true }]) assert.equal(saidNotDone(note), true)
+  for (const note of [null, {}, { notDone: false, didntHappen: true }, { unavailable: true }]) assert.equal(saidNotDone(note), false)
+  assert.equal(notDoneLabel(notDoneState({ pastDay: true, dose: { answer: 'skipped' } })), NOT_DONE_LABEL)
+  assert.equal(NOT_DONE_LABEL, 'Didn’t get to it')
+})
+t('a dose you couldn’t take keeps its own words', () => {
+  const on = (o) => notDoneLabel(notDoneState({ ...o, dose: { answer: 'unavailable' } }))
+  assert.deepEqual([on({ pastDay: true }), on({ today: true })], ['Couldn’t take it', 'Can’t take it'])
 })
 console.log(`notDone: ${n} passed`)

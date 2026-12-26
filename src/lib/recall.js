@@ -182,7 +182,7 @@ function itemOf(m, now) {
   if (m.place) bits.push(m.place)
   if (m.mood) bits.push(MOOD_LABEL[m.mood] || '')
   if (m.intensity) bits.push(`intensity ${m.intensity}/10`)
-  if (m.skipped) bits.push('skipped')
+  if (m.skipped) bits.push('didn’t get to it')
   if (m.unavailable) bits.push('couldn’t take it')
   return { when: cap(fmtDay(m.at, now)), title: m.title, meta: bits.filter(Boolean).join(' · '), text: m.text, photos: m.photos || [] }
 }
@@ -232,7 +232,7 @@ export function doseSentence(r, day, when = '') {
   if (!r.due) return `nothing recorded${w}`
   const parts = [r.known ? `recorded ${r.taken} of ${r.due} scheduled doses as taken${w}`
     : r.taken ? `${r.taken} dose${r.taken === 1 ? '' : 's'} recorded as taken${w} (${on(r.takenDates)})` : `no dose recorded as taken${w}`]
-  if (r.skipped.length) parts.push(`skipped ${on(r.skipped.map(s => s.date))}`)
+  if (r.skipped.length) parts.push(`didn’t get to it ${on(r.skipped.map(s => s.date))}`)
   if (r.unavailable.length) parts.push(`couldn’t take it ${r.unavailable.length > 7 ? on(r.unavailable.map(s => s.date)) : r.unavailable.map(s => day(s.date) + (s.reason === 'notWithMe' ? ' (not with you)' : '')).join(', ')}`)
   if (r.unconfirmed.length) parts.push(`ticked but not confirmed ${on(r.unconfirmed)}`)
   if (r.unanswered.length) parts.push(`no answer recorded ${on(r.unanswered)}`)
@@ -259,7 +259,7 @@ function answerMeds(q, data, now) {
   const range = scope || { from: addDays(now, -6), to: addDays(now, 1), label: 'in the last 7 days' }
   const rows = medAdherence(data, range.from, range.to, now).filter(r => !named.length || named.some(m => m.id === r.id))
   const lines = rows.map(r => `${r.title}: ${doseSentence(r, k => fmtDay(dateOfKey(k), now), range.label)}.`)
-  const items = rows.flatMap(r => r.skipped.map(s => ({ when: cap(fmtDay(dateOfKey(s.date), now)), title: `Skipped ${r.title}`, meta: s.mood ? `mood: ${MOOD_LABEL[s.mood]}` : 'no mood noted', text: s.text, photos: [] })))
+  const items = rows.flatMap(r => r.skipped.map(s => ({ when: cap(fmtDay(dateOfKey(s.date), now)), title: `Didn’t get to ${r.title}`, meta: s.mood ? `mood: ${MOOD_LABEL[s.mood]}` : 'no mood noted', text: s.text, photos: [] })))
   return { text: lines.join(' '), items, note: `A dose counts as taken when you ticked it or answered “yes” when Bloom asked.${rows.some(r => r.unconfirmed.length) ? ' One that may have been ticked along with its medication isn’t counted either way.' : ''}` }
 }
 
