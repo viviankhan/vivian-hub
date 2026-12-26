@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Repeating tasks can go in a block',
+    changes: [
+      'When you add an existing task to a block, your repeating tasks can be picked too, like Rise and Shine. It’s the same task, with its steps, not a copy.',
+      'Only the icon of a task you can pick pulses, in that task’s own color. The bar at the bottom is one slim line in your theme’s colors.',
+      'You can arrange a block that slid because your morning started late. If its components repeat with it, they start when your morning does.',
+      'The minutes button on a step uses your theme’s colors instead of white.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Waking up and going to bed are the same wherever you are',
     changes: [
       'It had Home on it, carried over from your old 6:20 Rise and Shine when the 7:00 one replaced it. That’s off now.',
