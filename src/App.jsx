@@ -122,7 +122,7 @@ import { DONE_ICON_EVENT } from './lib/doneIcon.js'
 import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey, askAgainAt, plannedMins, moveDose, putDoseBack, takeNow } from './lib/medCheck.js'
 import { DOSE_ANSWER_EVENT } from './components/DoseCant.jsx'
-import { comesWithYou, reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
+import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
 import { loadInbox, inboxSnapshot, addToInbox, removeFromInbox, decide, INBOX_EVENT } from './lib/inbox.js'
 import { activeFocusPause, finalInsightEnd, observedInsightEnd, insightAutoBands, temporaryInsightExclusions } from './lib/insightSchedule.js'
 import { isInboxTask, publishInboxTasks } from './lib/inboxTasks.js'
@@ -3227,7 +3227,7 @@ export default function App() {
   }
   const setAsideRef = useRef(null)
   const markNotDoneRef = useRef(null)
-  const placeAskKeys = useMemo(() => locReview.filter(t => t.action === 'ask').map(t => t.key), [locReview])
+  const placeAskKeys = useMemo(() => locReview.map(t => t.key), [locReview])
   // Changes when an answer about today's doses would change the reminder before bed.
   const medsVer = useMemo(() => [0, 1, 2, 3, 4, 5, 6].map(i => { const d = dayKey(new Date().setHours(12) + i * 86400000); return medsLeft(d, Infinity) ? 1 : 0 }).join(''), [medsLeft, medNow])
   const mindWatch = useMindWatch({
@@ -3243,7 +3243,7 @@ export default function App() {
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
     // Didn't get to it: record that, and leave the task on its day.
     markDidnt: (t) => markNotDoneRef.current?.(t),
-    // Already asked about by where your phone was (didYouDoOffer), so not asked twice.
+    // Where your phone was already answers these, or asks about them (didYouDoOffer), so not asked here.
     askedElsewhere: placeAskKeys,
     // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
     setAside: (list, reason) => setAsideRef.current?.(list, reason),
@@ -3568,23 +3568,6 @@ export default function App() {
       }).catch(reportSaveError)
     }, { sentence: true })
   }
-  const movingRef = useRef(new Set())
-  useEffect(() => {
-    for (const t of locReview) {
-      if (t.action !== 'inbox' || movingRef.current.has(t.key)) continue
-      movingRef.current.add(t.key)
-      moveToInbox(t, 'elsewhere').catch(() => movingRef.current.delete(t.key))
-    }
-  }, [locReview, moveToInbox])
-  // One of today's that was taken off for being away from home goes back on the day.
-  useEffect(() => {
-    if (loading) return
-    for (const i of inbox.items) {
-      if (i.reason !== 'elsewhere' || i.date !== dayKey(medNow) || i.kind !== 'recurring' || !comesWithYou(i)) continue
-      unskipRecurringOccurrence(i.taskId, i.date)
-      removeFromInbox(i.id).catch(() => {})
-    }
-  }, [loading, inbox, medNow, unskipRecurringOccurrence])
   const didDo = useCallback((t) => {
     syncToggle(t.id, t.title, t.cat, t.kind === 'recurring' ? t.date : null, true)
     decide(t.key, 'done').catch(() => {})

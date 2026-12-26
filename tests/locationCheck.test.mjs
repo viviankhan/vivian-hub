@@ -37,7 +37,7 @@ eq('home only part of the window: unknown, not elsewhere', status({ stops: [stop
 console.log('\n— reviewing the day —')
 const ev = { stops: [stop(HOME, '2026-11-06T07:00', null)] }
 const r = L.reviewLocatedTasks([meeting], ev, { now: NOW })
-eq('missed while home → inbox', r.map(t => [t.title, t.action, t.seen.name]), [['Weyand lab meeting', 'inbox', 'Home']])
+eq('missed while home → left where it is, not asked about', r.map(t => [t.title, t.action, t.seen.name]), [['Weyand lab meeting', 'away', 'Home']])
 eq('unknown → ask', L.reviewLocatedTasks([meeting], {}, { now: NOW }).map(t => t.action), ['ask'])
 eq('done → nothing', L.reviewLocatedTasks([{ ...meeting, done: true }], ev, { now: NOW }), [])
 eq('not over yet → nothing', L.reviewLocatedTasks([meeting], ev, { now: ms('2026-11-06T13:30') }), [])
@@ -47,7 +47,6 @@ eq('no duration: 30 minutes', L.reviewLocatedTasks([{ ...meeting, endMs: null }]
 
 const rise = { ...meeting, kind: 'recurring', title: 'Rise and Shine', place: HOME }, atMoms = { points: [{ lat: 45.9, lng: -88.4, at: ms('2026-11-06T13:10'), name: 'Mom’s Place' }] }
 eq('something you repeat at home stays on the day when you are somewhere else', L.reviewLocatedTasks([rise], atMoms, { now: NOW }), [])
-eq('a one-off at home, or a repeat at another place, still goes to the inbox', L.reviewLocatedTasks([{ ...rise, title: 'Laundry', kind: 'commitment' }, { ...rise, title: 'Climb', key: 'k3', place: GYM }], atMoms, { now: NOW }).map(t => t.action), ['inbox', 'inbox'])
 eq('the wake-up stays, whatever place is on it, one-off or repeating', L.reviewLocatedTasks([{ ...rise, kind: 'commitment' }, { ...rise, key: 'k3', place: GYM }], atMoms, { now: NOW }), [])
 
 console.log('\n— today, lined up —')

@@ -12,11 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Where you are doesn’t move your tasks',
+    changes: [
+      'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything. Your tasks stay where you put them.',
+      'If you weren’t there, its circle just stays empty, and Bloom doesn’t ask about it.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Waking up and going to bed are the same wherever you are',
     changes: [
       'Rise and Shine had Home on it, carried over from your old 6:20 one when the 7:00 one replaced it. That’s off now.',
-      'Being somewhere else never takes your wake-up or bedtime things off the day: Rise and Shine, your morning and night routines, Wind down, meds, Sleep.',
-      'Bloom can still suggest a place for other things you repeat, but not for those.',
+      'Bloom can still suggest a place for things you repeat, but not for what you do when you wake up or go to bed.',
     ],
   },
   {
