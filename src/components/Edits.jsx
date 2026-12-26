@@ -22,6 +22,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'The blob gets curious about what you love',
+    changes: [
+      'When the blob has a question it’s a small ? next to it. Tap it and your normal menu opens.',
+      'It asks what it is about something that made you happy, like snow, someone you were with, your cat or a song you gave 5 stars. That comes from your journal, sticky notes, mood check-ins, task notes and photos, and your words or picture are right there.',
+      'What keeps coming up is asked about first. Once you’ve answered about something, it doesn’t ask about that again, and a place you close twice without answering is left alone.',
+      'It asks at most every other day, and less often if you leave it alone. It skips to-dos, anything with a hard word or a low mood in it, and photos that look like a page or a screenshot.',
+      'Bloom can’t see what’s in a photo. It only tells a colorful picture from a page, and that happens on your phone.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Where you are doesn’t move your tasks',
     changes: [
       'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything. Your tasks stay where you put them.',
@@ -148,7 +159,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The blob asks how things went',
     changes: [
-      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it and you get the same clouds as when you log your mood.',
+      '“How did it go?” comes from the blob now, not a card at the top of Today. Tap the small ? next to it and you get the same clouds as when you log your mood.',
       '“What got in the way?” and “Want to vent?” come from the blob the same way.',
       'Tap outside to leave a question for later. Tap × and Bloom won’t ask that one again. After you close “How did it go?”, it won’t ask about anything else that day either.',
       'The blob’s thoughts, and the cards above your timeline, use your theme’s colors instead of plain white.',

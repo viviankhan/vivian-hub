@@ -1833,6 +1833,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) { .rail-bub, .rail-bub-cloud { animation: none; } }
 /* A question in the blob's sheet: 16px so iOS doesn't zoom. */
 [data-testid="blob-ask"] .rail-note { font-size: 16px; } .ask-found { display: block; margin-top: 12px; }
+.ask-pics { margin: 4px 0 12px; } .ask-pics .photo-thumb { flex: 1 1 40%; width: auto; height: 130px; border-radius: 18px; } .ask-pics.one .photo-thumb { flex-basis: 100%; height: min(210px, 28vh); }
 /* While the buttons are out, a message low on the screen waits behind them. */
 body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 /* The body-and-mind half of the cloud's sheet, under the mood. */
