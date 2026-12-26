@@ -22,6 +22,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Good morning opens by itself',
+    changes: [
+      'The first time you open Bloom in the morning, Good morning is what you see. The card with Open and Dismiss is gone.',
+      'In a rush, swipe down from anywhere on it and you’re on your day. That works on Goodnight and the weather too. Either way it doesn’t come back until tomorrow.',
+      'It opens once a day, on whichever device you pick up first, and never while you’re in the middle of something.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Components work after a block has started',
     changes: [
       'You can add a component to a block that’s already going. Tap Add a component, then Existing task, and the tasks on your day pulse for you to pick. Before, a block locked as soon as it started.',
@@ -44,6 +53,7 @@ const EDIT_LOG = [
       'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
       'If you open Bloom before then, the fire asks “Good morning?” Yes starts the morning. No leaves you by the fire, and it asks again the next time you open Bloom. It doesn’t ask before midnight.',
       'Going to the fire from the blob works the same way.',
+      'Yes and No are words with a soft light in your theme’s color, not buttons, and so is the way out. A tap anywhere else counts as No.',
     ],
   },
   {
@@ -59,7 +69,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The blob asks how things went',
     changes: [
-      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it, then tap a cloud, or say it in words.',
+      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it and you get the same clouds as when you log your mood.',
       '“What got in the way?” and “Want to vent?” come from the blob the same way.',
       'Tap outside to leave a question for later. Tap × and Bloom won’t ask that one again. After you close “How did it go?”, it won’t ask about anything else that day either.',
       'The blob’s thoughts, and the cards above your timeline, use your theme’s colors instead of plain white.',

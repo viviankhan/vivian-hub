@@ -96,8 +96,10 @@ one thing is held or reached in several places, and fixes patched one place or a
 ## Questions come from the blob
 
 Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of Today: "It should be from the blob not a top of the screen thing. THIS FEELS
-SO STIFF". So a question Bloom has for her is a small thought beside the blob, and tapped, the blob says it (`BlobAsk.jsx`). Answer with a cloud where one
-fits, words optional, and always a × that ends it for good. Don't build a form for a question. The lines above the timeline are for things to settle about the day.
+SO STIFF". So a question is a small thought beside the blob, and
+tapped it opens the blob's own sheet (`MomentSheet` in `DayRail.jsx`, or `WordsSheet` there when it can't be a mood). Of a new bubble Claude drew for it, with "or
+say it in words" in the box: "wtf", and "You have a TEMPLATE FOR THIS". Use the sheet that's there. No hint text. The lines above the timeline are for
+things to settle about the day.
 
 ## Components in a block
 
@@ -167,6 +169,15 @@ the morning ("Good morning, X") and once at night ("Sleep tight, X"), and nowher
 more that day: "please take your meds, X". And "Bloom should ask for that information through the blob", so the blob asks once
 (`nameAsk` in `Mind.jsx`).
 
+## Good morning and the morning routine
+
+Vivian (2026-12-26), of Good morning having been a card with Open and Dismiss: "It's supposed to START THE FIRST TIME YOU OPEN THE APP. You're
+supposed to be able to swipe down to exit if you're in a rush". So it opens by itself, once a day (`greet` in `Mind.jsx`), and any pull down closes it.
+
+The same day: "My morning should start when I open bloom and my morning routine is missing". It had gone because Rise and Shine is set to Home and she was
+at her mom's. Something repeated at home stays on the day wherever she is (`comesWithYou` in `src/lib/locationCheck.js`), the morning starts at the first
+opening of Bloom (`morningOpenShifts` in `src/lib/morningFit.js`), and the wake-up is never cut from a late day.
+
 ## Bedtime and meds
 
 Vivian (2026-12-26): Bloom should "nudge me gently that I need to sleep soon" and "tell me to exit X app", and know that she
@@ -187,6 +198,7 @@ one was earned" moving with the weather, "A board of medals off to the left", an
 they don't carry over" and "their behaviors reflect what they are". How each one behaves is `NATURE` in `src/lib/pets.js`. Only what was logged is there.
 Vivian (2026-12-26): the campfire "should appear as the good morning screen when I next open bloom unless it's before the morning time for the user, then bloom
 asks a gentle 'good morning?'", with yes and no, which "should also be fade in and match theme". That is `morningReady` in `src/lib/goodnight.js`.
+Of its first Yes and No, which were pills: "That yes no button scheme ruins the immersion". So nothing in that scene looks like an app's button.
 She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the
 inaccessibility". So it's in the blob's menu at night only (`campOpen` in `src/lib/goodnight.js`), and nothing by day points to it. A wellness part of the app
 where these places can be found is a maybe, for later.

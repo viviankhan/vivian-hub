@@ -34,11 +34,11 @@
 // ─────────────────────────────────────────────────────────────
 import { energyToSave } from '../lib/energy.js'
 import { applyDetails, draftFrom } from '../lib/quickLog.js'
-import { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { foodGlyph, Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { cloudFill, GuideBlob, MoodCloud } from '../lib/critters.jsx'
-import BlobAsk from './BlobAsk.jsx'
+import DateField from './DateField.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
@@ -59,7 +59,7 @@ import useVisibleViewport from './useVisibleViewport.js'
 import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './MoodPick.jsx'
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
-  dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
+  checkInRecords, dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
   DEFAULT_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
@@ -140,7 +140,7 @@ export default function DayRail({
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
   campfire = null,  // { visit } at night, to sit by the fire; null by day (components/Mind.jsx)
   nameAsk = null,   // { start } until the blob has asked what to call you (components/Mind.jsx)
-  blobAsk = null,   // a question it has for you, or null (components/BlobAsk.jsx)
+  blobAsk = null,   // a question it has for you, or null (FollowUp.jsx, MissWhy.jsx)
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
   foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
   onLogFood = null, // (day) opens Log food, set to that day when it isn't today
@@ -729,12 +729,18 @@ export default function DayRail({
 
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
   const wantsName = isToday && !!nameAsk && !bedtime?.due && !menu && !sheet && !moodDetail
-  // A question: a thought first, and the blob says it when that's tapped. One you have open stays.
+  // A question: a thought first, and its sheet when that's tapped, the same one as for logging a mood. One you have open stays.
   const [heard, setHeard] = useState(null)
   const wantsAsk = isToday && !!blobAsk && !heard && !wantsName && !bedtime?.due && !menu && !sheet && !moodDetail
   useEffect(() => { if (wantsAsk) blobAsk.onSeen() }, [wantsAsk, blobAsk?.key])   // eslint-disable-line react-hooks/exhaustive-deps
-  const hush = useCallback(() => setHeard(null), [])
-  const hear = () => { const r = blobRef.current?.getBoundingClientRect(); if (r) setHeard({ ask: blobAsk, at: { left: r.left + r.width / 2, top: r.top + r.height / 2 } }) }
+  const hush = () => setHeard(null), said = blobAsk?.key === heard?.key ? blobAsk : heard
+  // It's a mood about that thing, and that thing's own note.
+  const logAsked = ({ mood: m }) => {
+    const { note, ...mood } = m, saved = said.onSave({ text: String(note || '').trim(), mood: m.mood })
+    const next = checkInRecords({ mood, checkins, episodes, game, savePhotos, aboutAt: said.at, via: 'event', about: said.title, eventKey: said.key })
+    persistCheckins?.(next.checkins); if (next.game) persistGame?.(next.game)
+    hush(); momentLogged?.({ checkins, episodes, game }, next, () => saved.then(undo => undo?.()))
+  }
   const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
 
   return (
@@ -869,7 +875,7 @@ export default function DayRail({
       {/* The blob. Today it centres on the timeline's live "now" nodule when
           one is on screen, else on the fractional day scale. On a past day it
           stays where the little clock used to be, at the top of the line. */}
-      <div className={`rail-blob ${bang ? 'asking' : ''} ${isToday ? '' : 'past'}`} style={isToday ? { visibility: heard ? 'hidden' : undefined, top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' } : { left: 44, top: 22, transform: 'translate(-50%, -50%)' }}>
+      <div className={`rail-blob ${bang ? 'asking' : ''} ${isToday ? '' : 'past'}`} style={isToday ? { top: `${blobFrac * 100}%`, transform: 'translateY(-50%)' } : { left: 44, top: 22, transform: 'translate(-50%, -50%)' }}>
         <button ref={blobRef} className="rail-blob-btn" onClick={() => (menu ? closeAll() : openMenu())}
           aria-expanded={menu} aria-label={isToday ? 'Log something' : `Log something for ${dayLabel(dateKey)}`}>
           <GuideBlob size={54} tint="#8FB0D8" speaking={menu} />
@@ -878,7 +884,7 @@ export default function DayRail({
           <button type="button" className="rail-bang" data-testid="rail-name" aria-label="Bloom wants to know what to call you." onClick={() => nameAsk.start()}><span className="rail-zzz" aria-hidden="true">Your name?</span></button>
         )}
         {wantsAsk && (
-          <button type="button" className="rail-bang" data-testid="rail-ask" aria-label={blobAsk.say} onClick={hear}><span className="rail-zzz" aria-hidden="true">{blobAsk.think}</span></button>
+          <button type="button" className="rail-bang" data-testid="rail-ask" aria-label={blobAsk.say} onClick={() => setHeard(blobAsk)}><span className="rail-zzz" aria-hidden="true">{blobAsk.think}</span></button>
         )}
         {bang && (
           <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
@@ -903,8 +909,11 @@ export default function DayRail({
         )
       })()}
 
-      {heard && <div className="rail-overlay"><div className="rail-film" data-testid="ask-film" onClick={hush} />
-        <BlobAsk key={heard.ask.key} ask={blobAsk?.key === heard.ask.key ? blobAsk : heard.ask} anchor={heard.at} onDone={hush} /></div>}
+      {heard && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
+        {heard.clouds
+          ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly timed={false} isToday saveLabel="Save"
+              emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} />
+          : <WordsSheet key={heard.key} ask={heard} onClose={() => { said.onClose(); hush() }} onSave={(v) => { said.onSave(v); hush() }} />}</div>}
 
       {/* One fixed overlay holds the accent film AND everything that must sit on
           top of it — so stacking never depends on the rail's ancestor context. */}
@@ -1086,9 +1095,27 @@ function useAboveKeyboard(ref) {
   return up ? { bottom: hidden + 8, maxHeight: Math.round(seen.height) - 16 } : undefined
 }
 
+// The same sheet for a question that's answered in words.
+function WordsSheet({ ask, onSave, onClose }) {
+  const ref = useRef(null), aboveKeys = useAboveKeyboard(ref)
+  const [text, setText] = useState(''), [found, setFound] = useState('')
+  useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
+  return (
+    <div className="rail-sheet" ref={ref} style={aboveKeys} role="dialog" aria-label={ask.say} tabIndex={-1}>
+      <div className="rail-sheet-head"><div className="rail-sheet-title">{ask.say}</div>
+        <button type="button" className="rail-sheet-close" aria-label="Close" data-testid="moment-close" onClick={onClose}>×</button></div>
+      {ask.sub && <div className="mind-sub">{ask.sub}</div>}
+      {ask.score ? <input className="rail-note" data-testid="ask-text" aria-label={ask.say} value={text} onChange={e => setText(e.target.value)} />
+        : <textarea className="rail-note" data-testid="ask-text" aria-label={ask.say} rows={3} value={text} onChange={e => setText(e.target.value)} />}
+      {ask.score && text.trim() && <label className="mind-sub ask-found">When did you find out? If you know.<DateField className="rail-note" value={found} onChange={setFound} aria-label="When you found out" /></label>}
+      {text.trim() && <div className="rail-save"><button type="button" className="rail-log" data-testid="ask-save" onClick={() => onSave({ text: text.trim(), found })}>Save</button></div>}
+    </div>
+  )
+}
+
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
   effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
-  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '' }) {
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '' }) {
   const sheetRef = useRef(null)
   const aboveKeys = useAboveKeyboard(sheetRef)
   useEffect(() => { if (!inSheet) sheetRef.current?.focus({ preventScroll: true }) }, [inSheet])
@@ -1132,9 +1159,9 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
     setDraft(''); setAdding(false)
   }
 
-  const title = initialStart
+  const title = asked || (initialStart
     ? `How were you ${isToday ? '' : `${onDay(dayName)} `}${end && hhmmMins(end) > hhmmMins(start) ? `from ${fmt12(start)} to ${fmt12(end)}` : `at ${fmt12(start)}`}?`
-    : isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`
+    : isToday ? 'How are you, right now?' : `How were you ${onDay(dayName)}?`)
   const frame = { ref: sheetRef, className: `rail-sheet${inSheet ? ' in-sheet' : ''}`, ...(inSheet ? {} : { role: 'dialog', 'aria-label': title, tabIndex: -1, style: aboveKeys }) }
 
   const head = !inSheet && (
@@ -1147,6 +1174,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
   return (
     <div {...frame} onClick={(e) => { setArmed(null); e.stopPropagation() }}>
       {head}
+      {sub && <div className="mind-sub">{sub}</div>}
       <div className="rail-moods">
         {MOODS.map(m => (
           <button key={m.v} className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={cloudTile(cloudSize(46, m.v, fine), cloudFill(m.v, mood === m.v ? { health, emotions } : {}), mood === m.v ? energy : null)} onClick={() => { change({ mood: m.v, fine: m.v }) }}
