@@ -20,6 +20,7 @@
 //
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
+import NightSky from './NightSky'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
@@ -30,7 +31,7 @@ import { kindOfStop } from '../lib/placeLog.js'
 import { tripMode, modeMeta } from '../lib/ride.js'
 import { feelFor } from '../lib/songFeel.js'
 import { FeelSheet, feelLine, useOwnArt, useSongPrefs } from './NowPlaying.jsx'
-import { InlineIcon, Icon } from './IconPicker.jsx'
+import { Icon } from './IconPicker.jsx'
 import SpotMap, { SPOT_MAP_H } from './SpotMap.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
@@ -330,7 +331,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
             style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW }}
             onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, 24), right: panelW + 6, text: `Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m` }) }}>
-            <span className="layer-night-moon"><InlineIcon id="moon" size={15} /></span>
+            <NightSky />
           </button>
         )
       })}
