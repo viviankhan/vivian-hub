@@ -33,6 +33,7 @@ import { skyFor, skyNow, skyWords } from '../lib/nightSky.js'
 import { CREDIT, PIECES, clock, dayHours, dayWeather, dayWords, degrees, nowWeather, wearLine, whatToWear } from '../lib/weather.js'
 import { hasOutfit, lastLike, neverPicked } from '../lib/daybreak.js'
 import { getCurrentLocation } from '../lib/geofence.js'
+import { SkyLines, useRealSky } from './RealSky.jsx'
 import { giveSpot, useWeather } from '../lib/weatherStore.js'
 import '../styles/blobs.css'
 import '../styles/daybreak.css'
@@ -68,11 +69,14 @@ const useSky = (wx, now) => useMemo(() => {
 }, [wx.spot, Math.floor(now / 300000)])   // eslint-disable-line react-hooks/exhaustive-deps
 const lookOf = (outside, w) => skyLook({ ...outside.out, kind: w?.kind || 'clear', heavy: w?.heavy, windy: w?.windy })
 // clear: a page that is all sky. On the others the moon steps back behind the words.
-function Outside({ outside, look, clear, rise }) {
-  const id = 'm' + useId().replace(/:/g, ''), { sun, moon, sky } = outside
+// real: the sky as it really is (RealSky.jsx): then the moon is where it's up, lit from the sun's side.
+function Outside({ outside, look, clear, rise, real }) {
+  const id = 'm' + useId().replace(/:/g, ''), { sky } = outside, m = real && real.map
+  const y = (p) => p ? 1 - p[1] / real.h : null, sun = m && outside.sun != null ? y(m.sun) : outside.sun, moon = m ? (outside.sun == null ? y(m.moon) : null) : real === null ? null : outside.moon, x = m && moon != null ? m.moon[0] / real.w : .5
+  const right = (sky.angle < 180) !== sky.south, lean = m ? (sky.lit > .97 ? m.north : m.lit - (right ? 0 : 180)) : null
   return <>
-    <LiveSky look={look} sun={sun} moon={moon} rise={rise ? skyLook({ phase: 'night' }) : null} />
-    {moon != null && <div className={`sk-moon${clear ? '' : ' back'}${look.cover > .6 ? ' veiled' : ''}`} style={{ top: `${(1 - moon) * 100}%` }}><Moon id={id} sky={sky} /></div>}
+    <LiveSky look={look} sun={sun} moon={moon} rise={rise ? skyLook({ phase: 'night' }) : null} moonX={x} real={real === false ? undefined : real} />
+    {moon != null && <div className={`sk-moon${clear ? '' : ' back'}${look.cover > .6 ? ' veiled' : ''}`} style={{ top: `${(1 - moon) * 100}%`, left: `${x * 100}%` }}><Moon id={id} sky={sky} lean={lean} /></div>}
   </>
 }
 
@@ -334,6 +338,7 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
 export function SleepMode({ ask = false, onYes, onNo, leaving = false, now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
   const box = useRef(null), wx = useWeather(), outside = useSky(wx, now), weather = nowWeather(wx.fc, now), look = lookOf(outside, weather)
   const camp = campNow({ now, lat: wx.spot?.lat, weather, ground: groundNow(wx.fc, now, wx.spot?.lat), phase: outside.out.phase })
+  const real = useRealSky({ box, now, spot: wx.spot, lit: outside.sky.lit }), moonY = real?.map?.moon ? real.map.moon[1] / real.h : 0
   const [stir, setStir] = useState(1), wake = () => setStir(n => Math.abs(n) + 1)
   useSheet(box, onWake, 'sleep')
   // The fire's sound, off until you turn it on. Rain keeps it low, like the fire.
@@ -351,14 +356,16 @@ export function SleepMode({ ask = false, onYes, onNo, leaving = false, now, date
   useEffect(() => { sound.current?.level(camp.fire) }, [camp.fire])
   useEffect(() => { if (stir < 0) return; const t = setTimeout(() => setStir(-stir), 6000); return () => clearTimeout(t) }, [stir])
   return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}${leaving ? ' bye' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={() => { wake(); if (ask) onNo() }} onKeyDown={wake}>
-    <Outside outside={outside} look={look} clear />
+    <Outside outside={outside} look={look} clear real={real} />
+    <SkyLines real={outside.sun == null && real} on={stir > 0 && !ask} />
     <Campfire camp={camp} />
+    <SkyLines names real={outside.sun == null && real} on={stir > 0 && !ask} />
     <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} late={now - since > 1800000} />
-    <i className="slp-dim" />
-    <div className={`slp-ask${ask ? ' on' : ''}`} role="group" aria-label="Good morning?" data-testid="sleep-ask" inert={ask ? undefined : ''} onClick={e => e.stopPropagation()}>
+    <i className="slp-dim" tabIndex={-1} data-autofocus />
+    <div className={`slp-ask${ask ? ' on' : ''}`} style={moonY > .19 && moonY < .46 ? { top: '7.5%' } : undefined} role="group" aria-label="Good morning?" data-testid="sleep-ask" inert={ask ? undefined : ''} onClick={e => e.stopPropagation()}>
       <p>Good morning?</p><span><button type="button" data-testid="sleep-yes" onClick={onYes}>Yes</button><button type="button" className="no" data-testid="sleep-no" onClick={onNo}>No</button></span>
     </div>
-    <button type="button" className="fl-word" data-autofocus data-testid="sleep-wake" onClick={onWake}>Open Bloom</button>
+    <button type="button" className="fl-word" data-testid="sleep-wake" onClick={onWake}>Open Bloom</button>
     <button type="button" className="slp-sound" data-testid="sleep-sound" aria-label="Fire sound" aria-pressed={heard} onClick={() => { setCrackleOn(!heard); setHeard(!heard) }}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.5v-13L7.4 9.5Z" />{heard ? <path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" /> : <path d="M16 9.8l4.4 4.4M20.4 9.8 16 14.2" />}</svg>
     </button>

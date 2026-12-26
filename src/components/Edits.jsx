@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The real sky over the campfire',
+    changes: [
+      'The stars over the campfire are the ones really above you: every star is in its true place for the minute and where you are, and they move through the night. The Milky Way is where it really runs.',
+      'The moon is as high as it really is, among the right stars, with its lit side facing the sun. Mercury, Venus, Mars, Jupiter and Saturn are there when they’re up.',
+      'Touch the screen and the constellation lines come up, with the zodiac and the planets named. They fade away again by themselves.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Two taps work on steps, and the minus carries down',
     changes: [
       'Two taps on a step, or a step inside a step, mark it “Didn’t get to it”, the same as on a task. It works on Today, the Calendar and in the task’s own page.',
