@@ -7,6 +7,7 @@
 // lives on Today. The arithmetic is lib/stepTimer.js.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
+import FocusShelf from './FocusShelf.jsx'
 import { NestedStepMenu, StepScope, useOutside } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
@@ -32,7 +33,7 @@ export const putFocusSession = (k, v) => {
   try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
 }
 
-export default function FocusSteps({ title, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
+export default function FocusSteps({ shelf = null, title, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -343,6 +344,7 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
         </div>
       </div>
 
+      <div className="fs-mid">
       <div className="fs-list" data-testid="focus-list">
         {list.map((s) => {
           const isCur = curStep === s.id && !allDone
@@ -382,6 +384,8 @@ export default function FocusSteps({ title, steps = [], subSteps = {}, runs = []
             </div>
           ) : addTo && !allDone && <button type="button" data-testid="focus-add-step" onClick={startAdding}>+ Add step</button>}
         </div>
+      </div>
+      {shelf && !allDone && <FocusShelf {...shelf} watch={rows.length} />}
       </div>
     </div>
   )

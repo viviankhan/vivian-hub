@@ -49,6 +49,7 @@ import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { stepOnDay, stepDates } from './lib/stepList.js'
+import { withLast } from './lib/fromLast.js'
 import { hasOwnSteps } from './lib/autoBlocks.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, checkInGap } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled, markAbsenceLater } from './lib/presence.js'
@@ -832,7 +833,7 @@ export default function App() {
   const [recurringTaskRows,setRecurringTaskRows]= useState([])
   const [recurringExceptions,setRecurringExceptions_] = useState({})
   const savedExceptions = useMemo(() => withDetachedExceptions(recurringExceptions, commitments), [recurringExceptions, commitments])
-  const [recurringMeta,    setRecurringMeta_]   = useState({})
+  const [savedRecurringMeta, setRecurringMeta_] = useState({})
   const [vacations,        setVacations_]       = useState([])
   const [events,           setEvents_]          = useState([])
   const [changeHistory,    setChangeHistory_]   = useState([])
@@ -1189,6 +1190,13 @@ export default function App() {
   const recurringTasksWrapped = { tasks: recurringTaskRows }
   // Rows enriched with their recurrence rule (freq/interval/monthDay) from the
   // meta blob — this is what Today/Week/Calendar compute occurrences from.
+  const lifelogVer = useLifelogVersion()   // the medication list loads or changes
+  // As saved, plus when each thing that counts from its last time was last done
+  // (lib/fromLast.js). Only what is saved is ever written back.
+  const recurringMeta = useMemo(() => {
+    const { medIds, dayNotes } = lifelogSnapshot()
+    return withLast({ meta: savedRecurringMeta, completions, dayNotes, medIds, log, commitments: commitments.map(c => ({ ...c, subtasks: commitmentMeta[c.id]?.subtasks })) })
+  }, [savedRecurringMeta, completions, log, commitments, commitmentMeta, lifelogVer])
   const recurringTasksEnriched = useMemo(() => recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), [recurringTaskRows, recurringMeta])
   const savedRepeats = useSavedRepeats({ loading, series:recurringTasksEnriched, completions,
     exceptions:savedExceptions, manualTemplates:manualTaskTemplates })
@@ -1271,7 +1279,6 @@ export default function App() {
   // Today keeps a day's shifted times and removed tasks per device
   // (vivian_timeshift_<date>, vivian_deleted_<date>) and announces changes, so
   // reminders follow the day as it actually is — not the series' usual time.
-  const lifelogVer = useLifelogVersion()   // the medication list loads or changes
   const [dayEditsVer, setDayEditsVer] = useState(0)
   useEffect(() => {
     const h = () => setDayEditsVer(v => v + 1)
@@ -2023,6 +2030,8 @@ export default function App() {
       // What happens during it (lib/during.js): kept when this save didn't say.
       const carried = cleanDuring(during === undefined ? prev[id]?.during : during)
       if (carried.length) extra.during = carried
+      // Set apart from the editor, so an edit there doesn't take them off.
+      for (const k of ['fromLast', 'inventory']) if (prev[id]?.[k]?.length) extra[k] = prev[id][k]
       const has = id in prev
       if (!Object.keys(extra).length && !has) return prev
       const next = { ...prev }
@@ -3236,7 +3245,7 @@ export default function App() {
   // Except a weekly dose inside a medication: it is its own dose, and ticking
   // the medication doesn't say you took it (lib/doseRecords.js).
   const recurringMetaRef = useRef({})
-  useEffect(() => { recurringMetaRef.current = recurringMeta }, [recurringMeta])
+  useEffect(() => { recurringMetaRef.current = savedRecurringMeta }, [savedRecurringMeta])
   const recurringRowsRef = useRef([])
   useEffect(() => { recurringRowsRef.current = recurringTaskRows }, [recurringTaskRows])
   const checkOffSubtasks = useCallback((id, date) => {
@@ -3283,6 +3292,15 @@ export default function App() {
     ;(repeating ? setRecurringMeta_ : setCommitmentMeta_)(prev => ({ ...prev, [id]: { ...(prev[id] || {}), subtasks: fn(prev[id]?.subtasks || []) } }))
     ;(repeating ? setRecurringMeta : setCommitmentMeta)(next, before).catch(reportSaveError)
     return list
+  }, [])
+  // A routine's inventory (components/FocusShelf.jsx), the same way.
+  const editInventory = useCallback((id, fn) => {
+    const before = recurringMetaRef.current, had = before[id]?.inventory || [], list = fn(had)
+    if (list === had) return
+    const next = { ...before, [id]: { ...(before[id] || {}), inventory: list } }
+    recurringMetaRef.current = next
+    setRecurringMeta_(prev => ({ ...prev, [id]: { ...(prev[id] || {}), inventory: fn(prev[id]?.inventory || []) } }))
+    setRecurringMeta(next, before).catch(reportSaveError)
   }, [])
   // A ticked step now goes by another id: its tick and its one line in the log
   // move with it, at the time it was ticked, so it still counts once.
@@ -3761,7 +3779,7 @@ export default function App() {
     occExact: placeByOcc,
     placeStops,
     addRecurringTask: addRecurringTaskFn,
-    updateRecurringTask: updateRecurringTaskFn, editSteps, moveStepTick,
+    updateRecurringTask: updateRecurringTaskFn, editSteps, editInventory, moveStepTick,
     deleteRecurringTask: deleteRecurringTaskFn,
     skipRecurringOccurrence,
     unskipRecurringOccurrence,

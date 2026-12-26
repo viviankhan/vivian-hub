@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'An inventory for your routines, and timers that follow you',
+    changes: [
+      'On a routine’s Focus page, a small tab on the left opens its inventory. Tap one to add it to that day’s steps only. Type under New to keep something there, and Edit takes one out.',
+      'Something that’s already on that day doesn’t show in the inventory. Medications are never in it.',
+      'Something every other day can count from the last time you did it, also when you add it from the inventory.',
+      'A weekly medication can count a week from the day you really took it. Early or late, the next one moves. If you tick it without a time, Bloom uses the day you ticked it, and you can correct it in its details.',
+      'On days it isn’t due, Take meds’ details say when the next one is, with “I took it today”.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The campfire has a sound, and is in the blob at night',
     changes: [
       'In sleep mode, tap the speaker beside “Open Bloom” to hear the fire crackle softly. It’s off until you turn it on, and it stays how you left it on that device. When rain keeps the fire low, the sound is lower too.',

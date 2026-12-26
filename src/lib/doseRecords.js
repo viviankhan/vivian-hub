@@ -72,6 +72,7 @@ export function doseAnswer({ done, note } = {}) {
 
 // Days between doses when they are evenly spaced, else null.
 function spacing(task, step, from) {
+  if (step?.fromLast && step.days?.length === 1) return 7
   const open = { ...task, endDate: null }
   let day = [task.startDate, step?.from].filter(Boolean).sort().at(-1) || from, last = null, gap = null, same = 0
   for (let i = 0; i < 800 && same < 4; i++, day = nextDay(day)) {
@@ -172,7 +173,7 @@ export function doseReport({ recurring = [], commitments = [], exceptions = {}, 
       const all = (recorded.get(id) || []).filter(x => isOwn || x.status !== 'unconfirmed'), r = row(id)
       const within = (date) => !(task.startDate && date < task.startDate) && !(task.endDate && date > task.endDate) && !(step?.from && date < step.from)
       const changed = all.filter(x => within(x.date) && !due(x.date)).map(x => x.date).sort().at(-1) || ''
-      const byWeekday = (task.freq || 'weekly') === 'weekly' || task.freq === 'daily' && !(Number(task.interval) > 1) || !!step?.days?.length
+      const byWeekday = (task.freq || 'weekly') === 'weekly' || task.freq === 'daily' && !(Number(task.interval) > 1) || (!!step?.days?.length && !step.last)
       const slot = (date) => byWeekday ? dayNumber(date) % 7 : 0
       const since = new Map()   // slot → the first day it was answered on, as scheduled now
       for (const x of all) if (due(x.date) && x.date > changed && !(since.get(slot(x.date)) <= x.date)) since.set(slot(x.date), x.date)
