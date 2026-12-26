@@ -64,7 +64,7 @@ export const APP_MAP = [
   set('Connections', 'Settings → Connections', 'connections connect accounts services integrations setup set up link', { settings: 'connections' }),
   set('Websites (NextDNS)', 'Settings → Connections → Websites', 'dns nextdns next dns api key id configuration websites sites internet browsing web monitoring laptop computer mac windows iphone device screen time online', { settings: 'connections', focus: 'web' }),
   set('Music (ListenBrainz)', 'Settings → Connections → Music', 'music listenbrainz listen brainz spotify youtube songs listening scrobble last.fm lastfm username plays', { settings: 'connections', focus: 'music' }),
-  set('Location & phone signals', 'Settings → Connections → Location & phone signals', 'location phone signals owntracks own tracks shortcuts automation automations check-in checkin link gps where i am app use opened closed screen time battery charging bedtime wake alarm sleep hey bloom siri dictate regions', { settings: 'connections', focus: 'place' }),
+  set('Location & phone signals', 'Settings → Connections → Location & phone signals', 'location phone signals owntracks own tracks shortcuts automation automations check-in checkin link gps where i am app use opened closed screen time battery charging bedtime wake alarm sleep hey bloom siri dictate regions remember where i spend time visits how long was i at work', { settings: 'connections', focus: 'place' }),
 
   // ── How you're running → Settings ──
   set('Check-ins Bloom asks for', 'Insights → How you’re running → Settings → Check-ins', 'check-ins checkins mood ask me missed plan arrive late body check rough day name long app sessions late nights questions prompts nudges', { mind: 'ask' }),

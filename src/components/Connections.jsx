@@ -8,6 +8,7 @@ import { webSyncAvailable, getWebSource, connectWeb, deviceProfileUrl, fetchWebD
 import { webStatus, webStatusWith, thisDevice, dnsAddress, lastHeard, deviceLabel } from '../lib/web.js'
 import { placeHooksAvailable } from '../lib/placeHooks.js'
 import PlaceHookSetup from './PlaceHookSetup.jsx'
+import VisitMemory from './VisitMemory.jsx'
 import StatusPill, { TONE } from './StatusPill.jsx'
 
 const go = { display: 'block', width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontWeight: 600, fontSize: 13, textAlign: 'center', textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' }
@@ -195,8 +196,9 @@ export default function Connections({ music = null, focus = null }) {
 
       <div style={box} ref={refs.place} data-testid="conn-place">
         <div style={head}><span style={h}>Location &amp; phone signals</span></div>
-        <p style={sub}>Choose what Bloom can log from your phone, even when Bloom is closed.</p>
+        <p style={sub}>Choose what Bloom can log from your phone.</p>
         {placeHooksAvailable ? <PlaceHookSetup /> : <p style={sub}>Sign in to set these up.</p>}
+        <VisitMemory />
       </div>
 
       <p style={{ ...sub, marginTop: 14 }}>Calendars from Google, Apple or Outlook are under <b>Calendars</b>, in the bar below.</p>

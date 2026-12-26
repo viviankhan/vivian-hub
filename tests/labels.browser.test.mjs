@@ -141,15 +141,17 @@ eq('the next section opens at its top', await p.getByTestId('settings-scroll').e
 // Signed in, the bar also has Account.
 eq('the bar still fits with Account in it', await p.getByTestId('settings-bar').evaluate(e => { const b = e.children[0].cloneNode(true); b.lastChild.textContent = 'Account'; e.append(b); const ok = e.scrollWidth <= e.clientWidth; b.remove(); return ok }), true)
 eq('and not the page behind', await p.evaluate(() => scrollY), behind)
+eq('Reminders has no location memory of its own', await p.getByTestId('visit-memory-toggle').count(), 0)
+await phone.grantPermissions(['geolocation']); await phone.setGeolocation({ latitude: 44.02, longitude: -92.48 })
+await p.evaluate(() => { localStorage.setItem('bloom_visit_tracking', '0') })
+await p.getByTestId('settings-bar').getByText('Connections').click()
+const memory = p.getByTestId('conn-place').getByTestId('visit-memory-toggle')
+await memory.waitFor()
+eq('it is under Connections, and off stays off', [await memory.count(), await memory.getAttribute('aria-checked')], [1, 'false'])
+await memory.click(); await p.waitForTimeout(500)
+eq('it turns on from there', [await memory.getAttribute('aria-checked'), await p.evaluate(() => localStorage.getItem('bloom_visit_tracking'))], ['true', '1'])
 if (process.env.SHOTS_DIR) {
-  const shot = n => p.screenshot({ path: `${process.env.SHOTS_DIR}/${n}.png` })
-  await p.getByTestId('settings-scroll').evaluate(e => { e.scrollTop = 0 }); await p.waitForTimeout(500); await shot('look')
-  await p.getByText('Desktop', { exact: true }).first().scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await shot('look-bg')
-  for (const n of ['Reminders', 'Calendars', 'More']) { await p.getByTestId('settings-bar').getByText(n).click(); await p.waitForTimeout(400); await shot(n) }
-  await p.getByRole('button', { name: 'Close settings' }).click(); await p.locator('.today-fab').click(); await p.waitForTimeout(300); await shot('fab')
-  await page.setViewportSize({ width: 393, height: 760 }); await openSheet().catch(() => {}); 
-  await page.getByTestId('labels-edit').click(); await page.getByRole('button', { name: 'Edit Study', exact: true }).click(); await page.waitForTimeout(300)
-  await page.screenshot({ path: `${process.env.SHOTS_DIR}/labels.png` })
+  await memory.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); await p.screenshot({ path: `${process.env.SHOTS_DIR}/memory.png` })
 }
 
 eq('no uncaught errors', errors, [])
