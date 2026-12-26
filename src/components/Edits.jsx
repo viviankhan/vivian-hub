@@ -22,6 +22,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'The campfire turns into good morning',
+    changes: [
+      'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
+      'If you open Bloom before then, the fire asks “Good morning?” Yes starts the morning. No leaves you by the fire, and it asks again the next time you open Bloom. It doesn’t ask before midnight.',
+      'Going to the fire from the blob works the same way.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Coins that act like coins',
     changes: [
       'The coins in your jar are thin and heavy now, not little balls. They tumble in, clatter, lie flat, lean on the glass and stack up. Tilt your phone and they slide. In rainwater they sink.',
