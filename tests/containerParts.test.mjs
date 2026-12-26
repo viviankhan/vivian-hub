@@ -21,7 +21,11 @@ assert.deepEqual(containerLayoutMap({ [key]:{key,value:day} })['2026-12-14'].hos
 assert.deepEqual(containerLayoutMap({ unknown:null, [key]:{key,value:day} })['2026-12-14'].host,layout)
 assert.equal(proposeDayLayout(day,'host','stale',layout,'v2').status,'conflict')
 const reserved = packContainer(960,[A],[]).layout
-assert.equal(proposeDayLayout(day,'second',null,reserved,'v2').status,'reserved')
+// Picked for another block, a task leaves the one it was in.
+const took = proposeDayLayout(day,'second',null,reserved,'v2')
+assert.deepEqual(took.value.blocks.host.layout.parts.map(p => p.id), ['b'])
+assert.equal(day.blocks.host.layout.parts.length, 2)
+assert.equal(proposeDayLayout(day,'second',null,packContainer(490,[{ id:'z',dur:5 }],[]).layout,'v2').status,'reserved')
 const disjoint = packContainer(960,[{ id:'c',dur:20 }],[]).layout
 const keep = proposeDayLayout(day,'second',null,disjoint,'v2')
 assert.equal(keep.status,'ready')
@@ -34,28 +38,31 @@ const placement = { id:'actual',start:480,dur:20,baseTime:'10:30' }
 assert.equal(placedPartClock(source,placement),'08:00')
 assert.equal(placedPartClock({ ...source,time:'11:00' },placement),null)
 assert.equal(placedPartClock({ ...source,startedAt:1 },placement),null)
-assert.equal(placedPartClock({ ...source,fixed:true },placement),null)
+// No exceptions: fixed, with someone, at a place, or with no length, it goes in.
+for (const x of [{ fixed:true }, { person:'Ann' }, { location:{ autoStart:true } }, { parked:true }, { during:['x'] }]) assert.equal(placedPartClock({ ...source,...x },placement),'08:00')
+assert.equal(placedPartClock({ id:'actual',time:'10:30' },{ ...placement,dur:30 }),'08:00')
 assert.equal(placedPartClock({ ...source,done:true },placement),'08:00')
 const projectedLayout = { [key.slice(-10)]:{ host:{start:480,parts:[placement]} } }
 const projectedRows = [{ id:'host',block:true,time:'08:00',durationMins:10,recurring:true },source]
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows }).where.actual.start,480)
+// Something else landing on the block's time doesn't undo the block.
 const newFixed = { id:'fixed',time:'08:05',durationMins:10,fixed:true,text:'Booked appointment' }
-const fixedResult = resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[...projectedRows,newFixed] })
-assert.equal(fixedResult.where.actual,undefined)
-assert.match(fixedResult.inactive.host,/Booked appointment/)
-assert.equal(fixedResult.savedHosts.host.start,480)
-const observed = { id:'recorded',time:'22:00',durationMins:15,recorded:true,startedAt:'2026-12-14T08:05:00' }
-assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[...projectedRows,observed] }).where.actual,undefined)
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[...projectedRows,newFixed] }).where.actual.start,480)
+// Nor does the block being fixed, at a place, or started.
+for (const x of [{ fixed:true }, { location:{ autoStart:true } }, { startedAt:'2026-12-14T08:05:00' }]) assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[{ ...projectedRows[0],...x },source] }).where.actual.start,480)
 const changedHost = { ...projectedRows[0], time:'08:05' }
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[changedHost,source] }).where.actual,undefined)
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows, moves:{host:485} }).where.actual,undefined)
-assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows,events:[{ label:'Imported appointment',startTime:'08:05',startDate:'2026-12-14',endDate:'2026-12-14' }] }).where.actual,undefined)
 // A block already under way: what happened stays put, the rest follow from now.
-const going = packRunning(480, [{ ...A, at:485, baseTime:'08:05' }, B, { id:'c', dur:10 }], [{ id:'x', start:560, end:570 }], { min:541, until:600 })
+const going = packRunning(480, [{ ...A, at:485, baseTime:'08:05' }, B, { id:'c', dur:10 }], [{ id:'x', start:560, end:570, hard:true }], { min:541, until:600 })
 assert.deepEqual(going.layout.parts.map(p => [p.id, p.start]), [['a',485],['b',570],['c',605]])
 assert.equal(going.layout.until, 600)
 assert.equal(going.layout.base, undefined)
-assert.ok(packRunning(480, [B], [{ id:'x', start:560, end:640, title:'Appointment' }], { min:541, until:600 }).error.includes('Appointment'))
+// Never turned down for room: past what can't move, over what can.
+assert.equal(packRunning(480, [B], [{ id:'x', start:560, end:640, hard:true }], { min:541, until:600 }).layout.parts[0].start, 640)
+assert.equal(packRunning(480, [B], [{ id:'x', start:560, end:640 }], { min:541, until:600 }).layout.parts[0].start, 541)
+// A fixed one is at its time, with the others around it.
+assert.deepEqual(packRunning(480, [{ id:'doc', dur:45, at:560, fixed:true }, A, B], [], { min:530, until:700 }).layout.parts.map(p => [p.id, p.start]), [['a',530],['doc',560],['b',605]])
 // Late morning: the block began at 8:20 but is scheduled for 8:00, and a task done between two parts doesn't undo them.
 const late = packRunning(500, [{ id:'actual', dur:20, baseTime:'10:30' }], [], { min:541, base:480, until:600 }).layout
 const lateDay = { '2026-12-14': { host:late } }

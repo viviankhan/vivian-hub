@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Any task can go in any block',
+    changes: [
+      'Every task on your day can be picked as a component: Clock In, long ones, ones with a person or a place, ones with no time, ones whose time went by, even one that’s in another block.',
+      'Any block can hold them, Work and a block you already started included.',
+      'A fixed-time task goes in at its own time and the others go around it. Something you already did stays when it happened.',
+      'Bloom doesn’t say there’s not enough room anymore. The block gets longer if it has to.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Where you are doesn’t move your tasks',
     changes: [
       'Bloom used to take a task off your day and put it in Inbox tasks if your phone was somewhere other than the task’s place. It doesn’t do that anymore, for anything. Your tasks stay where you put them.',

@@ -1337,12 +1337,12 @@ export default function App() {
         ...recurringOccurrencesForDate(recurringTasksEnriched,date,scheduleExceptions).map(o =>
           wired({ ...o, recurring:true, time:o._time, durationMins:o._dur, startedAt:occStartedAll[occKey(o.id,date)], endedAt:occEndedAll[occKey(o.id,date)] })),
       ]
-      const projected = resolveContainerDay(containerParts,date,{ rows, events:[...events,...externalSpans],
+      const projected = resolveContainerDay(containerParts,date,{ rows,
         moves:readDay('vivian_timeshift_' + date, {}), removed:readDay('vivian_deleted_' + date, []) })
       cache.set(date,projected)
       return projected
     }
-  }, [containerParts, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, events, externalSpans, placeByOcc, occStartedAll, occEndedAll, dayEditsVer])
+  }, [containerParts, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, placeByOcc, occStartedAll, occEndedAll, dayEditsVer])
   // Parts inside blocks (lib/blockParts.js) for the next week, as Today lays
   // them out: each part's time from its block's start (moved for the day, if
   // it was), and the tasks they were made from, which Today hides on those
@@ -2530,9 +2530,9 @@ export default function App() {
       if (recipePending.current.has(tag) || recipeTried.current.get(tag) === epoch) continue
       const occ = occs.find(o => o.id === hostId)
       if (!occ || !occ.block || removed.includes(hostId)) continue
-      const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId],
+      const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId], hostLen: occ._dur || 0,
         dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing,
-        repeats: new Map(occs.filter(o => !o.block && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: ownTime(o.id, o._time, readShifts(date)), durationMins: o._dur, done: completions[`${date}_${o.id}`] === true }])) })
+        repeats: new Map(occs.filter(o => !o.block && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: ownTime(o.id, o._time, readShifts(date)), durationMins: o._dur, fixed: isFixed(o), done: completions[`${date}_${o.id}`] === true }])) })
       if (!plan) continue
       recipeTried.current.set(tag, epoch)
       recipePending.current.add(tag)

@@ -111,6 +111,9 @@ components as the icon of those tasks in little circles that I can move up and d
 Repeating tasks can be picked too, as themselves and never copied. Claude had left them out; Vivian (2026-12-26): "THATS INTUITIVELY THE MOST COMMON TASK THAT WOULD GET A
 BLOCK". And of how the pick looked: "NOT IN THEME", then "THE COLOR SHOULD BE THE SAME AS THE" task "AND PUSLE ONLY ON THE ICON". So only the icon pulses, in its task's own color.
 
+Then (2026-12-26), after Claude listed what still couldn't be picked: "Stop making there exceptions to the goddamn rule". So any task goes in any block, and a pick is
+never turned down. Don't add a filter back. A fixed task goes in at its time; only what already happened isn't moved (`recordedPart` in `src/lib/containerParts.js`).
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),
