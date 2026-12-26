@@ -4,11 +4,10 @@
 // it slosh or slide, and so does a tap. Part of the Weather motion in Settings →
 // Look. It rests whenever it's off screen; with reduced motion it's a picture.
 // The coin jar stands on it (jarScene.js), so whatever the weather does, the jar
-// feels. Beside it is the medal it buys so far. Tap a coin for its name and how
-// much it counts, or the medal for what's next.
+// feels. Nothing stands beside it. Tap a coin for its name and how much it counts,
+// or the glass for the medal it buys so far and what's next.
 import { useEffect, useRef, useState } from 'react'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
-import { JAR, makeJar } from './jarScene.js'
 import { stuffName } from '../lib/coinJar.js'
 import { themeRgb } from './LiveSky.jsx'
 
@@ -25,9 +24,11 @@ const seenOn = (date) => { try { const s = JSON.parse(localStorage.getItem(SEEN)
 const sawCoin = (date, id) => { try { localStorage.setItem(SEEN, JSON.stringify({ date, ids: [...seenOn(date).add(id)] })) } catch {} }
 
 export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm = false, sun = false, jar = null }) {
-  const ref = useRef(null), want = useRef(null), scene = useRef(null), medal = useRef(null), redraw = useRef(null), stirred = useRef(null), tall = jar ? JAR_H : GROUND_H
+  const ref = useRef(null), want = useRef(null), scene = useRef(null), redraw = useRef(null), stirred = useRef(null), tall = jar ? JAR_H : GROUND_H
   const [open, setOpen] = useState(null), picked = open && open !== 'medal' ? jar?.coins.find(c => c.id === open) : null
-  if (jar && !scene.current) scene.current = makeJar()
+  // The jar and its physics come in only once there's a jar to show.
+  const [ready, setReady] = useState(false), some = !!jar
+  useEffect(() => { let on = true; if (some && !scene.current) import('./jarScene.js').then(m => { if (on) { scene.current ||= m.makeJar(); setReady(true) } }).catch(() => {}); return () => { on = false } }, [some])
   want.current = { ground, rain, snowing, wind, storm, sun, picked: picked?.id }
   const poke = useRef(null)
   useEffect(() => {
@@ -79,18 +80,17 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
         return false })
       bits = bits.filter(b => { b.vy += (isSnow() ? 260 : 620) * dt; b.vx += lean * 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; return b.y < floor - top(b.x / STEP) + 3 && b.x > -9 && b.x < W + 9 })
       up = Math.min(1, up + dt / 2.6)
-      if (jar) scene.current.move(dt, ms, stand())
+      if (jar && scene.current) scene.current.move(dt, ms, stand())
     }
     // Where the jar is: on the ground, up on the snow, or floating once the rain is deep enough.
     const stand = () => {
-      const w = want.current, px = W * .42, i = Math.round(px / STEP), near = (a) => { let t = 0; for (let d = -9; d <= 9; d++) t += a[clamp(i + d, 0, n - 1)]; return t / 19 }
+      const w = want.current, px = W / 2, i = Math.round(px / STEP), near = (a) => { let t = 0; for (let d = -9; d <= 9; d++) t += a[clamp(i + d, 0, n - 1)]; return t / 19 }
       const deepHere = isSnow() ? 0 : near(h), float = Math.max(0, deepHere - 26), slope = float ? clamp((h[clamp(i - 9, 0, n - 1)] - h[clamp(i + 9, 0, n - 1)]) / (18 * STEP), -.4, .4) * Math.min(1, float / 14) : 0
-      return { x: px, y: floor - 3 - Math.max(near(s) * .8, float), slope, lean, wind: w.wind, storm: w.storm, rain: w.rain, water: isSnow() ? 0 : w.ground.water, sun: w.sun }
+      return { x: px, y: floor - 3 - Math.max(near(s) * .94, float), slope, lean, wind: w.wind, storm: w.storm, rain: w.rain, water: isSnow() ? 0 : w.ground.water, sun: w.sun }
     }
     const jarNow = (ms) => {
       const j = scene.current; j.paint(x, ms, { css, C, WHITE, mix, snow: want.current.ground.snow, picked: want.current.picked })
-      if (medal.current) medal.current.style.transform = `translate(${j.x}px, ${j.y - H}px) rotate(${j.a}rad) translate(66px, -4px)`
-      el.parentNode.style.setProperty('--jar-top', `${H - j.y + JAR.tall + 16}px`)
+      el.parentNode.style.setProperty('--jar-top', `${H - j.y + j.tall + 16}px`)
     }
     const line = (a) => { x.beginPath(); x.moveTo(0, floor - a[0]); for (let i = 1; i < n - 1; i++) x.quadraticCurveTo(i * STEP, floor - a[i], (i + .5) * STEP, floor - (a[i] + a[i + 1]) / 2); x.lineTo(W, floor - a[n - 1]) }
     const body = (a) => { line(a); x.lineTo(W, H); x.lineTo(0, H); x.closePath() }
@@ -112,9 +112,9 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
       x.restore()
     }
     const paint = (ms) => {
-      const g = want.current.ground; x.clearRect(0, 0, W, H); const before = (p) => jar && p.tall <= 62 && Math.abs(p.x - W * .42 - 22) > 92   // some grow in front of the jar, none over the coins or the medal
+      const g = want.current.ground; x.clearRect(0, 0, W, H); const before = (p) => jar && p.tall <= 62 && Math.abs(p.x - W / 2) > 66   // some grow in front of the jar, none over the coins
       for (const p of plants) if (!before(p)) plant(p, ms)
-      if (jar) { jarNow(ms); for (const p of plants) if (before(p)) plant(p, ms) }
+      if (jar && scene.current) { jarNow(ms); for (const p of plants) if (before(p)) plant(p, ms) }
       if (g.water > 0 && !isSnow()) {
         const f = x.createLinearGradient(0, floor - wet(g) - 12, 0, floor + 6), blue = mix(C.teal, [.5, .72, .95], .4)
         body(h.map((a, i) => a + 3 + Math.sin(i * .09 + ms / 1700) * 1.6)); x.fillStyle = css(mix(blue, C.lav, .5), .3); x.fill()
@@ -135,11 +135,11 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     }
     const loop = (ms) => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (ms - last) / 1000 || 0); if (ms - last < 15) return; last = ms; if (ms - seen > 4000) { seen = ms; colours() }
       // On bare ground with everything settled it stops, until a coin, a tap, a tilt or a new theme. In the sun a coin glints now and then.
-      const w = want.current, bare = jar && !w.ground.water && !w.ground.snow && !w.ground.flowers && !w.rain && !w.snowing && !w.storm && w.wind <= .5
+      const w = want.current, bare = scene.current && !w.ground.water && !w.ground.snow && !w.ground.flowers && !w.rain && !w.snowing && !w.storm && w.wind <= .5
       if (bare && !bits.length && Math.abs(tilt - lean) < .01 && scene.current.resting(ms)) calm += dt; else calm = 0
       if (calm > 1) { stop(); if (w.sun) nap = setTimeout(() => { scene.current.shine(performance.now()); stir(); calm = .9 }, 4000 + Math.random() * 5000) }
       move(dt, ms); paint(ms) }
-    const start = () => { setUp(); if (!W) return; if (still) { up = 1; if (jar) { scene.current.settle(); scene.current.move(0, 0, stand()) } paint(0) } else if (!raf) { last = 0; raf = requestAnimationFrame(loop) } }
+    const start = () => { setUp(); if (!W) return; if (still) { up = 1; if (jar && scene.current) { scene.current.settle(); scene.current.move(0, 0, stand()) } paint(0) } else if (!raf) { last = 0; raf = requestAnimationFrame(loop) } }
     redraw.current = () => { if (still && W) start() }
     const stop = () => { cancelAnimationFrame(raf); clearTimeout(nap); raf = 0 }
     const stir = () => { calm = 0; if (inView && !raf && !still) start() }
@@ -155,31 +155,27 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     const onTilt = (e) => { if (e.gamma != null) { const to = Math.abs(e.beta || 0) > 90 ? -e.gamma : e.gamma; const was = tilt; tilt = clamp(to / 45, -1, 1); if (Math.abs(tilt - lean) > .02) stir(); if (raf && Math.abs(tilt - was) > .12) splash(tilt > was ? W * .9 : W * .1, .5, 8) } }
     if (!still) { addEventListener('scroll', onScroll, { passive: true }); addEventListener('deviceorientation', onTilt) }
     return () => { stop(); see.disconnect(); size.disconnect(); theme.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('deviceorientation', onTilt) }
-  }, [Math.round(ground.water * 20), Math.round(ground.snow * 20), Math.round(ground.flowers * 10), tall])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [Math.round(ground.water * 20), Math.round(ground.snow * 20), Math.round(ground.flowers * 10), tall, ready])   // eslint-disable-line react-hooks/exhaustive-deps
   const inJar = jar ? JSON.stringify(jar.coins) : ''
   useEffect(() => {
-    if (!jar) return
+    if (!jar || !ready) return
     scene.current.onDrop = (id) => sawCoin(jar.date, id)
     scene.current.set(jar.coins, seenOn(jar.date)); stirred.current?.(); redraw.current?.()
-  }, [inJar, jar?.date])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inJar, jar?.date, ready])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { stirred.current?.(); redraw.current?.() }, [picked?.id, rain, snowing, wind, storm, sun])
   // An iPhone only reports its tilt after a tap and a yes; the tap is this one.
   const asked = useRef(false)
   const tap = (e) => {
     stirred.current?.()
-    const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, j = jar && scene.current, hit = j && j.at(px, py)
-    // The water and snow lie over the medal, so a tap on it lands here first.
-    const m = medal.current?.getBoundingClientRect(), on = m && e.clientX > m.left - 4 && e.clientX < m.right + 4 && e.clientY > m.top - 4 && e.clientY < m.bottom + 4
-    if (on) setOpen(open === 'medal' ? null : 'medal')
-    else if (j?.inside(px, py)) { j.poke(px, py); setOpen(hit && hit.id !== open ? hit.id : null) } else { setOpen(null); poke.current?.(px) }
+    const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, j = jar ? scene.current : null, hit = j && j.at(px, py)
+    if (j?.inside(px, py)) { j.poke(px, py); const to = hit ? hit.id : 'medal'; setOpen(to === open ? null : to) } else { setOpen(null); poke.current?.(px) }
     if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
   const canvas = <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: tall }} onClick={tap} />
   return <div className="ground-box" style={{ height: tall }}>
     {canvas}
     {jar && <div className="jar" data-testid="coin-jar" data-coins={jar.coins.length} data-total={jar.total} data-stuff={jar.best || ''} role="group" aria-label={`Coin jar, ${jar.coins.length} coin${jar.coins.length === 1 ? '' : 's'}`}>
-      <button ref={medal} type="button" className={`jar-medal ${jar.best ? '' : 'none'}`} data-testid="jar-medal" aria-label={`Tonight’s medal: ${jar.best ? stuffName(jar.best) : 'not bought yet'}`} aria-expanded={open === 'medal'} onClick={() => setOpen(open === 'medal' ? null : 'medal')}>
-        <DayCoin glyph={jar.glyph} date={jar.date} stuff={jar.best} full={jar.full} size={46} live /></button>
-      {open === 'medal' && <p className="jar-word" data-testid="jar-word">{[jar.best && stuffName(jar.best), jar.next && `${jar.next.name} in ${jar.next.needs}`].filter(Boolean).join(' · ')}</p>}
+      <button type="button" className="jar-ask" data-testid="jar-medal" aria-label={`Tonight’s medal: ${jar.best ? stuffName(jar.best) : 'not bought yet'}`} aria-expanded={open === 'medal'} onClick={() => setOpen(open === 'medal' ? null : 'medal')} />
+      {open === 'medal' && <p className="jar-word" data-testid="jar-word"><i className={`jar-medal ${jar.best ? '' : 'none'}`}><DayCoin glyph={jar.glyph} date={jar.date} stuff={jar.best} full={jar.full} size={30} /></i>{[jar.best && stuffName(jar.best), jar.next && `${jar.next.name} in ${jar.next.needs}`].filter(Boolean).join(' · ')}</p>}
       {picked && <div className="jar-word" data-testid="jar-word" role="group" aria-label={`How much ${picked.title} counts`}><span>{picked.title}</span>
         {[[1, 'A little'], [3, 'More'], [5, 'A lot']].map(([w, word]) => { const on = (picked.worth <= 1 ? 1 : picked.worth <= 3 ? 3 : 5) === w; return <button key={w} type="button" aria-label={word} aria-pressed={on} onClick={() => jar.onWorth(picked.title, w)}><i style={{ width: 9 + w * 2.6, height: 9 + w * 2.6 }} /></button> })}</div>}
     </div>}
