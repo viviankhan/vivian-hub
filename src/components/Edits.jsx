@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Sleep mode',
+    changes: [
+      'After “Sleep tight” and the day’s coin, Done leaves you with only the night sky, as it really is outside, over a campfire that crackles slowly. It dims after a few seconds. There’s no sound.',
+      'What grows around the fire goes with the season: bare branches, blossom and new grass, full green with fireflies on warm nights, or turning leaves. Rain and snow fall on it when they’re falling where you are, what’s already fallen stays on the ground, and rain keeps the fire low.',
+      'It’s there if you open Bloom during the night too, and it goes when it’s time to wake up. Tap the sky and “Open Bloom” to leave sooner. Closing goodnight with the × skips it.',
+      'To turn it off: Settings → More → Morning & night → Sleep mode.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A nudge before bed, your meds, and the blob asks your name',
     changes: [
       'Half an hour before the bedtime on your schedule, Bloom tells you it’s coming. If your meds aren’t checked off, it asks you to take them.',

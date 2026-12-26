@@ -53,7 +53,7 @@ export const APP_MAP = [
   set('Food', 'Settings → More → Food', 'food photo photos recognition gemma cloudflare ai picture meal privacy camera calories nutrients', { settings: 'foodphotos' }),
   set('Wardrobe', 'Settings → More → Wardrobe', 'wardrobe closet clothes outfit wear photo sweater shoes catalog', { settings: 'wardrobe' }),
   set('Your name', 'Settings → More → Your name', 'nickname name what bloom calls me pronouns she her he him they them', { settings: 'you' }),
-  set('Morning & night', 'Settings → More → Morning & night', 'good morning goodnight sunrise sunset quote mantra affirmation routine weather forecast temperature fahrenheit celsius rain snow clothes outfit what to wear wake up recap nightly report coin check-in', { settings: 'daybreak' }),
+  set('Morning & night', 'Settings → More → Morning & night', 'good morning goodnight sunrise sunset quote mantra affirmation routine weather forecast temperature fahrenheit celsius rain snow clothes outfit what to wear wake up recap nightly report coin check-in sleep mode', { settings: 'daybreak' }),
   set('Undo history', 'Settings → More → Undo history', 'undo history changes take back restore mistake', { settings: 'history' }),
   set('Saved versions', 'Settings → More → Saved versions', 'saved versions backup restore earlier copy recover lost data', { settings: 'versions' }),
   set('What changed in Bloom', 'Settings → More → What changed in Bloom', 'what changed updates changelog new features release notes edits', { settings: 'edits' }),

@@ -34,6 +34,7 @@ export const PARTS = {
     { id: 'quote', name: 'A quote', hint: 'One that fits the day.', on: true },
     { id: 'sunset', name: 'Tonight’s sky', hint: 'Behind “Sleep tight”: the moon where it really is, or the sun if it’s still up.', on: true },
     { id: 'coin', name: 'The day’s coin', hint: 'Saved to your calendar.', on: true },
+    { id: 'sleep', name: 'Sleep mode', hint: 'After “Sleep tight”, only the sky and a campfire until you wake. Tap it to come back.', on: true },
   ],
 }
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})

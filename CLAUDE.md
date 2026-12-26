@@ -122,6 +122,11 @@ hasn't taken her meds and "reschedule for when I next open the app". One bedtime
 reminders are `nightReminders` in `src/lib/goodnight.js`; `send-reminders` and `place-hook` add the app (`frontApp`, copied from
 `src/lib/usage.js`; a change there has to be copied and both functions deployed). At most one after bedtime. The meds part is `src/lib/medCheck.js`.
 
+Vivian (2026-12-26): "After sleep tight, bloom should enter a sleep mode where it's just nature and sleep". That is `SleepMode` in
+`Daybreak.jsx`, from goodnight until the waking time (`asleepNow` in `src/lib/goodnight.js`). Nothing else shows over it.
+She added: "A campfire or something slowly crackling at the bottom could be nice with like foliage that reflects the season and weather". That is
+`Campfire.jsx`, from `src/lib/camp.js`.
+
 ## Working in the repo
 
 - `src/App.jsx` holds the app's state and wiring; `src/components/` the screens; `src/lib/` the logic, most of it pure
