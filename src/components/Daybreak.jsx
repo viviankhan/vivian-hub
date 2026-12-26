@@ -332,7 +332,8 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
 // The way out shows for a few seconds, goes, and comes back with a tap. The
 // picture dims once it's gone, so it isn't bright in a dark room.
 // Around the fire is the day it was (CampLife.jsx): its clothes, medal and moods.
-export function SleepMode({ now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
+// `ask`: opened before the waking time, it asks "Good morning?". Yes starts the morning, No leaves you by the fire.
+export function SleepMode({ ask = false, onYes, onNo, leaving = false, now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
   const box = useRef(null), wx = useWeather(), outside = useSky(wx, now), weather = nowWeather(wx.fc, now), look = lookOf(outside, weather)
   const camp = campNow({ now, lat: wx.spot?.lat, weather, ground: groundNow(wx.fc, now, wx.spot?.lat), phase: outside.out.phase })
   const [stir, setStir] = useState(1), wake = () => setStir(n => Math.abs(n) + 1)
@@ -351,11 +352,14 @@ export function SleepMode({ now, date, since, outfit, wardrobe, badges, checkins
   }, [heard])
   useEffect(() => { sound.current?.level(camp.fire) }, [camp.fire])
   useEffect(() => { if (stir < 0) return; const t = setTimeout(() => setStir(-stir), 6000); return () => clearTimeout(t) }, [stir])
-  return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={wake} onKeyDown={wake}>
+  return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}${leaving ? ' bye' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={wake} onKeyDown={wake}>
     <Outside outside={outside} look={look} clear />
     <Campfire camp={camp} />
     <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} late={now - since > 1800000} />
     <i className="slp-dim" />
+    <div className={`slp-ask${ask ? ' on' : ''}`} role="group" aria-label="Good morning?" data-testid="sleep-ask" inert={ask ? undefined : ''}>
+      <p>Good morning?</p><span><button type="button" data-testid="sleep-yes" onClick={onYes}>Yes</button><button type="button" className="no" data-testid="sleep-no" onClick={onNo}>No</button></span>
+    </div>
     <button type="button" className="fl-word" data-autofocus data-testid="sleep-wake" onClick={onWake}>Open Bloom</button>
     <button type="button" className="slp-sound" data-testid="sleep-sound" aria-label="Fire sound" aria-pressed={heard} onClick={() => { setCrackleOn(!heard); setHeard(!heard) }}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.5v-13L7.4 9.5Z" />{heard ? <path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" /> : <path d="M16 9.8l4.4 4.4M20.4 9.8 16 14.2" />}</svg>
