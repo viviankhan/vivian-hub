@@ -36,7 +36,8 @@ function writeDraft(d) {
   } catch {}
 }
 
-export default function Journal({ onClose }) {
+// `reading`: opened to look back, so the keyboard stays down.
+export default function Journal({ onClose, reading = false }) {
   const v = useLifelogVersion()
   const [entries, setEntries] = useState([])
   // What you were writing is kept on this device as you type, so closing the
@@ -84,7 +85,7 @@ export default function Journal({ onClose }) {
         </div>
 
         <div style={{ padding:'14px 14px calc(20px + env(safe-area-inset-bottom))' }}>
-          <textarea value={text} onChange={e => setText(e.target.value)} autoFocus rows={4}
+          <textarea value={text} onChange={e => setText(e.target.value)} autoFocus={!reading} rows={4}
             placeholder="Anything at all. Nobody else sees this."
             style={{ width:'100%', fontSize:15, padding:'12px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.55, resize:'vertical', background:'white', color:'var(--text)', boxSizing:'border-box' }} />
           <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:10 }} role="group" aria-label="Mood (optional)">

@@ -15,11 +15,14 @@
 // says to save the file as .docx or PDF.
 // ─────────────────────────────────────────────────────────────
 
-// The most text one document contributes. A long syllabus is ~40k characters.
-export const MAX_DOC_CHARS = 120_000
+// The most text one document contributes: a few hundred pages.
+export const MAX_DOC_CHARS = 600_000
 export const MAX_ASSISTANT_DOCS = 3
-// The most pictures of scanned pages in one request: ten pages, two each.
-export const MAX_SCAN_PICTURES = 20
+// The most pictures of scanned pages in one request: 100 pages, two each.
+export const MAX_SCAN_PICTURES = 200
+// Up to this much is read in one go. Anything longer is read in parts first.
+const ONE_GO = { pictures: 20, chars: 120_000 }
+const PART = { pictures: 10, chars: 40_000 }
 
 // What the file picker offers alongside photos.
 export const DOC_ACCEPT = '.pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown'
@@ -141,17 +144,20 @@ export async function docxText(buf) {
   return wordXmlToText(xml)
 }
 
+const scanMark = (n) => `(Page ${n} is a scan. Read it from its picture.)`
+
 // ── PDF → text ─────────────────────────────────────────────────
 // Items on a page are grouped into lines by their baseline, left to right, so
 // a table row reads across.
 // A page that is a picture (a scan) is drawn instead: { page, part, url } each,
 // up to `room` pictures. `more` says there were scanned pages past that.
-export async function pdfText(buf, room = MAX_SCAN_PICTURES) {
+export async function pdfText(buf, room = MAX_SCAN_PICTURES, onPage) {
   const { openPdf, hasPicture, pagePictures } = await import('./pdfFigures.js')
   const doc = await openPdf(buf)
   const pages = [], scans = []
   let more = false
   for (let n = 1; n <= doc.numPages; n++) {
+    onPage?.(n, doc.numPages)
     const page = await doc.getPage(n)
     const { items } = await page.getTextContent()
     const rows = new Map()
@@ -169,7 +175,7 @@ export async function pdfText(buf, room = MAX_SCAN_PICTURES) {
       const pics = more ? [] : await pagePictures(doc, n)
       if (pics.length && scans.length + pics.length <= room) {
         scans.push(...pics.map(p => ({ page: n, ...p })))
-        pages.push([`(Page ${n} is a scan. Read it from its picture.)`, text].filter(Boolean).join('\n'))
+        pages.push([scanMark(n), text].filter(Boolean).join('\n'))
         continue
       }
       if (pics.length) more = true
@@ -197,9 +203,68 @@ export function docsToSend(docs, photosBefore = 0) {
   return { documents, pictures }
 }
 
+// ── Long files ─────────────────────────────────────────────────
+// Too much to read at once? Then each file is read a few pages at a time, and
+// the plan is made from the notes. The parts of one file: its words, then its
+// scanned pages.
+export function partsOf(d) {
+  const parts = []
+  const words = String(d.text || '').replace(/\(Page \d+ is a scan\. Read it from its picture\.\)\s*/g, '').trim()
+  for (let at = 0; at < words.length;) {
+    // Cut at the end of a line, so nothing is split down the middle.
+    let end = Math.min(words.length, at + PART.chars)
+    if (end < words.length) end = Math.max(words.lastIndexOf('\n', end), at + PART.chars / 2)
+    parts.push({ text: words.slice(at, end) })
+    at = end
+  }
+  let pics = []
+  const flush = () => { if (pics.length) parts.push({ scans: pics }); pics = [] }
+  for (const s of d.scans || []) {
+    // Both halves of a page stay together.
+    if (pics.length >= PART.pictures - 1 && s.page !== pics[pics.length - 1].page) flush()
+    pics.push(s)
+  }
+  flush()
+  return parts
+}
+export function needsParts(docs) {
+  const all = docs || []
+  return all.reduce((n, d) => n + (d.scans || []).length, 0) > ONE_GO.pictures || all.reduce((n, d) => n + String(d.text || '').length, 0) > ONE_GO.chars
+}
+// `ask(part, name, which)` reads one part and gives its notes; `keep(docs)` saves
+// what's been read, so closing the app loses nothing; `tell(done, all)` says how
+// far it is. Gives back the documents with their notes in place of the pages.
+export async function readLong(docs, { ask, keep, tell }) {
+  if (!needsParts(docs)) return docs
+  let now = docs.map(d => ({ ...d }))
+  const todo = now.flatMap((d, i) => d.data ? [] : partsOf(d).map((part, n, all) => ({ i, n, part, which: part.scans
+    ? `pages ${part.scans[0].page} to ${part.scans[part.scans.length - 1].page}` : `part ${n + 1} of ${all.length}` })))
+  const left = todo.filter(t => !now[t.i].notes?.[t.n])
+  let done = todo.length - left.length
+  tell?.(done, todo.length)
+  let failed = null
+  // Four at a time, so a long one takes a minute or two and not ten.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let t; !failed && (t = left.shift());) {
+      try {
+        const notes = await ask(t.part, now[t.i].name, t.which)
+        now = now.map((d, i) => (i === t.i ? { ...d, notes: { ...d.notes, [t.n]: notes } } : d))
+        keep?.(now)
+        tell?.(++done, todo.length)
+      } catch (e) { failed = failed || e }
+    }
+  }))
+  if (failed) throw failed
+  const short = now.map(({ scans, notes, ...d }) => (notes ? { ...d, text:
+    `This file is long, so it was read a few pages at a time. These notes are what it says that belongs on a planner, in order. The same item can be noted twice; it is still one item.\n\n${
+      Object.keys(notes).sort((a, b) => a - b).flatMap(n => notes[n]).join('\n').slice(0, ONE_GO.chars) || '(No dates or tasks found in it.)'}` } : d))
+  keep?.(short)
+  return short
+}
+
 // Read one picked file. Returns { name, kind, text, truncated }, with `scans` for
 // a PDF's scanned pages. Throws an Error with a message fit to show.
-export async function readDocument(file, { room } = {}) {
+export async function readDocument(file, { room, onPage } = {}) {
   const kind = docKind(file)
   const name = String(file?.name || 'document')
   if (kind === 'doc') throw new Error(`“${name}” is an older Word file (.doc). Open it and save it as .docx or PDF, then add it again.`)
@@ -207,7 +272,7 @@ export async function readDocument(file, { room } = {}) {
   const buf = await file.arrayBuffer()
   let text, scans = [], more = false
   if (kind === 'pdf') {
-    try { ({ text, scans, more } = await pdfText(buf, room)) } catch { throw new Error(`“${name}” couldn’t be opened as a PDF.`) }
+    try { ({ text, scans, more } = await pdfText(buf, room, onPage)) } catch { throw new Error(`“${name}” couldn’t be opened as a PDF.`) }
   } else if (kind === 'docx') {
     text = await docxText(buf)
   } else {

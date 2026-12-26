@@ -41,6 +41,9 @@ import { Guesses } from './InsightPictures.jsx'
 import { bodyScene, dayRows, goalScene, guessRows, moodScene } from '../lib/scene.js'
 import { putAway } from '../lib/scientist.js'
 import YouCard from './YouCard.jsx'
+import Journal from './Journal.jsx'
+import { useLifelogVersion } from './DayNote.jsx'
+import { createPortal } from 'react-dom'
 import { topicsOf } from '../lib/taste.js'
 import '../styles/you.css'
 
@@ -78,8 +81,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const [index, setIndex] = useState([])
   const [recall, setRecall] = useState(null)    // { data, thoughts }, for the portrait
   const [logged, setLogged] = useState([])      // time logs, for the mood links
-  const [journal, setJournal] = useState([])
-  useEffect(() => { let alive = true; getJournal().then(j => { if (alive) setJournal(Array.isArray(j) ? j : []) }).catch(() => {}); return () => { alive = false } }, [])
+  const [journal, setJournal] = useState([]), [journalOpen, setJournalOpen] = useState(false), written = useLifelogVersion()
+  useEffect(() => { let alive = true; getJournal().then(j => { if (alive) setJournal(Array.isArray(j) ? j : []) }).catch(() => {}); return () => { alive = false } }, [written])
   useEffect(() => {
     let alive = true
     const safe = (p, fb) => Promise.resolve().then(p).catch(() => fb)
@@ -142,7 +145,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const [more, setMore] = useState(() => new Set())
   const [searching, setSearching] = useState(false)
   const at = trail.at(-1).id, moved = useRef(false), page = useRef(null)
-  const go = (id) => { setSearching(false); if (id === at) return; moved.current = true; const y = window.scrollY; setTrail(t => [...t.slice(0, -1), { ...t.at(-1), y }, { id }]) }
+  // The journal is the same sheet Today opens, over this page.
+  const go = (id) => { if (id === 'journal') { setJournalOpen(true); return } setSearching(false); if (id === at) return; moved.current = true; const y = window.scrollY; setTrail(t => [...t.slice(0, -1), { ...t.at(-1), y }, { id }]) }
   const back = () => { moved.current = true; setTrail(t => (t.length > 1 ? t.slice(0, -1) : t)) }
   onOpened.current = go
   useEffect(() => {
@@ -202,6 +206,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
 
   return (
     <div className="study you living" data-testid="study">
+      {journalOpen && createPortal(<Journal reading onClose={() => setJournalOpen(false)} />, document.body)}
       <div className="lv-top">{at === 'front' ? <h1>Insights</h1> : <button type="button" className="lv-back" data-testid="ins-back" onClick={back}><svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 2L2 9l7 7" /></svg><span className="lv-sr">Back to </span>{known}</button>}<button type="button" onClick={() => setSearching(v => !v)} aria-expanded={searching} aria-label={searching ? 'Close search' : 'Search Insights'} data-testid="lv-search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">{searching ? <path d="M6 6l12 12M18 6L6 18" /> : <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L20 20" /></>}</svg></button></div>
       {searching && <section className="you-ask" data-testid="study-ask">
         <div className="study-askbar">

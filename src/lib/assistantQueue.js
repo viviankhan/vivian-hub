@@ -232,12 +232,12 @@ async function pump() {
   if (!next) return
   busy = true
   const r = runner
-  patch(next.id, { status: STATUS.RUNNING, error: '' })
+  patch(next.id, { status: STATUS.RUNNING, error: '', progress: '' })
   let wentHidden = isHidden()
   const noteHidden = () => { if (isHidden()) wentHidden = true }
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', noteHidden)
   try {
-    const plan = await r.run(next, r.ctx ? r.ctx() : {}, { save: jobId => patch(next.id, { jobId }) })
+    const plan = await r.run(next, r.ctx ? r.ctx() : {}, { save: jobId => patch(next.id, { jobId }), keep: docs => patch(next.id, { docs }), tell: progress => patch(next.id, { progress }) })
     // Deleted while it was being read: let the answer go.
     if (!items.some(it => it.id === next.id)) return
     const decorated = r.decorate ? r.decorate(plan) : plan

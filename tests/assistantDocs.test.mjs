@@ -129,6 +129,21 @@ const scanned = { name: 'scan.pdf', text: '(Page 1 is a scan. Read it from its p
 const going = D.docsToSend([{ name: 'a.txt', text: 'Hi' }, scanned, { ...scanned, scans: [{ page: 4, part: '', url: 'C' }] }], 2)
 eq('scanned pages go as pictures, after the photos', going.pictures, ['A', 'B', 'C'])
 eq('each scanned file says which pictures are its pages', [going.documents[0].text, going.documents[1].text.includes('picture 3: page 1, top half; picture 4: page 1, bottom half.'), going.documents[2].text.includes('picture 5: page 4.')], ['Hi', true, true])
+// A long file is read in parts, then planned from the notes.
+const pagesOf = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => ['top', 'bottom'].map(part => ({ page: from + i, part, url: `p${from + i}${part}` }))).flat()
+eq('ten scanned pages still go in one go, eleven don’t', [D.needsParts([{ text: '', scans: pagesOf(1, 10) }]), D.needsParts([{ text: '', scans: pagesOf(1, 11) }])], [false, true])
+const mixed = { name: 'big.pdf', kind: 'pdf', text: 'word\n'.repeat(12_000) + scanned.text, scans: pagesOf(3, 14) }
+const parts = D.partsOf(mixed)
+eq('words are cut at line ends and nothing is lost', [parts.filter(p => p.text).map(p => p.text).join('').trim() === 'word\n'.repeat(12_000).trim(), parts[1].text.startsWith('\nword\n')], [true, true])
+eq('pages go five at a time, both halves together', parts.filter(p => p.scans).map(p => [p.scans[0].page, p.scans.at(-1).page, p.scans.length]), [[3, 7, 10], [8, 12, 10], [13, 14, 4]])
+let kept = null, asks = [], told = [], breakAt = 'pages 8 to 12'
+const reader = { ask: async (part, name, which) => { asks.push(which); if (which === breakAt) throw new Error('nope'); return [`from ${which}`] }, keep: d => { kept = d }, tell: (n, all) => told.push(`${n}/${all}`) }
+const broke = await D.readLong([mixed], reader).then(() => null, e => e.message)
+const before = asks.length; asks = []; breakAt = ''
+const read = await D.readLong(kept, reader)
+eq('one part failing stops it, and it carries on from there', [broke, before, asks], ['nope', 5, ['pages 8 to 12']])
+eq('the notes come back in page order, without the pictures', [read[0].text.split('\n\n')[1], 'scans' in read[0], told.at(-1), D.needsParts(read)],
+  ['from part 1 of 5\nfrom part 2 of 5\nfrom pages 3 to 7\nfrom pages 8 to 12\nfrom pages 13 to 14', false, '5/5', false])
 eq('a broken PDF says so', await err(fileOf(Buffer.from('nope'), 'broken.pdf', 'application/pdf')), '“broken.pdf” couldn’t be opened as a PDF.')
 eq('an old .doc is turned away with what to do', await err(fileOf(Buffer.from('x'), 'syllabus.doc')),
   '“syllabus.doc” is an older Word file (.doc). Open it and save it as .docx or PDF, then add it again.')

@@ -97,7 +97,7 @@ export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts,
   return <section className={`bl-page ${area.id}`} data-testid={`ins-${area.id}`}>
     <h1 tabIndex={-1}>{area.name}</h1>
     <div ref={box} style={{ minHeight: high }}>{w > 0 && pics.length > 0 && <Scene items={pics} w={w} h={high} most={area.id === 'mind' ? 280 : 170} animate />}</div>
-    {pics.length > 0 && <p className="you-quiet pic-note">{area.id === 'mind' ? `${ctx.scene.mind.name}. Bigger means you logged it more.` : area.id === 'body' ? `${ctx.scene.body.symptoms.length ? 'A bigger symptom was logged on more of the last 28 days. ' : ''}${ctx.scene.body.energy?.usual != null || ctx.scene.body.health?.usual != null ? 'The small mark is your usual level.' : ''}` : ''}</p>}
+    {pics.length > 0 && <p className="you-quiet pic-note">{area.id === 'mind' ? `${ctx.scene.mind.name}. Bigger clouds mean you logged that mood more often.` : area.id === 'body' ? `${ctx.scene.body.symptoms.length ? 'A bigger symptom was logged on more of the last 28 days. ' : ''}${ctx.scene.body.energy?.usual != null || ctx.scene.body.health?.usual != null ? 'Marker: your usual level.' : ''}` : ''}</p>}
     {area.id === 'goals' && ctx.scene.goals.length > 1 && <p className="you-quiet pic-note">This week. Bigger means more time.</p>}
     {days?.some(d => d.v != null) && <DayRow days={days} kind={area.id === 'mind' ? 'mood' : 'energy'} />}
     {(area.id !== 'goals' || more) && <DayRows rows={ctx.rows[area.id]} area={area.id} more={more} onPart={onPart} letters={!days?.some(d => d.v != null)} />}

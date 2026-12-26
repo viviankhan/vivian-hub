@@ -22,6 +22,7 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-assistant-questions', '-
 
 // ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
 const db = { tables: {} }; let planCalls = 0, planBody = null
+const partsAsked = [], partsRead = []; let holdParts = true
 const PK = { kv_store: ['key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
 const table = t => (db.tables[t] ||= [])
 const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -85,6 +86,12 @@ const server = http.createServer((req, res) => {
     try { body = raw ? JSON.parse(raw) : null } catch {}
     const json = (status, payload) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload)) }
     const p = url.pathname
+    if (p === '/functions/v1/parse-event' && body?.read) {
+      partsAsked.push(body)
+      if (partsRead.length >= 3 && holdParts) return   // never answered: the app gets closed here
+      partsRead.push(body.read)
+      return setTimeout(() => json(200, { notes: [`note from ${body.read}`] }), 150)
+    }
     if (p === '/functions/v1/parse-event') { planCalls++; planBody = body; return json(200, { summary: 'Example plan', actions: [] }) }
     if (p.startsWith('/functions/v1/')) return json(404, {})
     if (p === '/auth/v1/user') return json(200, user)
@@ -237,6 +244,40 @@ try {
   if (process.env.SCAN_OUT) (await import('node:fs')).writeFileSync(process.env.SCAN_OUT, JSON.stringify(job))
   ok('both pages go as pictures, two halves each', job.images?.length === 4 && job.images.every(i => i.data.startsWith('/9j/') && i.data.length < 600_000), job.images?.map(i => i.data.length).join())
   ok('and the request says which picture is which page', /picture 1: page 1, top half; .*picture 4: page 2, bottom half/.test(job.documents?.[0]?.text || '') && !job.documents[0].data, job.documents?.[0]?.text)
+  // A long scan is read a few pages at a time, and closing Bloom halfway loses nothing.
+  const PAGES = Number(process.env.LONG_PAGES || 24)
+  const { mkdtempSync } = await import('node:fs'), { tmpdir } = await import('node:os')
+  const long = join(mkdtempSync(join(tmpdir(), 'scan-')), 'handbook.pdf'), maker = await browser.newPage({ viewport:{ width:816, height:1056 }, deviceScaleFactor:1.5 })
+  const printed = { 1:'<h1>CHEM 330 Laboratory Handbook, Spring 2027</h1><p>Lab meets Thursdays 1:30–4:20 pm in Tolliver Hall 207, from January 14 to April 22.</p>',
+    9:'<p><b>Safety form</b> due Friday January 22 at the front desk.</p>', 13:'<p><b>Site visit</b> to the water plant: Saturday February 20, 9:15 am. Meet at the north gate.</p>', 14:'<p>There is no lab on Thursday March 18 (spring break).</p>', 22:'<p><b>Final notebook</b> due Wednesday April 28 by 5:00 pm, 25% of the grade.</p>' }
+  const filler = 'Rinse all glassware with deionized water before use and record the mass of each sample to the nearest milligram. Keep solutions labeled and covered. Report spills to the instructor and follow the written procedure in order. '
+  const shots = []
+  for (let n = 1; n <= PAGES; n++) {
+    await maker.setContent(`<body style="margin:0;padding:70px 80px;font:15px/1.5 serif;background:#f5f2ea">${printed[n] || ''}<h3>Section ${n}</h3>${`<p>${filler.repeat(2)}</p>`.repeat(6)}<p style="text-align:center">${n}</p>`)
+    shots.push((await maker.screenshot({ type:'jpeg', quality:50 })).toString('base64'))
+  }
+  await maker.setContent(`<style>@page{size:816px 1056px;margin:0}body{margin:0}img{width:816px;height:1056px;display:block}</style>${shots.map(i => `<img src="data:image/jpeg;base64,${i}">`).join('')}`)
+  await maker.pdf({ path: long, width:'816px', height:'1056px', printBackground:true }); await maker.close()
+  planCalls = 0; planBody = null
+  await plan.click()
+  const began = Date.now()
+  await attach.setInputFiles(long)
+  ok('it counts the pages while it opens a long file', await page.getByText(new RegExp(`Reading the file… Page \\d+ of ${PAGES}`)).waitFor({ timeout:20000 }).then(() => true, () => false))
+  await page.getByRole('button', { name:'Remove handbook.pdf' }).waitFor({ timeout:60000 })
+  console.log(`  (${PAGES} pages opened in ${((Date.now() - began) / 1000).toFixed(1)}s)`)
+  await page.getByRole('button', { name:'Plan it', exact:true }).click()
+  const all = Math.ceil(PAGES / 5)
+  ok('the queue says how far it is', await page.getByText(`Read 3 of ${all} parts`).waitFor({ timeout:20000 }).then(() => true, () => false))
+  ok('and says to keep Bloom open for it, not that it can be closed', await page.getByText('Keep Bloom open until the parts are read.').isVisible() && await page.getByText(/Feel free to close|You can close this/).count() === 0)
+  if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/long-scan.png' })
+  await page.waitForTimeout(500)
+  const first = partsRead.slice(); holdParts = false
+  if (process.env.PARTS_OUT) (await import('node:fs')).writeFileSync(process.env.PARTS_OUT, JSON.stringify(partsAsked))
+  await page.reload(); await page.waitForSelector('#root > *')
+  for (let i = 0; i < 200 && !planCalls; i++) await page.waitForTimeout(100)
+  const text = planBody ? sent().documents?.[0]?.text || '' : ''
+  ok('after reopening it reads only what was left', partsRead.length === all && new Set(partsRead).size === all && first.length === 3, partsRead.join())
+  ok('then makes one plan from every part, with no pictures left to send', planCalls === 1 && (text.match(/note from pages/g) || []).length === all && !sent().images?.length, text.slice(0, 300))
   ok('no page exceptions', errors.length === 0, errors.join(' '))
   await ctx.close()
 } finally {

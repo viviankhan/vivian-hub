@@ -10,7 +10,7 @@
 const WORDS = {
   mood: ['rough', 'low', 'okay', 'good', 'great'],
   energy: ['drained', 'tired', 'steady', 'lively', 'buzzing'],
-  body: ['bad', 'not great', 'okay', 'good', 'great'],
+  body: ['rough', 'not great', 'okay', 'good', 'great'],
 }
 const at = (v, key) => (WORDS[key] || WORDS.mood)[Math.max(1, Math.min(5, v)) - 1]
 export function rated(v, key = 'mood') {
