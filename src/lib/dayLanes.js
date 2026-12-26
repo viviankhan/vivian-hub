@@ -8,7 +8,8 @@
 //   appMarks(sessions, day)     one per stretch an app was open
 //   songMarks(plays, day)       songs played close together are one stretch
 //   placeMarks(rows)            stays and trips (lib/dayPath.js rows)
-//   moodStops(checkins, day)    the check-ins, for the mood ribbon
+//   moodRuns(pieces)           your moods, washed behind the lanes
+//   sleepSpans(sessions, day)   the night, shaded behind the lanes
 //
 // Pure: tests/dayLanes.test.mjs.
 // ─────────────────────────────────────────────────────────────
@@ -19,9 +20,13 @@ const MIN = 60000
 export const LAYERS = [
   { id: 'apps', label: 'Apps' },
   { id: 'places', label: 'Places' },
-  { id: 'mood', label: 'Mood and body' },
   { id: 'songs', label: 'Songs' },
 ]
+
+// How wide the sidebar is: `strip` for the buttons, then a slim lane, just an
+// icon wide, for each layer that has something in it.
+export const LANE_W = 20
+export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + count * LANE_W + (count ? 4 : 0) })
 
 // Side-by-side columns for marks that overlap in time.
 export function spread(marks, max = 3) {
@@ -170,6 +175,29 @@ export function ribbonPieces(stops, sleeps, until) {
     out.push({ s: m.at, e, from: m.color, to, w0: m.width, w1, checkin: m.checkin })
   })
   return out
+}
+
+// The same pieces joined into unbroken stretches, as points down the day:
+// `w` is how far it swells across the sidebar (0 to 1, your energy) and
+// `color` how you felt. A stretch ends by thinning out and fading.
+export function moodRuns(pieces) {
+  const runs = []
+  let run = null
+  for (const p of pieces) {
+    if (!run) { run = []; runs.push(run) }
+    run.push({ at: p.s, color: p.from, w: p.w0 / 16, fade: false })
+    if (!p.to) { run.push({ at: p.e, color: p.from, w: p.w1 / 16, fade: true }); run = null }
+  }
+  return runs
+}
+// Its outline: a smooth swell, `y` for each point and the middle at 50.
+export function swellPath(points) {
+  const side = (list, sign) => list.slice(1).map((q, i) => {
+    const p = list[i], m = (p.y + q.y) / 2, x = v => 50 + sign * v.w * 50
+    return `C${x(p)} ${m} ${x(q)} ${m} ${x(q)} ${q.y}`
+  }).join('')
+  const back = [...points].reverse(), a = points[0], z = back[0]
+  return `M${50 - a.w * 50} ${a.y}${side(points, -1)}L${50 + z.w * 50} ${z.y}${side(back, 1)}Z`
 }
 
 // The colour an album cover leaves behind it. Given the cover's pixels (RGBA
