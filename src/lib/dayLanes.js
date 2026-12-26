@@ -8,11 +8,13 @@
 //   appMarks(sessions, day)     one per stretch an app was open
 //   songMarks(plays, day)       songs played close together are one stretch
 //   placeMarks(rows)            stays and trips (lib/dayPath.js rows)
+//   moodRuns(pieces)           your moods, washed behind the lanes
 //   sleepSpans(sessions, day)   the night, shaded behind the lanes
 //
 // Pure: tests/dayLanes.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { appColor } from './usage.js'
+import { cloudTint, cloudShade, moodMeta } from './wellness.js'
 
 const MIN = 60000
 export const LAYERS = [
@@ -116,6 +118,19 @@ export function placeMarks(rows) {
   }))
 }
 
+// The check-ins as points along the day: colour from the feelings tagged,
+// lightness from healthy ↔ sick, width from energy.
+export function moodStops(checkins, { from, to }) {
+  return (checkins || []).map(c => ({ at: Date.parse(c.ts), c }))
+    .filter(x => Number.isFinite(x.at) && x.at >= from && x.at < to)
+    .sort((a, b) => a.at - b.at)
+    .map(({ at, c }) => ({
+      at, color: cloudShade((c.emotions || []).length ? cloudTint(c.emotions) : moodMeta(c.mood).color, c.health ?? null),
+      width: Math.round(4 + 3 * (Math.max(1, Math.min(5, Number(c.energy && c.energy !== 3 ? c.energy : (c.moodFine ?? c.mood)) || 3)) - 1)),
+      checkin: c,
+    }))
+}
+
 // When you were asleep, read off the phone: the longest stretch of at least
 // three hours with no app open that begins between 8 PM the evening before
 // and 6 AM. It starts when you actually put the phone down (not at a planned
@@ -140,6 +155,49 @@ export function sleepSpans(sessions, { from, to }) {
     if (e > s) out.push({ s, e, ...best })
   }
   return out
+}
+
+// The mood ribbon's pieces: from each check-in toward the next, but never
+// through sleep. A piece that would run into the night stops where you put
+// the phone down; nothing is drawn again until you check in after waking.
+// A check-in logged in the small hours (you woke and said so) still shows,
+// briefly, on its own.
+export function ribbonPieces(stops, sleeps, until) {
+  const out = []
+  stops.forEach((m, i) => {
+    const next = stops[i + 1]
+    let e = next ? next.at : Math.min(m.at + 2 * HOUR, Math.max(until, m.at + 20 * MIN))
+    let to = next ? next.color : null, w1 = next ? next.width : 2
+    const inSleep = (sleeps || []).find(z => m.at >= z.s && m.at < z.e)
+    const ahead = (sleeps || []).filter(z => z.s >= m.at && z.s < e).sort((a, b) => a.s - b.s)[0]
+    if (inSleep) { e = Math.min(e, m.at + 20 * MIN); to = null; w1 = 2 }
+    else if (ahead) { e = Math.max(ahead.s, m.at + 5 * MIN); to = null; w1 = 2 }
+    out.push({ s: m.at, e, from: m.color, to, w0: m.width, w1, checkin: m.checkin })
+  })
+  return out
+}
+
+// The same pieces joined into unbroken stretches, as points down the day:
+// `w` is how far it swells across the sidebar (0 to 1, your energy) and
+// `color` how you felt. A stretch ends by thinning out and fading.
+export function moodRuns(pieces) {
+  const runs = []
+  let run = null
+  for (const p of pieces) {
+    if (!run) { run = []; runs.push(run) }
+    run.push({ at: p.s, color: p.from, w: p.w0 / 16, fade: false })
+    if (!p.to) { run.push({ at: p.e, color: p.from, w: p.w1 / 16, fade: true }); run = null }
+  }
+  return runs
+}
+// Its outline: a smooth swell, `y` for each point and the middle at 50.
+export function swellPath(points) {
+  const side = (list, sign) => list.slice(1).map((q, i) => {
+    const p = list[i], m = (p.y + q.y) / 2, x = v => 50 + sign * v.w * 50
+    return `C${x(p)} ${m} ${x(q)} ${m} ${x(q)} ${q.y}`
+  }).join('')
+  const back = [...points].reverse(), a = points[0], z = back[0]
+  return `M${50 - a.w * 50} ${a.y}${side(points, -1)}L${50 + z.w * 50} ${z.y}${side(back, 1)}Z`
 }
 
 // The colour an album cover leaves behind it. Given the cover's pixels (RGBA

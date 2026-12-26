@@ -64,7 +64,8 @@ ok('a song with no cover has one found online', await page.$$eval('[data-testid=
 await page.locator('[data-testid="song-sheet"] .rail-log').click(); await page.waitForTimeout(200)
 // Someone who had the old mood layer switched on keeps that in their saved choice.
 await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('bloom_day_layers')); v.on.mood = true; localStorage.setItem('bloom_day_layers', JSON.stringify(v)); window.dispatchEvent(new Event('bloom-day-layers')) }); await page.waitForTimeout(300)
-ok('mood and body are never in the sidebar, even if they were switched on before', await page.locator('[data-testid="layer-mood"], [data-testid="lane-mood"]').count() === 0 && await page.locator('.layer-lane').count() === 1)
+ok('mood has no lane or button in the sidebar, even if they were switched on before', await page.locator('[data-testid="layer-mood"], [data-testid="lane-mood"]').count() === 0 && await page.locator('.layer-lane').count() === 1)
+ok('they colour its background, behind the lanes, and take no taps', await page.evaluate(() => { const m = document.querySelector('[data-testid="layer-moods"]'), p = document.querySelector('.layer-panel').getBoundingClientRect(); return !!m && m.querySelectorAll('path').length === 1 && m.querySelectorAll('stop').length === 3 && Math.abs(m.getBoundingClientRect().width - p.width) < 1 && getComputedStyle(m).pointerEvents === 'none' }))
 ok('they are on the left line', await page.locator('.rail-mood').count() === 2)
 await page.locator('[data-testid="layer-apps"]').click(); await page.waitForTimeout(300)
 ok('a layer with nothing recorded says so, once', /nothing recorded for apps/.test(await page.locator('[data-testid="layer-none"]').innerText().catch(() => '')))

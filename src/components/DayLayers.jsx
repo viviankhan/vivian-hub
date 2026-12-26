@@ -12,16 +12,18 @@
 // from a task to what was going on. Closed, nothing is drawn on the day. A mark is its icon
 // with a trail in its colour running for as long as it lasted: an app's badge
 // and how long it was open, a pin and how long you stayed, a note and the
-// stretch of songs. Mood and body are not here: they live on the line down the
-// left of the day (DayRail.jsx), and only there. The night you slept is a
-// starry shading behind the lanes, not a lane, so it has no button.
+// stretch of songs. Behind the lanes, with no lane or button of their own, are the
+// night you slept, as a starry sky, and your moods, as a wash of colour: its
+// colour the feelings you tagged, its lightness healthy ↔ sick, and it swells
+// with your energy. To log or read a mood or a symptom, use the line down the
+// left of the day (DayRail.jsx), and only that.
 //
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
-import { LAYERS, appMarks, songMarks, placeMarks, sleepSpans, laneLayout, coverColor, coverFallbackColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, coverFallbackColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
@@ -242,7 +244,7 @@ function Lane({ id, marks, frac, right, onTip, onOpen = null }) {
 }
 
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
-export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], feels = [], onRate = null }) {
+export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], feels = [], onRate = null }) {
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
@@ -255,6 +257,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }) : []), [layers.open, sessions, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const moods = useMemo(() => (layers.open ? moodRuns(ribbonPieces(moodStops(checkins, { from, to }), sleeps, until)) : []), [layers.open, checkins, sleeps, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
   // The lanes live in the side tab: closed, there is nothing on the day.
@@ -276,6 +279,25 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
       {/* The tab's own space: a frosted column down the right of the day. The
           lanes sit in it, lined up with the tasks beside it, not on them. */}
       <div className="layer-panel" data-testid="layer-panel" style={{ width: panelW }} />
+      {/* Your moods, behind everything: a faint wash the full width, and the
+          swell over it. Only to look at. */}
+      {moods.length > 0 && (
+        <svg className="layer-moods" data-testid="layer-moods" aria-hidden="true" viewBox="0 0 100 1000" preserveAspectRatio="none" style={{ width: panelW }}>
+          {moods.map((run, i) => {
+            const pts = run.map(p => ({ ...p, y: frac(p.at) * 1000 })), y0 = pts[0].y, y1 = Math.max(pts[pts.length - 1].y, y0 + 1)
+            const id = `mood-wash-${i}`
+            return (
+              <g key={i} fill={`url(#${id})`}>
+                <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={y0} y2={y1}>
+                  {pts.map((p, k) => <stop key={k} offset={(p.y - y0) / (y1 - y0)} stopColor={p.color} stopOpacity={p.fade ? 0 : 1} />)}
+                </linearGradient>
+                <rect x="0" width="100" y={y0} height={y1 - y0} opacity=".3" />
+                <path d={swellPath(pts)} opacity=".7" />
+              </g>
+            )
+          })}
+        </svg>
+      )}
       {/* Asleep: the night sky behind the lanes, from when the phone went down
           to when it was picked up. Tap it for the times. */}
       {sleeps.map((z, i) => {

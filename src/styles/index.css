@@ -2110,6 +2110,8 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .song-row.app-row { grid-template-columns: auto 1fr auto; }
 .app-sep { font: 700 10.5px/1 'DM Sans', sans-serif; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
 .layer-badge { position: absolute; right: -2px; top: -8px; min-width: 13px; height: 13px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #2F3B48; color: #fff; font: 700 8px/13px 'DM Sans', sans-serif; text-align: center; box-shadow: 0 0 0 1.5px rgba(255,255,255,.9); }
+/* Your moods: a wash of colour that swells with your energy, behind the lanes. */
+.layer-moods { position: absolute; z-index: 0; right: 0; top: 0; height: 100%; pointer-events: none; }
 /* The night you slept: a starry sky across the sidebar, behind its lanes. */
 .layer-night { position: absolute; z-index: 0; right: 0; padding: 0; border: none; cursor: pointer; pointer-events: auto; opacity: .82; overflow: hidden;
   background:

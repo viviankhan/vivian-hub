@@ -7,7 +7,7 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'Small fixes across the day',
     changes: [
-      'Mood and body are out of the layers sidebar on the right. They’re only on the line down the left of your day, where you log them. The sidebar has Apps, Places and Songs. The night you slept is a starry shading behind them now, not a line of its own. Tap it for the times. The sidebar is much slimmer too: with everything on, it’s half as wide as it was.',
+      'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day. The sidebar is much slimmer too: with everything on, it’s half as wide as it was.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
       'Log food has smaller text and shorter boxes, so more of your day shows behind it. Under More, Package label and Earlier food are matching rows in one white box now, not loose links with big gaps.',
       'Ticked tasks that overlap now fade like every other ticked task, so your background shows through them. Where two of them cross, their colors mix.',

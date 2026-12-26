@@ -25,6 +25,10 @@ const use = [{ app: 'A', s: -1.5 * H, e: -1 * H }, { app: 'A', s: 1 * H, e: 1.1 
 const z = L.sleepSpans(use, day)
 eq('the night runs from when the phone went down to when it was picked up', z.map(x => [x.s / H, x.e / H]), [[1.1, 7.95]])
 eq('no phone record either side: no guess', L.sleepSpans([], day), [])
+const run = L.moodRuns(L.ribbonPieces(L.moodStops([{ ts: new Date(9 * H).toISOString(), mood: 5, emotions: ['gratitude'], health: 5 }, { ts: new Date(12 * H).toISOString(), mood: 1, emotions: ['sadness'], health: 1 }], day), z, 13 * H))
+eq('moods: one stretch, wide when buzzing and thin when drained, then it fades out', run.map(r => r.map(p => [p.at / H, p.w, p.fade])), [[[9, 1, false], [12, .25, false], [13, .125, true]]])
+eq('in the colours of how you felt', run[0].slice(0, 2).map(p => p.color), [W.cloudShade('#ead79a', 5), W.cloudShade('#7fa8c9', 1)])
+eq('moods stop at sleep', L.moodRuns(L.ribbonPieces([{ at: 0.5 * H, color: '#111111', width: 8 }, { at: 10 * H, color: '#222222', width: 10 }], z, 13 * H)).map(r => [r[0].at / H, r[1].at / H]), [[.5, 1.1], [10, 12]])
 const U = await import('../src/lib/usage.js')
 {
   const ev = (what, app, min, sec = 0) => ({ kind: 'signal', task_id: `${what}:${app}`, at: new Date(Date.UTC(2026, 11, 8, 15, min, sec)).toISOString() })
