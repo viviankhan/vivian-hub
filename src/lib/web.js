@@ -140,6 +140,8 @@ export function lastHeard(at, now = Date.now()) {
   if (mins < 1440) return { quiet, words: `Last seen ${Math.round(mins / 60)} h ago` }
   return { quiet, words: `Last seen ${new Date(at).toLocaleDateString('en-US', mins < 6 * 1440 ? { weekday: 'long' } : { month: 'short', day: 'numeric' })}` }
 }
+// The same, for the phone's own reports (components/PlaceHookSetup.jsx).
+export const lastReport = (at, now = Date.now()) => lastHeard(at, now).words.replace('Seen in the last hour', 'Last report within the hour').replace('Last seen', 'Last report')
 // The connection's one-word state once its devices are known: a named device
 // that went quiet shows, even while another is still reporting.
 export function webStatusWith(src, devices, now = Date.now()) {

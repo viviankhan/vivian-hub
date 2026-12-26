@@ -45,7 +45,7 @@ import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { registerEmotionPrefs, DEFAULT_EFFECTS } from './lib/wellness.js'
-import { addedIds, savedWords } from './lib/quickLog.js'
+import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { stepOnDay, stepDates } from './lib/stepList.js'
@@ -2222,22 +2222,21 @@ export default function App() {
   // A task that waited in the Inbox a while, just finished (lib/inboxWait.js).
   const [inboxCheerShown, setInboxCheerShown] = useState(null)
   const undoTimerRef = useRef(null)
-  // `more` is one more button beside Undo: { label, onClick }.
-  const showToast = useCallback((text, action = false, sentence = false, more = null) => {
+  const showToast = useCallback((text, action = false, sentence = false) => {
     clearTimeout(undoTimerRef.current)
-    setUndoToast({ text, action, sentence, more })
+    setUndoToast({ text, action, sentence })
     // Leave the Undo prompt up long enough to actually reach for it on mobile.
-    undoTimerRef.current = setTimeout(() => setUndoToast(null), more ? 9000 : action ? 6000 : 2000)
+    undoTimerRef.current = setTimeout(() => setUndoToast(null), action ? 6000 : 2000)
   }, [])
   // `sentence`: the label is already a whole sentence, so undoing it says Undone.
   // An undo that returns 'changed' did nothing, because the thing was edited since.
-  const pushUndo = useCallback((label, undo, { sentence = false, more = null } = {}) => {
+  const pushUndo = useCallback((label, undo, { sentence = false } = {}) => {
     if (undoingRef.current) return
     if (undoGroupRef.current) { undoGroupRef.current.push({ label, undo, sentence }); return }
     undoStackRef.current.push({ label, undo, sentence })
     if (undoStackRef.current.length > 25) undoStackRef.current.shift()
     // Surface the "Undo" affordance the moment the change lands.
-    showToast(label, true, sentence, more)
+    showToast(label, true, sentence)
   }, [showToast])
   // One tap that changes several things (a delete, and what moves up after it)
   // gets one Undo that puts all of it back, last change first. It's named
@@ -3060,27 +3059,25 @@ export default function App() {
   const resolveWlAbsence = useCallback(id => { const was = awayMarks?.handled || null; setAwayMarks(markAbsenceHandled(id)); return () => setAwayMarks(markAbsenceHandled(was)) }, [awayMarks])
   // Later brings it back once.
   const laterWlAbsence = useCallback(id => setAwayMarks(markAbsenceLater(id)), [])
-  // One tap saved a mood or a condition (components/DayRail.jsx MomentSheet). The
-  // message says what and when, takes it back, and opens the rest of the form on
-  // that same entry.
+  // A mood, conditions or both were saved (components/DayRail.jsx MomentSheet).
+  // The message says what and when, and takes it back.
   const wlNow = useRef({})
   wlNow.current = { checkins: wlCheckins, episodes: wlEpisodes, game: wlGame }
-  const [momentEdit, setMomentEdit] = useState(null)   // { checkinId, epId } while its details are open; `toast` is the message it was opened from
-  // Closed without saving, the message comes back, so Undo is still in reach.
-  const closeMomentEdit = () => { const t = momentEdit?.toast; setMomentEdit(null); if (t) showToast(t.text, true, t.sentence, t.more) }
+  const [momentEdit, setMomentEdit] = useState(null)   // { checkinId } while a saved one is open to change
   const momentLogged = useCallback((was, next, undo) => {
-    const ids = addedIds(was, next)
-    const checkin = (next.checkins || []).find(c => c.id === ids.checkinId), episode = (next.episodes || []).find(e => e.id === ids.epId)
-    if (!checkin && !episode) return
-    const effect = episode && (wlEffects?.length ? wlEffects : DEFAULT_EFFECTS).find(f => f.id === episode.effectId)
-    pushUndo(savedWords({ checkin, episode, effect }), () => {
+    const added = addedMoments(was, next)
+    if (!added.length) return
+    const effects = wlEffects?.length ? wlEffects : DEFAULT_EFFECTS
+    const words = added.map(m => savedWords({ ...m, effects })).join(' · ')
+    const cis = new Set(added.map(m => m.checkin?.id).filter(Boolean)), eps = new Set(added.flatMap(m => m.episodes.map(e => e.id)))
+    pushUndo(words, () => {
       const L = wlNow.current
-      if (checkin) persistWlCheckins(L.checkins.filter(c => c.id !== checkin.id))
-      if (episode) persistWlEpisodes(L.episodes.filter(e => e.id !== episode.id))
+      if (cis.size) persistWlCheckins(L.checkins.filter(c => !cis.has(c.id)))
+      if (eps.size) persistWlEpisodes(L.episodes.filter(e => !eps.has(e.id)))
       // Only what this one earned goes back; anything earned since stays.
       if (next.game && L.game === next.game) persistWlGame(was.game)
       undo?.()
-    }, { sentence: true, more: { label: 'Add details', onClick: (toast) => setMomentEdit({ ...ids, toast }) } })
+    }, { sentence: true })
   }, [pushUndo, wlEffects, persistWlCheckins, persistWlEpisodes, persistWlGame])
   const saveMomentDetails = (next) => {
     const was = { checkins: wlCheckins, episodes: wlEpisodes }
@@ -3719,8 +3716,8 @@ export default function App() {
 
       <main className="content">
         <MedDue pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} onLater={laterMedCheck} />
-        {momentEdit && <MomentDetails key={`${momentEdit.checkinId}/${momentEdit.epId}`} {...mindWatch.checkInProps} checkinId={momentEdit.checkinId} epId={momentEdit.epId} checkins={wlCheckins} episodes={wlEpisodes}
-          onSave={saveMomentDetails} onClose={closeMomentEdit} />}
+        {momentEdit && <MomentDetails key={momentEdit.checkinId} {...mindWatch.checkInProps} checkinId={momentEdit.checkinId} checkins={wlCheckins} episodes={wlEpisodes}
+          onSave={saveMomentDetails} onClose={() => setMomentEdit(null)} />}
         <MedSkipSheet onAnswer={answerMedCheck} checkInProps={mindWatch.checkInProps} saveCheckIn={mindWatch.saveCheckIn} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
         {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
@@ -3812,17 +3809,16 @@ export default function App() {
       <div className="bloom-feedback-stack">
         <div id="bloom-shift-feedback" className="bloom-shift-feedback" />
         {undoToast && (
-          <div className="bloom-undo-toast" data-testid="undo-toast" data-sentence={undoToast.sentence ? '' : undefined} data-more={undoToast.more ? '' : undefined} style={{ padding: undoToast.action ? '8px 8px 8px 18px' : '10px 18px',
+          <div className="bloom-undo-toast" data-testid="undo-toast" data-sentence={undoToast.sentence ? '' : undefined} style={{ padding: undoToast.action ? '8px 8px 8px 18px' : '10px 18px',
             pointerEvents: undoToast.action ? 'auto' : 'none' }}>
-            <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{!undoToast.more && <InlineIcon id="undo" />} {undoToast.text}</span>
-            <div className="undo-acts">{undoToast.more && <button type="button" className="undo-more" data-testid="undo-more" onClick={() => { setUndoToast(null); undoToast.more.onClick(undoToast) }}>{undoToast.more.label}</button>}
+            <span style={{ minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}><InlineIcon id="undo" /> {undoToast.text}</span>
             {undoToast.action && (
               <button type="button" onClick={runUndo}
                 style={{ flexShrink:0, background:'rgba(255,255,255,.16)', color:'white', border:'none', borderRadius:999,
                   padding:'6px 16px', fontSize:13, fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
                 Undo
               </button>
-            )}</div>
+            )}
           </div>
         )}
       </div>

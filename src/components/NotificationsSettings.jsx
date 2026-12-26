@@ -14,8 +14,6 @@ import {
 } from '../lib/geofence.js'
 import { trackingEnabled, setTracking, getVisits, VISITS_EVENT } from '../lib/visits.js'
 import { getSavedPlaces, addSavedPlace, removeSavedPlace, onSavedPlaces } from '../lib/places.js'
-import { placeHooksAvailable } from '../lib/placeHooks.js'
-import PlaceHookSetup from './PlaceHookSetup.jsx'
 import { pushPrefs } from '../lib/prefs.js'
 import {
   pushSupported, backgroundPushEnabled, enableBackgroundPush, disableBackgroundPush,
@@ -549,7 +547,7 @@ export default function NotificationsSettings({ events, commitments, recurring =
             </div>
 
             <div style={{ fontSize:11, color:'var(--muted)', marginTop:6, lineHeight:1.6 }}>
-              Arrivals are detected only while Bloom is open (a web app can’t track location in the background), so it starts a located task the moment you open Bloom after getting there.
+              This works while Bloom is open. For arrivals while it’s closed, set up location in Settings → Connections.
             </div>
           </>
         )}
@@ -557,7 +555,6 @@ export default function NotificationsSettings({ events, commitments, recurring =
 
       {/* ── Saved places ──────────────────────────────────── */}
       <SavedPlaces pushUndo={pushUndo} />
-      {placeHooksAvailable && <div style={{ ...card, paddingTop:2 }}><PlaceHookSetup /></div>}
 
       {/* ── What you'll get ───────────────────────────────── */}
       <div style={{ ...card, marginBottom:0 }}>

@@ -8,14 +8,9 @@ import { webSyncAvailable, getWebSource, connectWeb, deviceProfileUrl, fetchWebD
 import { webStatus, webStatusWith, thisDevice, dnsAddress, lastHeard, deviceLabel } from '../lib/web.js'
 import { placeHooksAvailable } from '../lib/placeHooks.js'
 import PlaceHookSetup from './PlaceHookSetup.jsx'
+import StatusPill, { TONE } from './StatusPill.jsx'
 
-const TONE = { ok: ['#E7F3EC', '#2F6B4F'], bad: ['#FBE4E1', '#A63A2B'], wait: ['#FDEFD9', '#9A4B0B'], off: ['#EEF0F3', '#5F6B7A'] }
-export function StatusPill({ tone = 'off', children, testid }) {
-  const [bg, fg] = TONE[tone] || TONE.off
-  return <span data-testid={testid} style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 12, background: bg, color: fg, fontSize: 11.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{children}</span>
-}
-
-const go = { display: 'block', width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--text)', fontWeight: 600, fontSize: 13, textAlign: 'center', textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' }
+const go = { display: 'block', width: '100%', boxSizing: 'border-box', padding: '10px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontWeight: 600, fontSize: 13, textAlign: 'center', textDecoration: 'none', cursor: 'pointer', fontFamily: 'inherit' }
 const APPLE = ['iPhone', 'iPad', 'Mac']
 
 // Websites (NextDNS): paste one key, then one button on each device. `onChange`
@@ -200,8 +195,8 @@ export default function Connections({ music = null, focus = null }) {
 
       <div style={box} ref={refs.place} data-testid="conn-place">
         <div style={head}><span style={h}>Location &amp; phone signals</span></div>
-        <p style={sub}>Where the phone is and when it is in use: OwnTracks, Shortcuts automations, app use, and “Hey Bloom”.</p>
-        {placeHooksAvailable ? <PlaceHookSetup startOpen={focus === 'place'} key={focus === 'place' ? 'open' : 'shut'} /> : <p style={sub}>Sign in to set these up.</p>}
+        <p style={sub}>Choose what Bloom can log from your phone, even when Bloom is closed.</p>
+        {placeHooksAvailable ? <PlaceHookSetup /> : <p style={sub}>Sign in to set these up.</p>}
       </div>
 
       <p style={{ ...sub, marginTop: 14 }}>Calendars from Google, Apple or Outlook are under <b>Calendars</b>, in the bar below.</p>

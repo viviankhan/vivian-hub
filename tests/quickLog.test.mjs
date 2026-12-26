@@ -5,20 +5,18 @@ const eq = (n, a, b) => { const ok = JSON.stringify(a) === JSON.stringify(b); ok
 const at = (d, h, m = 0, s = 0) => new Date(2026, 11, d, h, m, s).toISOString()
 const now = new Date(2026, 11, 10, 15, 42)
 
-console.log('\n— which conditions show first —')
-const fx = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, name: id.toUpperCase() }))
-const ep = (effectId, end = at(9, 9)) => ({ id: `${effectId}-${Math.random()}`, effectId, start: at(9, 8), end })
-eq('with nothing logged, your own order', Q.commonEffects(fx, []).map(f => f.id), ['a', 'b', 'c', 'd'])
-eq('the ones logged most come first', Q.commonEffects(fx, [ep('f'), ep('f'), ep('c')]).map(f => f.id), ['f', 'c', 'a', 'b'])
-eq('one still running, or removed, is left out', Q.commonEffects(fx.map(f => (f.id === 'b' ? { ...f, hidden: true } : f)), [ep('f', null), ep('b')]).map(f => f.id), ['a', 'c', 'd', 'e'])
-
 console.log('\n— what the message says —')
 const ci = (over = {}) => ({ id: 'ci-1', date: '2026-12-10', ts: at(10, 15, 42, 17), mood: 4, emotions: [], note: '', photos: [], ...over })
 eq('the face and the time', Q.savedWords({ checkin: ci(), now }), 'Good, 3:42 PM')
 eq('a stretch says both ends', Q.savedWords({ checkin: ci({ endTs: at(10, 16, 30) }), now }), 'Good, 3:42 PM to 4:30 PM')
 eq('yesterday is named', Q.savedWords({ checkin: ci({ ts: at(9, 14) }), now }), 'Good, yesterday 2:00 PM')
 eq('an older day by its date', Q.savedWords({ checkin: ci({ ts: at(4, 14) }), now }), 'Good, Dec 4, 2:00 PM')
-eq('a condition by its name, one moment is one time', Q.savedWords({ episode: { start: at(10, 9), end: at(10, 9) }, effect: { name: 'Migraine' }, now }), 'Migraine, 9:00 AM')
+eq('a condition by its name, one moment is one time', Q.savedWords({ episodes: [{ effectId: 'a', start: at(10, 9), end: at(10, 9) }], effects: [{ id: 'a', name: 'Migraine' }], now }), 'Migraine, 9:00 AM')
+{
+  const three = ['a', 'b', 'c'].map(effectId => ({ effectId, start: at(10, 9), end: null })), effects = [{ id: 'a', name: 'Migraine' }, { id: 'b', name: 'Tired' }]
+  eq('two by name', Q.savedWords({ episodes: three.slice(0, 2), effects, now }), 'Migraine and Tired, 9:00 AM')
+  eq('more are counted', [Q.savedWords({ episodes: three, effects, now }), Q.savedWords({ checkin: ci({ ts: at(10, 9) }), episodes: three, effects, now })], ['3 conditions, 9:00 AM', 'Good and 3 conditions, 9:00 AM'])
+}
 
 console.log('\n— details go on the same entry —')
 const mood = (over = {}) => ({ mood: 4, fine: 4, health: null, energy: null, emotions: [], note: '', photos: [], ...over })
@@ -34,17 +32,17 @@ eq('and it opens again on what was saved', Q.draftFrom(JSON.parse(JSON.stringify
 out = Q.applyDetails({ ...base, checkins: [ci({ photos: ['p1'], energy: 3 })], mood: mood({ photos: ['x'] }), savePhotos: p => p.map(x => 'saved-' + x) })
 eq('photos add to the ones there, and an old unanswered energy stays unanswered', [out.checkins[0].photos, 'energyPicked' in out.checkins[0]], [['p1', 'saved-x'], false])
 
-const point = { id: 'ep-1', effectId: 'a', start: at(9, 14), end: at(9, 14), note: '', photos: [], intensity: null }
-const cond = (over = {}) => ({ effectId: 'a', intensity: 6, note: 'left side', photos: [], ...over })
-out = Q.applyDetails({ episodes: [point], epId: 'ep-1', date: '2026-12-09', condition: cond(), times: { start: '14:00', end: '' } })
-eq('a condition kept as one moment stays one', [out.episodes.length, out.episodes[0].end, out.episodes[0].intensity, out.episodes[0].note], [1, at(9, 14), 6, 'left side'])
-out = Q.applyDetails({ episodes: [point], epId: 'ep-1', date: '2026-12-09', condition: cond(), times: { start: '13:00', end: '' } })
-eq('and moves whole', [out.episodes[0].start, out.episodes[0].end], [at(9, 13), at(9, 13)])
-out = Q.applyDetails({ episodes: [point], epId: 'ep-1', date: '2026-12-09', condition: cond(), mood: mood({ mood: 2, fine: 2 }), times: { start: '14:00', end: '16:00' }, newId: () => 'ci-new' })
-eq('given an end it is a stretch, and a mood added there goes at its time', [out.episodes[0].end, out.checkins.map(c => [c.id, c.date, c.ts, c.mood])], [at(9, 16), [['ci-new', '2026-12-09', at(9, 14), 2]]])
-const running = { ...point, id: 'ep-2', end: null }
-eq('one still going stays going', Q.applyDetails({ episodes: [running], epId: 'ep-2', date: '2026-12-09', condition: cond(), times: { start: '14:00', end: '' } }).episodes[0].end, null)
-eq('ids of what was added', Q.addedIds({ checkins: [ci()], episodes: [] }, { checkins: [ci(), ci({ id: 'ci-9' })] }), { checkinId: 'ci-9', epId: null })
+const cond = (effectId, over = {}) => ({ effectId, intensity: null, note: '', photos: [], ...over })
+out = Q.applyDetails({ ...base, checkins: [ci({ date: '2026-12-09', ts: at(9, 14) })], date: '2026-12-09', mood: mood(), conditions: [cond('a', { intensity: 6, note: ' left side ' }), cond('b')], times: { start: '14:00', end: '' } })
+eq('conditions added there each keep their own, at its time', out.episodes.map(e => [e.effectId, e.start, e.end, e.intensity, e.note]).sort(), [['a', at(9, 14), at(9, 14), 6, 'left side'], ['b', at(9, 14), at(9, 14), null, '']])
+{
+  const ids = (was, next) => Q.addedMoments(was, next).map(m => [m.checkin?.id || null, ...m.episodes.map(e => e.id)])
+  const at = '2026-12-09T14:00:00.000Z', later = '2026-12-09T20:00:00.000Z'
+  eq('what was added', ids({ checkins: [ci()], episodes: [] }, { checkins: [ci(), ci({ id: 'ci-9' })] }), [['ci-9']])
+  eq('a mood and conditions saved together are one moment', ids({}, { checkins: [ci({ id: 'a', ts: at })], episodes: [{ id: 'e', effectId: 'fx-pain', start: '2026-12-09T14:00:00.004Z', end: null }, { id: 'f', effectId: 'b', start: '2026-12-09T14:00:00.005Z', end: null }] }), [['a', 'e', 'f']])
+  eq('and so are conditions alone', ids({}, { episodes: [{ id: 'e', start: at }, { id: 'f', start: at }] }), [[null, 'e', 'f']])
+  eq('then and now are two, earliest first', ids({}, { checkins: [ci({ id: 'now', ts: later }), ci({ id: 'then', ts: at })], episodes: [{ id: 'e', effectId: 'fx-pain', start: later, end: null }] }), [['then'], ['now', 'e']])
+}
 
 console.log(`\n${pass} passed, ${fail} failed\n`)
 process.exit(fail ? 1 : 0)

@@ -74,12 +74,12 @@ try {
   await reload()
   assert.equal(await sheet.count(), 0, 'Nothing opens by itself')
   await openOffer(page, 'mood'); await sheet.waitFor({ timeout: 5000 })
-  await sheet.getByTestId('mood-4').click()
-  await sheet.waitFor({ state: 'hidden' }); await page.waitForTimeout(500)   // one tap saved it
+  await sheet.getByTestId('mood-4').click(); await sheet.getByTestId('body-save').click()
+  await sheet.waitFor({ state: 'hidden' }); await page.waitForTimeout(500)   // saved
   await page.getByTestId('undo-toast').getByRole('button', { name: 'Undo' }).click(); await page.waitForTimeout(600)
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_checkins')).filter(c => c.via === 'body').length), 0, 'Undo takes it back')
   assert.equal(await openOffer(page, 'mood'), true, 'and the question with it'); await sheet.waitFor({ timeout: 5000 })
-  await sheet.getByTestId('mood-4').click(); await sheet.waitFor({ state: 'hidden' }); await page.waitForTimeout(500)
+  await sheet.getByTestId('mood-4').click(); await sheet.getByTestId('body-save').click(); await sheet.waitFor({ state: 'hidden' }); await page.waitForTimeout(500)
   await reload()
   assert.equal(await offered(page, 'mood'), false, 'Saving must not ask again')
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_checkins')).filter(c => c.via === 'body').length), 1)

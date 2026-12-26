@@ -92,7 +92,7 @@ for (const width of [320, 390, 430]) {
   {
     const { ctx, page, ask, felt } = await open(width)
     await openOffer(page, 'miss'); await ask.getByTestId('did-happen').tap(); await felt.waitFor()
-    ok('how it felt is optional: Skip, and no Save until a cloud is picked', await felt.getByTestId('felt-skip').isVisible() && await felt.getByTestId('felt-save').count() === 0 && await felt.getByTestId('fx-part').count() === 0 && await fits(page, felt))
+    ok('how it felt is optional: Skip, and Save waits until a cloud is picked', await felt.getByTestId('felt-skip').isVisible() && await felt.getByTestId('felt-save').isDisabled() && await felt.getByTestId('fx-part').count() === 0 && await fits(page, felt))
     { const why = await reachable(page, 'felt-sheet'); ok('every face, Skip and Undo can be tapped while the Undo message shows', !why && await felt.locator('.rail-moodpick').count() === 5, why) }
     await shot(page, width, '4-how-did-it-feel')
     await felt.getByTestId('felt-skip').tap(); await page.waitForTimeout(400)
@@ -105,9 +105,9 @@ for (const width of [320, 390, 430]) {
   {
     const { ctx, page, ask, felt } = await open(width)
     await openOffer(page, 'miss'); await ask.getByTestId('did-happen').tap()
-    await felt.getByTestId('mood-4').tap(); await page.waitForTimeout(500)
+    await felt.getByTestId('mood-4').tap(); await felt.getByTestId('felt-save').tap(); await page.waitForTimeout(500)
     await shot(page, width, '5-mood-saved')
-    ok('one tap on a face closes it', !(await felt.isVisible()))
+    ok('a face, then Save, closes it', !(await felt.isVisible()))
     const kept = await read(page, 'wellness_checkins')
     ok('one mood, at the event’s time, named for the event', kept.length === 1 && kept[0].mood === 4 && kept[0].ts === at(15) && kept[0].retrospective === true && kept[0].about === 'Chat with Sam' && kept[0].eventKey === KEY && !/miss/i.test(JSON.stringify(kept[0])), JSON.stringify(kept))
     ok('and it is ticked', await ticked(page))
