@@ -13,7 +13,7 @@
 //              menu, a shelf, a screenshot or shared dishes are asked about.
 //
 // What isn't well supported is left out: "Meal" when the kind isn't clear, no
-// place, no calorie range, never how much of it was eaten.
+// place, no estimate, never how much of it was eaten.
 //
 // Everything but the photo's contents is worked out on the phone. What was
 // guessed is kept beside the entry (`guess`), so a correction is learned from.
@@ -21,6 +21,7 @@
 // Pure: tests/foodGuess.test.mjs.
 import { slotAt } from './care.js'
 import { distanceMeters } from './geofence.js'
+import { nutritionOf } from './foodIntake.js'
 
 const HOUR = 3600000
 const MEALS = ['breakfast', 'lunch', 'dinner']
@@ -111,10 +112,11 @@ export function learnedName(entries, name) {
   return hit && plain(hit.food) !== key ? hit.food : ''
 }
 
-// A range worth showing: for one portion, and not so wide it says nothing.
-function useful(read) {
-  const lo = read?.kcalLow, hi = read?.kcalHigh
-  return read?.kind === 'meal' && !read.shared && read.sure !== 'low' && lo > 0 && hi >= lo && hi / lo <= 2.5 ? [lo, hi] : null
+// The calories and nutrients the reader gave for one portion, from a photo or a
+// word. Nothing for shared dishes, or when it wasn't sure what it was.
+export function nutritionFrom(read) {
+  if (!read || !['meal', 'package'].includes(read.kind) || read.shared || read.sure === 'low') return null
+  return nutritionOf({ ...read.nutrients, kcal: [read.kcalLow, read.kcalHigh], portion: read.portion })
 }
 
 // The whole entry, as a draft for photoRecord (lib/foodIntake.js).
@@ -131,7 +133,7 @@ export function guessFood({ id, read = null, facts = {}, addedAt, source = 'impo
   const clear = isFood && !!food && read.kind === 'meal' && !read.shared && ['high', 'medium'].includes(read.sure)
   return {
     id, food, slot, photoAt: at, photoSource: source, eatenAt: clear && known ? at : null, timeFrom,
-    place: place?.name || '', placeNear: !!place?.near, photoKcal: useful(read), inferred: true, checked: [],
+    place: place?.name || '', placeNear: !!place?.near, nutrition: nutritionFrom(read), box: read?.box || null, inferred: true, checked: [],
     guess: { photo: id, food: isFood ? read.name : '', slot, clues, place: place?.name || '', kind: read?.kind || '', clear },
   }
 }

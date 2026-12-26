@@ -4,6 +4,8 @@ import TaskSchedule from './TaskSchedule.jsx'
 import { addClockMinutes } from '../lib/clockSpan.js'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { shownIconFor } from '../lib/glyphs.jsx'
+import { photoOfDay } from '../lib/photoFace.js'
+import { snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { bloomBurst } from '../lib/bloom.js'
 import AddItemModal from './AddItemModal.jsx'
 import { setItemReminders } from '../lib/notifications.js'
@@ -127,7 +129,7 @@ function CommitCard({ c, todos, weekState, syncToggle, onDelete, onSchedule, onE
 
         <div style={{ flex:1, cursor:'pointer' }} onClick={() => syncToggle(c.id, c.text, c.cat)}>
           <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:4 }}>
-            {shownIconFor(c.text, c.icon, cat.icon) && <Icon value={shownIconFor(c.text, c.icon, cat.icon)} size={16} />}
+            {shownIconFor(c.text, c.icon, cat.icon, photoOfDay(c, c.date, lifelogSnapshot().dayNotes)) && <Icon value={shownIconFor(c.text, c.icon, cat.icon, photoOfDay(c, c.date, lifelogSnapshot().dayNotes))} size={16} />}
             <span style={{ fontSize:14, fontWeight:600, color: done ? 'var(--muted)' : 'var(--text)', textDecoration: done ? 'line-through' : 'none', lineHeight:1.4 }}>
               {c.text}
             </span>

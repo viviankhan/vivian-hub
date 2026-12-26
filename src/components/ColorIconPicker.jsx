@@ -5,7 +5,9 @@
 // stored on the task ("glyph:<id>") and renders white on the timeline pill,
 // on the detail header, and on the Commitments card.
 import { useState, useRef } from 'react'
-import { isImageIcon, fileToIconDataUri, Icon, InlineIcon } from './IconPicker.jsx'
+import { isImageIcon, fileToTaskIcon, Icon, InlineIcon } from './IconPicker.jsx'
+import { isPhotoIcon, photoIcon, readPhotoIcon } from '../lib/photoFace.js'
+import { MovePhotoIcon } from './PhotoFace.jsx'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import { ICON_GROUPS, ICON_ALL } from '../lib/iconset.js'
 import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
@@ -15,9 +17,10 @@ export { TASK_COLORS }
 
 const GLYPH_DARK = '#33373F'  // icon color on a light chip
 
-export default function ColorIconPicker({ color, icon, onColor, onIcon, onClose }) {
+export default function ColorIconPicker({ removable = true, color, icon, onColor, onIcon, onClose }) {
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
+  const [moving, setMoving] = useState(false)
   const fileRef = useRef(null)
   const selColor = color || '#2A9D8F'
 
@@ -34,8 +37,7 @@ export default function ColorIconPicker({ color, icon, onColor, onIcon, onClose 
     e.target.value = ''
     if (!f) return
     if (!f.type.startsWith('image/')) { setErr('Please pick an image file.'); return }
-    if (f.size > 2 * 1024 * 1024) { setErr('Image too large (max 2 MB).'); return }
-    try { const uri = await fileToIconDataUri(f); onIcon(uri); setErr('') }
+    try { onIcon(await fileToTaskIcon(f)); setErr('') }
     catch { setErr('Could not read that image.') }
   }
 
@@ -80,6 +82,23 @@ export default function ColorIconPicker({ color, icon, onColor, onIcon, onClose 
         {/* Grid — fixed-flex so the sheet keeps a constant height whether the
             full list or a short search result is showing (no jarring shrink). */}
         <div style={{ flex:1, minHeight:0, overflowY:'auto', padding:'2px 18px calc(16px + env(safe-area-inset-bottom))' }}>
+          {/* Your own picture, above the icons so it's found without scrolling past them. */}
+          <div style={{ display:'flex', gap:8, marginBottom:6 }}>
+            <button onClick={() => fileRef.current?.click()}
+              style={{ flex:1, fontSize:12, padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
+              <InlineIcon id="upload" /> Upload image
+            </button>
+            {icon && removable && (
+              <button onClick={() => onIcon('')}
+                style={{ fontSize:12, padding:'10px 16px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
+                Remove icon
+              </button>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+          </div>
+          {isPhotoIcon(icon) && <button type="button" className="face-move" onClick={() => setMoving(true)}><Icon value={icon} size={34} /> Move photo</button>}
+          {isImageIcon(icon) && <div style={{ fontSize:11, color:'var(--muted)', marginTop:8 }}>Custom image in use.</div>}
+          {err && <div style={{ fontSize:11, color:'#EF4444', marginTop:8 }}>{err}</div>}
           {term ? (
             glyphResults.length ? (
               <div style={{ display:'flex', flexWrap:'wrap', gap:10, paddingTop:6 }}>
@@ -98,25 +117,9 @@ export default function ColorIconPicker({ color, icon, onColor, onIcon, onClose 
               </div>
             ))
           )}
-
-          {/* Upload / clear */}
-          <div style={{ display:'flex', gap:8, marginTop:8, paddingTop:12, borderTop:'1px solid #F1EDF2' }}>
-            <button onClick={() => fileRef.current?.click()}
-              style={{ flex:1, fontSize:12, padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-              <InlineIcon id="upload" /> Upload image
-            </button>
-            {icon && (
-              <button onClick={() => onIcon('')}
-                style={{ fontSize:12, padding:'10px 16px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-                Remove icon
-              </button>
-            )}
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
-          </div>
-          {isImageIcon(icon) && <div style={{ fontSize:11, color:'var(--muted)', marginTop:8 }}>Custom image in use.</div>}
-          {err && <div style={{ fontSize:11, color:'#EF4444', marginTop:8 }}>{err}</div>}
         </div>
       </div>
+      {moving && <MovePhotoIcon value={icon} onClose={() => setMoving(false)} onDone={crop => { onIcon(photoIcon(readPhotoIcon(icon).id, crop)); setMoving(false) }} />}
     </div>
   )
 }

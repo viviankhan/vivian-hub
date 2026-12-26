@@ -2,6 +2,7 @@
 // handed over as a Word file is read into text — tables kept a row to a line —
 // a PDF goes whole, an old .doc is turned away with a way forward, and
 // runAssistant sends them along (src/lib/parseEvent.js).
+import { registerHooks } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
@@ -100,14 +101,33 @@ eq('anything else', D.docKind({ name: 'sheet.xlsx', type: '' }), null)
 console.log('\n— reading a picked file —')
 const fromDocx = await D.readDocument(fileOf(docx, 'BIO 210 syllabus.docx'))
 eq('a .docx goes as text', [fromDocx.kind, fromDocx.name, 'data' in fromDocx, fromDocx.text.includes('3 | Sep 15 | Quiz 1')], ['docx', 'BIO 210 syllabus.docx', false, true])
-const pdfBytes = Buffer.from('%PDF-1.4\n%fake\n')
-const fromPdf = await D.readDocument(fileOf(pdfBytes, 'agenda.pdf', 'application/pdf'))
-eq('a PDF goes whole, as base64', [fromPdf.kind, fromPdf.mimeType, fromPdf.data], ['pdf', 'application/pdf', pdfBytes.toString('base64')])
+// The smallest PDF with a page: with words on it, or none (a scan).
+const pdfOf = (words) => {
+  const page = words ? `BT /F1 12 Tf 20 100 Td (${words}) Tj ET` : ' '
+  return Buffer.from(`%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj
+4 0 obj<</Length ${page.length}>>stream
+${page}
+endstream endobj
+5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj
+trailer<</Root 1 0 R>>
+%%EOF`)
+}
 const fromTxt = await D.readDocument(fileOf(Buffer.from('  Day 1: 9am keynote  \n'), 'agenda.txt', 'text/plain'))
 eq('a text file goes as its text', fromTxt.text, 'Day 1: 9am keynote')
 const long = await D.readDocument(fileOf(Buffer.from('x'.repeat(D.MAX_DOC_CHARS + 50)), 'long.txt', 'text/plain'))
 eq('a very long one is cut, and says so', [long.text.length, long.truncated], [D.MAX_DOC_CHARS, true])
 const err = async (f) => { try { await D.readDocument(f); return null } catch (e) { return e.message } }
+// Vite turns "…?url" into a file's address; plain Node needs telling.
+registerHooks({ load: (url, ctx, next) => url.endsWith('?url')
+  ? { format: 'module', source: `export default ${JSON.stringify(url.slice(0, -4))}`, shortCircuit: true } : next(url, ctx) })
+const fromPdf = await D.readDocument(fileOf(pdfOf('Quiz 1 is Sep 15'), 'agenda.pdf', 'application/pdf'))
+eq('a PDF goes as its text, never the file', [fromPdf.kind, fromPdf.text, 'data' in fromPdf], ['pdf', 'Quiz 1 is Sep 15', false])
+eq('a scanned PDF says to add photos', await err(fileOf(pdfOf(''), 'scan.pdf', 'application/pdf')),
+  '“scan.pdf” has no text to read (it may be a scan). Add photos or screenshots of the pages instead.')
+eq('a broken PDF says so', await err(fileOf(Buffer.from('nope'), 'broken.pdf', 'application/pdf')), '“broken.pdf” couldn’t be opened as a PDF.')
 eq('an old .doc is turned away with what to do', await err(fileOf(Buffer.from('x'), 'syllabus.doc')),
   '“syllabus.doc” is an older Word file (.doc). Open it and save it as .docx or PDF, then add it again.')
 eq('a broken .docx says so', await err(fileOf(Buffer.from('not a zip at all'), 'broken.docx')),
@@ -133,14 +153,14 @@ globalThis.fetch = async (url, opts) => {
   ] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 const res = await P.runAssistant('', { documents: [
-  { name: 'agenda.pdf', kind: 'pdf', mimeType: 'application/pdf', data: 'JVBERi0=' },
+  { name: 'agenda.pdf', kind: 'pdf', text: 'Day 1' },
   { name: 'syllabus.docx', kind: 'docx', text: 'Week | Date | Due' },
 ] })
 eq('with no instruction, a document alone is enough', sent && sent.url, 'https://example.test/functions/v1/parse-event')
 eq('the attachment request explicitly asks for source-grounded room and join notes',
   ['Location:', 'Join:', 'leave that line out'].every(t => sent.body.command.includes(t)), true)
-eq('a PDF as the file, a Word file as its text', sent.body.documents, [
-  { name: 'agenda.pdf', mimeType: 'application/pdf', data: 'JVBERi0=' },
+eq('both as their text', sent.body.documents, [
+  { name: 'agenda.pdf', text: 'Day 1' },
   { name: 'syllabus.docx', text: 'Week | Date | Due' },
 ])
 eq('a date of today the document never gave is flagged', res.actions.map(a => !!a.needsDate), [false, true])

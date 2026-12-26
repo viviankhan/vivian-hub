@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { merge3 } from '../src/lib/merge3.js'
 import { pruneFoodPhotos, FOOD_PHOTO_TTL } from '../src/lib/foodPhotoCache.js'
 import { dayFacts, careFor } from '../src/lib/care.js'
-import { foodRecord, suggestLabelCalories, calorieEstimate, mealEvidenceFromFood, localFoodTime, readLocalFoodTime, readFoodEntries, updateFoodEntry } from '../src/lib/foodIntake.js'
+import { foodRecord, calorieEstimate, nutritionOf, nutritionWords, knownNutrition, mealEvidenceFromFood, localFoodTime, readLocalFoodTime, readFoodEntries, updateFoodEntry } from '../src/lib/foodIntake.js'
 const now = Date.parse('2026-12-18T21:00:00Z')
 const draft = { id:'sample', food:'Greek yogurt', slot:'lunch', photoAt:now-2e5, photoSource:'import', eatenAt:now-1e5, labelKcal:'180', labelConfirmed:true, servings:'1/2' }
 const pending = foodRecord(draft, { now })
@@ -25,13 +25,6 @@ assert.throws(() => foodRecord({ ...draft, eatenAt:now+1 }, { now, confirm:true 
 assert.throws(() => foodRecord({ ...draft, servings:'1/0' }, { now, confirm:true }), /amount/)
 assert.throws(() => foodRecord({ ...draft, servings:'0' }, { now, confirm:true }), /amount/)
 assert.throws(() => foodRecord({ ...draft, labelKcal:'' }, { now,confirm:true }), /package/)
-assert.equal(suggestLabelCalories('Nutrition Facts\nCalories 180\nTotal Fat 4g'), 180)
-assert.equal(suggestLabelCalories('Calories\n180 kcal\nTotal Fat 4g'), 180)
-assert.equal(suggestLabelCalories('Calories 180 360'), null)
-assert.equal(suggestLabelCalories('Calories\n180\n360'), null)
-assert.equal(suggestLabelCalories('Calories 180\nCalories 360'), null)
-assert.equal(suggestLabelCalories('Calories from fat 180'), null)
-assert.equal(suggestLabelCalories('Macro count 180'), null)
 assert.equal(readLocalFoodTime('2026-02-30T12:01'), null)
 assert.equal(readLocalFoodTime(localFoodTime(now)), now)
 const date = '2026-12-18'
@@ -54,4 +47,15 @@ const image = { data:'data:image/jpeg;base64,aaa', expiresAt:now+FOOD_PHOTO_TTL,
 assert.deepEqual(pruneFoodPhotos({ a:image, b:{ ...image, expiresAt:now } },now),{ a:image })
 assert.deepEqual(pruneFoodPhotos({ a:image }, now, { a:{ photoAt:0 } }),{})
 assert.equal(Object.keys(pruneFoodPhotos(Object.fromEntries(Array.from({length:15},(_,i)=>['p'+i,{ ...image, expiresAt:now+i+1 }])),now)).length,12)
+// The estimate for one portion.
+const soup = { kcal:[180, 260], portion:'1 bowl', protein:12, fiber:9, carbs:30, fat:4, sodium:780, caffeine:0, junk:1 }
+assert.deepEqual(Object.keys(nutritionOf(soup)), ['kcal', 'portion', 'protein', 'fiber', 'carbs', 'fat', 'sodium', 'caffeine'])
+for (const kcal of [undefined, [0, 0], [500, 100], [200, 900], [100, 9000]]) assert.equal(nutritionOf({ ...soup, kcal }), null)
+assert.equal(nutritionWords({ nutrition:soup }).main, 'About 180–260 kcal · 12 g protein · 9 g fiber', 'no caffeine: it isn’t mentioned')
+assert.equal(nutritionWords({ nutrition:soup }).rest, '30 g carbs · 4 g fat · 780 mg sodium', 'what isn’t known is left out')
+assert.equal(nutritionWords({ nutrition:soup, amount:'half' }).main, 'About 90–130 kcal · 6 g protein · 5 g fiber')
+assert.equal(nutritionWords({ nutrition:{ kcal:[0, 5], caffeine:95 } }).main, 'Under 5 kcal · 95 mg caffeine')
+assert.equal(nutritionWords({}), null)
+assert.deepEqual(knownNutrition({ a:{ food:'Lentil soup', updatedAt:1, nutrition:soup } }, ' lentil SOUP ').kcal, [180, 260])
+assert.equal(knownNutrition({ a:{ food:'Lentil soup', updatedAt:1 } }, 'Lentil soup'), null)
 console.log('Food intake, existing-care evidence, month-old retention, conflict and photo expiry checks passed')

@@ -986,7 +986,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
               Plan it
             </button>
             <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:10, textAlign:'center', lineHeight:1.5 }}>
-              Uses a free AI model — your text, any photos or files you add, and a list of your task titles are sent to Google Gemini. Photos are shrunk on your phone first; a Word file is turned into text first. They wait in this device’s queue until you accept, delete, or clear them — never in your planner. Nothing changes until you tap Accept.
+              Uses a free AI model — your text, any photos you add, the text of any files, and your tasks are sent to Gemma, an open model run by Cloudflare. Cloudflare says it doesn’t train AI on them. Photos are shrunk on your phone first. They wait in this device’s queue until you accept, delete, or clear them — never in your planner. Nothing changes until you tap Accept.
             </div>
           </>) : (<>
             {justQueued && working > 0 && (

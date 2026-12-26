@@ -4,6 +4,7 @@
 // Inbox tasks is SavedTasks.jsx.
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
+import { taskPhoto } from '../lib/photoFace.js'
 import { durationLabel } from '../lib/durations.js'
 import { PickerRemoveButton, usePickerRemove } from './PickerRemove.jsx'
 
@@ -18,7 +19,7 @@ export function InboxTaskRow({ t, categories = [], onOpen, openVerb = 'Schedule'
   const ids = (Array.isArray(t.cats) && t.cats.length) ? t.cats : (t.cat ? [t.cat] : t.tag ? [t.tag] : [])
   const labels = ids.map(id => categories.find(c => c.id === id)).filter(Boolean)
   const accent = t.color || labels.find(c => c.color)?.color || FALLBACK
-  const icon = shownIconFor(t.text || t.title || '', t.icon, labels[0]?.icon || '')
+  const icon = shownIconFor(t.text || t.title || '', t.icon, labels[0]?.icon || '', taskPhoto(t))
   const subCount = Array.isArray(t.subtasks) ? t.subtasks.length : 0
   const meta = [
     t.takenOff ? 'Needs a new time today' : '',

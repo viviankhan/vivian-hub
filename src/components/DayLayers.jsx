@@ -72,7 +72,7 @@ export function LayerBar({ layers, edge = 0 }) {
           {LAYERS.map(l => (
             <button key={l.id} type="button" className={`layer-btn ${on[l.id] ? 'on' : ''}`} data-testid={`layer-${l.id}`}
               aria-pressed={!!on[l.id]} aria-label={l.label} title={l.label} onClick={() => toggle(l.id)}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{ICON[l.id]}</svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{ICON[l.id]}</svg>
             </button>
           ))}
         </div>
@@ -272,7 +272,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // The buttons take the panel's right-hand strip (BTN_STRIP wide); the lanes
   // start clear of it, so a button never sits on top of a mark.
   // It is as wide as ⋯ and + below them, so no mark runs under those either.
-  const BTN_STRIP = 58
+  const BTN_STRIP = 62
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (

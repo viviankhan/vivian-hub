@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'react'
 import { getDayNote, setDayNote, LIFELOG_EVENT } from '../lib/lifelog.js'
 import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
+import { MovePhotoIcon, PhotoFace } from './PhotoFace.jsx'
+import { taskPhoto } from '../lib/photoFace.js'
 import DoseTime from './DoseTime.jsx'
 import DoseCant, { sendDoseAnswer } from './DoseCant.jsx'
 import { doseLabel } from '../lib/doseTime.js'
@@ -29,6 +31,7 @@ function prettyDay(date) {
 export default function DayNote({ date, taskId, title = '', time = '', durationMins = null, isMed = false }) {
   const [text, setText] = useState('')
   const [photos, setPhotos] = useState([])
+  const [face, setFace] = useState(null), [moving, setMoving] = useState(false)
   const [mood, setMood] = useState(null)
   const [loaded, setLoaded] = useState(false)
   const [saved, setSaved] = useState('')
@@ -40,7 +43,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
     let live = true
     getDayNote(date, taskId).then(n => {
       if (!live) return
-      setText(n?.text || ''); setPhotos(n?.photos || []); setMood(n?.mood || null); setLoaded(true)
+      setText(n?.text || ''); setPhotos(n?.photos || []); setFace(n?.face || null); setMood(n?.mood || null); setLoaded(true)
     })
     return () => { live = false }
   }, [date, taskId])
@@ -63,6 +66,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
   const onMood = (v) => { const next = mood === v ? null : v; setMood(next); write({ mood: next }) }
   const onPhotos = (ids) => { setPhotos(ids); write({ photos: ids }) }
 
+  const icon = taskPhoto(null, { photos, face })
   if (!date || !taskId) return null
   return (<>
     {isMed && <Doses date={date} taskId={taskId} meta={meta} />}
@@ -88,6 +92,9 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
         ))}
       </div>
       <PhotoAttacher ids={photos} onChange={onPhotos} label="Add a photo" />
+      {/* The first one is this task's icon that day. */}
+      {icon && <button type="button" className="face-move" onClick={() => setMoving(true)}><PhotoFace value={icon} size={34} /> Move photo</button>}
+      {moving && <MovePhotoIcon value={icon} onClose={() => setMoving(false)} onDone={at => { const next = { id: photos[0], ...at }; setFace(next); write({ face: next }); setMoving(false) }} />}
     </div>
   </>)
 }
