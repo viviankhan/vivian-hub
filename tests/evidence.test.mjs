@@ -27,8 +27,8 @@ if (process.argv.includes('--show')) {
 }
 
 // ── What it says of a month with real effects in it ───────────
-ok('a song before higher ratings', one(real, 'play:the quiet tides — lantern>mood:before')?.say === 'With “Lantern” by The Quiet Tides played in the 2 hours before, your mood rating averaged 3.8/5, compared with 3.1/5 after other music.', says(real))
-ok('two parts of life at once, where neither does it alone', /^After nights with under 6h of phone inactivity and days with over 6h 45m at Tern Station, your physical health rating averaged lower: 3\/5 vs 3\.7\/5\.$/.test(one(real, 'sleep+work>body:0')?.say) && !one(real, 'sleep>body:0'), one(real, 'sleep+work>body:0')?.say)
+ok('a song before higher ratings', one(real, 'play:the quiet tides — lantern>mood:before')?.say === 'With “Lantern” by The Quiet Tides played in the 2 hours before, your mood was good on average, compared with okay after other music.', says(real))
+ok('two parts of life at once, where neither does it alone', /^After nights with under 6h of phone inactivity and days with over 6h 45m at Tern Station, your physical health rating averaged lower: okay, compared with between okay and good\.$/.test(one(real, 'sleep+work>body:0')?.say) && !one(real, 'sleep>body:0'), one(real, 'sleep+work>body:0')?.say)
 {
   const f = one(real, 'sleep+work>follow:0'), e = f?.evidence
   ok('a share of plans has its tasks and its days behind it', /you checked off fewer planned tasks: 47% vs 81%/.test(f?.say) && Math.round(e.tasks.with[0] / e.tasks.with[1] * 100) === 47 && /Each day counted once/.test(e.how), f?.say)
@@ -58,7 +58,7 @@ ok('no scores, no praise, no advice, no “things”', !/productiv|score|great|p
     const r = n({ plant: false, ...o }); ok(`20 thin histories, ${name}: no more than 1 has a pattern`, r.any <= 1, r)
   }
   const f = Array.from({ length: 10 }, (_, i) => findings(sparse({ seed: i + 1 }))).map(r => one(r, 'moved>mood:change')).find(Boolean)
-  ok('a change within the day is said with its days on both sides', /^Your mood rating rose [\d.]+ on average when you’d ticked exercise since the one before it that day \(\d+ days\), and (stayed about the same|(rose|fell) [\d.]+) when you hadn’t \(\d+ days\)\.$/.test(f?.say) && f.evidence.times.with >= f.evidence.nWith && /A low rating mostly rises by itself/.test(f.evidence.compared), f?.say)
+  ok('a change within the day is said with its days on both sides', /^Your mood rating rose( a little)? on average when you’d ticked exercise since the one before it that day \(\d+ days\), and (stayed about the same|(rose|fell)( a little)?) when you hadn’t \(\d+ days\)\.$/.test(f?.say) && f.evidence.times.with >= f.evidence.nWith && /A low rating mostly rises by itself/.test(f.evidence.compared), f?.say)
   const all = findings(sparse()); ok('no week’s average rating is called a change', !all.all.some(x => /^week:(mood|body|energy)$/.test(x.id)))
 }
 {

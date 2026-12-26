@@ -6,6 +6,7 @@
 //   blob    body | mind | goals: which part of life it belongs to
 //   order   'before' (over before the day's ratings) or 'same day' (can't tell)
 // An outcome also has `min` (smallest gap worth a word) and `say`.
+import { rated as inWords, beside } from '../ratingWords.js'
 import { shift, DAYS } from './episodes.js'
 import { dur } from '../study.js'
 import { isMove } from './move.js'
@@ -13,7 +14,6 @@ import { isAct } from './purpose.js'
 
 const COFFEE = /\b(coffee|espresso|latte|cappuccino|americano|cold brew|mocha|macchiato|flat white)\b/i
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
-const one = (v) => String(Math.round(v * 10) / 10)
 export const FOLLOW_MIN = 2   // planned tasks a day needs before its share ticked says anything
 
 // Was Bloom in use that day? A plan with no tick on a day with nothing else
@@ -47,7 +47,7 @@ export function dayColumns(eps, { today, days = DAYS - 1, workPlace = '' } = {})
     ...count(e => (['task', 'step'].includes(e.kind) && e.status === 'done' ? (e.who || []).map(p => p.name) : [])).slice(0, 4).map(n => col({ key: 'who:' + n, blob: 'mind', logs: true, on: () => `days with ${n} named in something you ticked`, source: 'what you ticked or logged' }, l => { const d = did(l); return d.length ? +d.some(e => (e.who || []).some(p => p.name === n)) : null })),
     ...count(e => (['task', 'time', 'step'].includes(e.kind) && e.status === 'done' && e.purpose ? [e.purpose.id] : [])).slice(0, 5).map(id => { const name = eps.find(e => e.purpose?.id === id).purpose.name; return col({ key: 'for:' + id, blob: 'goals', logs: true, on: () => `days with something ticked for ${name}`, source: 'what you ticked or logged' }, l => { const d = did(l); return d.length ? +d.some(e => e.purpose?.id === id) : null }) }),
   ]
-  const rated = (key, blob, what) => col({ key, blob, min: 0.4, say: (g) => `${what} averaged ${g.gap < 0 ? 'lower' : 'higher'}: ${one(g.with)}/5 vs ${one(g.without)}/5`, source: 'your check-ins' }, l => { const v = l.filter(e => e.kind === 'rating' && e.value[key] != null).map(e => e.value[key]); return v.length ? mean(v) : null })
+  const rated = (key, blob, what) => col({ key, blob, min: 0.4, say: (g) => `${what} averaged ${g.gap < 0 ? 'lower' : 'higher'}: ${inWords(g.with, key)}, compared with ${beside(g.without, g.with, key)}`, source: 'your check-ins' }, l => { const v = l.filter(e => e.kind === 'rating' && e.value[key] != null).map(e => e.value[key]); return v.length ? mean(v) : null })
   const follow = col({ key: 'follow', blob: 'goals', logs: true, min: 0.15, source: 'planned tasks and your ticks' }, l => { const p = plan(l); return p.length >= FOLLOW_MIN ? p.filter(e => e.status === 'done').length / p.length : null })
   // The tasks themselves, so a share can be given as "9 of 20", not as an average of shares.
   follow.of = new Map(dates.map(d => { const p = plan(on.get(d)); return [d, [p.filter(e => e.status === 'done').length, p.length]] }))

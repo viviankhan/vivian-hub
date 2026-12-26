@@ -58,20 +58,20 @@ const open = async (w, h, events, cut = () => false) => {
   await p.goto(ORIGIN + BASE); await p.waitForSelector('.nav-btn', { state: 'attached' }); await p.waitForTimeout(2500)
   await p.locator('.nav-btn', { hasText: 'Insights' }).first().dispatchEvent('click'); await p.getByTestId('lv-go-goals').waitFor()
   await p.waitForTimeout(2500)
-  return { p, asked, saved, says: () => p.getByTestId('lv-go-goals').getAttribute('aria-label'), dots: () => p.locator('.bl-blob.goals .speck').count() }
+  return { p, asked, saved, says: () => p.getByTestId('lv-go-goals').getAttribute('aria-label'), dots: async () => Number(await p.locator('.bl-hit.goals').getAttribute('data-days')) }
 }
 const weekday = (d) => ![0, 6].includes(d.getDay())
 for (const [w, h] of [[320, 640], [390, 844], [430, 932]]) {
   // Work isn't a saved place here, so half of every weekday is somewhere with no name.
   const a = await open(w, h, pings((d, hr) => (weekday(d) && hr > 8 && hr < 17 ? 'work' : 'home')))
-  ok(`${w}px: hourly check-ins for 28 days are 28 of 28 days`, /28 of 28 days recorded/.test(await a.says()) && await a.dots() === 28, `${await a.says()} ${await a.dots()} ${JSON.stringify(a.asked)}`)
+  ok(`${w}px: hourly check-ins for 28 days are 28 of 28 days`, await a.dots() === 28, `${await a.says()} ${await a.dots()} ${JSON.stringify(a.asked)}`)
   const page = await a.p.getByTestId('study').evaluate(e => e.outerHTML.replace(/<svg.*?<\/svg>/gs, ''))
   ok(`${w}px: no position is on the page`, !Object.values(spot).flat().some(n => page.includes(String(Math.abs(n)).slice(0, 5))))
   if (process.env.SHOT_DIR) await a.p.screenshot({ path: `${process.env.SHOT_DIR}/places-${w}.png` })
   await a.p.context().close()
 }
 const g = await open(390, 844, pings((d, hr, i) => ([5, 6, 20].includes(i) ? null : 'home')))
-ok('three days with no check-in are three gaps', /25 of 28 days recorded/.test(await g.says()) && await g.dots() === 25, await g.says())
+ok('three days with no check-in are three gaps', await g.dots() === 25, await g.says())
 await g.p.context().close()
 // Four check-ins an hour: more than one page. The second page never comes.
 const many = pings(() => 'home').flatMap(e => [0, 15, 30, 45].map(m => ({ ...e, id: e.id * 100 + m, at: new Date(Date.parse(e.at) + m * 60000).toISOString() }))).filter(e => Date.parse(e.at) < NOW)
@@ -89,7 +89,7 @@ for (const [go, page] of [['lv-go-body', 'ins-body'], ['lv-go-mind', 'ins-mind']
 }
 await c.p.context().close()
 const d = await open(390, 844, many)
-ok('the same history whole: 28 of 28 days, and no such line', /28 of 28 days recorded/.test(await d.says()) && await d.p.getByTestId('cut-off').count() === 0, await d.says())
+ok('the same history whole: 28 of 28 days, and no such line', await d.dots() === 28 && await d.p.getByTestId('cut-off').count() === 0, await d.says())
 await d.p.context().close()
 ok('no errors', errors.length === 0, errors.join('\n'))
 await browser.close(); server.close(); rmSync(DIST, { recursive: true, force: true })

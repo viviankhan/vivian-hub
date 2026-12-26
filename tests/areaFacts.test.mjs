@@ -1,6 +1,6 @@
 // What each blob says: counts and averages of made-up records, and nothing without one.
 import assert from 'node:assert/strict'
-import { areaFacts, firstThing, glanceOf, goalGlance } from '../src/lib/areaFacts.js'
+import { areaFacts, firstThing, glanceOf, goalGlance, wrap } from '../src/lib/areaFacts.js'
 const today = '2026-12-20', key = (i) => { const d = new Date(2026, 11, 20 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const table = (row) => Array.from({ length: 60 }, (_, k) => ({ date: key(59 - k), ...row(59 - k) }))
 const portrait = (row, more = {}) => ({ table: table(row), theories: [], changes: [], strata: { rows: [] }, body: [], values: { rows: [] }, helped: { rows: [] }, mood: null, lead: null, ...more })
@@ -16,9 +16,9 @@ assert.equal(firstThing({ portrait: null, facts: f0 }), null, 'before it has loa
 
 // The last 7 days when there are any, or the last 28, and it says which.
 let f = run(portrait(i => ({ mood: i < 4 ? 4 : 2, energy: i > 10 && i < 13 ? 3 : null })))
-assert.deepEqual([f.mind[0].head, f.mind[0].sub], ['You rated your mood 3.1 of 5 on average.', '7 days rated in the last 7 days.'])
-assert.deepEqual([f.body[0].head, f.body[0].sub], ['You rated your energy 3 of 5 on average.', '2 days rated in the last 28 days.'])
-assert.equal(firstThing({ portrait: portrait(() => ({})), facts: f }).title, 'You rated your mood 3.1 of 5 on average.', 'with no pattern the first thing is the best record')
+assert.deepEqual([f.mind[0].head, f.mind[0].sub], ['Your mood has been higher than usual this week.', 'Compared with your last few weeks.'])
+assert.deepEqual([f.body[0].head, f.body[0].sub], ['Your energy has mostly been steady in the last 28 days.', 'From 2 days you rated it.'])
+assert.equal(firstThing({ portrait: portrait(() => ({})), facts: f }).title, 'Your mood has been higher than usual this week.', 'with no pattern the first thing is the best record')
 assert.equal(run(portrait(i => ({ mood: i === 40 ? 5 : null }))).mind.length, 0, 'older than that isn’t said')
 
 // A pattern inside one blob is there; across two it is a link; and never both.
@@ -38,7 +38,7 @@ assert.deepEqual(f.mind.map(x => x.id), ['change:mood'])
 // Apps, songs, goals: the most, with its own number.
 const s = (i, h, m, app) => ({ app, s: new Date(2026, 11, 20 - i, h).getTime(), e: new Date(2026, 11, 20 - i, h, m).getTime() })
 f = run(none, { sessions: [s(1, 9, 30, 'Mail'), s(2, 9, 50, 'Maps'), s(20, 9, 59, 'Old')], plays: [1, 2, 3].map(i => ({ at: new Date(2026, 11, 20 - i, 9).getTime(), artist: 'Band', track: i < 3 ? 'Slow' : 'Quick' })),
-  goalTime: { known: true, progress: [{ id: 'goal:a', head: 'You recorded 1h 30m toward Chemistry.', sub: 'Problem set. On 2 of the last 7 days.', glance: ['Chemistry', '1h 30m', 'this week'] }] } })
+  goalTime: { known: true, progress: [{ id: 'goal:a', head: 'You recorded 1h 30m toward Chemistry.', sub: 'That was Problem set, on 2 days this week.', glance: { text: '1h 30m toward Chemistry this week', short: 'Chemistry, 1h 30m this week', name: 'Chemistry' } }] } })
 assert.deepEqual(f.mind.map(x => x.head), ['Slow, by Band, played 2 times.', 'Maps was your most used app, 50 min.'])
 assert.deepEqual(f.goals.map(x => x.head), ['You recorded 1h 30m toward Chemistry.'])
 assert.equal(run(none, { sessions: [s(1, 9, 40, 'Bloom')] }).mind.length, 0, 'Bloom’s own time open isn’t your most used app when it is all there is')
@@ -51,22 +51,24 @@ const ms = (i) => new Date(2026, 11, 20 - i, 12).getTime(), link = { id: 'link-m
 assert.match(run(none, { links: [link] }).links[0].head, /^Your moods were higher within 6 hours after climbing or a workout\.$/)
 f = run(none, { links: [link, { ...link, id: 'link-music', factor: 'music' }] })
 assert.ok(f.mind.length === 0 && f.links.length === 2, 'early evidence is never one of a blob’s lines, wherever it is from')
-assert.equal(f.links[0].sub, 'Early evidence, Nov 28 to Dec 19. 4.2 of 5 across 6 moods on 4 days, and 3.1 across the 20 at other times.')
+assert.equal(f.links[0].sub, 'Early evidence, Nov 28 to Dec 19. Your mood was good on average across 6 moods on 4 days, and okay across the 20 at other times.')
 f = run(portrait(i => ({ mood: 3 }), { helped: { rows: [{ name: 'Exercise', with: { dates: [key(9), key(4)] }, without: { dates: [key(12)] }, text: 'Counts.' }] } }))
 assert.ok(f.mind.every(x => !/^helped/.test(x.id)) && f.links[0].sub === 'Early evidence, Dec 8 to Dec 16. Counts.', text(f))
 // Only that: the first thing is what was recorded.
-f = run(portrait(i => ({ mood: 3 }), { theories: [t('across', 'moved', 'mood')] })); assert.equal(firstThing({ portrait: portrait(() => ({}), { theories: [t('across', 'moved', 'mood')] }), facts: f }).title, 'You rated your mood 3 of 5 on average.')
+f = run(portrait(i => ({ mood: 3 }), { theories: [t('across', 'moved', 'mood')] })); assert.equal(firstThing({ portrait: portrait(() => ({}), { theories: [t('across', 'moved', 'mood')] }), facts: f }).title, 'Your mood has been about the same as usual this week.')
 assert.equal(run(none, { links: [{ ...link, sure: 'first guess' }] }).links.length, 0)
 assert.deepEqual(run(portrait(() => ({}), { theories: [t('across', 'moved', 'mood', { lag: 0 })] }), { links: [link] }).links.map(x => x.id), ['across'])
 
 // Words in a blob are never cut short: the first that fit, or none.
-assert.deepEqual(glanceOf([{ glance: ['A very long name', '3h'] }, { glance: ['Mood 4/5', 'this week'] }], 10), ['Mood 4/5', 'this week'])
+assert.deepEqual(glanceOf([{ glance: 'An extraordinarily long phrase' }, { glance: 'Mood higher than usual' }], 12), ['Mood higher', 'than usual'])
 assert.equal(glanceOf([{ glance: null }], 10), null)
-assert.deepEqual([glanceOf([{ glance: ['Laundry', '3h', 'this week'] }], 12), glanceOf([{ glance: ['Laundry', '12h 30m', 'this week'] }], 12), glanceOf([{ glance: ['Laundry', '12h 30m', 'this week'] }], 9)], [['Laundry', '3h this week'], ['Laundry', '12h 30m', 'this week'], null], 'the time it covers is always said, on its own line when there is no room beside the number')
-assert.deepEqual([18, 11, 8].map(n => glanceOf([{ glance: ['Grant application form', '3h', 'this week'] }], n)), [['Grant application', 'form', '3h this week'], null, null], 'a long name goes over two lines, or isn’t used')
+assert.deepEqual([24, 14, 6].map(n => wrap('Migraine starts in the mornings', n)), [['Migraine starts', 'in the mornings'], ['Migraine', 'starts in', 'the mornings'], null], 'lines come out even')
+assert.deepEqual(glanceOf([{ glance: { text: 'Mood between okay and good this week', short: 'Mood okay to good' } }], 11), ['Mood okay', 'to good'], 'the short way of saying it when the long one doesn’t fit')
 // Goals always names what the progress was on, cut short when it has to be.
-assert.deepEqual([18, 14, 10].map(n => goalGlance([{ glance: ['Duet development', '4h 12m', 'this week'] }], n)), [['Duet development', '4h 12m this week'], ['Duet developm…', '4h 12m', 'this week'], ['Duet deve…', '4h 12m', 'this week']])
-assert.deepEqual([goalGlance([{ glance: ['Chemistry', '3h', 'this week'] }], 10), goalGlance([{ glance: ['At work', '3 of 7 days'], aside: true }], 10), goalGlance([], 10)], [['Chemistry', '3h', 'this week'], null, null])
-// Every one of them says over what time.
-for (const x of ['body', 'mind', 'goals'].flatMap(k => [...seen[k]])) if (x.glance) assert.match(x.glance.join(' '), /this week$|in (28|60) days$|of (7|28) days$/, x.id)
+const duet = [{ glance: { text: '4h 12m toward Duet development this week', short: 'Duet development, 4h 12m this week', name: 'Duet development' } }]
+assert.match(goalGlance(duet, 18).join(' '), /^4h 12m toward Duet development this week$/)
+for (const n of [14, 12, 10]) { const g = goalGlance(duet, n); assert.ok(g && g.length <= 3 && g.every(x => x.length <= n) && /Duet/.test(g.join(' ')) && /4h 12m/.test(g.join(' ')), JSON.stringify([n, g])) }
+assert.deepEqual([goalGlance([{ glance: null, aside: true }], 10), goalGlance([], 10)], [null, null])
+// A blob never gives a count of days or a rating out of 5.
+for (const x of ['body', 'mind', 'goals'].flatMap(k => [...seen[k]])) if (x.glance) assert.doesNotMatch(x.glance.text || x.glance, /of (5|7|28)\b|\/5/, x.id)
 console.log('What each blob says: all passed')

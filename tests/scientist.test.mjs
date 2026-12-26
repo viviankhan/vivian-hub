@@ -26,7 +26,7 @@ const table = (n, effect, flipAfter = null) => {
   const hit = found.find(x => x.id === 't:bed>mood:1')
   ok('a real pattern is found', hit && hit.gap < -0.6, JSON.stringify(found.map(x => x.id)))
   ok('and is the stronger kind', hit?.strength === 'early pattern', hit?.p)
-  ok('in plain words, with both sides', /^The day after your phone was in use past .+, you rated your mood 2(\.\d)?\/5 on average, compared with [34](\.\d)?\/5 after nights it stopped earlier\.$/.test(S.theoryText(hit)), S.theoryText(hit))
+  ok('in plain words, with both sides', /^The day after your phone was in use past .+, you rated your mood (between low and okay|low) on average, compared with (between okay and good|okay|good) after nights it stopped earlier\.$/.test(S.theoryText(hit)), S.theoryText(hit))
   ok('the same days give the same answer', JSON.stringify(S.findTheories(t, { today: TODAY })) === JSON.stringify(found))
 }
 {
@@ -216,7 +216,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   ok('reversed for 35 days: no line on the map', !rev.link, JSON.stringify(rev.link))
   ok('and nothing says it keeps showing up or is so now', !/keeps showing up|tends to be better/.test(JSON.stringify([rev.lead, rev.t.head, rev.t.line])), JSON.stringify(rev.lead))
   ok('it says that hasn’t been true lately', rev.lead?.theory === id && rev.lead.title === 'Your mood tended to be better on days you logged exercise.' && rev.lead.turn === 'That hasn’t been true lately.', JSON.stringify(rev.lead))
-  ok('the newer days have their own dates and counts', n?.state === 'reversed' && n.days.from === key(27) && n.days.to === key(1) && n.nWith === 9 && n.nWithout === 18 && n.with === 1 && n.without === 5 && n.text === 'On days you logged exercise, you rated your mood 1/5 on 9 days, compared with 5/5 on 18 other comparable days.', JSON.stringify(n))
+  ok('the newer days have their own dates and counts', n?.state === 'reversed' && n.days.from === key(27) && n.days.to === key(1) && n.nWith === 9 && n.nWithout === 18 && n.with === 1 && n.without === 5 && n.text === 'On days you logged exercise, you rated your mood rough on 9 days, compared with great on 18 other comparable days.', JSON.stringify(n))
   ok('and the earlier check keeps its own', rev.t.check.nWith === 7 && rev.t.check.nWithout === 14 && rev.t.span?.from === key(70) && rev.t.span.to === key(50))
   ok('what was found, and its check, are kept as they were, and nothing new is written', same(rev) && same(old))
   ok('looking again changes nothing', JSON.stringify(run(flip, { ledger: rev.s.ledger }).s.ledger) === JSON.stringify(rev.s.ledger) && !run(flip, { ledger: rev.s.ledger }).s.ledgerChanged)
