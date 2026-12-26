@@ -20,6 +20,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'The real sky over the campfire',
+    changes: [
+      'The stars over the campfire are the ones really above you: every star is in its true place for the minute and where you are, and they move through the night. The Milky Way is where it really runs.',
+      'The moon is as high as it really is, among the right stars, with its lit side facing the sun. Mercury, Venus, Mars, Jupiter and Saturn are there when they’re up.',
+      'Touch the screen and the constellation lines come up, with the zodiac and the planets named. They fade away again by themselves.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Focus circles stay empty until you finish a step',
     changes: [
       'On the Focus page, a step’s circle is empty until you tap it. Before, every circle already had a check mark, and the one you were on was filled in, so it looked done when it wasn’t.',

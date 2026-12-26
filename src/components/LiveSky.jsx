@@ -6,7 +6,7 @@
 import { useEffect, useRef } from 'react'
 
 const FRAG = `precision highp float;
-uniform vec2 R; uniform float T, cover, fog, rain, snow, stars, sunOn, wind, moonOn;
+uniform vec2 R; uniform float T, cover, fog, rain, snow, stars, sunOn, wind, moonOn, real, seen; uniform sampler2D map;
 uniform vec3 top, mid, low, lit, shade, teal; uniform vec2 sun, moon;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
@@ -19,7 +19,10 @@ void main(){
   vec2 uv = gl_FragCoord.xy / R; float asp = R.x / R.y; vec2 q = vec2(uv.x * asp, uv.y);
   float y = uv.y; vec3 c = mix(low, mid, smoothstep(.12, .5, y)); c = mix(c, top, smoothstep(.42, 1.02, y));
   // stars and a faint river of them
-  if (stars > .01) {
+  if (real > .5) { // the stars that are really there, already drawn (lib/realSky.js)
+    float tw = .8 + .2 * n(q * 70. + vec2(T * .9, -T * .6));
+    c += texture2D(map, uv).rgb * tw * seen * min(1.7, stars * 2.6);
+  } else if (stars > .01) {
     float band = exp(-pow((q.x - .1 - q.y * .42 + .08 * n(q * 3.)) * 5., 2.)) * fbm(q * 6. + 2.);
     c += vec3(.36, .32, .55) * band * .42 * stars * smoothstep(.2, .6, y);
     for (int i = 0; i < 3; i++) { float k = 26. + float(i) * 24.; vec2 g = q * k + float(i) * 17.3, id = floor(g), f = fract(g) - .5; float r = h(id + float(i));
@@ -72,9 +75,11 @@ const still = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').ma
 const still0 = (look, sun, moon) => ({ ...Object.fromEntries(NAMES.map(k => [k, look[k] || 0])), ...Object.fromEntries(COLORS.map((k, i) => [k, rgb(look.colors[i])])), sunY: sun ?? -.12, moonY: moon ?? .8, moonOn: moon == null ? 0 : 1 })
 
 // look: skyLook(). sun, moon: how high, 0 to 1, or null when it isn't up.
+// real: { paper } draws those stars in place of made-up ones; null while they load, undefined for none.
 // rise: the first look comes up out of the night, the sun with it.
-export default function LiveSky({ look, sun = null, moon = null, rise = null, moonX = .5 }) {
-  const box = useRef(null), want = useRef(null)
+export default function LiveSky({ look, sun = null, moon = null, rise = null, moonX = .5, real }) {
+  const box = useRef(null), want = useRef(null), map = useRef(null), side = useRef(moonX)
+  map.current = real; side.current = moonX
   want.current = still0(look, sun, moon)
   useEffect(() => {
     const el = box.current, gl = el.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' })
@@ -84,6 +89,9 @@ export default function LiveSky({ look, sun = null, moon = null, rise = null, mo
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { el.style.display = 'none'; return }
     gl.useProgram(pr); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'p'), 2, gl.FLOAT, false, 0, 0)
     const at = {}, u = (k) => (at[k] ??= gl.getUniformLocation(pr, k)), quiet = still(), teal = themeRgb('--teal')
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3)); for (const [k, v] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[v])
+    let seen = 0, shown = null
     let cur = rise && !quiet ? { ...still0(rise, null, null) } : { ...want.current }, raf = 0, last = 0, seed = 40 + Math.random() * 400, t0 = performance.now()
     const size = () => { const k = Math.min(1.25, 900 / Math.max(1, el.clientHeight)); el.width = Math.max(2, Math.round(el.clientWidth * k)); el.height = Math.max(2, Math.round(el.clientHeight * k)); gl.viewport(0, 0, el.width, el.height) }
     size(); const see = new ResizeObserver(() => { size(); if (quiet) draw(performance.now()) }); see.observe(el)
@@ -91,10 +99,15 @@ export default function LiveSky({ look, sun = null, moon = null, rise = null, mo
       const dt = Math.min(.12, (ms - last) / 1000 || .03), to = want.current, k = quiet ? 1 : 1 - Math.exp(-dt * 1.5), slow = quiet ? 1 : 1 - Math.exp(-dt * .95)
       last = ms
       for (const n of Object.keys(to)) cur[n] = Array.isArray(to[n]) ? to[n].map((v, i) => cur[n][i] + (v - cur[n][i]) * k) : cur[n] + (to[n] - cur[n]) * (n === 'sunY' || n === 'moonY' ? slow : k)
+      // A new map a minute later just takes the old one's place; one that faces another way fades in.
+      const m = map.current, turned = m && shown && (Math.abs(m.map.face - shown.map.face) > 3 || m.w !== shown.w || m.h !== shown.h)
+      if (m && m !== shown && (!turned || seen < .03 || quiet)) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m.paper); shown = m }
+      seen += ((m && m === shown ? 1 : 0) - seen) * k
+      gl.uniform1f(u('real'), m || m === null ? 1 : 0); gl.uniform1f(u('seen'), seen)
       gl.uniform2f(u('R'), el.width, el.height); gl.uniform1f(u('T'), quiet ? seed : seed + (ms - t0) / 1000)
       for (const n of NAMES) if (n !== 'T') gl.uniform1f(u(n), cur[n])
       for (const n of COLORS) gl.uniform3fv(u(n), n === 'top' || n === 'mid' ? cur[n].map((v, i) => v + (teal[i] - v) * .12) : cur[n])
-      gl.uniform3fv(u('teal'), teal); gl.uniform2f(u('sun'), .5, cur.sunY); gl.uniform2f(u('moon'), moonX, cur.moonY)
+      gl.uniform3fv(u('teal'), teal); gl.uniform2f(u('sun'), .5, cur.sunY); gl.uniform2f(u('moon'), side.current, cur.moonY)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
     const loop = (ms) => { raf = requestAnimationFrame(loop); if (ms - last > 30) draw(ms) }

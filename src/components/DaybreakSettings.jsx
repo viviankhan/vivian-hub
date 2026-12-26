@@ -29,7 +29,7 @@ export default function DaybreakSettings({ daybreak }) {
     <div className="page-title">Morning & night</div>
     <Group when="morning" title="Good morning" hint="Opens the first time you open Bloom each morning. Swipe down to close it." on={rules.morning} onOn={v => setRules({ morning: v })} parts={rules.parts} onParts={parts => setRules({ parts })} onShow={() => show('morning')} />
     <Group when="night" title="Goodnight" hint="The blob on Today thinks “Zzz” near bedtime. Tap it to open. It also sends a reminder half an hour before, and tells you which app to exit." on={rules.goodnight} onOn={v => setRules({ goodnight: v })} parts={rules.parts} onParts={parts => setRules({ parts })} onShow={() => show('night')} />
-    {rules.goodnight && <p className="db-fine" style={{ margin: '-4px 4px 14px' }}><a href={FIRE.url} target="_blank" rel="noreferrer">{FIRE.text}</a></p>}
+    {rules.goodnight && <p className="db-fine" style={{ margin: '-4px 4px 14px' }}><a href={FIRE.url} target="_blank" rel="noreferrer">{FIRE.text}</a>. <a href="./star-map-license.txt" target="_blank" rel="noreferrer">Stars from d3-celestial, by Olaf Frohn</a></p>}
     <section className="db-group" data-testid="db-weather">
       <header><span><h3>Weather</h3><small>For the clothes, the skies, and the temperature by the date.</small></span><Switch on={rules.weather} onChange={v => setRules({ weather: v })} label="Weather" testId="db-on-weather" /></header>
       {rules.weather && <>

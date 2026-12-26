@@ -77,7 +77,8 @@ function litPath(angle, south) {
 }
 const SEAS = [[-3.2, -3.4, 2.6, 2.1], [1.6, -4, 2, 1.5], [3.4, -.6, 1.7, 2], [-4.4, 1.4, 1.9, 2.6], [.4, 5, 1.5, 1]]
 
-export function Moon({ id, sky }) {
+// lean: how far its lit side is turned, when that's known (lib/realSky.js).
+export function Moon({ id, sky, lean = null }) {
   const { angle, eclipse, supermoon, bluemoon, south } = sky, red = eclipse?.total
   const glow = red ? '#FF7A4D' : bluemoon ? '#8FC1FF' : '#FBEFCB', tilt = angle < 180 ? 22 : -22, size = supermoon ? 42 : 34
   // How far the shadow has come across: just touching at 0, right over at 1.
@@ -94,7 +95,7 @@ export function Moon({ id, sky }) {
       <circle r="17" fill={`url(#halo-${id})`} />
       {/* The dark side, just visible, so a new moon is still there. */}
       <circle r={R} fill="#3A4275" stroke="#8D95C9" strokeOpacity=".45" strokeWidth=".5" />
-      <g transform={`rotate(${south ? -tilt : tilt})`}>
+      <g transform={`rotate(${lean ?? (south ? -tilt : tilt)})`}>
         <g clipPath={`url(#lit-${id})`}>
           <circle r={R} fill={`url(#face-${id})`} />
           {SEAS.map(([x, y, a, b]) => <ellipse key={x} cx={x} cy={y} rx={a} ry={b} fill={red ? '#5A1A1E' : '#B9A98A'} opacity=".24" />)}
