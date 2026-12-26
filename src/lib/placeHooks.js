@@ -10,6 +10,8 @@
 // the place-hook function turns each into a place_events row (see
 // supabase_place_hooks.sql), and Bloom reads those rows here.
 // ─────────────────────────────────────────────────────────────
+import { readTable } from './paging.js'
+import { setCoverage } from './coverage.js'
 import { supabase, supabaseUrl } from './storage.js'
 
 export const placeHooksAvailable = !!supabase
@@ -90,21 +92,15 @@ export function placeHookUrl(key, taskId, kind) {
 
 // The last couple of weeks of check-ins, arrivals and departures, oldest first.
 // `until` (days ago) leaves out the newest, for reading only what came before.
+// → { rows, status }: whether they all came is in `status` (lib/paging.js).
 export async function fetchPlaceEvents(days = 14, until = 0) {
-  if (!supabase) return []
+  if (!supabase) return { rows: [], status: 'complete' }
   const since = new Date(Date.now() - days * 86400000).toISOString()
-  // In pages: with OwnTracks reporting in the background there can be more
-  // than the 1000 rows one read returns.
-  const out = []
-  for (let from = 0; from < 20000; from += 1000) {
-    let q = supabase.from('place_events').select('task_id, kind, lat, lng, at').gte('at', since)
-    if (until) q = q.lt('at', new Date(Date.now() - until * 86400000).toISOString())
-    const { data, error } = await q.order('at', { ascending: true }).range(from, from + 999)
-    if (error) { console.warn('[Bloom] place events:', error.message); return out }
-    out.push(...(data || []))
-    if (!data || data.length < 1000) break
-  }
-  return out
+  const to = until ? new Date(Date.now() - until * 86400000).toISOString() : null
+  const r = await readTable(supabase, 'place_events', { columns: 'id, task_id, kind, lat, lng, at', order: ['at', 'id'], where: q => (to ? q.gte('at', since).lt('at', to) : q.gte('at', since)) })
+  if (r.error && !r.notSetUp) console.warn('[Bloom] place events:', r.error.message)
+  setCoverage(until ? 'place_events:older' : 'place_events', { status: r.status, rows: r.rows.length, total: r.total })
+  return r
 }
 
 export { placeStamps, checkinStops, locatedStamps } from './placeStamps.js'

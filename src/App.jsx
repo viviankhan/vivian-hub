@@ -1246,7 +1246,7 @@ export default function App() {
   useEffect(() => {
     if (tab !== 'informatics' || olderPings?.length || !placeEventsRead) return
     let alive = true
-    fetchPlaceEvents(28, 13).then(rows => { if (alive) setOlderPings(rows) }).catch(() => {})
+    fetchPlaceEvents(28, 13).then(({ rows }) => { if (alive) setOlderPings(rows) }).catch(() => {})
     return () => { alive = false }
   }, [tab, placeEventsRead])   // eslint-disable-line react-hooks/exhaustive-deps
   const mapStops = useMemo(() => {
@@ -1759,9 +1759,10 @@ export default function App() {
     const load = () => {
       if (document.visibilityState !== 'visible') return
       const request = ++read
-      fetchPlaceEvents().then(rows => {
+      fetchPlaceEvents().then(({ rows, status }) => {
         if (!alive || request !== read) return
-        setPlaceEvents(rows)
+        // Cut short, it doesn't replace a longer list already here.
+        setPlaceEvents(prev => (status !== 'complete' && prev.length > rows.length ? prev : rows))
         setPlaceEventsRead(true)
         setMedNow(Date.now())
       })

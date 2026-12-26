@@ -15,6 +15,9 @@ const EDIT_LOG = [
     date: '2026-12-25',
     summary: 'Your profile works out how you’d like to see it',
     changes: [
+      'When some records haven’t loaded yet, Ask says so in its answer.',
+      'The mood blob stays level with the now dot while your tasks move. It used to lag behind for a moment.',
+      'Long histories load all the way. Your place check-ins, sites, ticks and log are read to the very end however many there are, and if some records haven’t loaded yet, Insights says so and waits before looking for patterns.',
       'When Bloom offers more room in your day, your medications stay on today whatever they’re called, and so do plans with a fixed time, a person or a place. If you move some plans to the inbox, one Undo puts them all back at their times.',
       'The mood button is your cloud again, with the face of the last mood you logged that day. Tapping it works the same.',
       'Search and Ask now find the steps inside a step, on the days you ticked them.',
