@@ -23,8 +23,11 @@ eq('places: a pin for a stay, the way you went for a trip', L.placeMarks([{ kind
   const home = { kind: 'stay', label: 'Home', start: 0, end: H, lat: 1, lng: 2 }, go = { kind: 'travel', label: 'Walk', start: H, end: 2 * H, lat: 5, lng: 6 }, gym = { kind: 'stay', label: 'Gym', start: 2 * H, end: 3 * H, lat: 3, lng: 4 }
   eq('on the map: a stay is one spot, a trip is where it began and ended', L.placeMarks([home, go, gym]).map(m => m.spots.map(p => [p.lat, p.lng])), [[[1, 2]], [[1, 2], [3, 4]], [[3, 4]]])
   eq('still on the way: where you were last seen', L.placeMarks([home, go])[1].spots.map(p => p.lat), [1, 5])
-  const rows = Array.from({ length: 12 }, (_, i) => ({ kind: 'song', songs: [{}], times: i ? 1 : 3, s: i, e: i + 1 }))
-  eq('a long listen comes in lists of five', L.songSets(rows).map(x => [x.rows.length, x.count, x.s, x.e]), [[5, 7, 0, 5], [5, 5, 5, 10], [2, 2, 10, 12]])
+  const listen = Array.from({ length: 52 }, (_, i) => ({ at: 9 * H + i * 180000, track: 'T' + i, artist: 'x' })), pxAnHour = (n) => (t) => t / H * n
+  const fifty = L.songMarks(listen, day, pxAnHour(200)), sizes = (n) => L.songMarks(listen, day, pxAnHour(n)).map(m => m.plays.length).join()
+  eq('a long listen is a mark for every five songs, one after another', [fifty.length, sizes(200), fifty.every((m, i) => !i || m.s === fifty[i - 1].e)], [11, '5,5,5,5,5,5,5,5,5,5,2', true])
+  eq('tens where fives would crowd, and more where tens would', [sizes(73), sizes(46)], ['10,10,10,10,10,2', '15,15,15,7'])
+  eq('all shades of the theme, and not all the same one', [fifty.every(m => /var\(--teal\).*var\(--forest\)/.test(m.color)), new Set(fifty.map(m => m.color)).size > 2], [true, true])
 }
 eq('the sidebar is only as wide as its layers need', [0, 1, 2, 3].map(n => L.laneLayout(n, 78).panelW), [78, 120, 158, 196])
 console.log('— asleep —')
@@ -54,7 +57,7 @@ eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s:
   const M0 = await import('../src/lib/music.js')
   const c1 = 'https://coverartarchive.org/release/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/front-250', c2 = c1.replace(/a/g, 'b').replace('coverbrtbrchive', 'coverartarchive')
   const sm = L.songMarks([{ at: 8 * H, track: 'A1', artist: 'x', cover: c1 }, { at: 8 * H + 3 * 60000, track: 'A2', artist: 'x', cover: c1 }, { at: 8 * H + 6 * 60000, track: 'B1', artist: 'y', cover: c2 }, { at: 8 * H + 9 * 60000, track: 'C1', artist: 'z' }], day)
-  eq('one mark for the whole stretch: the cover heard most, and how many songs', sm.map(m => [m.cover === c1, m.badge, m.label]), [[true, 4, '4 songs, from A1 · x']])
+  eq('one mark for up to five: the cover heard most, and how many songs', sm.map(m => [m.cover === c1, m.plays.length, m.label]), [[true, 4, '4 songs, from A1 · x']])
   const rep = L.songMarks([0, 4, 8, 12, 16].map((m, i) => ({ at: 9 * H + m * 60000, track: i < 4 ? 'Loop' : 'Other', artist: 'x' })), day)
   eq('a song on repeat reads as a count, in the list you get by tapping', rep[0].lines, ['5 songs (2 different)', 'Loop · x ×4', 'Other · x'])
   eq('the same song reported twice in a minute is one play', M0.mergePlays([{ at: 1000000, artist: 'x', track: 'Loop' }, { at: 1030000, artist: 'x', track: 'Loop' }, { at: 1200000, artist: 'x', track: 'Loop' }], []).length, 2)
@@ -63,7 +66,6 @@ eq('first pick-up of the morning', [U.firstUseOn([{ s: 2 * H, e: 2.1 * H }, { s:
   const px = (rgb, n) => Array.from({ length: n }, () => [...rgb, 255]).flat()
   eq('a cover trails its colourful part, not its black background', L.coverColor([...px([0, 0, 0], 100), ...px([230, 40, 60], 20)]), '#e6283c')
   eq('a grey cover trails grey; nothing to read is grey too', [L.coverColor(px([120, 120, 120], 10)), L.coverColor([])], ['#787878', '#8C96A3'])
-  eq('each album keeps one fallback colour', [L.coverFallbackColor('a') === L.coverFallbackColor('a'), L.coverFallbackColor('a') === L.coverFallbackColor('b')], [true, false])
 }
 {
   const P = (names) => names.map((t, i) => ({ at: 9 * H + i * 4 * 60000, track: t, artist: 'x' }))

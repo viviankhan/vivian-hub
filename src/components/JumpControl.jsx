@@ -7,11 +7,11 @@
 // It comes up as soon as you scroll, stays while you do, and goes soon after:
 //   • scrolling up, away from the top   → Scroll to top
 //   • scrolling down on Today           → Jump to now
-//   • after Scroll to top               → Back to where you were
+//   • once Scroll to top has arrived    → Back to where you were
 //
-// "Back" takes you to the same item, even if things above it got longer. It
-// takes the button's place until you use it, scroll more than one screen from
-// the top yourself, go to another page or day, or close the sheet.
+// "Back" is there for a few seconds at the top and never while you scroll: any
+// scroll of your own ends it, and up and now are all there is. It takes you to
+// the same item, even if things above it got longer.
 //
 // On a page it has one place, on the right edge just above ⋯ and + (index.css),
 // the same on every page. Over a sheet it belongs to that sheet's own list and
@@ -206,7 +206,9 @@ export default function JumpControl({ page }) {
     const s = live.current
     s.next = next
     clearTimeout(s.idle); clearTimeout(s.settle)
-    setShown(was => (was?.moving && was.act === next.act && was.box === next.box ? was : { ...next, moving: true }))
+    // The way back is for once you have arrived, never while things move.
+    if (next.act === 'back' && !s.held) setShown(null)
+    else setShown(was => (was?.moving && was.act === next.act && was.box === next.box ? was : { ...next, moving: true }))
     const settle = () => {
       if (s.pressed) { s.settle = setTimeout(settle, STILL_MS); return }
       s.next = null; setShown({ ...next, moving: false }); hideSoon(next.stay)
@@ -291,12 +293,13 @@ export default function JumpControl({ page }) {
       // The page itself got longer or shorter, with nobody scrolling it.
       if (!delta || (most !== was.most && t - s.touchedAt > 1000)) { now.travel = was.travel; return }
       if (s.held) return
+      // Scrolling again is moving on: the way back is over.
+      if (s.back?.box === box) { s.back = null; hide() }
       now.travel = delta * was.travel < 0 ? delta : was.travel + delta
       if (Math.abs(now.travel) < 12) { if (s.shown?.box === box) showWhile(s.shown); return }
       const up = now.travel < 0, view = viewOf(box)
       now.travel = 0
-      if (s.back?.box === box && y > view.height) s.back = null
-      const act = s.back?.box === box ? 'back' : up ? (y > farFrom(view) ? 'top' : null) : (!box && here.now ? 'now' : null)
+      const act = up ? (y > farFrom(view) ? 'top' : null) : (!box && here.now ? 'now' : null)
       if (!act || most < farFrom(view) || typing() || covered(box)) return hide()
       showWhile({ act, box })
     }

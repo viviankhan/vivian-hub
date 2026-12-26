@@ -20,10 +20,11 @@
 //
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, coverFallbackColor, songTimeline, songSets, appBreakdown } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
+import { themeShade } from '../lib/usage.js'
 import { skyFor, skyWords, skyNote } from '../lib/nightSky.js'
 import { dayPath } from '../lib/dayPath.js'
 import { getSavedPlaces } from '../lib/places.js'
@@ -112,7 +113,7 @@ function useCoverColors(urls) {
       img.src = url
     }
   }, [urls.join('|')])   // eslint-disable-line react-hooks/exhaustive-deps
-  return (url) => coverCache[url] || coverFallbackColor(url)
+  return (url) => coverCache[url] || themeShade(url)   // a shade of the theme's, until the cover's is known
 }
 
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -136,15 +137,13 @@ function useSongCovers(songs) {
 // one, else the song's own cover.
 function SheetCover({ song, size = 40, coverOf }) {
   const url = useOwnArt(song) || coverOf(song)
-  return <span className="song-cover" style={{ width: size, height: size }}>♪{url && <img key={url} src={url} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
+  return <span className="song-cover" style={{ width: size, height: size, '--c': themeShade(song.track) }}>♪{url && <img key={url} src={url} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
 }
 function SongSheet({ mark, feels = [], onRate = null, onClose }) {
   const prefs = useSongPrefs()
   const rows = songTimeline(mark.plays)
   const coverOf = useSongCovers(rows.flatMap(r => r.songs))
   const [rating, setRating] = useState(null)   // the play being rated
-  const sets = songSets(rows)
-  const [shown, setShown] = useState({ 0: true })   // which lists of five are open
   const total = Math.max(1, Math.round((mark.e - mark.s) / 60000))
   const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
   // One song in a row, as something to tap when rating is possible.
@@ -169,16 +168,8 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
         <div className="mind-ask">What you listened to</div>
         <div className="mind-sub">{clock(mark.s)} – {clock(mark.e)} · {dur(total)} · {mark.plays.length} song{mark.plays.length === 1 ? '' : 's'}</div>
         <ol className="song-rows">
-          {sets.map((set, n) => [
-            sets.length > 1 && <li key={'s' + n}>
-              <button type="button" className="song-set" data-testid="song-set" aria-expanded={!!shown[n]} onClick={() => setShown(v => ({ ...v, [n]: !v[n] }))}>
-                <span className="song-what"><b>{clock(set.s)} – {clock(set.e)}</b><span>{set.count} song{set.count === 1 ? '' : 's'}</span></span>
-                {!shown[n] && <span className="song-covers">{set.rows.map((r, k) => <SheetCover key={k} song={r.songs[0]} size={28} coverOf={coverOf} />)}</span>}
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: shown[n] ? 'rotate(180deg)' : 'none' }}><path d="M5 9l7 7 7-7" /></svg>
-              </button>
-            </li>,
-            (sets.length === 1 || shown[n]) && set.rows.map((r, i) => (
-            <li key={n + '.' + i} className="song-row" data-testid="song-line">
+          {rows.map((r, i) => (
+            <li key={i} className="song-row" data-testid="song-line">
               <span className="song-time">{clock(r.s)}</span>
               <span className="song-covers">{r.songs.slice(0, 3).map((sg, k) => <SheetCover key={k} song={sg} size={r.songs.length > 1 ? 30 : 40} coverOf={coverOf} />)}</span>
               <span className="song-what">
@@ -188,8 +179,7 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
               </span>
               <span className="song-dur">{dur(r.mins)}</span>
             </li>
-            )),
-          ])}
+          ))}
         </ol>
         <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
       </div>
@@ -198,12 +188,13 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
   )
 }
 
-// A stretch on the phone, opened up: which apps and for how long, then the
-// order they came in.
+// A stretch on the phone, opened up: which apps and for how long. The
+// order they came in is folded under them.
 function AppSheet({ mark, onClose }) {
+  const [order, setOrder] = useState(false)
   const b = appBreakdown(mark.uses)
   const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
-  const Badge = ({ a }) => <span className="app-badge" style={{ background: a.color }}>{a.glyph}</span>
+  const Badge = ({ a }) => <span className="app-badge" style={{ '--c': a.color }}>{a.glyph}</span>
   return (
     <div className="mind-scrim" onClick={onClose} data-testid="app-sheet">
       <div className="mind-sheet song-sheet" role="dialog" aria-label="On your phone" onClick={(e) => e.stopPropagation()}>
@@ -217,8 +208,8 @@ function AppSheet({ mark, onClose }) {
               <span className="song-dur">{dur(a.mins)}</span>
             </li>
           ))}
-          {b.rows.length > 1 && <li className="app-sep">In order</li>}
-          {b.rows.length > 1 && b.rows.map((r, i) => (
+          {b.rows.length > b.apps.length && <li><button type="button" className="app-sep" data-testid="app-order-show" aria-expanded={order} onClick={() => setOrder(v => !v)}>In order<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: order ? 'rotate(180deg)' : 'none' }}><path d="M5 9l7 7 7-7" /></svg></button></li>}
+          {order && b.rows.map((r, i) => (
             <li key={'r' + i} className="song-row" data-testid="app-order">
               <span className="song-time">{clock(r.s)}</span>
               <Badge a={r} />
@@ -271,7 +262,8 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
   const [spot, setSpot] = useState(null)             // the place whose map is open: { mark, top }
-  const root = useRef(null)
+  const root = useRef(null), [high, setHigh] = useState(0)   // how tall the day is, in pixels
+  useLayoutEffect(() => { setHigh(root.current?.clientHeight || 0) })
   const closeSpot = useCallback(() => setSpot(null), [])
   // Beside your finger, not at the top of the line: a stay can be longer than
   // the screen. Kept clear of the header and the bar at the bottom.
@@ -284,7 +276,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const from = dayStartMs, to = dayStartMs + 86400000
   const until = isToday ? Math.min(nowMs, to) : to
   const apps = useMemo(() => (on.apps ? appMarks(sessions, { from, to }) : []), [on.apps, sessions, from])   // eslint-disable-line react-hooks/exhaustive-deps
-  const songs = useMemo(() => (on.songs ? songMarks(plays, { from, to }) : []), [on.songs, plays, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const songs = useMemo(() => (on.songs ? songMarks(plays, { from, to }, high ? (t) => frac(t) * high : null) : []), [on.songs, plays, from, high, frac])   // eslint-disable-line react-hooks/exhaustive-deps
   const places = useMemo(() => (on.places
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
