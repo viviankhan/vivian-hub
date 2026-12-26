@@ -23,6 +23,7 @@ execFileSync('npx', ['vite', 'build', '--outDir', 'dist-slow-open', '--logLevel'
 
 // ── stand-in Supabase (same shape as tests/offWork.browser.test.mjs) ──
 const db = { tables: {} }; let slow = 0   // ms every answer takes
+const asked = []
 const PK = { kv_store: ['key'], task_completions: ['storage_key'], scheduled_pushes: ['device_id', 'tag'] }
 const table = t => (db.tables[t] ||= [])
 const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -61,6 +62,11 @@ function restApi(req, res, url, body) {
   }
   const rows = table(name)
   const pk = PK[name] || ['id']
+  if (req.method === 'GET' && name === 'place_events') {   // a thousand at a time, like the real one (every time here is different)
+    const after = /at\.gt\."([^"]+)"/.exec(url.searchParams.get('or') || '')?.[1]
+    const all = filterRows(rows, url.searchParams).filter(r => !after || r.at > after).sort((a, b) => (a.at < b.at ? -1 : 1)), page = all.slice(0, 1000)
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Range': `0-${page.length}/${all.length}` }); return res.end(JSON.stringify(page))
+  }
   if (req.method === 'GET') return reply(200, filterRows(rows, url.searchParams))
   if (req.method === 'POST') {
     const list = Array.isArray(body) ? body : [body]
@@ -90,6 +96,7 @@ const server = http.createServer((req, res) => {
     if (p === '/auth/v1/user') return json(200, user)
     if (p === '/auth/v1/token') return json(200, session)
     if (p.startsWith('/auth/v1/')) return json(200, { name: 'GoTrue' })
+    if (p.startsWith('/rest/v1/') && req.method === 'GET') asked.push(p + url.search)
     if (p.startsWith('/rest/v1/')) return slow ? setTimeout(() => restApi(req, res, url, body), slow) : restApi(req, res, url, body)
     if (p.startsWith('/storage/v1/')) return json(200, [])
     if (p === BASE + '__seed') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<!doctype html><title>seed</title>') }
@@ -112,6 +119,7 @@ const errors = []
 
 const at = (h, m, sec=0) => new Date(2026, 11, 10, h, m, sec)
 const seed = signals => ({
+  place_events: Array.from({ length: 6400 }, (_, i) => ({ id: 1000000 + i, user_id: UID, task_id: null, kind: 'ping', lat: 40 + (i % 7) / 1000, lng: -75, at: new Date(Date.now() - (6400 - i) * 180000).toISOString() })),
   commitments: [{ id: 'meeting', user_id: UID, date:'2026-12-11', text:'Design review', time:'09:00', duration_mins:60 }],
   kv_store: [{ user_id:UID, key:'wellness_mind', value: {
     since:at(0,0).getTime() - 86400000, rules:{ morning:false, goodnight:false, care:false, askCheckins:false, askMissed:false, askLateNights:false, askBody:false },
@@ -146,6 +154,13 @@ try {
   }
   const normal = await opened()
   console.log(`  (server answering at once: ${(normal / 1000).toFixed(1)}s)`)
+  // Coming back to Bloom asks only for new check-ins, not two weeks of them again.
+  asked.length = 0
+  const back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await back(); await page.waitForTimeout(7500)
+  const n = asked.filter(p => p.includes('place_events')).length
+  console.log(`  (coming back: ${n} questions about ${db.tables.place_events.length} check-ins)`)
+  ok('coming back asks for new check-ins only', n > 0 && n <= 3, n)
   slow = 7000
   // Changed on another device meanwhile: it has to show up once the answer lands.
   db.tables.kv_store.push({ user_id:UID, key:'notes', value:'written elsewhere' })
