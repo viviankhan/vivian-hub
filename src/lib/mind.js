@@ -23,6 +23,7 @@
 import { normalizeFeels, normalizeChoices, normalizeArt } from './songFeel.js'
 import { normalizeParts, normalizeOutfits } from './daybreak.js'
 import { normalizeYou } from './callYou.js'
+import { normalizeWardrobe } from './wardrobe.js'
 
 export const DEFAULT_MIND_RULES = {
   askLateNights: true,
@@ -100,6 +101,7 @@ export function normalizeMind(blob) {
     liftLines: obj(b.liftLines),   // { kind: [lines] } — your own goodnight lines per kind of day (lib/goodnight.js)   // { 'YYYY-MM-DD': { glyph, metal, why, at } } — the coin each day was given at goodnight
     mornings: obj(b.mornings),
     outfits: normalizeOutfits(b.outfits),
+    wardrobe: normalizeWardrobe(b.wardrobe),   // your own clothes (lib/wardrobe.js)
     you: normalizeYou(b.you),        // what Bloom calls you, and your pronouns
     placeLogged: obj(b.placeLogged),
     placeAsked: obj(b.placeAsked),

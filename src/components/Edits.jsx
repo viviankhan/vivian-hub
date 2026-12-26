@@ -24,7 +24,18 @@ const EDIT_LOG = [
     summary: 'The mood clouds and feelings are glass too',
     changes: [
       'On the mood sheet, the clouds and the feelings are glass in your theme’s colors, like the conditions. Each cloud’s tile is the color of its cloud, and changes color and size with it.',
-      'The health slider is in your theme’s colors, and the Energy, Why and Edit list buttons match.',
+      'The health and energy sliders are in your theme’s colors, and the Energy, Why and Edit list buttons match.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Your own wardrobe, from photos',
+    changes: [
+      'In Tomorrow’s outfit at goodnight, tap the camera and take a photo of what you’ll wear. Bloom finds each piece, draws it in its own color and pattern, and lays it out for tomorrow.',
+      'Each new piece stays in your wardrobe, so it fills up as you go and you can pick outfits from it. The same piece photographed again isn’t meant to be added twice.',
+      'When the weather calls for a sweater or a coat, Bloom shows yours.',
+      'If a piece came out wrong, tap its pencil. All of them are in Settings, More, Wardrobe, where you can change, remove or add pieces by hand.',
+      'Bloom asks once before it reads a photo, says where the photo goes, and doesn’t keep it.',
     ],
   },
   {
@@ -40,11 +51,11 @@ const EDIT_LOG = [
     date: '2026-12-26',
     summary: 'The button that shows while you scroll is back to its first version',
     changes: [
-      'It sits right above ⋯ on Today and stays in that one spot. It no longer moves around looking for a free place, or disappears while you’re tapping it.',
+      'On Today it sits right above ⋯ and stays in that one spot. It no longer moves around looking for a free place, or disappears while you’re tapping it.',
       'Its right edge lines up with ⋯, the ⋯ menu and +, down the side your thumb is on.',
       'Scroll up and it takes you to the top. Scroll down and it takes you to now. The down arrow is gone.',
       'With ⋯ open, it moves up above the menu and stays there until you close it. If the layers sidebar is open too, it goes above the sidebar’s buttons.',
-      'Like the first version, it’s only on Today. Every page still opens where you left it.',
+      'It’s on every page, Settings too, in the same spot. On pages other than Today it only goes to the top. Every page still opens where you left it.',
     ],
   },
   {

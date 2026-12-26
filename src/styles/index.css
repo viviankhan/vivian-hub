@@ -3132,14 +3132,16 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .check-in-perspectives button.on { background: var(--forest); color: var(--green-light); }
 .med-check-in { z-index: 710; }
 
-/* The one small button on Today that shows while you scroll (components/
-   TimelineJump.jsx). It is the top of the ⋯ stack, so the stack places it. A
-   44px target, a small disc. */
+/* The one small button that shows while you scroll (components/ScrollJump.jsx).
+   On Today it is the top of the ⋯ stack, so the stack places it; on every other
+   page (.alone) it is fixed at that same spot. A 44px target, a small disc. */
 .jump-button {
   width:44px; height:44px; flex:0 0 44px; margin:0 -8px -5px 0; padding:0;   /* the disc, not the target, is on the right edge */
   display:grid; place-items:center; border:0; border-radius:50%;
   background:none; color:var(--text); cursor:pointer; touch-action:manipulation;
 }
+.jump-button.alone { position:fixed; right:16px; bottom:136px; margin:0; z-index:90; }
+@media (max-width: 768px) { .jump-button.alone { right:10px; bottom:calc(208px + env(safe-area-inset-bottom)); } }
 .jump-button > span {
   width:28px; height:28px; display:grid; place-items:center; border-radius:50%;
   background:var(--cream); box-shadow:0 1px 7px rgba(0,0,0,.16);

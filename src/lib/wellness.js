@@ -203,8 +203,8 @@ export function cloudScale(energy) {
   const e = Math.max(1, Math.min(5, Number(energy) || 3))
   return 1 + 0.15 * (e - 3)
 }
-// The energy slider: thin and pale to full and warm.
-export const ENERGY_GRADIENT = 'linear-gradient(90deg, #D5DBE4, #E9DDC4, #F3CD8C, #F2A65A)'
+// The energy slider: pale to full, in the theme's colours.
+export const ENERGY_GRADIENT = 'linear-gradient(90deg, color-mix(in srgb, var(--bloom-header-peach) 45%, var(--cream)), var(--bloom-header-rose), var(--teal))'
 export function energyMeta(v) { return ENERGY.find(m => m.v === v) || ENERGY[2] }
 
 // Resolve an id to its metadata — built-in first, then any custom emotion.

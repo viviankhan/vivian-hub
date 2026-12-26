@@ -76,6 +76,7 @@ import Insights from './components/Insights.jsx'
 import Informatics from './components/Informatics.jsx'
 import DaybreakSettings from './components/DaybreakSettings.jsx'
 import CallYou from './components/CallYou.jsx'
+import { WardrobePage } from './components/Wardrobe.jsx'
 import BloomWellness from './components/BloomWellness.jsx'
 import ArtStudio from './components/ArtStudio.jsx'
 import { loadOverrides, isAdmin } from './lib/art.js'
@@ -150,6 +151,7 @@ import SeasonalEffects from './components/SeasonalEffects.jsx'
 import { drawn } from './lib/motion.js'
 import ScreenGuard from './components/ScreenGuard.jsx'
 import { useSwipeNav } from './lib/swipeNav.js'
+import ScrollJump from './components/ScrollJump.jsx'
 import PagePlace, { openingAnItem } from './components/PagePlace.jsx'
 
 // Build id baked in at build time (see vite.config.js). Shown in Settings so
@@ -266,6 +268,7 @@ function AccountPanel() {
 
 // ── Settings Drawer ────────────────────────────────────────────
 function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, motions, pickMotions, admin, persistArt, onOpenPage }) {
+  const scroller = useRef(null)
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -284,6 +287,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
     ['recurring','Recurring','Repeating tasks and routines.', true],
     ['events','Events','Multi-day trips and time off.', true],
     ['records','Records','Money, hours and mileage.', true],
+    ['wardrobe','Wardrobe','Your clothes, for planning what to wear.'],
     ['you','Your name','What Bloom calls you, and your pronouns.'],
     ['daybreak','Morning & night','What’s in good morning and goodnight, and the weather.'],
     ['history','Undo history','Things you changed, with a way to take each one back.'],
@@ -307,7 +311,8 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
           <div style={{ color:'var(--green-light)', opacity:.65, fontSize:12.5, marginTop:3 }}>{activeLabel}</div>
         </div>
         {/* Scrollable content */}
-        <div style={{ flex:1, minHeight:0, overflowY:'auto', WebkitOverflowScrolling:'touch' }}>
+        <ScrollJump key={settingsTab} box={scroller} alone />
+        <div ref={scroller} style={{ flex:1, minHeight:0, overflowY:'auto', WebkitOverflowScrolling:'touch' }}>
           <div style={{ padding:'20px 24px' }}>
             {inMore && (
               <button type="button" data-testid="settings-back" onClick={() => setSettingsTab('more')}
@@ -338,6 +343,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
             {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
               labelMeta={labelMeta} updateLabelMeta={updateLabelMeta} trackerFolders={trackerFolders} />}
             {settingsTab==='foodphotos' && <FoodPhotoSettings />}
+            {settingsTab==='wardrobe' && <WardrobePage closet={daybreak?.closet} />}
             {settingsTab==='you' && <CallYou key={daybreak?.you ? 'on' : 'off'} you={daybreak?.you} onYou={daybreak?.onYou} />}
             {settingsTab==='daybreak' && <DaybreakSettings daybreak={daybreak} />}
             {settingsTab==='taskmenu'   && <TaskMenuSettings />}
@@ -3775,6 +3781,8 @@ export default function App() {
         </SongPrefs.Provider>
       </main>
       <PagePlace page={tab} />
+      {/* Today has it in its own ⋯ stack. */}
+      {tab !== 'today' && <ScrollJump key={tab} alone />}
 
       <SettingsDrawer daybreak={mindWatch.daybreak}
         open={settingsOpen} onClose={() => setSettingsOpen(false)} pushUndo={pushUndo}
