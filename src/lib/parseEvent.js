@@ -262,7 +262,7 @@ export function keepAskedReminders(actions, command = '') {
 // How many photos one request may carry, matching the function's own cap.
 // Ten covers a long appointment list screenshotted while scrolling.
 export const MAX_ASSISTANT_IMAGES = 10
-// Those, plus the pictures of a scanned file's pages (MAX_SCAN_PICTURES).
+// Those, plus the pictures of a short scanned file's pages.
 const MAX_PICTURES = 30
 
 // Ask the assistant to plan actions for `command`, given the user's categories
@@ -285,6 +285,24 @@ export async function runAssistant(command, opts = {}) {
   let data = null
   try { data = await res.json() } catch { /* handled below */ }
   return readPlan(res.status, data, ctx)
+}
+
+// Read one part of a long file (docText.js, readLong) → its notes, a line each.
+export async function readPart(part, name, which, command = '') {
+  const scans = part.scans || []
+  const body = {
+    read: which, command: String(command || '').trim().slice(0, 2000),
+    images: scans.map(s => ({ data: s.url.replace(/^data:[^,]*,/, ''), mimeType: 'image/jpeg' })),
+    documents: [{ name, text: part.text || scans.map((s, i) => `picture ${i + 1}: page ${s.page}${s.part ? `, ${s.part} half` : ''}`).join('\n') }],
+  }
+  for (let tries = 0; ; tries++) {
+    let res
+    try { res = await fetch(ENDPOINT, { method: 'POST', headers: await requestHeaders(), body: JSON.stringify(body) }) } catch { throw networkError() }
+    const data = await res.json().catch(() => null)
+    if (res.ok && Array.isArray(data?.notes)) return data.notes
+    if (tries || (res.status < 500 && !res.ok)) throw new Error((data && data.error) || `AI service error (${res.status}).`)
+    await sleep(2000)
+  }
 }
 
 function networkError() {

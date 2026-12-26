@@ -5,8 +5,12 @@
 const EDIT_LOG = [
   {
     date: '2026-12-26',
-    summary: 'Food fills itself in, and a private AI for the Assistant and receipts',
+    summary: 'A shorter side menu you can swipe, food fills itself in, and a private AI for the Assistant and receipts',
     changes: [
+      'The side menu is shorter: Today, Calendar, Thoughts, Wellness and Insights, then Papers and MCAT, then Settings. The dots, the drag handles and the help box are gone.',
+      'Swipe right anywhere on a page to bring the menu in, and swipe left to put it away.',
+      'Recurring, Events and Records are in Settings, under More. Everything in them is as it was, and search still opens them. Saved tasks is in + on Today.',
+      'To put a page on your bottom bar, hold it in the menu and drag it down.',
       'Log food is one box now. Take a photo or type a word, then Save. Bloom fills in the calories, protein, fiber and the rest for a usual portion of that food, and caffeine or alcohol if there’s any. If you type an amount, like “half a bagel”, it uses that. The numbers are estimates.',
       'The package label form and everything else that was under More are gone. To fix the meal or time, tap it. Earlier opens foods you’ve already logged.',
       'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',
@@ -15,7 +19,8 @@ const EDIT_LOG = [
       'If a round photo isn’t showing the right part, tap Move photo. Drag it, or pinch to zoom. For a meal, tap its photo while the meal is open. That works while the full photo is on your phone, up to seven days.',
       'Gemma, a free open AI model run by Cloudflare, does the estimating. Bloom asks you once before it sends anything, and only the photo or the food you typed goes. You can turn it off in Settings, More, Food.',
       'The Assistant and the receipt scanner use Gemma on Cloudflare now, not Google Gemini. Cloudflare says it doesn’t train AI on what’s sent. The paper reader still uses Google Gemini.',
-      'A scanned PDF works in the Assistant like any other. Bloom turns up to ten scanned pages into pictures on your phone and reads those.',
+      'A scanned PDF works in the Assistant like any other. Bloom turns the pages into pictures on your phone and reads those.',
+      'Long PDFs work too: up to 100 scanned pages, or a few hundred pages of text. Bloom reads one a few pages at a time and makes one plan from all of it. Keep Bloom open while it counts the parts. If you close it, it picks up where it stopped.',
       'When you type a day in words, like Friday, tomorrow or next Thursday, Bloom works out the date itself. It doesn’t leave that to the AI, which gets some wrong.',
     ],
   },
@@ -38,6 +43,7 @@ const EDIT_LOG = [
     summary: 'Small fixes across the day',
     changes: [
       'The layers sidebar on the right has no mood line or button now. Your moods color its background instead, wider when you had more energy, in the color of how you felt. The night you slept is a starry sky there too; tap it for the times. Symptoms are only on the line down the left of your day.',
+      'The little number on a sidebar icon, and the bubble you get when you tap one, are in your theme’s colors now, not black.',
       'The small arrow that opens the layers sidebar is lower on the right edge now, where your thumb is. Its buttons open above it, and the arrow stays where it is. The three sit together in one white box in line with ⋯ and +, and nothing in the sidebar runs under them. The lines are further apart and further from the buttons, with bigger icons that are easier to tap.',
       'The streak flame is gone. The week at the top of Today always shows its colored dots, and the setting that switched them to flames is out of Look.',
       'The button for the top or for now is back on Today while the layers sidebar is open, in front of the white. It had been switched off there.',

@@ -145,6 +145,7 @@ import { hydratePrefs, pushPrefs, reconcileBackgroundImages, pushBackgroundImage
 import { RECURRING_FILTER_EVENT } from './lib/viewFilter.js'
 import SeasonalEffects from './components/SeasonalEffects.jsx'
 import ScreenGuard from './components/ScreenGuard.jsx'
+import { useSwipeNav } from './lib/swipeNav.js'
 import JumpControl, { openingAnItem } from './components/JumpControl.jsx'
 
 // Build id baked in at build time (see vite.config.js). Shown in Settings so
@@ -170,24 +171,25 @@ const DEFAULT_ROUTINES = [
 // tint the user has since customized).
 const LEGACY_ROUTINE_TINTS = { morning: '#F9C9D9' }
 
+// Every page. The menu (the side menu on a phone, the row of tabs on a computer)
+// lists the ones without `off`, in this order, with a gap before `gap`. The
+// others are reached where their job is done: Saved tasks from + on Today, and
+// the rest from Settings → More. They stay pages, so search and a bottom bar
+// button kept from before still open them.
 const TABS = [
   { id:'today',       label:'Today',       glyph:'list' },
-  { id:'taskmenu',    label:'Saved tasks', glyph:'clipboard' },   // not a page: opens the list on Today (see setTab)
   { id:'calendar',    label:'Calendar',    glyph:'grid' },
-  { id:'wellness',    label:'Wellness',    glyph:'flower' },
   { id:'thoughts',    label:'Thoughts',    glyph:'bulb' },
-  { id:'papers',      label:'Papers',      glyph:'headphones' },
-  { id:'mcat',        label:'MCAT',        glyph:'gradcap' },
-  { id:'events',      label:'Events',      glyph:'ticket' },
-  { id:'recurring',   label:'Recurring',   glyph:'repeat' },
+  { id:'wellness',    label:'Wellness',    glyph:'flower' },
   { id:'informatics', label:'Insights',    glyph:'chart' },
-  { id:'records',     label:'Records',     glyph:'book' },
+  { id:'papers',      label:'Papers',      glyph:'headphones', gap:true },
+  { id:'mcat',        label:'MCAT',        glyph:'gradcap' },
+  { id:'taskmenu',    label:'Saved tasks', glyph:'clipboard', off:true },   // not a page: opens the list on Today (see setTab)
+  { id:'recurring',   label:'Recurring',   glyph:'repeat', off:true },
+  { id:'events',      label:'Events',      glyph:'ticket', off:true },
+  { id:'records',     label:'Records',     glyph:'book', off:true },
 ]
-
-// On the desktop top bar these tabs are tucked under a single "More" dropdown
-// rather than shown as their own tabs, keeping the bar short. They still render
-// the same views when selected, and remain full rows in the mobile drawer.
-const MORE_TAB_IDS = ['recurring', 'taskmenu', 'events']
+const MENU_TABS = TABS.filter(t => !t.off)
 
 // ── Customizable bottom bar (mobile) ───────────────────────────
 // The phone bottom bar is a user-arranged list of destinations, dragged in
@@ -259,7 +261,7 @@ function AccountPanel() {
 }
 
 // ── Settings Drawer ────────────────────────────────────────────
-function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, effectsOn, setEffects, admin, persistArt }) {
+function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, notes, updateNotes, categories, addCategory, updateCategory, deleteCategory, reorderCategories, labelMeta, updateLabelMeta, trackerFolders, events, commitments, recurring, locatedCount, changeHistory, undoChange, clearChangeHistory, connect, settingsFocus, externalCalendars, calendarStatuses, addCalendar, toggleCalendar, removeCalendar, refreshOneCalendar, updateCalendar, removedCalendars, putBackCalendar, font, setFont, theme, setTheme, season, setSeason, customColor, setCustom, background, setBackground, customBg, setCustomBg, mobileBackground, setMobileBackground, mobileCustomBg, setMobileCustomBg, layout, setLayout, soundOn, setSound, effectsOn, setEffects, admin, persistArt, onOpenPage }) {
   if (!open) return null
   // The bar holds what gets used. Everything else (never customised, or only
   // there for looking back) is one tap further in, under More, so nothing is
@@ -273,7 +275,11 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
     ...(authEnabled ? [['account','Account','idcard']] : []),
     ['more','More','sparkle'],
   ]
+  // The first three are whole pages: tapping one leaves Settings for it.
   const MORE = [
+    ['recurring','Recurring','Every repeating task in one list, and your routines.', true],
+    ['events','Events','Trips and time off that last more than a day.', true],
+    ['records','Records','Folders for money, hours and mileage.', true],
     ['history','Undo history','Things you changed, with a way to take each one back.'],
     ['versions','Saved versions','Earlier copies of your planner to restore from.'],
     ['foodphotos','Food','Whether Bloom may use AI to fill in calories and nutrients.'],
@@ -306,8 +312,8 @@ function SettingsDrawer({ open, onClose, pushUndo, settingsTab, setSettingsTab, 
                 <div className="page-title" style={{ marginBottom:4 }}>More</div>
                 <div className="page-sub">Things you rarely need.</div>
                 <div style={{ display:'flex', flexDirection:'column', gap:8, marginTop:12 }}>
-                  {MORE.map(([id, label, hint]) => (
-                    <button key={id} type="button" onClick={() => setSettingsTab(id)}
+                  {MORE.map(([id, label, hint, page]) => (
+                    <button key={id} type="button" onClick={() => page ? onOpenPage(id) : setSettingsTab(id)}
                       style={{ textAlign:'left', border:'1px solid var(--border)', background:'white', borderRadius:14, padding:'12px 14px', cursor:'pointer', fontFamily:'DM Sans,sans-serif', display:'flex', alignItems:'center', gap:10 }}>
                       <span style={{ flex:1, minWidth:0 }}>
                         <span style={{ display:'block', fontSize:14.5, fontWeight:600, color:'var(--text)' }}>{label}</span>
@@ -392,62 +398,41 @@ function BottomBarGlyph({ id, size = 22 }) {
   if (id === 'settings') return <GearIcon />
   return <Glyph id={barItemMeta(id).glyph} size={size} />
 }
-// A drag handle (six dots) shown on each side-menu row — press it and drag the
-// item down onto the bottom bar.
-function GripIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-      <circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/>
-      <circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/>
-      <circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>
-    </svg>
-  )
-}
-
 // ── Mobile side-nav drawer ─────────────────────────────────────
-// Slides in from the left on phones. Full section list as rounded rows with
-// icons; the active section is highlighted. Always rendered so it can animate;
+// Slides in from the left on phones: tap the menu button, or swipe right
+// anywhere to bring it in and left to put it away (lib/swipeNav.js). Always rendered so it can animate;
 // the `.open` class drives the slide + scrim fade, and it's display:none on
-// desktop (where the horizontal tab bar is used instead).
-function MobileNav({ open, onClose, tab, setTab, onOpenSettings, bind, barItems }) {
+// desktop (where the horizontal tab bar is used instead). Hold a row to carry
+// it down to the bottom bar.
+function MobileNav({ open, onOpen, onClose, tab, setTab, onOpenSettings, bind, dragging }) {
+  const nav = useRef(null), scrim = useRef(null)
+  useSwipeNav({ nav, scrim, open, busy: dragging, onOpen, onClose })
   const go = (id) => { setTab(id); onClose() }
-  const onBar = (id) => barItems.includes(id)
   return (
     <>
-      <div className={`mobile-nav-scrim ${open ? 'open' : ''}`} onClick={onClose} aria-hidden="true" />
-      <aside className={`mobile-nav ${open ? 'open' : ''}`} aria-hidden={!open}>
+      <div ref={scrim} className={`mobile-nav-scrim ${open ? 'open' : ''}`} onClick={onClose} aria-hidden="true" />
+      <aside ref={nav} className={`mobile-nav ${open ? 'open' : ''}`} aria-hidden={!open}>
         <div className="mobile-nav-head">
           <div className="serif mobile-nav-brand">Bloom</div>
           <button className="mobile-nav-close" onClick={onClose} aria-label="Close menu">✕</button>
         </div>
         <nav className="mobile-nav-list">
-          {TABS.map(t => (
-            <div key={t.id} className={`mobile-nav-item ${tab===t.id ? 'active' : ''}`}>
-              <button className="mobile-nav-item-main" onClick={() => go(t.id)}>
+          {MENU_TABS.map(t => (
+            <div key={t.id} className={`mobile-nav-item ${tab===t.id ? 'active' : ''}${t.gap ? ' gap' : ''}`}>
+              <button className="mobile-nav-item-main" aria-current={tab===t.id ? 'page' : undefined} onClick={() => go(t.id)} {...bind(t.id, 'menu', 'row')}>
                 <span className="mobile-nav-icon"><Glyph id={t.glyph} size={21} /></span>
                 <span className="mobile-nav-label">{t.label}</span>
-                {onBar(t.id) && <span className="mobile-nav-onbar" title="On your bottom bar">●</span>}
-                {tab===t.id && <span className="mobile-nav-active-dot" aria-hidden="true" />}
               </button>
-              <span className="mobile-nav-grip" title="Drag onto the bottom bar" aria-label={`Drag ${t.label} onto the bottom bar`} {...bind(t.id, 'menu', 'grip')}>
-                <GripIcon />
-              </span>
             </div>
           ))}
         </nav>
-        <div className="mobile-nav-tip">
-          Press &amp; drag the <span style={{ verticalAlign:'middle' }}><GripIcon /></span> handle onto your bottom bar to add it. Drag an item off the bar to remove it.
-        </div>
         <div className="mobile-nav-item mobile-nav-settings-row">
-          <button className="mobile-nav-item-main" onClick={() => { onClose(); onOpenSettings() }}>
+          <button className="mobile-nav-item-main" onClick={() => { onClose(); onOpenSettings() }} {...bind('settings', 'menu', 'row')}>
             <span className="mobile-nav-icon"><GearIcon /></span>
             <span className="mobile-nav-label">Settings</span>
-            {onBar('settings') && <span className="mobile-nav-onbar" title="On your bottom bar">●</span>}
           </button>
-          <span className="mobile-nav-grip" title="Drag onto the bottom bar" aria-label="Drag Settings onto the bottom bar" {...bind('settings', 'menu', 'grip')}>
-            <GripIcon />
-          </span>
         </div>
+        <div className="mobile-nav-tip">Hold a page to drag it to the bottom bar.</div>
       </aside>
     </>
   )
@@ -463,8 +448,8 @@ export default function App() {
       return TABS.some(t => t.id === saved) ? saved : 'today'
     } catch { return 'today' }
   })
-  // Saved tasks is one list, in the + sheet on Today. Every way to it (the side
-  // menu, the bottom bar, More, search, the page left open last time) ends here.
+  // Saved tasks is one list, in the + sheet on Today. Every way to it (the
+  // bottom bar, search, the page left open last time) ends here.
   const [openSaved, setOpenSaved] = useState(() => {
     try { return localStorage.getItem('vivian_last_tab') === 'taskmenu' } catch { return false }
   })
@@ -592,16 +577,17 @@ export default function App() {
     if (e.button != null && e.button !== 0) return
     const pid = e.pointerId, sx = e.clientX, sy = e.clientY, el = e.currentTarget
     const p = { id, source, mode, startX: sx, startY: sy, active: false, timer: null, el, pointerId: pid }
-    // 'hold' items (the bar's own buttons) also tap-to-navigate, so a drag only
-    // begins after a short press. 'grip' handles drag as soon as the finger moves.
-    if (mode === 'hold') {
+    // A drag only begins after a short press, so a tap still opens the page and
+    // a swipe or scroll that starts here is left alone. 'hold' (the bar's own
+    // buttons) opens on the lift; 'row' (the side menu) leaves that to its click.
+    {
       p.timer = setTimeout(() => {
         const cur = dragPending.current
         if (!cur || cur.pointerId !== pid) return
         cur.active = true
         try { el.setPointerCapture(pid) } catch {}
         startDragNow(id, source, sx, sy)
-      }, 240)
+      }, mode === 'row' ? 350 : 240)
     }
     dragPending.current = p
   }
@@ -610,15 +596,8 @@ export default function App() {
     if (!p || p.pointerId !== e.pointerId) return
     if (!p.active) {
       const moved = Math.abs(e.clientX - p.startX) > 7 || Math.abs(e.clientY - p.startY) > 7
-      if (p.mode === 'grip') {
-        if (!moved) return
-        p.active = true
-        try { p.el.setPointerCapture(p.pointerId) } catch {}
-        startDragNow(p.id, p.source, e.clientX, e.clientY)
-      } else {
-        if (moved) { clearTimeout(p.timer); dragPending.current = null }  // a scroll/tap, not a drag
-        return
-      }
+      if (moved) { clearTimeout(p.timer); dragPending.current = null }  // a scroll or swipe, not a drag
+      return
     }
     e.preventDefault()
     const base = barItems.filter(x => x !== p.id)
@@ -639,6 +618,7 @@ export default function App() {
       return
     }
     try { p.el.releasePointerCapture(p.pointerId) } catch {}
+    if (p.mode === 'row') eatClick()
     commitDrag()
   }
   const cancelPress = (e) => {
@@ -648,15 +628,17 @@ export default function App() {
     if (p.active) commitDrag(true)
     dragPending.current = null
   }
+  // The click that follows a lift, dropped: the lift already did its job.
+  const eatClick = () => {
+    const eat = e => { e.stopPropagation(); e.preventDefault() }
+    window.addEventListener('click', eat, { capture: true, once: true })
+    setTimeout(() => window.removeEventListener('click', eat, true), 400)
+  }
   const onTapItem = (id, source) => {
     if (id === 'settings') { if (source === 'menu') setNavOpen(false); setSettingsOpen(true); return }
     // The bar acts as the finger lifts, and the list opens over it: without this
     // the same tap's click would land on the list's own bottom button.
-    if (id === 'taskmenu') {
-      const eat = e => { e.stopPropagation(); e.preventDefault() }
-      window.addEventListener('click', eat, { capture: true, once: true })
-      setTimeout(() => window.removeEventListener('click', eat, true), 400)
-    }
+    if (id === 'taskmenu') eatClick()
     setSettingsOpen(false); setTab(id)
     if (source === 'menu') setNavOpen(false)
   }
@@ -732,26 +714,6 @@ export default function App() {
   }, [])
   const [searchOpen,   setSearchOpen]   = useState(false)
   const [navOpen,      setNavOpen]      = useState(false)  // mobile side-nav drawer
-  // Desktop "More" dropdown (Recurring / Saved tasks / Events). Anchored with a
-  // fixed position from the button's rect so it isn't clipped by the nav's
-  // horizontal overflow scroll.
-  const [moreOpen,     setMoreOpen]     = useState(false)
-  const [moreCoords,   setMoreCoords]   = useState(null)
-  const moreBtnRef = useRef(null)
-  const openMore = () => {
-    const r = moreBtnRef.current?.getBoundingClientRect()
-    if (r) setMoreCoords({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) })
-    setMoreOpen(o => !o)
-  }
-  // The dropdown is anchored to a captured rect, so close it if the layout
-  // shifts under it (resize / scroll) rather than leaving it floating.
-  useEffect(() => {
-    if (!moreOpen) return
-    const close = () => setMoreOpen(false)
-    window.addEventListener('resize', close)
-    window.addEventListener('scroll', close, true)
-    return () => { window.removeEventListener('resize', close); window.removeEventListener('scroll', close, true) }
-  }, [moreOpen])
   // Set when a search suggestion is picked → Calendar navigates to this date.
   // The nonce lets re-picking the same date re-trigger the jump.
   const [jumpTo,       setJumpTo]       = useState(null)
@@ -3747,41 +3709,13 @@ export default function App() {
           </div>
         </div>
         <nav className="nav">
-          {TABS.filter(t => !MORE_TAB_IDS.includes(t.id)).map(t => (
+          {MENU_TABS.map(t => (
             <button key={t.id} className={`nav-btn ${tab===t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
           ))}
-          <button ref={moreBtnRef}
-            className={`nav-btn ${MORE_TAB_IDS.includes(tab) ? 'active' : ''}`}
-            aria-haspopup="menu" aria-expanded={moreOpen} onClick={openMore}>
-            More <span className="nav-more-caret" aria-hidden="true">▾</span>
-          </button>
         </nav>
       </header>
-
-      {/* Desktop "More" dropdown — Recurring / Saved tasks / Events. Fixed-
-          positioned from the button rect so the nav's overflow scroll can't
-          clip it; the scrim catches an outside click to close. */}
-      {moreOpen && moreCoords && (
-        <>
-          <div className="nav-more-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
-          <div className="nav-more-menu" role="menu" style={{ top: moreCoords.top, right: moreCoords.right }}>
-            {MORE_TAB_IDS.map(id => {
-              const t = TABS.find(x => x.id === id)
-              if (!t) return null
-              return (
-                <button key={id} role="menuitem"
-                  className={`nav-more-item ${tab===id ? 'active' : ''}`}
-                  onClick={() => { setTab(id); setMoreOpen(false) }}>
-                  <Glyph id={t.glyph} size={16} />
-                  <span>{t.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </>
-      )}
 
       <main className="content">
         <MedDue pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} onLater={laterMedCheck} />
@@ -3861,7 +3795,7 @@ export default function App() {
         mobileCustomBg={mobileCustomBg} setMobileCustomBg={setMobileCustomBg}
         layout={layout} setLayout={setLayout} soundOn={soundOn} setSound={setSound}
         effectsOn={effectsOn} setEffects={setEffects}
-        admin={admin} persistArt={persistArt} />
+        admin={admin} persistArt={persistArt} onOpenPage={id => { setSettingsOpen(false); setTab(id) }} />
 
       {mindWatch.overlay}
       <SearchOverlay
@@ -3894,10 +3828,10 @@ export default function App() {
       </div>
 
       {/* Mobile side-nav drawer (phones only; CSS hides it on desktop). Its
-          rows are drag sources — grab a grip and drag onto the bottom bar. */}
-      <MobileNav open={navOpen} onClose={() => setNavOpen(false)}
+          rows are drag sources: hold one and drag it onto the bottom bar. */}
+      <MobileNav open={navOpen} onOpen={() => setNavOpen(true)} onClose={() => setNavOpen(false)}
         tab={tab} setTab={setTab} onOpenSettings={() => setSettingsOpen(true)}
-        bind={bindDrag} barItems={barItems} />
+        bind={bindDrag} dragging={() => !!dragLive.current} />
 
       {/* Mobile bottom tab bar (phones only) — a user-arranged set of
           destinations. Drag rows in from the side menu; long-press one and drag

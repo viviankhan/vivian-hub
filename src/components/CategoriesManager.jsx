@@ -74,7 +74,7 @@ export default function CategoriesManager({
     <div>
       {!compact && <>
         <div className="page-title">Labels</div>
-        <div className="page-sub">Your own tags for tasks and commitments. Give each an emoji or uploaded image. To have a label keep books, open that folder on the Records page and pick it there.</div>
+        <div className="page-sub">Your own tags for tasks and commitments. Give each an emoji or uploaded image. To have a label keep books, open that folder in Records (under More, here in Settings) and pick it there.</div>
       </>}
 
       {!drag.disabled && (

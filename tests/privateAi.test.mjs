@@ -87,6 +87,10 @@ for (const [words, from, to, start, end] of [['from friday to the following tues
 answer = JSON.stringify({ summary:'', actions:[{ kind:'create', title:'Quiz', date:'2027-01-20', time:'00:00', dateFrom:'Jan 20' }, { kind:'create', title:'Party', date:'2027-01-20', time:'00:00', durationMins:60, dateFrom:'Jan 20' }] })
 assert.deepEqual((await call({ today:'2026-12-26', documents:[{ name:'a', text:'Quiz Jan 20' }] }))[1].actions.map(a => a.time), ['', '00:00'])
 
+// One part of a long file comes back as notes, whole ones only when it was cut short.
+answer = JSON.stringify({ notes:['p. 12: Quiz 1, Wed Jan 20', ' '] })
+assert.deepEqual((await call({ read:'pages 11 to 15', command:'', documents:[{ name:'a', text:'picture 1: page 11' }], images:[{ data:'AAAA' }] }))[1], { notes:['p. 12: Quiz 1, Wed Jan 20'] })
+
 await load('parse-receipt')
 answer = '{"vendor":"Ace","date":"12/20/2026","total":"$14.50","lineItems":[{"name":"Tape","amount":4}]}'
 r = await call({ image:'BBBB', today:'2026-12-26' })

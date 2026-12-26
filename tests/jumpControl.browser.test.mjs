@@ -78,7 +78,15 @@ async function open(width, { page:tab = 'today', short = false, height = 780, mo
   await p.goto(site + BASE, { waitUntil:'networkidle' }); await p.locator('main.content').waitFor(); await p.waitForTimeout(500)
   return { ctx, p }
 }
-const go = async (p, label) => { await p.locator('.mobile-nav-item-main', { hasText:label }).first().dispatchEvent('click'); await p.waitForTimeout(350) }   // from the side menu
+const go = async (p, label) => {   // from the side menu, or Settings → More for the pages kept there
+  const row = p.locator('.mobile-nav-item-main', { hasText:label })
+  if (await row.count()) await row.first().dispatchEvent('click')
+  else {
+    await p.locator('.icon-btn[aria-label="Settings"]').dispatchEvent('click'); await p.getByRole('button', { name:'More', exact:true }).last().dispatchEvent('click')
+    await p.getByTestId('settings-more').locator('button', { hasText:label }).first().dispatchEvent('click')
+  }
+  await p.waitForTimeout(350)
+}
 const jump = p => p.getByTestId('jump-button')
 const name = async p => (await jump(p).count()) ? jump(p).getAttribute('aria-label') : null
 const settle = p => p.waitForTimeout(260)

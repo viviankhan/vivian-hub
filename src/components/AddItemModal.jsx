@@ -1629,7 +1629,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             )}
           </div>
           <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>
-            {repeatEnd ? 'Stops repeating after this date.' : 'No end date — repeats indefinitely. Shows on Today, Week & Calendar; manage it in the Recurring tab.'}
+            {repeatEnd ? 'Stops repeating after this date.' : 'No end date — repeats indefinitely. Shows on Today, Week & Calendar; every repeating task is listed in Settings → More → Recurring.'}
           </div>
         </>}
       </DetailRow>
