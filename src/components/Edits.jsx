@@ -13,6 +13,7 @@ const EDIT_LOG = [
       'Hold and drag a page in the menu to your bottom bar.',
       'The button for the top or for now shows as soon as you start scrolling, and stays while you scroll. It used to wait until you stopped.',
       'The night you slept, in the layers sidebar, is a proper night sky again: scattered stars, a few that sparkle, a faint milky way and a crescent moon, turning to dawn colors where you woke up.',
+      'The moon in that sky is the real one for the night, in the shape it had. It turns copper red for a total lunar eclipse you could have seen from where you were, is bigger for a supermoon and glows blue for a blue moon. On nights with a meteor shower there are shooting stars. Tap the night to read what was up there.',
       'Log food is one box now. Take a photo or type a word, then Save. Bloom fills in the calories, protein, fiber and the rest for a usual portion of that food, and caffeine or alcohol if there’s any. If you type an amount, like “half a bagel”, it uses that. The numbers are estimates.',
       'The package label form and everything else that was under More are gone. To fix the meal or time, tap it. Earlier opens foods you’ve already logged.',
       'A small card shows what was filled in, with Change and Undo. When you log the same food again, Bloom uses the numbers it already has.',

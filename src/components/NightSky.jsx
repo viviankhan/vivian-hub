@@ -2,8 +2,13 @@
 // ─────────────────────────────────────────────────────────────
 // The sky behind the night you slept, in the layers sidebar (DayLayers.jsx).
 // Stars scattered unevenly, most of them faint and tiny, a few bright ones with
-// a glow and a few that sparkle; a pale milky way; a crescent moon. The colours
-// and the fade toward morning are in index.css (.layer-night).
+// a glow and a few that sparkle; a pale milky way. The colours and the fade
+// toward morning are in index.css (.layer-night).
+//
+// The moon and the meteors are the real ones for that night (lib/nightSky.js):
+// the moon has the shape it had, goes copper red in a total eclipse, is bigger
+// and brighter for a supermoon and has a blue glow for a blue moon. A shower
+// leaves trails, more of them the stronger it is, and now and then one falls.
 //
 // The scatter is the same every time, so the sky doesn't jump when the page
 // redraws. It is drawn at its real size, never stretched: a short night shows
@@ -40,7 +45,67 @@ const sparkle = (r) => `M0 ${-r}Q${r * .1} ${-r * .1} ${r} 0Q${r * .1} ${r * .1}
 
 const MILK = Array.from({ length: 16 }, (_, i) => { const y = (i + .5) * H / 16; return [r2(river(y)), y, 52 + (i % 3) * 12] })
 
-export default function NightSky() {
+// Where each trail starts (across and down, in % so they fit any night) and how
+// long it is. They all come from the same side, spreading out a little, as they do.
+const TRAILS = [[58, 20, 46], [26, 34, 34], [80, 40, 40], [44, 9, 30], [12, 52, 42], [66, 57, 30], [34, 48, 26], [90, 24, 28], [50, 68, 34], [16, 16, 24], [74, 72, 24], [38, 26, 20]]
+const lean = (x) => 128 - x * .22
+export const trailsFor = (rate) => Math.min(TRAILS.length, 2 + Math.round(rate / 9))
+
+function Meteors({ id, rate }) {
+  const n = trailsFor(rate)
+  return (
+    <g data-testid="night-meteors" data-count={n}>
+      {TRAILS.slice(0, n).map(([x, y, long], i) => (
+        <svg key={i} x={`${x}%`} y={`${y}%`} overflow="visible"><g transform={`rotate(${lean(x)})`} opacity={.5 + (i % 3) * .15}>
+          <path d={`M0 0L${long} -.7A.7 .7 0 0 1 ${long} .7Z`} fill={`url(#trail-${id})`} /><circle cx={long} r="1.1" fill="#fff" />
+        </g></svg>
+      ))}
+      {[[70, 12, 0], [36, 30, 5], [84, 46, 9]].slice(0, n > 4 ? 3 : 1).map(([x, y, wait]) => (
+        <svg key={x} x={`${x}%`} y={`${y}%`} overflow="visible"><g transform={`rotate(${lean(x)})`}><g className="night-falling" style={{ animationDelay: `${wait}s` }}>
+          <path d="M0 0L64 -1A1 1 0 0 1 64 1Z" fill={`url(#trail-${id})`} /><circle cx="64" r="1.6" fill="#fff" />
+        </g></g></svg>
+      ))}
+    </g>
+  )
+}
+
+// The lit part: the sunlit edge, and back along the line between day and night.
+const R = 9
+function litPath(angle, south) {
+  const waxing = angle < 180, right = waxing !== south ? 1 : 0, rx = Math.abs(Math.cos(angle * Math.PI / 180)) * R, crescent = angle < 90 || angle > 270
+  return `M0 ${-R}A${R} ${R} 0 0 ${right} 0 ${R}A${rx.toFixed(2)} ${R} 0 0 ${crescent ? 1 - right : right} 0 ${-R}Z`
+}
+const SEAS = [[-3.2, -3.4, 2.6, 2.1], [1.6, -4, 2, 1.5], [3.4, -.6, 1.7, 2], [-4.4, 1.4, 1.9, 2.6], [.4, 5, 1.5, 1]]
+
+function Moon({ id, sky }) {
+  const { angle, eclipse, supermoon, bluemoon, south } = sky, red = eclipse?.total
+  const glow = red ? '#FF7A4D' : bluemoon ? '#8FC1FF' : '#FBEFCB', tilt = angle < 180 ? 22 : -22, size = supermoon ? 42 : 34
+  // How far the shadow has come across: just touching at 0, right over at 1.
+  const shade = eclipse && !red ? 2.7 * R + R - 2 * R * eclipse.dark : 0
+  return (
+    <svg className="layer-night-moon" data-testid="night-moon" data-moon={sky.name} data-red={red ? '1' : undefined} aria-hidden="true" viewBox="-17 -17 34 34" width={size} height={size} style={{ right: 27 - size / 2, top: Math.max(0, 17 - size / 2) }}>
+      <defs>
+        <radialGradient id={`halo-${id}`}><stop offset=".45" stopColor={glow} stopOpacity={supermoon || bluemoon || red ? .55 : .34 * sky.lit + .06} /><stop offset="1" stopColor={glow} stopOpacity="0" /></radialGradient>
+        <radialGradient id={`face-${id}`} cx=".4" cy=".35" r=".8">{red
+          ? <><stop offset="0" stopColor="#E8895A" /><stop offset=".55" stopColor="#B8472F" /><stop offset="1" stopColor="#6B1F22" /></>
+          : <><stop offset="0" stopColor="#FFFAEA" /><stop offset="1" stopColor={bluemoon ? '#D5E2F7' : '#F3E3B8'} /></>}</radialGradient>
+        <clipPath id={`lit-${id}`}><path d={sky.lit > .985 || eclipse ? `M0 ${-R}A${R} ${R} 0 1 1 0 ${R}A${R} ${R} 0 1 1 0 ${-R}Z` : litPath(angle, south)} /></clipPath>
+      </defs>
+      <circle r="17" fill={`url(#halo-${id})`} />
+      {/* The dark side, just visible, so a new moon is still there. */}
+      <circle r={R} fill="#3A4275" stroke="#8D95C9" strokeOpacity=".45" strokeWidth=".5" />
+      <g transform={`rotate(${south ? -tilt : tilt})`}>
+        <g clipPath={`url(#lit-${id})`}>
+          <circle r={R} fill={`url(#face-${id})`} />
+          {SEAS.map(([x, y, a, b]) => <ellipse key={x} cx={x} cy={y} rx={a} ry={b} fill={red ? '#5A1A1E' : '#B9A98A'} opacity=".24" />)}
+          {shade > 0 && <circle cx={-shade * .8} cy={-shade * .6} r={R * 2.7} fill="#7A2A28" opacity=".92" />}
+        </g>
+      </g>
+    </svg>
+  )
+}
+
+export default function NightSky({ sky }) {
   const id = useId().replace(/:/g, '')
   return (
     <>
@@ -48,6 +113,7 @@ export default function NightSky() {
         <defs>
           <radialGradient id={`milk-${id}`}><stop offset="0" stopColor="#C9C2FF" stopOpacity=".2" /><stop offset="1" stopColor="#C9C2FF" stopOpacity="0" /></radialGradient>
           <radialGradient id={`glow-${id}`}><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".3" stopColor="#fff" stopOpacity=".2" /><stop offset=".6" stopColor="#fff" stopOpacity=".05" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+          <linearGradient id={`trail-${id}`} x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#DDE6FF" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity=".95" /></linearGradient>
           <pattern id={`sky-${id}`} width={W} height={H} patternUnits="userSpaceOnUse">
             {MILK.map(([x, y, r]) => <ellipse key={y} cx={x} cy={y} rx={r} ry={r * 1.35} fill={`url(#milk-${id})`} />)}
             {GLOWS.map(s => <circle key={s.x} cx={s.x} cy={s.y} r={s.r * 6} fill={`url(#glow-${id})`} />)}
@@ -62,8 +128,9 @@ export default function NightSky() {
             </g>
           </g>
         ))}
+        {sky.meteors && <Meteors id={id} rate={sky.meteors.rate} />}
       </svg>
-      <svg className="layer-night-moon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" fill="currentColor" /></svg>
+      <Moon id={id} sky={sky} />
     </>
   )
 }
