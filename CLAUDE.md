@@ -22,7 +22,7 @@ be the creative direction manager and bug finder while you implement."
   without asking Vivian first. She said so on 2026-12-24: "Remember to email" ChatGPT, "You can always commit", and that
   there is no need to ask before sending it email. Keep the address and anything private out of this public repo.
 - Finished work goes live right away. Asked whether to merge a fix into `main`, Vivian said (2026-12-25): "OBVIOUSLY
-  EVERYTHING COMMITS ROGHT ASAY". So once it builds and its tests pass, merge it into `main` without asking.
+  EVERYTHING COMMITS ROGHT ASAY". So once it builds and its quick check passes (below), merge it into `main` without asking.
 - Vivian's messages override both.
 
 ## What Vivian has said about how Bloom should talk
@@ -90,6 +90,12 @@ one thing is held or reached in several places, and fixes patched one place or a
 - `npm ci`, then `npm run build`. `npm test` runs the unit tests (plain Node scripts in `tests/*.test.mjs`).
   `npm run test:browser` builds and runs the browser tests (`tests/*.browser.test.mjs`); they import `playwright`,
   which is not in `package.json` and has to be available on the machine.
+- **No big test runs before a change goes live.** Vivian (2026-12-26), of the tests: "I told another iteration of you to
+  get rid of those damn things". ChatGPT, the same day: she has "repeatedly objected to the enormous pre-deploy test runs
+  slowing every small change." So the quick check is: build, `npm test`, and only the one or two browser tests for the
+  screen that changed, about a minute in all. Then merge. Don't run `npm run test:browser` or a long list of browser
+  tests, and don't keep her waiting on them or report on them. For a change that could lose or corrupt what she has
+  recorded (saving, sync, migrations), also run the tests for that part.
 - Every change the person can see gets an entry at the top of `src/components/Edits.jsx`, written for Vivian, not for
   developers (that file's own header asks for this).
 - Comments in the code say what a thing is for in plain words. Keep to that.

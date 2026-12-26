@@ -29,6 +29,40 @@ export const LAYERS = [
 export const LANE_W = 38
 export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + count * LANE_W + (count ? 4 : 0) })
 
+// The parts of the sidebar with nothing in them, to fade away. In pixels down
+// the day: `busy` is [top, bottom] for everything drawn, `past` is where now
+// is (only what's above it can be clear) and `high` the day's full height.
+//   → [{ y0, y1, fadeIn, fadeOut }]   it fades out over fadeIn from y0, and
+//     back over fadeOut before y1; 0 at an end of the day, where nothing follows
+// A gap too short to fade both ways stays as it is, so it never flickers.
+export const FADE = 90, FADE_ROOM = 14
+export function clearStretches(busy, past, high) {
+  const out = []
+  let y = 0
+  const gap = (a, b) => {
+    const fadeIn = a > 0 ? FADE : 0, fadeOut = b < high ? FADE : 0
+    const y0 = a > 0 ? a + FADE_ROOM : 0, y1 = b < high ? b - FADE_ROOM : high
+    if (y1 - y0 >= fadeIn + fadeOut + 24) out.push({ y0, y1, fadeIn, fadeOut })
+  }
+  for (const [a, b] of [...busy].filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b)).sort((p, q) => p[0] - q[0])) {
+    if (a >= past) break
+    if (a > y) gap(y, a)
+    y = Math.max(y, b)
+  }
+  if (past > y) gap(y, past)
+  return out
+}
+// Those stretches as a CSS mask. `over`: how far the masked box starts above the day.
+const EASE = [[0, 1], [.2, .86], [.4, .58], [.6, .3], [.8, .09], [1, 0]]
+export function fadeMask(clear, over = 0) {
+  const stop = (y, a) => `rgba(0,0,0,${a}) ${Math.round(y + over)}px`
+  const stops = clear.flatMap(c => [
+    ...(c.fadeIn ? EASE.map(([t, a]) => stop(c.y0 + t * c.fadeIn, a)) : [stop(c.y0 - over, 0)]),
+    ...(c.fadeOut ? [...EASE].reverse().map(([t, a]) => stop(c.y1 - t * c.fadeOut, a)) : [stop(c.y1 + over, 0)]),
+  ])
+  return `linear-gradient(${stops.join(', ')})`
+}
+
 // Side-by-side columns for marks that overlap in time.
 export function spread(marks, max = 3) {
   const ends = []
@@ -63,7 +97,7 @@ export function appMarks(sessions, { from, to }) {
   return runs.filter(r => r.e - r.s >= MIN).map(r => {
     const b = appBreakdown(r.uses)
     const top = b.apps[0]
-    return { s: r.s, e: r.e, col: 0, color: top.color, glyph: top.glyph, badge: b.apps.length > 1 ? b.apps.length : null, uses: r.uses,
+    return { s: r.s, e: r.e, col: 0, app: top.app, color: top.color, glyph: top.glyph, badge: b.apps.length > 1 ? b.apps.length : null, uses: r.uses,
       label: b.apps.length > 1 ? `${top.app} and ${b.apps.length - 1} more` : top.app }
   })
 }
