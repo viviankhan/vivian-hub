@@ -22,7 +22,6 @@ import { groundNow } from '../lib/ground.js'
 import { Garment, Outfit } from './Clothes.jsx'
 import { AddClothes, PieceEditor, useCloset } from './Wardrobe.jsx'
 import { mineOf, pieceOf, piecesOf } from '../lib/wardrobe.js'
-import { stuffName } from '../lib/coinJar.js'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
 import { skyHeight, skyLook } from '../lib/skyLook.js'
@@ -291,10 +290,6 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
           <Icon value={c.glyph} size={22} /><span>{c.why}</span>
         </button>
       ))}
-    </div>}
-    {picking && recap.stuffs?.length > 1 && <div className="gn-picks" role="group" aria-label="Made of" data-testid="goodnight-stuffs">
-      {recap.stuffs.map(id => <button key={id} type="button" className={`gn-pick ${id === badge.stuff ? 'on' : ''}`} aria-pressed={id === badge.stuff} onClick={() => pick({ stuff: id, chose: true })}>
-        <DayCoin glyph={badge.glyph} date={recap.date} stuff={id} size={26} /><span>{stuffName(id)}</span></button>)}
     </div>}
     <div className="gn-tools">
       {!picking && <button type="button" className="fl-round" aria-label="Change symbol" data-testid="goodnight-change" onClick={() => setPicking(true)}><Icon value="glyph:sparkle" size={20} /></button>}
