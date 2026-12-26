@@ -119,6 +119,7 @@ be considered the same way", in wording "soft and non punishing but clear": "Did
 
 - One component, `TaskCheck.jsx`; the words and rules are in `src/lib/notDone.js`. Don't add another word or another circle for this.
 - `saidNotDone` reads every old note (`notDone`, `didntHappen`, `skipped`) as the same thing. The medication card says "Missed" because she named its buttons (Taken, Missed, Start now, Reschedule); it is kept and counted as the same thing. A med's "Couldn't take it" is separate: the dose stays open.
+- Vivian (2026-12-26): the minus "should obviously populate anything below it that isn't already marked some how", and "Anything double tapped gets that". So steps and steps inside them take two taps too (`StepBox`), and a dash is read down from what holds it (`missedBelow`), never saved on each one. A medication never takes it from what holds it.
 - An empty circle is never counted as missed.
 
 ## The Focus page
@@ -171,6 +172,18 @@ the morning ("Good morning, X") and once at night ("Sleep tight, X"), and nowher
 more that day: "please take your meds, X". And "Bloom should ask for that information through the blob", so the blob asks once
 (`nameAsk` in `Mind.jsx`).
 
+## Good morning and the morning routine
+
+Vivian (2026-12-26), of Good morning having been a card with Open and Dismiss: "It's supposed to START THE FIRST TIME YOU OPEN THE APP. You're
+supposed to be able to swipe down to exit if you're in a rush". So it opens by itself, once a day (`greet` in `Mind.jsx`), and any pull down closes it.
+
+The same day: "My morning should start when I open bloom and my morning routine is missing". It had gone because Rise and Shine had Home on it (which she never chose; it's off now) and she was
+at her mom's. Something repeated at home stays on the day wherever she is (`comesWithYou` in `src/lib/locationCheck.js`), the morning starts at the first
+opening of Bloom (`morningOpenShifts` in `src/lib/morningFit.js`), and the wake-up is never cut from a late day.
+
+Of that place (2026-12-26): "I NEVER SPECIFIED A LOCATION FOR THAT", and "It can suggest but OBVIOUSLY THINGS LIKE STUFF YOU DO WHEN YOU WAKE UP AND FALL
+ASKEEP DONT RLLY CHANGE DEPENDING ON WHERE YOU ARE". So where she is never moves, questions or places those (`wakeOrBed`, same file).
+
 ## Bedtime and meds
 
 Vivian (2026-12-26): Bloom should "nudge me gently that I need to sleep soon" and "tell me to exit X app", and know that she
@@ -191,6 +204,7 @@ one was earned" moving with the weather, "A board of medals off to the left", an
 they don't carry over" and "their behaviors reflect what they are". How each one behaves is `NATURE` in `src/lib/pets.js`. Only what was logged is there.
 Vivian (2026-12-26): the campfire "should appear as the good morning screen when I next open bloom unless it's before the morning time for the user, then bloom
 asks a gentle 'good morning?'", with yes and no, which "should also be fade in and match theme". That is `morningReady` in `src/lib/goodnight.js`.
+Of its first Yes and No, which were pills: "That yes no button scheme ruins the immersion". So nothing in that scene looks like an app's button.
 She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the
 inaccessibility". So it's in the blob's menu at night only (`campOpen` in `src/lib/goodnight.js`), and nothing by day points to it. A wellness part of the app
 where these places can be found is a maybe, for later.

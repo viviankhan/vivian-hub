@@ -39,6 +39,16 @@ export function notDoneState({ marked = false, done = false, block = false, open
   return null
 }
 
+// A task you didn't get to carries that to everything below it with no answer
+// of its own: its steps, the steps inside those, and what is held inside it.
+// "Anything that's tapped with the minus like that should obviously populate
+// anything below it that isn't already marked some how" (Vivian, 2026-12-26).
+// Any step can have its own dash too, by two taps on it, and carries it to the
+// steps inside it. It is read from what is above, never written on each one, so taking it off the task
+// takes it off them too, and ticking one of them just ticks it. A medication
+// is left as it is: only you say whether a dose was taken.
+export const missedBelow = (parentMissed, { done = false, dose = false } = {}) => !!parentMissed && !done && !dose
+
 // What a tap on the circle turns it into. One tap is done, or off again. Two
 // taps are "didn't get to it", or off again.
 export const tapTo = (state) => (state === 'done' ? 'empty' : 'done')

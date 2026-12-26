@@ -23,6 +23,7 @@ import { seriesOf } from '../stepTimer.js'
 import { trackKey } from '../music.js'
 import { doseRecords, doseReport, recordedDose, doseId, ownDoseSteps } from '../doseRecords.js'
 import { stepOnDay } from '../stepList.js'
+import { missedBelow } from '../notDone.js'
 import { nodesOf, roleOf } from './tree.js'
 import { readText, unitOf } from './text.js'
 import { isMove } from './move.js'
@@ -71,9 +72,11 @@ export function episodes(input) {
     const e = add({ id: key, kind: 'task', what: t.title, date, at: planned.at, planned, actual, status, role: roleOf({ what: t.title, block: false, kids: nodes.length }, names), desc: t.desc, cats: t.cats, person: t.person, place: t.place, routine: !!t.repeats, qty: amounts(t.values, fields), goal: t.goal, series: t.series, within: t.within || null })
     byKey.set(key, e)
     if (note.text) texts.push({ text: note.text, on: e, from: 'your note on it', id: `note:${date}_${t.id}`, done: status === 'done' })
+    const down = new Set()   // steps you didn't get to: so are the ones in them (lib/notDone.js)
     for (const n of nodes) {
       // Under a ticked task, a step with no tick of its own has no answer.
-      const own = notes[`${date}_${t.id}~${n.keys[0].slice(key.length + 1)}`] || {}, st = n.ticked === true ? 'done' : own.skipped || own.notDone ? 'skipped' : n.ticked === undefined && status === 'done' ? 'unknown' : 'open'
+      const own = notes[`${date}_${t.id}~${n.keys[0].slice(key.length + 1)}`] || {}, st = n.ticked === true ? 'done' : own.skipped || own.notDone || (missedBelow((status === 'skipped' || down.has(n.parent)) && n.ticked !== true, { dose: !!(meds[t.id] || meds[seriesOf(t.id)]) })) ? 'skipped' : n.ticked === undefined && status === 'done' ? 'unknown' : 'open'
+      if (st === 'skipped') down.add(n.id)
       const x = add({ id: n.id, kind: 'step', what: n.what, date, at: planned.at, actual: n.mins ? { at: null, end: null, mins: Math.round(n.mins), from: 'timed' } : null, status: st, parent: n.parent, depth: n.depth, desc: n.note, routine: !!t.repeats })
       for (const k of n.keys) byKey.set(k, x)
       if (own.text) texts.push({ text: own.text, on: x, from: 'your note on it', id: `note:${n.id}`, done: st === 'done' })
