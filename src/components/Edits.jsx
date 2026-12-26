@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Close “How did it go?”, and theme colors for the cards on Today',
+    changes: [
+      'The “How did it go?” question has an × now. Close it and Bloom won’t ask about that one again, or put another in its place that day.',
+      'The cards above your timeline use your theme’s colors instead of plain white, and change when you change the theme.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A coin jar that buys your medal',
     changes: [
       'At the very bottom of Today there’s a jar. Everything you finish drops in as a coin, and the bigger it is to you, the better the coin: meds, your goals (your first one most), set times and long tasks count more.',
