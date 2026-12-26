@@ -93,6 +93,19 @@ one thing is held or reached in several places, and fixes patched one place or a
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → Morning & night.
 
+## Questions come from the blob
+
+Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of Today: "It should be from the blob not a top of the screen thing. THIS FEELS
+SO STIFF". So a question Bloom has for her is a small thought beside the blob, and tapped, the blob says it (`BlobAsk.jsx`). Answer with a cloud where one
+fits, words optional, and always a × that ends it for good. Don't build a form for a question. The lines above the timeline are for things to settle about the day.
+
+## Components in a block
+
+Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing
+one; existing "returns to the day page with the tasks there pulsing". On 2026-12-26 it was locked once a block had started: "WHY can't I click on components". So a block
+under way can still be arranged: what's done or started keeps its time, the rest go from now (`packRunning` in `src/lib/containerParts.js`). The same day: "I should see
+components as the icon of those tasks in little circles that I can move up and down to shuffle their order" (`RoutineComponents.jsx`).
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),
@@ -169,6 +182,8 @@ Vivian (2026-12-26): the scene "could be pushed further up the phone screen", as
 Around it is the day (`CampLife.jsx`), and its sound, off until turned on there (`src/lib/crackle.js`: a real recording, CC BY, credited in Settings; she said of a made-up one "that... ain't fire crackling"). She asked (2026-12-26) for "today's clothes ... folded next to the fire on surrounding logs", "a medal for today if
 one was earned" moving with the weather, "A board of medals off to the left", and the mood clouds as "cute pets": "The clouds change every day so ... yeah
 they don't carry over" and "their behaviors reflect what they are". How each one behaves is `NATURE` in `src/lib/pets.js`. Only what was logged is there.
+Vivian (2026-12-26): the campfire "should appear as the good morning screen when I next open bloom unless it's before the morning time for the user, then bloom
+asks a gentle 'good morning?'", with yes and no, which "should also be fade in and match theme". That is `morningReady` in `src/lib/goodnight.js`.
 She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the
 inaccessibility". So it's in the blob's menu at night only (`campOpen` in `src/lib/goodnight.js`), and nothing by day points to it. A wellness part of the app
 where these places can be found is a maybe, for later.

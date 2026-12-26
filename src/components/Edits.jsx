@@ -21,6 +21,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'The campfire turns into good morning',
+    changes: [
+      'After a night at the campfire, opening Bloom past your wake time goes straight to good morning. The fire fades into it if it’s still on the screen.',
+      'If you open Bloom before then, the fire asks “Good morning?” Yes starts the morning. No leaves you by the fire, and it asks again the next time you open Bloom. It doesn’t ask before midnight.',
+      'Going to the fire from the blob works the same way.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Coins that act like coins',
     changes: [
       'The coins in your jar are thin and heavy now, not little balls. They tumble in, clatter, lie flat, lean on the glass and stack up. Tilt your phone and they slide. In rainwater they sink.',
@@ -30,10 +39,12 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
-    summary: 'Close “How did it go?”, and theme colors for the cards on Today',
+    summary: 'The blob asks how things went',
     changes: [
-      'The “How did it go?” question has an × now. Close it and Bloom won’t ask about that one again, or put another in its place that day.',
-      'The cards above your timeline use your theme’s colors instead of plain white, and change when you change the theme.',
+      '“How did it go?” comes from the blob now, not a card at the top of Today. A small thought shows next to it. Tap it, then tap a cloud, or say it in words.',
+      '“What got in the way?” and “Want to vent?” come from the blob the same way.',
+      'Tap outside to leave a question for later. Tap × and Bloom won’t ask that one again. After you close “How did it go?”, it won’t ask about anything else that day either.',
+      'The blob’s thoughts, and the cards above your timeline, use your theme’s colors instead of plain white.',
     ],
   },
   {
