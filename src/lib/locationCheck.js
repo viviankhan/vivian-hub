@@ -61,7 +61,15 @@ export function whereDuring(place, a, b, { stops = [], points = [], stays = [] }
 // Something you repeat at home (Rise and Shine, walking the dog) comes with you
 // when you sleep somewhere else, so being away is no reason to take it off the
 // day. Vivian (2026-12-26), at her mom's: "my morning routine is missing".
-export const comesWithYou = (t) => t?.kind === 'recurring' && /^home$/i.test(String(t.place?.name || '').split(',')[0].trim())
+const isHome = (name) => /^home$/i.test(String(name || '').split(',')[0].trim())
+
+// What you do when you wake up and when you go to sleep is the same wherever you
+// are, so a place on it means nothing here: it's never taken off the day, asked
+// about, or offered a place. Vivian (2026-12-26): "stuff you do when you wake up
+// and fall asleep" doesn't change "depending on where you are".
+const WAKE_OR_BED = /\b(rise (and|&) shine|(wake|get|getting|waking)[ -]?up|(morning|night|nighttime|evening|bed ?time) routine|bed ?time|(go|get) to (bed|sleep)|lights out|wind(ing)?[ -]?down|(take|night|morning|evening|bedtime) (my )?(meds?|pills?|medications?)|(brush|floss) (my )?teeth|wash (my )?face)\b|^\s*(sleep|bed)\s*$/i
+export const wakeOrBed = (title) => WAKE_OR_BED.test(String(title || ''))
+export const comesWithYou = (t) => wakeOrBed(t?.title) || (t?.kind === 'recurring' && isHome(t.place?.name))
 
 // tasks: [{ key, id, date, title, startMs, endMs, place, done }] — located tasks.
 // decided(key) → true once moved, answered or kept.
@@ -71,7 +79,7 @@ export function reviewLocatedTasks(tasks, evidence, { now = Date.now(), decided 
   const oldest = now - REVIEW_DAYS * 86400000
   const out = []
   for (const t of tasks || []) {
-    if (!t || t.done || !ok(t.place) || !Number.isFinite(t.startMs)) continue
+    if (!t || t.done || wakeOrBed(t.title) || !ok(t.place) || !Number.isFinite(t.startMs)) continue
     const end = t.endMs ?? t.startMs + DEFAULT_TASK_MINS * 60000
     if (end > now || end < oldest || decided(t.key)) continue
     const w = whereDuring(t.place, t.startMs, end, evidence, now)
@@ -104,6 +112,7 @@ export function suggestTaskPlaces(occurrences, places, evidence, { now = Date.no
   const named = (places || []).filter(p => ok(p) && (p.name || '').trim())
   const byTask = new Map()
   for (const o of occurrences || []) {
+    if (wakeOrBed(o.title)) continue
     const cur = byTask.get(o.taskId) || { taskId: o.taskId, title: o.title, seen: 0, at: new Map() }
     const end = o.endMs ?? o.startMs + DEFAULT_TASK_MINS * 60000
     let seenHere = false, seenAnywhere = false
