@@ -28,9 +28,10 @@ import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoo
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import { GoodnightSheet, MorningSheet, WeatherSheet } from './Daybreak.jsx'
 import { WeatherPic } from './WeatherPics.jsx'
-import { aheadFor, dayPictures, firstTomorrow, outfitClues, outfitUnused, partsOf, togglePart } from '../lib/daybreak.js'
+import { aheadFor, dayBeads, dayPictures, firstTomorrow, outfitClues, outfitUnused, partsOf, togglePart } from '../lib/daybreak.js'
 import { dayHours, dayWeather, dayWords, degrees, nowWeather, usesF, weatherSpot } from '../lib/weather.js'
 import { givenSpot, keepWeather, useWeather } from '../lib/weatherStore.js'
+import { called, fill } from '../lib/callYou.js'
 import { homeSpot } from '../lib/homeSpot.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { getWellnessMind, setWellnessMind } from '../lib/storage.js'
@@ -751,7 +752,7 @@ export function useMindWatch({
     if (!mind) return
     setExtraReminders('goodnight', !rules.goodnight ? [] : upcomingGoodnights({ now: Date.now(), askAt, seen: nightSeen }).map(g => ({
       id: `goodnight:${g.date}`, at: g.at, name: 'Bloom',
-      body: 'Bloom wants to go to sleep with you.', url: import.meta.env.BASE_URL || '/',
+      body: `${called('Bloom wants to go to sleep with you', mind?.you?.nick)}.`, url: import.meta.env.BASE_URL || '/',
     })))
   }, [!!mind, nightQueueKey])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -935,7 +936,7 @@ export function useMindWatch({
   // Bedtime's own check-in is left out when you answered one in the last half hour.
   else if (nightBegun && nightAsk && nightParts.includes('checkin') && !justCheckedIn(checkins, now)) {
     const bed = { kind: 'bedtime', key: `bedcheck:${nightBegun}`, keys: [`bedcheck:${nightBegun}`] }
-    overlay = <PromptCheckIn key={bed.key} title="How are you, right now?" testId="nudge-sheet" saveId="nudge-save"
+    overlay = <PromptCheckIn key={bed.key} title={called('How are you?', mind?.you?.nick)} testId="nudge-sheet" saveId="nudge-save"
       checkInProps={checkInProps} laterId="nudge-skip" laterLabel="Skip" onClose={closeBedtime}
       onSave={(moments, how) => { saveCheckIn(moments, bed, how); setNightAsk(false) }} onLater={() => setNightAsk(false)} />
   }
@@ -943,9 +944,9 @@ export function useMindWatch({
     const next = shiftDay(nightDate, 1), rows = scheduledRef.current ? scheduledRef.current(next) : []
     // Tonight counts as one where clothes could have been picked, for the offer to take that part out.
     const passed = () => { if (nightParts.includes('outfit') && !mind.outfits?.[next]) saveOutfit(next, { items: [], note: '' }) }
-    overlay = <GoodnightSheet key={nightDate} recap={recap} saved={normalizeBadge(badges?.[nightDate])} parts={nightParts}
+    overlay = <GoodnightSheet key={nightDate} recap={recap.lift ? { ...recap, lift: fill(recap.lift, mind.you) } : recap} saved={normalizeBadge(badges?.[nightDate])} parts={nightParts}
       pictures={nightParts.includes('day') ? picturesFor(nightDate) : []} next={{ date: next, first: firstTomorrow(rows) }}
-      prefs={wxPrefs} outfits={mind.outfits} onOutfit={saveOutfit} onSpot={() => setSpotVer(v => v + 1)}
+      prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onOutfit={saveOutfit} onSpot={() => setSpotVer(v => v + 1)}
       onGoodnight={(badge) => { passed(); setNightOpen(nightDate); badge ? saveBadge(nightDate, badge) : markAnswered([`goodnight:${nightDate}`]) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); closeBedtime() }}
@@ -955,12 +956,12 @@ export function useMindWatch({
   }
   else if (mind && morningOpen) {
     const rows = scheduledRef.current ? scheduledRef.current(today) : [], close = () => setMorningOpen(false)
-    overlay = <MorningSheet date={today} now={now} parts={partsOf(rules.parts, 'morning')} ahead={aheadFor({ rows, now, day: wxDay(today) })}
+    overlay = <MorningSheet date={today} now={now} parts={partsOf(rules.parts, 'morning')} ahead={aheadFor({ rows, now, day: wxDay(today) })} beads={dayBeads(rows, now)}
       signals={{ open: rows.filter(t => !t.block && !t.done).map(t => t.title) }}
       sleep={lastNight && !lastNight.noSleep && Number.isFinite(lastNight.bedMs) && Number.isFinite(lastNight.wakeMs) ? `${fmtClock(lastNight.bedMs)} to ${fmtClock(lastNight.wakeMs)}, from ${srcWord(lastNight.wakeSrc)}.` : ''}
-      prefs={wxPrefs} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
+      prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
   }
-  else if (mind && weatherOpen) overlay = <WeatherSheet date={weatherOpen} today={today} now={now} prefs={wxPrefs} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onClose={() => setWeatherOpen(null)} />
+  else if (mind && weatherOpen) overlay = <WeatherSheet date={weatherOpen} today={today} now={now} prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onClose={() => setWeatherOpen(null)} />
 
   if (patternAsk) {
     const meal = String(patternAsk.title || '').toLowerCase()
@@ -983,7 +984,7 @@ export function useMindWatch({
   if (nudge && allowMood(nudge.key)) {
     if (openKey === nudge.key) visibleMood = nudge.key
     offer({ key: nudge.key, kind: 'mood', text: 'How are you feeling?', sub: nudge.reason, open: 'Check in', dismiss: () => finishMood('done'),
-      sheet: <PromptCheckIn key={nudge.key} title="How are you, right now?" reason={nudge.reason} pastAt={nudge.aboutAt}
+      sheet: <PromptCheckIn key={nudge.key} title={called('How are you?', mind?.you?.nick)} reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
       onSave={(moments, how) => { saveCheckIn(moments, nudge, { ...how, marks: [`${moodOffer}:done`, `${moodOffer}:shown`] }); finishMood('done') }}
       onLater={() => finishMood('later')}
@@ -1148,7 +1149,7 @@ export function useMindWatch({
   useEffect(() => { if (mind && forced) { setForced(false); setMorningOpen(true); morningSaid() } }, [!!mind, forced, morningSaid])   // eslint-disable-line react-hooks/exhaustive-deps
   if (morningDue && !morningOpen) {
     const day = partsOf(rules.parts, 'morning').includes('weather') ? wxDay(today) : null
-    offers.push({ key: `morning:${today}`, kind: 'morning', testId: 'morning-offer', until: atHour(today, 12), text: 'Good morning', sub: day ? dayWords(day, { f: wxF, now }).join(' · ') : '', actions: [
+    offers.push({ key: `morning:${today}`, kind: 'morning', testId: 'morning-offer', until: atHour(today, 12), text: called('Good morning', mind.you?.nick), sub: day ? dayWords(day, { f: wxF, now }).join(' · ') : '', actions: [
       { label: 'Open', testId: 'offer-open', onClick: () => { setMorningOpen(true); morningSaid() } },
       { label: 'Dismiss', testId: 'offer-dismiss', onClick: morningSaid },
     ] })
@@ -1181,7 +1182,7 @@ export function useMindWatch({
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
-      liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
+      you={mind.you} liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
   // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
@@ -1222,6 +1223,7 @@ export function useMindWatch({
   }
   // For Settings → More → Morning & night (components/DaybreakSettings.jsx).
   const daybreak = mind ? {
+    you: mind.you, onYou: (you) => saveMind(m => ({ ...m, you })),
     rules, f: wxF, setRules: (patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } })),
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
@@ -1650,7 +1652,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], feelChoices = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, liftLines = null, onLiftLines, nextWake = null }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], feelChoices = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, you = null, liftLines = null, onLiftLines, nextWake = null }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -1773,7 +1775,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}><InlineIcon id="settings" /> Settings</button>}
           </div>
-          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} nextWake={nextWake} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} nextWake={nextWake} you={you} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
@@ -1814,12 +1816,12 @@ function Section({ id, open, onOpen, title, summary, testid, children }) {
 // The goodnight line, in words you chose. Bloom can't talk to ChatGPT itself,
 // so this is the bridge: copy the question, ask it there, paste its whole
 // reply back. Only the lines under its [kind] headings are kept.
-function LiftWords({ liftLines, onLiftLines }) {
+function LiftWords({ you, liftLines, onLiftLines }) {
   const [reply, setReply] = useState('')
   const [note, setNote] = useState('')
   const have = liftLineCount(liftLines)
   const copy = async () => {
-    const text = liftPrompt(liftLines)
+    const text = liftPrompt(liftLines, you)
     try { await navigator.clipboard.writeText(text); setNote('Copied. Paste it into ChatGPT.') }
     catch { setReply(text); setNote('Couldn’t copy by itself. The question is in the box: select it all and copy.') }
   }
@@ -1870,7 +1872,7 @@ function AlarmSettings({ rules, onRules, nextWake }) {
   </>)
 }
 
-function MindSettings({ rules, onRules, nextWake = null, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
+function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
   const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
   const panel = useRef(null)
   useEffect(() => {
@@ -1913,7 +1915,7 @@ function MindSettings({ rules, onRules, nextWake = null, liftLines = null, onLif
         </label>
         <p className="mind-note" data-testid="ms-shortcut-note">Bloom can’t lock your phone. If you type the exact name of a Shortcut here, Done opens it in the Shortcuts app, and the Shortcut does what you built it to do. Leave blank for none.</p>
         <AlarmSettings rules={rules} onRules={onRules} nextWake={nextWake} />
-        {onLiftLines && <LiftWords liftLines={liftLines} onLiftLines={onLiftLines} />}
+        {onLiftLines && <LiftWords you={you} liftLines={liftLines} onLiftLines={onLiftLines} />}
         <label className="mind-field">
           <span>Sleep I need (hours)</span>
           <input type="number" min="4" max="12" value={rules.sleepNeedHours} onChange={e => onRules({ sleepNeedHours: Number(e.target.value) || 8 })} />

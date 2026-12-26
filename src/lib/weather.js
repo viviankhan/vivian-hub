@@ -183,3 +183,13 @@ export function cloudOver(fc, s, e) {
   const rows = (fc?.hours || []).filter(h => h.ms >= s && h.ms <= e && h.cloud != null)
   return rows.length >= 2 ? rows.reduce((n, h) => n + h.cloud, 0) / rows.length : null
 }
+
+// The one line under the clothes. ahead: it is about tomorrow.
+export function wearLine(day, { lean = '', ahead = false } = {}) {
+  if (!day) return ''
+  const by = lean === 'cold' ? -3 : lean === 'warm' ? 3 : 0, lo = day.feelsLo + by, hi = day.feelsHi + by, has = (...k) => day.wet.some(w => k.includes(w.kind))
+  const [now, then] = has('ice') ? ['Icy out. Wear good boots', 'Good boots tomorrow'] : lo <= 4 ? ['Dress warm. Layer up', 'Layer up tomorrow']
+    : has('rain', 'storm') ? (day.gust >= 50 ? ['Rain jacket today', 'Rain jacket tomorrow'] : ['Bring an umbrella', 'An umbrella tomorrow'])
+    : hi >= 26 ? (day.uv >= 6 ? ['Dress light. Sunscreen too', 'Dress light tomorrow'] : ['Dress light', 'Dress light tomorrow']) : lo <= 13 ? ['Bring a jacket', 'A jacket tomorrow'] : ['Easy layers today', 'Easy layers tomorrow']
+  return ahead ? then : now
+}

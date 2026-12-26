@@ -4,7 +4,7 @@
 import { chromium } from 'playwright'
 import { serve } from './_oneLine.mjs'
 process.env.TZ = 'America/Chicago'   // the same clock here as in the page
-const app = await serve(), browser = await chromium.launch()
+const app = await serve(), browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
 let pass = 0, fail = 0
 const ok = (n, c, x = '') => { if (c) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, typeof x === 'string' ? x : JSON.stringify(x)) } }
 const SHOTS = process.env.SHOTS || '', shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${n}.png` }) }
@@ -50,53 +50,66 @@ async function open({ now = new Date(2026, 11, 9, 8, 10), kind = 'snow', rules =
   return { ctx, page, asked, mind: () => page.evaluate(() => JSON.parse(localStorage.getItem('vivian_wellness_mind'))) }
 }
 const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-const step = async (p, id) => { for (let i = 0; i < 7 && await p.locator('.db').getAttribute('data-page') !== id; i++) { await p.getByTestId('flow-next').click(); await p.waitForTimeout(100) } await p.waitForTimeout(1500) }
+const step = async (p, id) => { for (let i = 0; i < 7; i++) { if (await p.evaluate(id => { if (document.querySelector('.db').dataset.page === id) return true; document.querySelector('[data-testid=flow-next]')?.click(); return false }, id)) break; await p.waitForTimeout(120) } await p.waitForTimeout(1500) }
+// What a person can read on the page now: the words, without what's only for screen readers.
+const read = (p) => p.locator('.fl-page.in').evaluate(el => { const c = el.cloneNode(true); c.querySelectorAll('.vh, .wx-credit, svg').forEach(x => x.remove()); document.body.append(c); const t = c.innerText.replace(/\s+/g, ' ').trim(); c.remove(); return t })
+const few = async (p, name, most) => { const t = await read(p); ok(`${name}: ${most} words at most`, t.split(' ').filter(Boolean).length <= most, t) }
 const inner = (p, id) => p.getByTestId(id).evaluate(el => el.scrollWidth - el.clientWidth)
 
 const only = process.argv[2], part = (n) => !only || only === n
 if (part('morning')) {
 console.log('\n— good morning —')
 {
-  const { ctx, page, asked, mind } = await open()
+  const { ctx, page, asked, mind } = await open({ mind: { you: { nick: 'Sunny', pronouns: 'she/her' } } })
   ok('nothing opens by itself', await page.getByTestId('morning').count() === 0)
   const line = page.getByTestId('morning-offer')
-  ok('one quiet line, with the weather', /Good morning/.test(await line.innerText()) && /Snow from about 9 AM to 1 PM/.test(await line.innerText()), await line.innerText().catch(() => 'no line'))
+  ok('one quiet line, with the weather', /Good morning, Sunny/.test(await line.innerText()) && /Snow from about 9 AM to 1 PM/.test(await line.innerText()), await line.innerText().catch(() => 'no line'))
   ok('the old morning line is gone', !/grateful to pursue/.test(await page.locator('body').innerText()))
   ok('the temperature is by the date', (await page.getByTestId('wx-chip').innerText()).trim() === '27°', await page.getByTestId('wx-chip').innerText().catch(() => 'none'))
   await shot(page, 'm0-today')
   ok('asked once, for a rounded place, with nothing about you', asked.length === 1 && /latitude=44&longitude=-92\.5&/.test(asked[0].u) && !asked[0].h.referer && !asked[0].h.cookie, asked)
   await line.getByTestId('offer-open').tap(); await page.waitForTimeout(900); await shot(page, 'm1-dawn')
   const sheet = page.getByTestId('morning'), here = () => sheet.getAttribute('data-page')
-  ok('a page of its own for “Good morning”, with the sky and today’s sunrise', await here() === 'hello' && /Sunrise 7:46 AM/.test(await sheet.innerText()) && await page.getByTestId('sky').getAttribute('data-phase') === 'day' && await page.getByTestId('morning-quote').count() === 0)
+  ok('a page of its own for “Good morning”, by name, with nothing else', await here() === 'hello' && await read(page) === 'Good morning, Sunny', await read(page))
+  ok('the sky is really painted', await page.locator('.ls canvas').evaluate(c => new Promise(done => requestAnimationFrame(() => { const k = document.createElement('canvas'); k.width = 8; k.height = 8; const x = k.getContext('2d'); const see = (n) => { x.drawImage(c, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; const on = d.some((v, i) => i % 4 < 3 && v > 20); on || !n ? done(on) : requestAnimationFrame(() => see(n - 1)) }; see(40) }))))
   await page.waitForTimeout(3200); await shot(page, 'm2-risen')
-  await page.waitForFunction(() => document.querySelector('.db')?.dataset.page === 'quote', null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelector('.db')?.dataset.page === 'quote', null, { timeout: 7000 })
   const both = await page.locator('.fl-page').evaluateAll(l => l.map(x => [x.dataset.step, getComputedStyle(x).animationName]))
   ok('it fades into the quote by itself, one over the other', both.length === 2 && both.some(x => x.join() === 'hello,fl-gone') && both.some(x => x.join() === 'quote,fl-fade'), both)
   await page.waitForTimeout(1600); await shot(page, 'm2b-quote')
-  ok('a quote with who said it', /(Lorde|hooks|Oliver|Morrison|Woolf),/.test(await page.getByTestId('morning-quote').innerText()))
+  ok('a quote with who said it', /(Lorde|hooks|Oliver|Morrison|Woolf)/.test(await page.getByTestId('morning-quote').innerText()))
   await page.waitForTimeout(3000); ok('which stays until you go on', await here() === 'quote')
   await page.getByTestId('flow-next').tap(); await page.waitForTimeout(1700)
-  const wear = await page.getByTestId('wx-wear').locator('li').evaluateAll(l => l.map(x => [x.dataset.id, !!x.querySelector('svg[data-piece] path, svg[data-piece] circle')]))
-  ok('clothes for snow, each a picture', ['coat', 'boots', 'hat', 'gloves'].every(id => wear.some(w => w[0] === id && w[1])), wear)
-  ok('with today’s snow falling behind them', await page.getByTestId('sky-weather').getAttribute('data-weather') === 'snow' && await page.locator('.hz-fall.snow i').count() > 10)
+  const wear = await page.getByTestId('outfit-art').locator('span').evaluateAll(l => l.map(x => { const r = [...x.querySelectorAll('svg > path, svg > g path, svg > g circle')].map(p => p.getBoundingClientRect()), b = { left: Math.min(...r.map(q => q.left)), right: Math.max(...r.map(q => q.right)), top: Math.min(...r.map(q => q.top)), bottom: Math.max(...r.map(q => q.bottom)) }; return { id: x.dataset.id, drawn: x.querySelectorAll('svg path').length, l: b.left, r: b.right, t: b.top, b: b.bottom } }))
+  const over = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+  ok('clothes for snow, each drawn', ['coat', 'boots', 'hat', 'gloves'].every(id => wear.some(w => w.id === id && w.drawn > 3)), wear.map(w => w.id))
+  ok('layered: each one overlaps another', wear.every(a => wear.some(b => b !== a && over(a, b)))); ok('all of them on the screen', wear.every(w => w.l >= 0 && w.r <= 390 && w.t >= 0), wear)
+  ok('one line for it, by name', await page.getByTestId('wx-line').innerText() === 'Dress warm. Layer up, Sunny.', await page.getByTestId('wx-line').innerText()); await few(page, 'weather', 7)
+  ok('with today’s snow falling behind them', await page.getByTestId('sky').getAttribute('data-snow') === '1')
   ok('credit where it’s due', await sheet.getByRole('link', { name: 'Weather data by Open-Meteo.com' }).count() === 1)
   ok('nothing runs off the side', await inner(page, 'morning') <= 0 && await page.locator('.fl-page.in').evaluate(el => el.scrollWidth - el.clientWidth) <= 0)
   await shot(page, 'm3-weather')
+  await page.getByTestId('wx-art').tap(); await page.waitForTimeout(500)
+  const more = await page.getByTestId('wx-more').innerText(); ok('a tap says the rest', /Snow from about 9 AM to 1 PM/.test(more) && /Winter coat|Coat/.test(more), more); await shot(page, 'm3b-more'); await page.getByTestId('wx-art').tap()
   const swipe = (dx) => page.locator('.fl-page.in').evaluate((el, dx) => { const t = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 420 }), go = (n, x, on) => el.dispatchEvent(new TouchEvent(n, { bubbles: true, cancelable: true, touches: on ? [t(x)] : [], changedTouches: [t(x)] })); go('touchstart', 195, true); go('touchmove', 195 + dx, true); go('touchend', 195 + dx, false) }, dx)
   await swipe(-120); await page.waitForTimeout(1500)
   ok('a swipe left goes on', await here() === 'ahead', await here())
   await swipe(120); await page.waitForTimeout(900)
   ok('a swipe right goes back, and the side menu stays put', await here() === 'weather' && !(await page.locator('.nav.open, .sidebar.open').count()), await here())
   await page.getByTestId('flow-next').tap(); await page.waitForTimeout(1500)
-  const ahead = await page.getByTestId('ahead').innerText()
-  ok('what’s ahead, from the plan', /Lab meeting is first, at 9:30 AM\./.test(ahead) && /Dentist appointment is at 12:30 PM\./.test(ahead) && /Snow is likely around the time|Nothing planned from/.test(ahead) && !/MCAT/.test(ahead), ahead)
-  await shot(page, 'm4-ahead')
+  const beads = () => page.locator('.bead').evaluateAll(l => l.map(b => b.getAttribute('aria-label')))
+  ok('the day as beads, in order, without what’s done', (await beads()).join('|') === 'Lab meeting, 9:30 AM|Dentist appointment, 12:30 PM|Write up results, 4 PM|Laundry, 5:30 PM', await beads())
+  ok('one line, for the biggest thing', (await page.getByTestId('ahead-line').innerText()).replace('\u00a0', ' ') === 'Dentist appointment, 12:30 PM', await page.getByTestId('ahead-line').innerText()); await few(page, 'ahead', 6)
+  await page.waitForTimeout(900); await shot(page, 'm4-ahead')
+  const gaps = await page.locator('.bead').evaluateAll(l => l.map(b => b.getBoundingClientRect())).then(r => r.slice(1).map((b, i) => Math.hypot(b.x - r[i].x, b.y - r[i].y)))
+  ok('no bead sits on another', gaps.every(g => g > 44), gaps)
+  await page.locator('.bead').first().tap(); await page.waitForTimeout(200); ok('tap one to read it', (await page.getByTestId('ahead-line').innerText()).replace('\u00a0', ' ') === 'Lab meeting, 9:30 AM')
   await page.getByTestId('morning-done').tap(); await page.waitForTimeout(300)
   ok('Start the day closes it, and the line is gone', !(await sheet.isVisible()) && await line.count() === 0 && !!(await mind()).mornings['2026-12-09'])
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(600)
   ok('and it isn’t offered again', await line.count() === 0)
-  await page.getByTestId('wx-chip').tap(); await page.waitForTimeout(300)
-  ok('the temperature opens the weather', await page.getByTestId('weather-sheet').isVisible() && await page.getByTestId('wx-wear').isVisible())
+  await page.getByTestId('wx-chip').tap(); await page.waitForTimeout(2600)
+  ok('the temperature opens the weather', await page.getByTestId('weather-sheet').isVisible() && await page.getByTestId('outfit-art').isVisible())
   await shot(page, 'm5-weather-sheet')
   await page.keyboard.press('Escape'); await page.waitForTimeout(200)
   ok('Escape closes it', await page.getByTestId('weather-sheet').count() === 0)
@@ -107,22 +120,23 @@ console.log('\n— good morning —')
   const { ctx, page } = await open({ query: '?morning=1', still: true, mind: { outfits: { '2026-12-09': { items: ['coat', 'dress'], note: 'the green one', at: 1 } } } })
   ok('its notification opens it', await page.getByTestId('morning').isVisible() && !page.url().includes('morning='))
   await step(page, 'weather')
-  ok('last night’s pick is there', /the green one/.test(await page.getByTestId('wx-picked-note').innerText()) && await page.getByTestId('wx-picked').locator('li').count() === 2)
-  const rest = await page.getByTestId('wx-wear').locator('li').evaluateAll(l => l.map(x => x.dataset.id))
-  ok('and what the snow asks for that isn’t in it', rest.includes('boots') && !rest.includes('coat'), rest)
-  ok('with reduced motion nothing falls', await page.locator('.hz-fall').first().evaluate(el => getComputedStyle(el).display) === 'none')
+  const put = await page.getByTestId('outfit-art').locator('span').evaluateAll(l => l.map(x => x.dataset.id))
+  ok('last night’s pick is there, in her words', await page.getByTestId('wx-line').innerText() === 'the green one' && put.includes('coat') && put.includes('dress'), put)
+  ok('and what the snow asks for that isn’t in it', put.includes('boots') && !put.includes('sweater'), put)
+  const pic = () => page.locator('.ls canvas').screenshot().then(b => b.toString('base64')); const a = await pic(); await page.waitForTimeout(700)
+  ok('with reduced motion the sky is still', a === await pic())
   await shot(page, 'm6-picked'); await ctx.close()
 }
 {
   const { ctx, page, asked } = await open({ place: false, query: '?morning=1' })
   await step(page, 'weather')
-  ok('no place known: it says so and asks nothing of anyone', asked.length === 0 && /doesn’t know where/.test(await page.getByTestId('wx-none').innerText()))
+  ok('no place known: one button, and nothing is asked of anyone', asked.length === 0 && /Weather for where I am/.test(await page.getByTestId('wx-none').innerText()))
   await page.getByTestId('wx-here').tap(); await page.waitForTimeout(900)
   ok('one tap and the weather is there', asked.length === 1 && await page.getByTestId('wx').isVisible(), asked.map(a => a.u))
   await ctx.close()
   const d = await open({ kind: 'down', query: '?morning=1' })
   await step(d.page, 'weather'); const none = await d.page.getByTestId('wx-none').innerText(); await step(d.page, 'ahead')
-  ok('no connection: it says so, and the rest is still there', /didn’t load/.test(none) && await d.page.getByTestId('ahead').isVisible())
+  ok('no connection: it says so, and the rest is still there', /No forecast right now/.test(none) && await d.page.getByTestId('ahead').isVisible())
   await d.ctx.close()
 }
 
@@ -131,11 +145,11 @@ if (part('sky')) {
 console.log('\n— the sky is the one outside —')
 {
   const { ctx, page } = await open({ kind: 'rain', now: new Date(2026, 11, 9, 11, 20) })
-  ok('the weather stays off your pages', await page.locator('.sk-wx, .hz-fall, .amb').count() === 0 && await page.getByTestId('wx-chip').isVisible()); await ctx.close()
+  ok('the weather stays off your pages', await page.locator('.ls, .hz-fall, .amb').count() === 0 && await page.getByTestId('wx-chip').isVisible()); await ctx.close()
 }
 for (const [now, phase, sun, moon] of [[new Date(2026, 11, 9, 5, 40), 'night', 0, ''], [new Date(2026, 11, 9, 7, 5), 'twilight', 0, ''], [new Date(2026, 11, 9, 10, 0), 'day', 1, ''], [new Date(2026, 11, 26, 6, 0), 'night', 0, '1']]) {
   const { ctx, page } = await open({ kind: 'clear', now, query: '?morning=1' }), sky = page.getByTestId('sky')
-  const got = [await sky.getAttribute('data-phase'), await page.getByTestId('sky-sun').count(), await sky.getAttribute('data-moon')]
+  const got = [({ night: 'night', dawn: 'twilight' })[await sky.getAttribute('data-look')] || 'day', +(await sky.getAttribute('data-sun')), await sky.getAttribute('data-moon')]
   ok('the moon isn’t on the words', !moon || await page.evaluate(() => { const a = document.querySelector('[data-testid=night-moon] circle:nth-of-type(2)').getBoundingClientRect(), b = document.querySelector('.db-hello h1').getBoundingClientRect(); return a.bottom < b.top || a.top > b.bottom }))
   ok(`good morning at ${now.getHours()}:${now.getMinutes()} on the ${now.getDate()}th: ${phase}, ${sun ? 'the sun' : 'no sun'}, ${moon ? 'the moon' : 'no moon'}`, got.join() === [phase, sun, moon].join(), got)
   await page.waitForTimeout(2600); await shot(page, `k-${now.getDate()}-${now.getHours()}`); await ctx.close()
@@ -152,8 +166,8 @@ console.log('\n— goodnight —')
   const pics = await page.getByTestId('goodnight-pictures').getAttribute('aria-label')
   ok('the day in pictures: mood, energy, what was finished', /Good/.test(pics) && /MCAT practice/.test(pics) && await page.getByTestId('goodnight-pictures').locator('.pic').count() >= 3, pics)
   await page.waitForTimeout(1200); await shot(page, 'n1-day')
-  await step(page, 'tomorrow'); await shot(page, 'n1b-tomorrow')
-  ok('tomorrow’s weather', /Snow from about 9 AM to 1 PM/.test(await page.locator('[data-part=tomorrow]').innerText()))
+  await few(page, 'the day', 14); await step(page, 'tomorrow'); await page.waitForTimeout(900); await shot(page, 'n1b-tomorrow')
+  ok('tomorrow: its clothes, its sky and the first thing', await page.getByTestId('wx-line').innerText() === 'Layer up tomorrow.' && await page.getByTestId('outfit-art').isVisible() && await page.getByTestId('sky').getAttribute('data-snow') === '1', await read(page)); await few(page, 'tomorrow', 12)
   await step(page, 'outfit')
   await page.getByTestId('outfit').locator('[data-id=coat]').tap(); await page.getByTestId('outfit').locator('[data-id=boots]').tap()
   await page.getByTestId('outfit-more').tap(); await page.getByTestId('outfit').locator('[data-id=dress]').tap()
@@ -163,15 +177,16 @@ console.log('\n— goodnight —')
   await shot(page, 'n2-outfit'); ok('nothing runs off the side', await page.locator('.fl-page.in').evaluate(el => el.scrollWidth - el.clientWidth) <= 0)
   await step(page, 'quote'); await shot(page, 'n3-end')
   await page.getByTestId('goodnight-go').click(); await page.waitForTimeout(3400); await shot(page, 'n4-word')
-  ok('stars, no sun, and no moon: it is new, and down', await page.getByTestId('sky-sun').count() === 0 && await page.getByTestId('sky').getAttribute('data-moon') === '' && await page.getByTestId('goodnight-word').evaluate(el => getComputedStyle(el).opacity) === '1' && await page.getByTestId('goodnight-over').count() === 0)
+  ok('stars, no sun, and no moon: it is new, and down', await page.getByTestId('sky').getAttribute('data-sun') === '' && await page.getByTestId('sky').getAttribute('data-moon') === '' && await page.getByTestId('goodnight-word').evaluate(el => getComputedStyle(el).opacity) === '1' && await page.getByTestId('goodnight-over').count() === 0)
   await page.locator('.fl-page.in[data-step=coin]').waitFor({ timeout: 6000 }); await page.waitForTimeout(1500); await shot(page, 'n5-coin')
   ok('then the coin, with Done', await page.getByTestId('goodnight-coin').isVisible() && await page.getByTestId('goodnight-close').isVisible())
   await ctx.close()
 }
 {
-  const { ctx, page } = await open({ now: new Date(2026, 11, 23, 22, 56), kind: 'clear' })
+  const { ctx, page } = await open({ now: new Date(2026, 11, 23, 22, 56), kind: 'clear', mind: { you: { nick: 'Sunny' } } })
   await page.getByTestId('rail-bang').click(); await page.waitForTimeout(300); await page.getByTestId('nudge-skip').click(); await step(page, 'quote')
   await page.getByTestId('goodnight-go').click(); await page.waitForTimeout(3600); await shot(page, 'n6-moon')
+  ok('“Sleep tight”, by name', /Sleep tight,\s*Sunny/.test(await page.getByTestId('goodnight-word').innerText()))
   ok('a night with the moon up: the moon, and what it is', await page.getByTestId('night-moon').isVisible() && /Full moon · supermoon/.test(await page.getByTestId('goodnight-over').innerText()), await page.getByTestId('goodnight-over').innerText().catch(() => 'none')); await ctx.close()
 }
 {
@@ -219,6 +234,33 @@ for (const width of [320, 390]) {
   await page.evaluate(() => { const m = JSON.parse(localStorage.getItem('vivian_wellness_mind')); m.rules.weather = false; m.rules.morning = false; delete m.mornings; localStorage.setItem('vivian_wellness_mind', JSON.stringify(m)) })
   await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(700)
   ok(`${width}: both off: no line, no temperature`, await page.getByTestId('morning-offer').count() === 0 && await page.getByTestId('wx-chip').count() === 0); r = null
+  await ctx.close()
+}
+}
+if (part('name')) {
+console.log('\n— your name —')
+for (const width of [320, 390]) {
+  const { ctx, page, mind } = await open({ width })
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click(); await page.waitForTimeout(300); await page.locator('nav button', { hasText: 'More' }).last().click(); await page.getByText('Your name', { exact: true }).click(); await page.waitForTimeout(300)
+  ok(`${width}: empty until filled in`, await page.getByTestId('call-nick').inputValue() === '' && await page.getByTestId('call-say').innerText() === 'Good morning')
+  await page.getByTestId('call-nick').fill('Sunny'); await page.getByTestId('call-she').tap(); await page.waitForTimeout(300)
+  let you = (await mind()).you; ok(`${width}: kept, and shown as it will be said`, you.nick === 'Sunny' && you.pronouns === 'she/her' && await page.getByTestId('call-say').innerText() === 'Good morning, Sunny', you)
+  await shot(page, `y1-name-${width}`)
+  await page.getByTestId('call-own').fill('ze/zir'); await page.waitForTimeout(200); you = (await mind()).you
+  ok(`${width}: or pronouns of her own`, you.pronouns === 'ze/zir' && you.nick === 'Sunny' && await page.getByTestId('call-she').getAttribute('aria-pressed') === 'false', you)
+  await page.getByTestId('call-nick').fill(''); await page.waitForTimeout(200); ok(`${width}: and taken out again`, (await mind()).you.nick === '')
+  ok(`${width}: nothing runs off the side`, await wide(page) <= 0); await ctx.close()
+}
+}
+if (part('sizes')) {
+console.log('\n— every size —')
+for (const [width, height, kind] of [[320, 568, 'rain'], [430, 932, 'clear'], [820, 1180, 'snow']]) {
+  const { ctx, page } = await open({ width, height, kind, query: '?morning=1', mind: { you: { nick: 'Sunshine Bear' } } })
+  for (const id of ['hello', 'quote', 'weather', 'ahead']) {
+    if (id !== 'hello') await step(page, id)
+    await page.waitForTimeout(id === 'hello' ? 2600 : 900); await shot(page, `z-${width}-${id}`)
+    ok(`${width} ${id}: fits, side to side and top to bottom`, await page.locator('.fl-page.in').evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1), await page.locator('.fl-page.in').evaluate(el => [el.scrollWidth, el.clientWidth, el.scrollHeight, el.clientHeight]))
+  }
   await ctx.close()
 }
 }

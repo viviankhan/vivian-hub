@@ -90,6 +90,17 @@ good morning and goodnight "should fade through" one into the next; and of the s
 lunar or solar progression". So weather moves only on the morning, night and weather pages, and a sun or moon is drawn only
 when it is really up (`skyNow` in `src/lib/nightSky.js`).
 
+Of a draft of those pages (2026-12-26): "Not gorgeous love… We want a LITTLE TO NO text. As little text as possible. The clothing
+should be layered and kitty cornered with a gentl 'dress warm. Layer up, X'", and "there's clearly a glitching repeated picture". So
+a page there is one picture and at most one short line, with the rest behind a tap. The sky is painted (`src/components/LiveSky.jsx`),
+never a tile or a repeated shape. Look at the finished picture before showing it.
+
+## Her name and pronouns
+
+Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to
+them in a personalized fashion". Both are in Settings → More → Your name and empty until filled in. Use `called()` from
+`src/lib/callYou.js`, sparingly, and write every line so it also works without a name.
+
 ## Working in the repo
 
 - `src/App.jsx` holds the app's state and wiring; `src/components/` the screens; `src/lib/` the logic, most of it pure

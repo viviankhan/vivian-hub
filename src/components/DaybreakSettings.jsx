@@ -29,7 +29,7 @@ export default function DaybreakSettings({ daybreak }) {
     <Group when="morning" title="Good morning" hint="A line on Today when you’re up, until noon. Tap it to open." on={rules.morning} onOn={v => setRules({ morning: v })} parts={rules.parts} onParts={parts => setRules({ parts })} onShow={() => show('morning')} />
     <Group when="night" title="Goodnight" hint="The blob on Today thinks “Zzz” near bedtime. Tap it to open." on={rules.goodnight} onOn={v => setRules({ goodnight: v })} parts={rules.parts} onParts={parts => setRules({ parts })} onShow={() => show('night')} />
     <section className="db-group" data-testid="db-weather">
-      <header><span><h3>Weather</h3><small>For the clothes, the reading by today’s date, and what drifts across Bloom.</small></span><Switch on={rules.weather} onChange={v => setRules({ weather: v })} label="Weather" testId="db-on-weather" /></header>
+      <header><span><h3>Weather</h3><small>For the clothes, the skies, and the temperature by the date.</small></span><Switch on={rules.weather} onChange={v => setRules({ weather: v })} label="Weather" testId="db-on-weather" /></header>
       {rules.weather && <>
         <Pick label="Degrees" value={f ? 'F' : 'C'} options={[['F', '°F'], ['C', '°C']]} onChange={v => setRules({ units: v })} />
         <Pick label="I usually feel" value={rules.lean} options={[['cold', 'Cold'], ['', 'In between'], ['warm', 'Warm']]} onChange={v => setRules({ lean: v })} />

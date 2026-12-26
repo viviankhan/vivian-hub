@@ -75,6 +75,7 @@ import ExternalCalendars from './components/ExternalCalendars.jsx'
 import Insights from './components/Insights.jsx'
 import Informatics from './components/Informatics.jsx'
 import DaybreakSettings from './components/DaybreakSettings.jsx'
+import CallYou from './components/CallYou.jsx'
 import BloomWellness from './components/BloomWellness.jsx'
 import ArtStudio from './components/ArtStudio.jsx'
 import { loadOverrides, isAdmin } from './lib/art.js'
@@ -281,6 +282,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
     ['recurring','Recurring','Repeating tasks and routines.', true],
     ['events','Events','Multi-day trips and time off.', true],
     ['records','Records','Money, hours and mileage.', true],
+    ['you','Your name','What Bloom calls you, and your pronouns.'],
     ['daybreak','Morning & night','What’s in good morning and goodnight, and the weather.'],
     ['history','Undo history','Things you changed, with a way to take each one back.'],
     ['versions','Saved versions','Earlier copies of your planner to restore from.'],
@@ -334,6 +336,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
             {settingsTab==='categories' && <CategoriesManager categories={categories} addCategory={addCategory} updateCategory={updateCategory} deleteCategory={deleteCategory} reorderCategories={reorderCategories}
               labelMeta={labelMeta} updateLabelMeta={updateLabelMeta} trackerFolders={trackerFolders} />}
             {settingsTab==='foodphotos' && <FoodPhotoSettings />}
+            {settingsTab==='you' && <CallYou key={daybreak?.you ? 'on' : 'off'} you={daybreak?.you} onYou={daybreak?.onYou} />}
             {settingsTab==='daybreak' && <DaybreakSettings daybreak={daybreak} />}
             {settingsTab==='taskmenu'   && <TaskMenuSettings />}
             {settingsTab==='notes'      && <Notes notes={notes} updateNotes={updateNotes} />}

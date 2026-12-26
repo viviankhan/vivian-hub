@@ -52,6 +52,7 @@ export const APP_MAP = [
   set('Labels', 'Settings → Labels', 'labels categories colours colors icons fields tags folders', { settings: 'categories' }),
   set('Account', 'Settings → Account', 'account sign out log out logout email password signed in', { settings: 'account' }),
   set('Food', 'Settings → More → Food', 'food photo photos recognition gemma cloudflare ai picture meal privacy camera calories nutrients', { settings: 'foodphotos' }),
+  set('Your name', 'Settings → More → Your name', 'nickname name what bloom calls me pronouns she her he him they them', { settings: 'you' }),
   set('Morning & night', 'Settings → More → Morning & night', 'good morning goodnight sunrise sunset quote mantra affirmation routine weather forecast temperature fahrenheit celsius rain snow clothes outfit what to wear wake up recap nightly report coin check-in', { settings: 'daybreak' }),
   set('Undo history', 'Settings → More → Undo history', 'undo history changes take back restore mistake', { settings: 'history' }),
   set('Saved versions', 'Settings → More → Saved versions', 'saved versions backup restore earlier copy recover lost data', { settings: 'versions' }),

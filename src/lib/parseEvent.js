@@ -346,7 +346,7 @@ export function pickAssistantTasks(tasks, today = todayStr(), max = MAX_ASSISTAN
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 // What gets sent, plus what reading the answer needs to know about it.
-function buildRequest(command, { categories = [], tasks = [], images = [], documents = [], today = null, askedAt = null } = {}) {
+function buildRequest(command, { categories = [], tasks = [], images = [], documents = [], today = null, askedAt = null, you = null } = {}) {
   // A queued request answers relative to the day it was asked, not the day it ran.
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? today : todayStr()
   if (!ENDPOINT) throw new Error('The AI assistant needs your Supabase URL configured.')
@@ -374,6 +374,7 @@ function buildRequest(command, { categories = [], tasks = [], images = [], docum
     categories: (categories || []).map(c => ({ id: c.id, label: c.label })),
     tasks: pickAssistantTasks(tasks, day),
     images: photos,
+    ...(you ? { you } : {}),   // what to call you, and your pronouns
     ...(docs.length ? { documents: docs } : {}),
   }
   // Before 5 AM the person usually hasn't slept, so a "tomorrow" they read

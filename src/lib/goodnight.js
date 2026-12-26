@@ -242,7 +242,7 @@ export const liftLineCount = (v) => Object.values(normalizeLiftLines(v)).reduce(
 
 // What to paste into ChatGPT (or any assistant) to get its opinion of the
 // lines in use and a new set, laid out so the whole reply can be pasted back.
-export function liftPrompt(liftLines = null) {
+export function liftPrompt(liftLines = null, you = null) {
   const mine = normalizeLiftLines(liftLines)
   const block = (get) => KIND_IDS.map(k => `[${k}]\n${get(k).join('\n')}`).join('\n')
   return [
@@ -251,7 +251,7 @@ export function liftPrompt(liftLines = null) {
     'The app picks the message by the kind of day it was:',
     ...LIFT_KINDS.map(([k, when]) => `${k}: ${when}`),
     '',
-    'These are the current messages. {it} stands for the name of the main thing I finished that day.',
+    'These are the current messages. {it} stands for the name of the main thing I finished that day. {name} stands for my nickname.' + (you?.pronouns ? ` My pronouns are ${you.pronouns}.` : ''),
     '',
     block(k => mine[k] || DEFAULT_LIFTS[k]),
     '',

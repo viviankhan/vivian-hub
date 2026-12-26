@@ -97,6 +97,13 @@ export function firstTomorrow(rows = []) {
   return t ? { title: t.title, icon: t.icon || '', text: `${t.title} is first, at ${clock(t.startMs)}.` } : null
 }
 
+// The day as beads on a path: what's left, seven at most, the big ones kept.
+export function dayBeads(rows = [], now = 0) {
+  const left = rows.filter(live).filter(t => !SLEEP.test(t.title) && !t.done && t.startMs > now).sort((a, b) => a.startMs - b.startMs)
+  const big = (t) => BIG.test(t.title), keep = new Set([...left.filter(big), ...left.filter(t => t.stays && !big(t)), ...left].slice(0, 7))
+  return left.filter(t => keep.has(t)).map(t => ({ id: t.key || t.id, title: t.title, icon: t.icon || '', at: t.startMs, big: big(t), text: `${t.title}, ${clock(t.startMs)}` }))
+}
+
 // ── The day in pictures ───────────────────────────────────────
 // The same pictures Insights uses, for one day: moods and feelings, energy,
 // how your body felt, symptoms, what you finished, meals, phone and songs.

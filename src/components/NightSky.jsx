@@ -77,7 +77,7 @@ function litPath(angle, south) {
 }
 const SEAS = [[-3.2, -3.4, 2.6, 2.1], [1.6, -4, 2, 1.5], [3.4, -.6, 1.7, 2], [-4.4, 1.4, 1.9, 2.6], [.4, 5, 1.5, 1]]
 
-function Moon({ id, sky }) {
+export function Moon({ id, sky }) {
   const { angle, eclipse, supermoon, bluemoon, south } = sky, red = eclipse?.total
   const glow = red ? '#FF7A4D' : bluemoon ? '#8FC1FF' : '#FBEFCB', tilt = angle < 180 ? 22 : -22, size = supermoon ? 42 : 34
   // How far the shadow has come across: just touching at 0, right over at 1.
