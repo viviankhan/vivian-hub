@@ -2,7 +2,7 @@
 // Reading the DNS log's summary rows and keeping its settings
 // (supabase_web_sync.sql; the web-sync function fills the rows).
 import { supabase } from './storage.js'
-import { readTable } from './paging.js'
+import { readKept } from './kept.js'
 import { setCoverage } from './coverage.js'
 
 export const webSyncAvailable = !!supabase
@@ -27,7 +27,9 @@ export { webErrorWords, webStatus } from './web.js'
 export async function fetchWebVisits(days = 30) {
   if (!supabase) return { rows: [], status: 'complete' }
   const since = new Date(Date.now() - days * 86400000).toISOString()
-  const read = (extra) => readTable(supabase, 'web_visits', { columns: ['bucket', 'root', 'n', ...extra].join(', '), order: ['bucket', 'root', ...extra], where: q => q.gte('bucket', since) })
+  // The count for the last few minutes still grows, so the last hours are read again.
+  const read = (extra) => readKept(supabase, 'web_visits', { name: 'web_visits' + (extra.length ? '' : ':plain'), columns: ['bucket', 'root', 'n', ...extra].join(', '), order: ['bucket', 'root', ...extra], key: ['bucket', 'root', ...extra], at: 'bucket', since,
+    newer: (q, rows) => q.gte('bucket', new Date(Date.parse(rows[rows.length - 1].bucket) - 3 * 3600000).toISOString()) })
   // `device` came later (supabase_web_sync.sql, run again): without it the
   // rows are still read, as one unnamed device.
   let r = await read(['device'])
