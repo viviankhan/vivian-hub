@@ -5,8 +5,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 const EMOJI = /(?![0-9#*©®™])\p{Emoji}/u
 // Allowed: the table that turns emojis into icons; a message you send to a friend;
-// and old entries in the edits log, which that table draws as icons.
-const FINE = new Set(['src/lib/emojiGlyph.js', 'src/lib/wellness.js', 'src/components/Edits.jsx'])
+// old entries in the edits log, which that table draws as icons; and joy.js, which
+// only looks for the hearts and smiles you type, and shows none.
+const FINE = new Set(['src/lib/emojiGlyph.js', 'src/lib/wellness.js', 'src/lib/joy.js', 'src/components/Edits.jsx'])
 const files = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? files(path.posix.join(d, e.name)) : [path.posix.join(d, e.name)]))
 const blank = (s) => s.replace(/[^\n]/g, ' ')
 const found = []
