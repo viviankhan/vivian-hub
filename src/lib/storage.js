@@ -198,14 +198,20 @@ const kvMirrorKey = key => kvNs() + 'kv:' + key
 // A key with no copy at all (first launch on this device) still waits for the
 // network: an empty answer there could be mistaken for "you have no data" and
 // seeded over.
-const READ_DEADLINE_MS = 5000
+//
+// Opening asks several things one after another, so the wait is shared: once one
+// has run out of time, the next ones hardly wait, until the cloud answers again.
+const READ_DEADLINE_MS = 2000
+const STILL_SLOW_MS = 150
+let cloudSlow = false
 export const READ_LANDED_EVENT = 'bloom-late-read'
 
 // Resolves with { value } / { error } like normal, or { late } — the still-
 // running promise — when it takes longer than `ms`.
 function withDeadline(promise, ms) {
   let timer = null
-  const slow = new Promise(res => { timer = setTimeout(() => res({ late: promise }), ms) })
+  promise.then(() => { cloudSlow = false }, () => {})
+  const slow = new Promise(res => { timer = setTimeout(() => { cloudSlow = true; res({ late: promise }) }, cloudSlow ? Math.min(ms, STILL_SLOW_MS) : ms) })
   return Promise.race([
     promise.then(value => ({ value }), error => ({ error })),
     slow,
@@ -510,6 +516,13 @@ async function runKvBatch(batch) {
     // never finishes loading.
     for (const k of keys) settle(k, local.has(k) ? local.get(k) : null)
   }
+}
+
+// What this device already has for a key, without asking the cloud. undefined = nothing.
+export async function dbCopy(key) {
+  if (!USE_SUPABASE) return lsGet(key)
+  await offlineReady()
+  return cacheRead(kvMirrorKey(key))
 }
 
 export async function dbGet(key) {
