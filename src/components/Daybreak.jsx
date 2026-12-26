@@ -22,6 +22,7 @@ import { groundNow } from '../lib/ground.js'
 import { Garment, Outfit } from './Clothes.jsx'
 import { AddClothes, PieceEditor, useCloset } from './Wardrobe.jsx'
 import { mineOf, pieceOf, piecesOf } from '../lib/wardrobe.js'
+import { stuffName } from '../lib/coinJar.js'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
 import { skyHeight, skyLook } from '../lib/skyLook.js'
@@ -264,7 +265,7 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
   const [quote] = useState(() => (has('quote') && recap.signals ? nextQuote(daySignals({ ...recap.signals, hour: new Date().getHours() })) : null))
   const [picking, setPicking] = useState(false)
   const [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none'))
-  const pick = (c) => { const n = { ...c, metal: badge.metal, full: badge.full }; setBadge(n); onPick(n) }
+  const pick = (c) => { const n = { ...badge, ...c }; setBadge(n); onPick(n) }
   // Done goes on to sleep mode and, when a Shortcut is named in settings, opens it.
   // An alarm Shortcut comes first: it is handed the wake time ('7:30 AM') and
   // sets the iPhone alarm (it can end by running the sleep Shortcut too).
@@ -281,7 +282,7 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
   const alone = sees && has('coin') && !still()      // "Sleep tight" has the sky to itself, then fades to the coin
   const shut = { label: 'Done', testId: 'goodnight-close', onClick: done, data: { 'data-shortcut': (alarm ? alarm.name : shortcut) || undefined, 'data-alarm': alarm ? alarm.label : undefined } }
   const coin = has('coin') && <>
-    <div className="gn-coin" data-testid="goodnight-coin"><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} date={recap.date} full={badge.full === true} size={132} live /></div>
+    <div className="gn-coin" data-testid="goodnight-coin"><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} stuff={badge.stuff} date={recap.date} full={badge.full === true} size={132} live /></div>
     {goodnightCoin(saved, recap).saysDone && <p className="gn-full" data-testid="goodnight-full">Everything you planned is done.</p>}
     <p className="vh" data-testid="goodnight-saved">Saved to your calendar.</p>
     {picking && <div className="gn-picks" role="group" aria-label="Symbol">
@@ -290,6 +291,10 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
           <Icon value={c.glyph} size={22} /><span>{c.why}</span>
         </button>
       ))}
+    </div>}
+    {picking && recap.stuffs?.length > 1 && <div className="gn-picks" role="group" aria-label="Made of" data-testid="goodnight-stuffs">
+      {recap.stuffs.map(id => <button key={id} type="button" className={`gn-pick ${id === badge.stuff ? 'on' : ''}`} aria-pressed={id === badge.stuff} onClick={() => pick({ stuff: id, chose: true })}>
+        <DayCoin glyph={badge.glyph} date={recap.date} stuff={id} size={26} /><span>{stuffName(id)}</span></button>)}
     </div>}
     <div className="gn-tools">
       {!picking && <button type="button" className="fl-round" aria-label="Change symbol" data-testid="goodnight-change" onClick={() => setPicking(true)}><Icon value="glyph:sparkle" size={20} /></button>}

@@ -1677,6 +1677,13 @@ export default function App() {
     }
     return n
   }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // And the ones with no time that you ticked: each is a coin too (lib/coinJar.js).
+  const doneUntimedOn = useCallback((date) => {
+    const parts = containerDayFor(date).where, out = []
+    for (const c of commitments) if (c.date === date && !c.time && !parts[c.id] && !commitmentMeta[c.id]?.block && (c.done || completions[c.id])) out.push({ id: c.id, title: c.text, done: true, dose: isMedSync(c.id), stays: !!(commitmentMeta[c.id]?.person || commitmentMeta[c.id]?.location) })
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) if (!o._time && !o.block && completions[`${date}_${o.id}`]) out.push({ id: o.id, title: o.title || o.text, done: true, dose: isMedSync(o.id), stays: !!(o.person || o.location) })
+    return out
+  }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions])
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -3219,7 +3226,7 @@ export default function App() {
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
     persistEffects: persistWlEffects, persistEmotionPrefs: persistWlEmotions, game: wlGame, persistGame: persistWlGame,
-    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn,
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, doneUntimedOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
@@ -3816,7 +3823,7 @@ export default function App() {
     <div className="app-page">
       <div className="shimmer-bg" aria-hidden="true" />
       <div className="bg-illustration" aria-hidden="true" />
-      {tab === 'today' && motions.includes('weather') && <WeatherGround />}
+      {tab === 'today' && <WeatherGround weather={motions.includes('weather')} jar={mindWatch.jar} />}
       <SeasonalEffects layers={drawn(motions, resolveSeason(season).effect)} />
       <header className="header">
         <div className="header-top">

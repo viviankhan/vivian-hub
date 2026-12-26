@@ -2902,6 +2902,39 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .coin-spark.s3 { bottom: 16%; left: 58%; animation-delay: 1.7s; }
 @keyframes coin-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 45% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .coin-spark { animation: none; opacity: .7; } }
+/* What the coin jar bought (lib/coinJar.js): the medal is that metal or stone, and
+   the day's own color is struck into its pattern and symbol. */
+.coin-stuff .coin-pattern { --m-3: var(--day); --m-hi: var(--day); opacity: .5; }
+.coin-stuff-face { position: absolute; inset: 7%; border-radius: 50%; pointer-events: none; }
+.coin-of-copper    { --m-hi: #FFE3CF; --m-1: #F0B088; --m-2: #C9764A; --m-3: #7C3F20; }
+.coin-of-silver    { --m-hi: #FFFFFF; --m-1: #E4E8EE; --m-2: #AEB6C2; --m-3: #6C7684; }
+.coin-of-gold      { --m-hi: #FFF6C9; --m-1: #F7D774; --m-2: #D9A520; --m-3: #9A6B0A; }
+.coin-of-rosegold  { --m-hi: #FFEDE6; --m-1: #F7C6B8; --m-2: #DE9584; --m-3: #9C5548; }
+.coin-of-platinum  { --m-hi: #FFFFFF; --m-1: #F3F6F8; --m-2: #CFD9DF; --m-3: #8B9AA3; }
+.coin-of-opal      { --m-hi: #FFFFFF; --m-1: #F5F0FA; --m-2: #D5DFF0; --m-3: #9D97C6; }
+.coin-of-moonstone { --m-hi: #F6FBFF; --m-1: #D3E3F6; --m-2: #9DB6DC; --m-3: #56699A; }
+.coin-of-meteorite { --m-hi: #D8D6DC; --m-1: #9A98A4; --m-2: #66646F; --m-3: #33323C; }
+.coin-of-aurora    { --m-hi: #D9FFF0; --m-1: #7FE3C4; --m-2: #4C9FB8; --m-3: #3B3A7E; }
+.coin-of-stardust  { --m-hi: #E3DBFF; --m-1: #8F7FD6; --m-2: #4A3F92; --m-3: #1E1A4A; }
+.coin-of-opal .coin-stuff-face { background: conic-gradient(from calc(var(--tx) * 160deg + 20deg), #ffc4dc, #ffe9b0, #c2f5d8, #b7dcff, #d9c4ff, #ffc4dc); opacity: .75; }
+.coin-of-moonstone .coin-stuff-face { background: radial-gradient(circle at calc(50% - var(--tx) * 30%) calc(58% - var(--ty) * 30%), #ffffffd9, #a9d0ff99 34%, transparent 66%); }
+.coin-of-meteorite .coin-stuff-face { background: repeating-linear-gradient(62deg, #ffffff2e 0 1px, transparent 1px 7%), repeating-linear-gradient(-58deg, #ffffff24 0 1.5px, transparent 1.5px 9%), repeating-linear-gradient(2deg, #0000002e 0 1px, transparent 1px 8%); }
+.coin-of-aurora .coin-stuff-face { background: linear-gradient(calc(100deg + var(--tx) * 40deg), #1f2a6a99, #58f0b4b3 32%, #7fd6ff80 48%, #c77dffb3 70%, #1f2a6a99); filter: blur(calc(var(--s) * .02)); }
+.coin-of-stardust .coin-stuff-face { background: radial-gradient(circle at 26% 34%, #fff 0 1.6%, transparent 2.6%), radial-gradient(circle at 70% 24%, #ffe6b0 0 1.4%, transparent 2.4%), radial-gradient(circle at 80% 62%, #fff 0 1.8%, transparent 2.8%), radial-gradient(circle at 36% 78%, #cfe0ff 0 1.6%, transparent 2.6%), radial-gradient(circle at 18% 60%, #fff 0 1%, transparent 2%), linear-gradient(130deg, #1b1748, #5a3f9e 45%, #c56fb0 60%, #241d5c); }
+.coin:is(.coin-of-meteorite, .coin-of-aurora, .coin-of-stardust) .coin-glyph { color: #fff; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+/* The coin jar at the bottom of Today (components/Ground.jsx). */
+.ground-box { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none; }
+.ground-box .ground, .ground-box button, .jar-word { pointer-events: auto; }
+.has-jar .app-page { padding-bottom: 260px; min-height: calc(100vh + 260px); }
+.jar-medal { position: absolute; left: 0; bottom: 0; padding: 0; border: 0; background: none; transform-origin: 0 100%; cursor: pointer; line-height: 0; }
+.jar-medal .coin { rotate: 9deg; }
+.jar-medal.none .coin { opacity: .38; }
+.jar-word { position: absolute; z-index: 2; left: 42%; bottom: var(--jar-top, 230px); translate: -42% 0; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 32px); margin: 0; padding: 4px 14px; min-height: 36px; box-sizing: border-box; border-radius: 99px; font-size: .86rem; font-weight: 600; color: var(--forest); white-space: nowrap;
+  background: color-mix(in srgb, var(--teal) 12%, var(--card-bg, #fffdfb)); box-shadow: 0 4px 16px color-mix(in srgb, var(--forest) 18%, transparent); }
+.jar-word span { overflow: hidden; text-overflow: ellipsis; margin-right: 6px; }
+.jar-word button { flex: none; display: grid; place-items: center; width: 34px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; }
+.jar-word button i { border-radius: 50%; border: 1.6px solid var(--teal); box-sizing: border-box; }
+.jar-word button[aria-pressed=true] i { background: var(--teal); }
 /* Nothing is moving it: it sways by itself. Registered so the two numbers can be animated. */
 @property --tx { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --ty { syntax: '<number>'; inherits: true; initial-value: 0; }

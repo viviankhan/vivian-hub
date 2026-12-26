@@ -128,6 +128,13 @@ should be layered and kitty cornered with a gentl 'dress warm. Layer up, X'", an
 a page there is one picture and at most one short line, with the rest behind a tap. The sky is painted (`src/components/LiveSky.jsx`),
 never a tile or a repeated shape. Look at the finished picture before showing it.
 
+## The coin jar
+
+Vivian (2026-12-26): a finished task goes in "a coin jar at the bottom of the page that adds up tasks, weighted by importance to the user, to buy the end of
+the day medal", which "can be different precious metals or other fantastical things, and operates the same as it does now", and the weather "can make the jar"
+do "fun things along with the current physics of it". The rules are `src/lib/coinJar.js` (what a coin is worth, prices from her own usual day), the picture
+`jarScene.js` inside `Ground.jsx`. The jar decides only what the medal is made of. What she says a task counts for is kept by its name (`worth` in the mind).
+
 ## Her name and pronouns
 
 Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to

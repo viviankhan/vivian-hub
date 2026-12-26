@@ -75,9 +75,12 @@ import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
-import { asleepNow, campOpen, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { asleepNow, campOpen, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, goodnightCoin, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
+import { coinsFrom, jarOf, totalOf, usualTotal, worthKey } from '../lib/coinJar.js'
+import { goalsOf, matchGoal } from '../lib/compass.js'
+import { readCompass } from '../lib/storage.js'
 import { PickerRemoveBar, PickerRemoveButton, usePickerRemove, usePickerRemoveMode } from './PickerRemove.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import { scoreDay, currentRead, readLine, median, STATES, STATE_META } from '../lib/phase.js'
@@ -114,7 +117,7 @@ export function useMindWatch({
   ready, now, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUntimedOn = null,
   persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null, openDaybreak = null, closeSettings = null,
   medsLeft = () => false, medsVer = '',   // is a dose planned before then still not checked off (App.jsx)
 }) {
@@ -740,9 +743,22 @@ export function useMindWatch({
       loggedDone: (log || []).filter(e => (e.date || (e.ts ? String(e.ts).slice(0, 10) : '')) === date).length,
       openUntimed: openUntimedRef.current ? openUntimedRef.current(date) : 0, now,
       bedMs: Number.isFinite(bedMs) ? bedMs : null,
-      glyphOf: confidentGlyph, liftLines: normalizeLiftLines(mind?.liftLines),
+      glyphOf: confidentGlyph, liftLines: normalizeLiftLines(mind?.liftLines), stuffs: usual == null ? [] : jarOf(coinsOn(date), usual).can,
     })
   }
+  // The coin jar at the bottom of Today (lib/coinJar.js): what you ticked, and what
+  // it buys, priced against your own usual day from the last three weeks.
+  const [goals, setGoals] = useState(null)
+  useEffect(() => { if (ready && todayVisible) readCompass().then(v => setGoals(was => { const now = goalsOf(v); return JSON.stringify(was) === JSON.stringify(now) ? was : now })).catch(() => {}) }, [ready, todayVisible])
+  const untimedDoneRef = useRef(null); untimedDoneRef.current = doneUntimedOn
+  const coinsOn = (date) => coinsFrom([...(scheduledRef.current ? scheduledRef.current(date) : []), ...(untimedDoneRef.current ? untimedDoneRef.current(date) : [])], { hers: mind?.worth, goal: (t) => (goals?.length ? goals.findIndex(g => g.id === matchGoal({ title: t.title }, goals)) : -1) })
+  const usual = useMemo(() => (mind && ready ? usualTotal(Array.from({ length: 21 }, (_, i) => totalOf(coinsOn(shiftDay(today, -1 - i))))) : null), [today, ready, !!mind, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
+  const jarNow = useMemo(() => {
+    if (usual == null) return null
+    const j = jarOf(coinsOn(today), usual), day = recapFor(today), b = goodnightCoin(normalizeBadge(badges?.[today]), day).badge
+    return { ...j, date: today, best: b.stuff || null, glyph: b.glyph, full: b.full === true }
+  }, [usual, today, planVer, doneUntimedOn, scheduledOn, mind?.worth, goals, badges, askAt, log])   // eslint-disable-line react-hooks/exhaustive-deps
+  const jar = useMemo(() => jarNow && { ...jarNow, onWorth: (title, n) => saveMind(m => ({ ...m, worth: { ...(m.worth || {}), [worthKey(title)]: n } })) }, [jarNow, saveMind])
   const recap = useMemo(() => (nightDate && mind ? recapFor(nightDate) : null),
     [nightDate, !!mind, mind?.liftLines, planVer, askAt, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
   // Of the days whose saved coin is the finished-day coin, the ones where
@@ -1272,7 +1288,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => setVisiting(true) } : null, nameAsk, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => setVisiting(true) } : null, nameAsk, weatherChip, daybreak, foods, openMeal, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || overlay, offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

@@ -14,11 +14,12 @@
 // With a `date`, the coin takes that day's own color and rim pattern
 // (lib/goodnight.js coinLook). `full` makes it the finished-day coin: gold
 // rim, deeper color, a rainbow sheen and a glow. Without a date it falls back
-// to plain `metal`.
+// to plain `metal`. `stuff` is what the coin jar bought it in (lib/coinJar.js).
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef } from 'react'
 import { Icon } from './IconPicker.jsx'
 import { coinLook } from '../lib/goodnight.js'
+import { stuffRank } from '../lib/coinJar.js'
 
 // iPhones only report tilt after you say yes, and only ask from a tap.
 // needsTiltPermission() says whether this device is one of those; askTilt()
@@ -34,8 +35,9 @@ const stillPlease = () => { try { return window.matchMedia('(prefers-reduced-mot
 
 const clamp = (n) => Math.max(-1, Math.min(1, n))
 
-export default function DayCoin({ glyph, metal = 'gold', date = '', full = false, size = 120, live = false, className = '' }) {
+export default function DayCoin({ glyph, metal = 'gold', date = '', full = false, stuff = '', size = 120, live = false, className = '' }) {
   const look = coinLook(date, { full })
+  const made = look && stuffRank(stuff) >= 0 ? stuff : ''   // bought from the coin jar: that material, with the day's color struck into it
   const ref = useRef(null)
   useEffect(() => {
     const el = ref.current
@@ -65,12 +67,13 @@ export default function DayCoin({ glyph, metal = 'gold', date = '', full = false
   }, [live])
   return (
     <span ref={ref}
-      className={`coin ${look ? `coin-day coin-p-${look.pattern}` : `coin-${metal}`} ${look?.full ? 'coin-full' : ''} ${live ? 'live' : ''} ${className}`}
-      style={{ '--s': `${size}px`, ...(look ? { ...look.vars, '--turn': `${look.turn}deg` } : {}) }}
+      className={`coin ${look ? `coin-day coin-p-${look.pattern}` : `coin-${metal}`} ${look?.full ? 'coin-full' : ''} ${made ? `coin-stuff coin-of-${made}` : ''} ${live ? 'live' : ''} ${className}`}
+      style={{ '--s': `${size}px`, ...(made ? { '--day': `hsl(${look.hue} 62% 42%)`, '--m-ink': `hsl(${look.hue} 62% 24%)`, '--glow': look.vars['--glow'] } : look ? look.vars : {}), ...(look ? { '--turn': `${look.turn}deg` } : {}) }}
       data-metal={look ? undefined : metal} data-hue={look?.hue} data-pattern={look?.pattern} data-full={look?.full ? 'true' : undefined}
-      data-glyph={glyph} aria-hidden="true">
+      data-stuff={made || undefined} data-glyph={glyph} aria-hidden="true">
       <span className="coin-body">
         <span className="coin-face" />
+        {made && <span className="coin-stuff-face" />}
         {look && <span className="coin-pattern" />}
         <span className="coin-glyph"><Icon value={glyph} size={Math.round(size * 0.46)} /></span>
         {look?.full && <span className="coin-holo" />}

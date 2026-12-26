@@ -14,6 +14,7 @@
 // Pure: no storage, no clock beyond the `now` handed in. tests/goodnight.test.mjs.
 // ─────────────────────────────────────────────────────────────
 
+import { stuffRank } from './coinJar.js'
 import { called } from './callYou.js'
 import { atHour, shiftDay, dayKeyOf, clockOffsetMins } from './sleep.js'
 
@@ -245,7 +246,7 @@ export const glyphLabel = (glyph) => {
 }
 export const normalizeBadge = (b) => {
   if (!b || typeof b !== 'object' || typeof b.glyph !== 'string' || !b.glyph) return null
-  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', full: b.full === true, why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0 }
+  return { glyph: b.glyph, metal: METALS.includes(b.metal) ? b.metal : 'silver', full: b.full === true, why: String(b.why || glyphLabel(b.glyph)), at: Number(b.at) || 0, ...(stuffRank(b.stuff) >= 0 ? { stuff: b.stuff, ...(b.chose ? { chose: true } : {}) } : {}) }
 }
 // The coin the goodnight sheet shows. One already saved keeps its symbol and,
 // as a memento, the finished-day look it was given; it also gets that look if
@@ -257,6 +258,8 @@ export const normalizeBadge = (b) => {
 export function goodnightCoin(saved, recap) {
   const fresh = recap?.badge || { glyph: 'glyph:moon', why: 'Moon', metal: 'silver', full: false }
   const badge = saved ? { ...saved, full: saved.full === true || fresh.full === true } : fresh
+  // What the coin jar bought (lib/coinJar.js): the one you chose, or the best since.
+  if (saved && !saved.chose && stuffRank(fresh.stuff) > stuffRank(saved.stuff)) badge.stuff = fresh.stuff
   return { badge, saysDone: recap?.finished === true }
 }
 // Symbols always offered, after the ones the day's own tasks suggest.
@@ -364,7 +367,7 @@ const isSleepRow = (t, date) => {
 // → { date, lines: [..] (0–3), lift, kind, finished, badge: { glyph, metal, why, full }, choices: [{ glyph, why }] }
 //   finished / badge.full — every planned thing was ticked by you, nothing untimed is open, and at least one thing was done.
 //   Something still running, or planned for later this evening, and not ticked is not done yet.
-export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), bedMs = null, glyphOf = () => null, liftLines = null } = {}) {
+export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), bedMs = null, glyphOf = () => null, liftLines = null, stuffs = [] } = {}) {
   const planned = (tasks || []).filter(t => t && !t.block)
   // Only what you ticked (or what was logged as done) counts. A tick the clock
   // made for you (t.assumed: a routine step, something inside a block) is
@@ -422,5 +425,5 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const suggested = glyphs[0] || 'glyph:moon'
   for (const g of STOCK_SYMBOLS) if (!glyphs.includes(g)) glyphs.push(g)
   const choices = glyphs.slice(0, 6).map(glyph => ({ glyph, why: glyphLabel(glyph) }))
-  return { date, lines: lines.slice(0, 3), lift, signals, kind, finished: allDone, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver', full: allDone }, choices }
+  return { date, lines: lines.slice(0, 3), lift, signals, kind, finished: allDone, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver', full: allDone, ...(stuffs.length ? { stuff: stuffs.at(-1) } : {}) }, choices, stuffs }
 }

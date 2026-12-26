@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'A coin jar that buys your medal',
+    changes: [
+      'At the very bottom of Today there’s a jar. Everything you finish drops in as a coin, and the bigger it is to you, the better the coin: meds, your goals (your first one most), set times and long tasks count more.',
+      'Tap a coin to see what it was, and pick a bigger or smaller circle if Bloom got it wrong. It remembers for that task.',
+      'The coins buy tonight’s medal: copper, silver, gold, rose gold, platinum, opal, moonstone, meteorite, aurora or stardust. It’s priced by your own usual day. Tap the medal by the jar to see what’s next.',
+      'At goodnight the medal comes in the best one you can buy, and Change symbol lets you pick another you can afford. Its symbol, the day’s color and the finished-day glow are as before.',
+      'Weather gets to the jar: it floats and rocks when it’s rained, sits in the snow, stands in the spring flowers, rattles in wind, and hops with thunder. Tilting your phone slides the coins.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A real fire’s crackle, and real logs',
     changes: [
       'The campfire’s sound is a recording of a real fire now, by dobroide on Freesound. Its pieces are played in a changing order, so it doesn’t loop the same few seconds. They’re named in Settings → Morning & night.',

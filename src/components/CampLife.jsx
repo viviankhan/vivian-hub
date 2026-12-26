@@ -79,7 +79,7 @@ function monthOf(badges, date) {
 }
 const Medals = ({ badges, month, date, size }) => <span className="cl-grid">
   <b>{month.name}</b>{Array.from({ length: month.blank }, (_, i) => <i key={'b' + i} className="none" />)}
-  {month.days.map(d => { const b = d < date && normalizeBadge(badges?.[d]); return b ? <DayCoin key={d} glyph={b.glyph} metal={b.metal} date={d} full={b.full === true} size={size} /> : <i key={d} className={d === date ? 'now' : ''}>{size > 20 ? +d.slice(8) : ''}</i> })}
+  {month.days.map(d => { const b = d < date && normalizeBadge(badges?.[d]); return b ? <DayCoin key={d} glyph={b.glyph} metal={b.metal} stuff={b.stuff} date={d} full={b.full === true} size={size} /> : <i key={d} className={d === date ? 'now' : ''}>{size > 20 ? +d.slice(8) : ''}</i> })}
 </span>
 
 const quiet = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -115,7 +115,7 @@ export default function CampLife({ camp, temp = null, date, outfit, wardrobe, ba
       {pieces.length > 0 && <Clothes pieces={pieces} pile={pile} top={top} />}
       {medal && <div className={`cl-medal ${camp.wind >= .8 ? 'fly' : camp.snowing ? 'twist' : camp.rain ? 'rain' : ''}`} data-testid="camp-medal" style={{ left: MEDAL.x, top: MEDAL.y }}>
         <svg viewBox="-34 -112 50 114" width="50" height="114" aria-hidden="true"><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#3a2a30" strokeWidth="5.4" strokeLinecap="round" /><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#8d6652" strokeWidth="3" strokeLinecap="round" /></svg>
-        <span className="cl-swing"><i /><DayCoin glyph={medal.glyph} metal={medal.metal} date={date} full={medal.full === true} size={40} live /></span>
+        <span className="cl-swing"><i /><DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live /></span>
       </div>}
       {deep > 0 && <Pets list={list} camp={camp} climate={climate} late={late} naps={naps} deep={deep} />}
     </div>

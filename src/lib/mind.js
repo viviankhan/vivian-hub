@@ -98,6 +98,7 @@ export function normalizeMind(blob) {
     myReasons: (Array.isArray(b.myReasons) ? b.myReasons : []).map(t => String(t || '').trim()).filter(Boolean).slice(0, 12),
     phases: obj(b.phases),
     badges: obj(b.badges),
+    worth: obj(b.worth),   // { 'task name': 1–5 } — how much you said a task counts in the coin jar (lib/coinJar.js)
     liftLines: obj(b.liftLines),   // { kind: [lines] } — your own goodnight lines per kind of day (lib/goodnight.js)   // { 'YYYY-MM-DD': { glyph, metal, why, at } } — the coin each day was given at goodnight
     mornings: obj(b.mornings),
     outfits: normalizeOutfits(b.outfits),

@@ -3,30 +3,44 @@
 // there to be found. Scrolling into it makes it splash, tilting the phone makes
 // it slosh or slide, and so does a tap. Part of the Weather motion in Settings →
 // Look. It rests whenever it's off screen; with reduced motion it's a picture.
-import { useEffect, useRef } from 'react'
-import { askTilt, needsTiltPermission } from './DayCoin.jsx'
+// The coin jar stands on it (jarScene.js), so whatever the weather does, the jar
+// feels. Beside it is the medal it buys so far. Tap a coin for its name and how
+// much it counts, or the medal for what's next.
+import { useEffect, useRef, useState } from 'react'
+import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
+import { JAR, makeJar } from './jarScene.js'
+import { stuffName } from '../lib/coinJar.js'
 import { themeRgb } from './LiveSky.jsx'
 
-export const GROUND_H = 250   // px of page it takes up
+export const GROUND_H = 250, JAR_H = 340   // px of page it takes up, and with the jar
 const STEP = 5, clamp = (n, a, b) => Math.max(a, Math.min(b, n))
 const css = (c, a = 1) => `rgba(${c.map(v => Math.round(v * 255)).join(',')},${a})`
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
 const WHITE = [1, 1, 1]
 const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
 
-export default function Ground({ ground, rain = 0, snowing = 0, wind = .3 }) {
-  const ref = useRef(null), want = useRef(null); want.current = { ground, rain, snowing, wind }
+// The coins that had already dropped in, so each one drops once.
+const SEEN = 'bloom_jar_seen'
+const seenOn = (date) => { try { const s = JSON.parse(localStorage.getItem(SEEN) || 'null'); return new Set(s?.date === date ? s.ids : []) } catch { return new Set() } }
+const sawCoin = (date, id) => { try { localStorage.setItem(SEEN, JSON.stringify({ date, ids: [...seenOn(date).add(id)] })) } catch {} }
+
+export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm = false, sun = false, jar = null }) {
+  const ref = useRef(null), want = useRef(null), scene = useRef(null), medal = useRef(null), redraw = useRef(null), tall = jar ? JAR_H : GROUND_H
+  const [open, setOpen] = useState(null), picked = open && open !== 'medal' ? jar?.coins.find(c => c.id === open) : null
+  if (jar && !scene.current) scene.current = makeJar()
+  want.current = { ground, rain, snowing, wind, storm, sun, picked: picked?.id }
   const poke = useRef(null)
   useEffect(() => {
     const el = ref.current, x = el.getContext('2d'); if (!x) return
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, rnd = seeded(Math.floor(Date.now() / 86400000) % 99991 + 7)
-    let W = 0, H = GROUND_H, floor = H, n = 0, h = [], v = [], s = [], bits = [], falls = [], plants = [], raf = 0, last = 0, tilt = 0, lean = 0, seen = 0, up = 0, C = null, sinceFall = 0
+    let W = 0, H = tall, floor = H, n = 0, h = [], v = [], s = [], bits = [], falls = [], plants = [], raf = 0, last = 0, tilt = 0, lean = 0, seen = 0, up = 0, C = null, sinceFall = 0
     const deep = (k) => k * 96, wet = (g) => deep(g.water) * (1 - .82 * g.flowers)   // flowers stand in what's left of the shower, not under it
     const colours = () => { C = { teal: themeRgb('--teal'), lav: themeRgb('--lavender'), peach: themeRgb('--peach'), pink: themeRgb('--rose') || themeRgb('--peach'), forest: themeRgb('--forest') } }
     const setUp = () => {
       const w = el.clientWidth; if (!w || w === W) return
       const k = Math.min(2, devicePixelRatio || 1); W = w; el.width = W * k; el.height = H * k; x.setTransform(k, 0, 0, k, 0, 0)
       const nav = document.querySelector('.bottom-nav'); floor = H - (nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0)
+      el.parentNode.style.setProperty('--nav', `${H - floor}px`)
       n = Math.ceil(W / STEP) + 1; const g = want.current.ground, a = rnd() * 9, b = rnd() * 9
       h = Array(n).fill(wet(g)); v = Array(n).fill(0)
       s = Array.from({ length: n }, (_, i) => Math.max(0, deep(g.snow) * (1 + .16 * Math.sin(i * .055 + a) + .09 * Math.sin(i * .13 + b))))
@@ -65,6 +79,18 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3 }) {
         return false })
       bits = bits.filter(b => { b.vy += (isSnow() ? 260 : 620) * dt; b.vx += lean * 260 * dt; b.x += b.vx * dt; b.y += b.vy * dt; return b.y < floor - top(b.x / STEP) + 3 && b.x > -9 && b.x < W + 9 })
       up = Math.min(1, up + dt / 2.6)
+      if (jar) scene.current.move(dt, ms, stand())
+    }
+    // Where the jar is: on the ground, up on the snow, or floating once the rain is deep enough.
+    const stand = () => {
+      const w = want.current, px = W * .42, i = Math.round(px / STEP), near = (a) => { let t = 0; for (let d = -9; d <= 9; d++) t += a[clamp(i + d, 0, n - 1)]; return t / 19 }
+      const deepHere = isSnow() ? 0 : near(h), float = Math.max(0, deepHere - 26), slope = float ? clamp((h[clamp(i - 9, 0, n - 1)] - h[clamp(i + 9, 0, n - 1)]) / (18 * STEP), -.4, .4) * Math.min(1, float / 14) : 0
+      return { x: px, y: floor - 3 - Math.max(near(s) * .8, float), slope, lean, wind: w.wind, storm: w.storm, rain: w.rain, water: isSnow() ? 0 : w.ground.water, sun: w.sun }
+    }
+    const jarNow = (ms) => {
+      const j = scene.current; j.paint(x, ms, { css, C, WHITE, mix, snow: want.current.ground.snow, picked: want.current.picked })
+      if (medal.current) medal.current.style.transform = `translate(${j.x}px, ${j.y - H}px) rotate(${j.a}rad) translate(66px, -4px)`
+      el.parentNode.style.setProperty('--jar-top', `${H - j.y + JAR.tall + 16}px`)
     }
     const line = (a) => { x.beginPath(); x.moveTo(0, floor - a[0]); for (let i = 1; i < n - 1; i++) x.quadraticCurveTo(i * STEP, floor - a[i], (i + .5) * STEP, floor - (a[i] + a[i + 1]) / 2); x.lineTo(W, floor - a[n - 1]) }
     const body = (a) => { line(a); x.lineTo(W, H); x.lineTo(0, H); x.closePath() }
@@ -86,7 +112,9 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3 }) {
       x.restore()
     }
     const paint = (ms) => {
-      const g = want.current.ground; x.clearRect(0, 0, W, H); for (const p of plants) plant(p, ms)
+      const g = want.current.ground; x.clearRect(0, 0, W, H); const before = (p) => jar && p.tall <= 62 && Math.abs(p.x - W * .42 - 22) > 92   // some grow in front of the jar, none over the coins or the medal
+      for (const p of plants) if (!before(p)) plant(p, ms)
+      if (jar) { jarNow(ms); for (const p of plants) if (before(p)) plant(p, ms) }
       if (g.water > 0 && !isSnow()) {
         const f = x.createLinearGradient(0, floor - wet(g) - 12, 0, floor + 6), blue = mix(C.teal, [.5, .72, .95], .4)
         body(h.map((a, i) => a + 3 + Math.sin(i * .09 + ms / 1700) * 1.6)); x.fillStyle = css(mix(blue, C.lav, .5), .3); x.fill()
@@ -106,7 +134,8 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3 }) {
       for (const b of bits) { x.fillStyle = isSnow() ? '#fff' : css(drop, .8); if (isSnow()) { x.shadowColor = css(C.lav); x.shadowBlur = 3 } x.beginPath(); x.ellipse(b.x, b.y, b.r, b.r * (isSnow() ? 1 : 1.35), 0, 0, 7); x.fill(); x.shadowBlur = 0 }
     }
     const loop = (ms) => { raf = requestAnimationFrame(loop); const dt = Math.min(.033, (ms - last) / 1000 || 0); if (ms - last < 15) return; last = ms; if (ms - seen > 4000) { seen = ms; colours() } move(dt, ms); paint(ms) }
-    const start = () => { setUp(); if (!W) return; if (still) { up = 1; paint(0) } else if (!raf) { last = 0; raf = requestAnimationFrame(loop) } }
+    const start = () => { setUp(); if (!W) return; if (still) { up = 1; if (jar) { scene.current.settle(); scene.current.move(0, 0, stand()) } paint(0) } else if (!raf) { last = 0; raf = requestAnimationFrame(loop) } }
+    redraw.current = () => { if (still && W) start() }
     const stop = () => { cancelAnimationFrame(raf); raf = 0 }
     const see = new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop())); see.observe(el)
     const size = new ResizeObserver(() => { if (raf || still) start() }); size.observe(el)
@@ -118,9 +147,32 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3 }) {
     const onTilt = (e) => { if (e.gamma != null) { const to = Math.abs(e.beta || 0) > 90 ? -e.gamma : e.gamma; const was = tilt; tilt = clamp(to / 45, -1, 1); if (raf && Math.abs(tilt - was) > .12) splash(tilt > was ? W * .9 : W * .1, .5, 8) } }
     if (!still) { addEventListener('scroll', onScroll, { passive: true }); addEventListener('deviceorientation', onTilt) }
     return () => { stop(); see.disconnect(); size.disconnect(); removeEventListener('scroll', onScroll); removeEventListener('deviceorientation', onTilt) }
-  }, [Math.round(ground.water * 20), Math.round(ground.snow * 20), Math.round(ground.flowers * 10)])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [Math.round(ground.water * 20), Math.round(ground.snow * 20), Math.round(ground.flowers * 10), tall])   // eslint-disable-line react-hooks/exhaustive-deps
+  const inJar = jar ? JSON.stringify(jar.coins) : ''
+  useEffect(() => {
+    if (!jar) return
+    scene.current.onDrop = (id) => sawCoin(jar.date, id)
+    scene.current.set(jar.coins, seenOn(jar.date)); redraw.current?.()
+  }, [inJar, jar?.date])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { redraw.current?.() }, [picked?.id])
   // An iPhone only reports its tilt after a tap and a yes; the tap is this one.
   const asked = useRef(false)
-  const tap = (e) => { poke.current?.(e.clientX - ref.current.getBoundingClientRect().left); if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
-  return <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: GROUND_H }} onClick={tap} />
+  const tap = (e) => {
+    const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, j = jar && scene.current, hit = j && j.at(px, py)
+    // The water and snow lie over the medal, so a tap on it lands here first.
+    const m = medal.current?.getBoundingClientRect(), on = m && e.clientX > m.left - 4 && e.clientX < m.right + 4 && e.clientY > m.top - 4 && e.clientY < m.bottom + 4
+    if (on) setOpen(open === 'medal' ? null : 'medal')
+    else if (j?.inside(px, py)) { j.poke(px, py); setOpen(hit && hit.id !== open ? hit.id : null) } else { setOpen(null); poke.current?.(px) }
+    if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
+  const canvas = <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: tall }} onClick={tap} />
+  return <div className="ground-box" style={{ height: tall }}>
+    {canvas}
+    {jar && <div className="jar" data-testid="coin-jar" data-coins={jar.coins.length} data-total={jar.total} data-stuff={jar.best || ''} role="group" aria-label={`Coin jar, ${jar.coins.length} coin${jar.coins.length === 1 ? '' : 's'}`}>
+      <button ref={medal} type="button" className={`jar-medal ${jar.best ? '' : 'none'}`} data-testid="jar-medal" aria-label={`Tonight’s medal: ${jar.best ? stuffName(jar.best) : 'not bought yet'}`} aria-expanded={open === 'medal'} onClick={() => setOpen(open === 'medal' ? null : 'medal')}>
+        <DayCoin glyph={jar.glyph} date={jar.date} stuff={jar.best} full={jar.full} size={46} live /></button>
+      {open === 'medal' && <p className="jar-word" data-testid="jar-word">{[jar.best && stuffName(jar.best), jar.next && `${jar.next.name} in ${jar.next.needs}`].filter(Boolean).join(' · ')}</p>}
+      {picked && <div className="jar-word" data-testid="jar-word" role="group" aria-label={`How much ${picked.title} counts`}><span>{picked.title}</span>
+        {[[1, 'A little'], [3, 'More'], [5, 'A lot']].map(([w, word]) => { const on = (picked.worth <= 1 ? 1 : picked.worth <= 3 ? 3 : 5) === w; return <button key={w} type="button" aria-label={word} aria-pressed={on} onClick={() => jar.onWorth(picked.title, w)}><i style={{ width: 9 + w * 2.6, height: 9 + w * 2.6 }} /></button> })}</div>}
+    </div>}
+  </div>
 }
