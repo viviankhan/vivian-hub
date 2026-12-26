@@ -26,7 +26,7 @@ import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta
 import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
-import { morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
+import { isWakeUp, morningOpenShifts, morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, presence, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
 import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo } from '../lib/fitDay.js'
 import FitNote, { MoveHistory } from './FitNote.jsx'
@@ -1898,6 +1898,13 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
       arrivalShift = wakeShifts(templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
         Math.round((woke - new Date(dateKey + 'T00:00:00').getTime()) / 60000))
     }
+    // …and the morning itself starts when Bloom is opened (lib/morningFit.js).
+    const spot = (o, base) => ({ id: o.id, title: o.title || o.text, base, at: moved[o.id] ?? arrivalShift[o.id] ?? base, dur: o._dur || o.durationMins || 0, moved: moved[o.id] != null, isBlock: !!o.block })
+    const opens = appUse.filter(x => x.app === 'Bloom' && x.s >= dayStart0 && x.s < dayStart0 + 86400000).map(x => Math.floor((x.s - dayStart0) / 60000))
+    arrivalShift = { ...arrivalShift, ...morningOpenShifts([
+      ...templateTodosAll.filter(o => o._time && !o.isPart).map(o => ({ ...spot(o, hhmmToMins(o._time)), fixed: isFixed(o) })),
+      ...todayCommitments.filter(c => c.time).map(c => ({ ...spot(c, hhmmToMins(c.time)), fixed: true, done: !!c.done })),
+    ], opens) }
   }
   // You got to Work at 9:44, not 8:30: what was planned inside Work for the
   // day (Clock In, the thaw, checking email) starts from when you got there,
@@ -1946,7 +1953,8 @@ export default function Today({ campfire = null, nameAsk = null, weatherChip = n
       ...templateTodosAll.filter(o => o._time && isFixed(o)).map(o => { const st = moved[o.id] != null ? moved[o.id] : hhmmToMins(o._time); return { start: st, end: st + (o._dur || 30) } }),
       ...todayCommitments.filter(c => c.time && !c.block && isFixed({ fixed: c.fixed, tag: c.cat })).map(c => ({ start: hhmmToMins(c.time), end: hhmmToMins(c.time) + (c.durationMins || 30) })),
     ]
-    const plan = behindPlan(arrivalShift, templateTodosAll.filter(o => !(todos || {})[dateKey + '_' + o.id]).map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
+    // The wake-up itself is never cut or put after something: it's how the day starts.
+    const plan = behindPlan(arrivalShift, templateTodosAll.filter(o => !(todos || {})[dateKey + '_' + o.id] && !(!o.block && isWakeUp(o.title || o.text))).map(o => ({ id: o.id, dur: o._dur || 0, tag: o.tag, med: isMedSync(o.id), isBlock: !!o.block, keep: keptToday.includes(o.id) })), fixedToday)
     arrivalShift = plan.shifts
     cutBehind = templateTodosAll.filter(o => plan.cut.includes(o.id))
   }

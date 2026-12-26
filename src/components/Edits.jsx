@@ -22,6 +22,32 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Coins that act like coins',
+    changes: [
+      'The coins in your jar are thin and heavy now, not little balls. They tumble in, clatter, lie flat, lean on the glass and stack up. Tilt your phone and they slide. In rainwater they sink.',
+      'The medal that sat next to the jar is gone, so nothing looks like a coin that missed. Tap the glass to see the medal you can buy so far and what’s next.',
+      'The jar sits in the middle and higher on the snow, so snow doesn’t bury the coins.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Close “How did it go?”, and theme colors for the cards on Today',
+    changes: [
+      'The “How did it go?” question has an × now. Close it and Bloom won’t ask about that one again, or put another in its place that day.',
+      'The cards above your timeline use your theme’s colors instead of plain white, and change when you change the theme.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Your morning routine stays, and starts when you open Bloom',
+    changes: [
+      'Rise and Shine was set to Home, so on mornings you woke up somewhere else, like Mom’s, Bloom took it off the day and put it in Inbox tasks. It doesn’t do that any more, for anything you repeat at home. Today’s goes back on the day by itself.',
+      'Your morning starts from when you first open Bloom, even if you were on your phone before that. Rise and Shine, what follows it and the Morning routine around it move together. If you open Bloom early, they keep their planned time, and so does a morning where something else, like Work, had already started.',
+      'Rise and Shine is never cut from a day that’s running late.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'A coin jar that buys your medal',
     changes: [
       'At the very bottom of Today there’s a jar. Everything you finish drops in as a coin, and the bigger it is to you, the better the coin: meds, your goals (your first one most), set times and long tasks count more.',

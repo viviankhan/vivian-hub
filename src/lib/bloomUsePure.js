@@ -26,6 +26,6 @@ export function mergeSessions(a, b, now = Date.now()) {
 // knows exactly when it was in front, so these are exact.
 export function bloomAppSessions(list) {
   return (Array.isArray(list) ? list : [])
-    .filter(x => x && Number.isFinite(x.s) && Number.isFinite(x.e) && x.e - x.s >= MIN_SESSION_MS)
+    .filter(x => x && Number.isFinite(x.s) && Number.isFinite(x.e) && (x.live || x.e - x.s >= MIN_SESSION_MS))
     .map(x => ({ app: 'Bloom', s: x.s, e: Math.min(x.e, x.s + CAP_MS), exact: true }))
 }
