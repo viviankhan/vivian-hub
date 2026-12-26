@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'The menu under a step is no longer oversized',
+    changes: [
+      'Set time, Move out, Remove and the rest of what a step’s ⋯ opens are now about the same size as the steps around them, on Today and in Focus. The rows are as easy to tap as before.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Tapping a mood or a condition opens the same card',
     changes: [
       'A mood you logged and a condition you logged open one matching card, in your theme’s colors: what it was, when, then its feelings or how strong it was, then your note.',
