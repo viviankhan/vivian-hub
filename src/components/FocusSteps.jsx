@@ -12,11 +12,13 @@
 import { InlineIcon } from './IconPicker.jsx'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
+import FocusRing from './FocusRing.jsx'
+import { ringPieces } from '../lib/focusRing.js'
 import FocusShelf from './FocusShelf.jsx'
 import { StepScope } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
-  startShares, stepPlans, layout, recordedChecklistMs,
+  startShares, stepPlans, recordedChecklistMs,
   timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
@@ -51,14 +53,6 @@ function shade(color, i, n) {
   const base = rgbOf(color)
   const dark = mix(base, [0, 0, 0], 0.55), light = mix(base, [255, 255, 255], 0.78)
   return css(mix(dark, light, n > 1 ? i / (n - 1) : 0.5))
-}
-
-// An arc of the ring, from fraction a to b of the way round (0 = top).
-function arc(cx, cy, r, a, b) {
-  if (b - a >= 0.9999) b = a + 0.9999
-  const pt = (f) => [cx + r * Math.sin(2 * Math.PI * f), cy - r * Math.cos(2 * Math.PI * f)]
-  const [x1, y1] = pt(a), [x2, y2] = pt(b)
-  return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
 }
 
 export default function FocusSteps({ shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
@@ -204,16 +198,13 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
   }
   const allDone = list.length > 0 && list.every(s => sess.done[s.id] != null || s.done)
 
-  // The ring: each step's part of it, from what it takes (lib/stepTimer.js).
+  // The ring: each step's part of it, from what it takes (lib/focusRing.js).
   const { plan: shares, own: timedSteps } = useMemo(() => stepPlans(record, taskKey, list, { setMins: totalMins, plannedMins }), [record, taskKey, list, totalMins, plannedMins])
-  const lay = layout(list.map(s => ({ id: s.id, share: sess.done[s.id] == null ? (shares[s.id] || 0) : 0, doneMs: sess.done[s.id] })), null, curStep, curRan)
-  // A step's sub-steps split its part the same way (the drawing only).
-  const subLayout = (s) => {
-    const allot = lay.segs.find(x => x.id === s.id)?.allotMs ?? null
-    const sh = startShares(s.subs.map(c => ({ id: c.id, usualMs: usualTime(record, { task: taskKey, step: c.id, parent: s.id, text: c.text })?.ms })), allot)
-    const curSub = sess.cur && sess.cur.startsWith(s.id + '/') ? sess.cur.slice(s.id.length + 1) : null
-    return layout(s.subs.map(c => ({ id: c.id, share: sh[c.id] || 0, doneMs: sess.done[subKey(s.id, c.id)] })), allot, curSub, curSub ? timeOn(sess, sess.cur, clock) : 0)
-  }
+  const pieces = useMemo(() => {
+    const all = { ...shares }
+    for (const s of list) for (const [id, ms] of Object.entries(startShares(s.subs.map(c => ({ id: c.id, usualMs: ownSubMs(s.id, c) ?? undefined })), shares[s.id] || null))) all[subKey(s.id, id)] = ms
+    return ringPieces(list, sess, all, clock)
+  }, [list, sess, shares, clock])
 
   // The target is kept from when the step started, so a time saved meanwhile
   // can't move the countdown's zero.
@@ -318,8 +309,6 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
     list.map(s => ({ ...s, done: s.done || sess.done[s.id] != null })),
     Object.fromEntries(list.map(s => [s.id, s.subs.map(c => ({ ...c, done: c.done || sess.done[subKey(s.id, c.id)] != null }))])),
     completedTimes)
-  const R = 104, SW = 14, GAP = list.length > 1 ? 0.006 : 0
-  const ringTotal = lay.totalMs || 1
   const est = (ms) => ms >= 60000 ? `${Math.round(ms / 60000)} min est.` : ''
   const left = centre && centre.of != null ? centre.of - centre.ran : null
 
@@ -338,43 +327,7 @@ export default function FocusSteps({ shelf = null, title, color, planned = '', t
   return (
     <div className="fs" data-testid="focus-steps">
       <div className="fs-ring" data-testid="focus-top">
-        <svg width="240" height="240" style={{ position:'absolute' }} aria-hidden="true">
-          {allDone ? (
-            <circle cx="120" cy="120" r={R} fill="none" stroke="#fff" strokeWidth={SW} data-testid="ring-whole" />
-          ) : lay.segs.map((g, i) => {
-            if (g.lenMs <= 0) return null
-            const a = g.startMs / ringTotal + GAP / 2, b = (g.startMs + g.lenMs) / ringTotal - GAP / 2
-            if (b <= a) return null
-            const f = a + (b - a) * (g.lenMs ? g.fillMs / g.lenMs : 0)
-            const c = shade(color, i, lay.segs.length)
-            const parent = list.find(s => s.id === g.id)
-            const children = parent?.subs.length ? subLayout(parent) : null
-            return (
-              <g key={g.id} data-testid="ring-seg" data-state={g.state}>
-                <path d={arc(120, 120, R, a, b)} fill="none" stroke="#fff" strokeOpacity={0.16} strokeWidth={SW} strokeLinecap="butt" />
-                {/* Filled: a rim in the screen's text colour with the step's
-                    shade inside, so a shade close to the background still shows. */}
-                {f > a && <path d={arc(120, 120, R, a, f)} fill="none" stroke="#fff" strokeOpacity={0.9} strokeWidth={SW} strokeLinecap="butt" />}
-                {f > a && <path d={arc(120, 120, R, a, f)} fill="none" stroke={c} strokeWidth={SW - 5} strokeLinecap="butt" />}
-                {/* Smaller arcs show the subtask portions inside this parent's span, not extra time. */}
-                {children?.totalMs > 0 && children.segs.map(child => {
-                  if (child.lenMs <= 0) return null
-                  const span = b - a, track = children.totalMs
-                  const lo = a + span * Math.min(1, child.startMs / track)
-                  const hi = a + span * Math.min(1, (child.startMs + child.lenMs) / track)
-                  const gap = children.segs.length > 1 ? Math.min(0.002, (hi - lo) / 8) : 0
-                  const c0 = lo + gap, c1 = hi - gap
-                  if (c1 <= c0) return null
-                  const p = c0 + (c1 - c0) * child.fillMs / child.lenMs
-                  return <g key={child.id} data-testid="ring-subseg" data-state={child.state}>
-                    <path d={arc(120, 120, R - 14, c0, c1)} fill="none" stroke="#fff" strokeOpacity={child.state === 'current' ? .65 : .28} strokeWidth={5} />
-                    {p > c0 && <path data-testid="ring-subseg-fill" d={arc(120, 120, R - 14, c0, p)} fill="none" stroke="#fff" strokeWidth={5} />}
-                  </g>
-                })}
-              </g>
-            )
-          })}
-        </svg>
+        <FocusRing pieces={pieces} shadeOf={i => shade(color, i, list.length)} whole={allDone} />
         <div className="fs-centre">
           {centre ? <>
             {centre.parent && <div className="fs-parent" data-testid="focus-parent-label" title={centre.parent}>Subtask of {centre.parent}</div>}

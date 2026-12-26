@@ -35,6 +35,7 @@ const EDIT_LOG = [
     summary: 'Your Focus page is back',
     changes: [
       'Focus on a task with steps looks like your morning one again: the ring split into the steps with the time inside it, the title under it, your font, the dots, each step’s minutes, and Mark done, End now, Pause and Exit at the bottom.',
+      'The ring comes alive: finish something inside a step and its little piece lifts up and fuses into the big one, which stretches or shrinks to the time it really took. Untick it and it drops back. When everything’s done, the ring spins and closes into one.',
       'Start now is under the title. Nothing moves or counts until you tap it.',
       'To remove or move a step, use the ⋯ beside it on Today.',
       'A step still only shows minutes if you set them or it’s been timed at least twice.',
