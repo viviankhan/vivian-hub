@@ -20,8 +20,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' })
   res.end(readFileSync(file))
 })
-await new Promise(r => server.listen(4267, r))
-const URL_ = `http://localhost:4267${BASE}`
+await new Promise(r => server.listen(0, r))
+const URL_ = `http://localhost:${server.address().port}${BASE}`
 
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
@@ -72,7 +72,6 @@ await page.emulateMedia({reducedMotion:'reduce'})
 const drawer = page.getByTestId('fab-more')
 const nowButton = page.getByRole('button',{name:'Jump to now',exact:true})
 const topButton = page.getByRole('button',{name:'Scroll to top',exact:true})
-const backButton = page.getByRole('button',{name:'Back to where you were',exact:true})
 const shortcut = page.getByTestId('jump-button')
 const scroll = async (delta) => {
   await page.mouse.move(195,420)
@@ -86,9 +85,9 @@ await scroll(600)
 await nowButton.waitFor()
 eq('scrolling down shows only Jump to now', [await nowButton.count(),await topButton.count()],[1,0])
 const triggerBounds = await drawer.boundingBox(), buttonBounds = await nowButton.boundingBox()
-eq('one 44px target on the right edge, above More and clear of it',
-  buttonBounds.width === 44 && buttonBounds.height === 44 && buttonBounds.x + 44 > 385 && buttonBounds.y + 44 <= triggerBounds.y,true)
-eq('visible disc is smaller than tap target',await shortcut.locator('span').evaluate(e=>e.getBoundingClientRect().width),30)
+eq('one 44px target, right above More',
+  buttonBounds.width === 44 && buttonBounds.height === 44 && buttonBounds.x + 36 === triggerBounds.x + triggerBounds.width && buttonBounds.y + 44 <= triggerBounds.y,true)
+eq('visible disc is smaller than tap target',await shortcut.locator('span').evaluate(e=>e.getBoundingClientRect().width),28)
 await nowButton.tap()
 await page.waitForFunction(() => {const r=document.querySelector('[data-now-nodule]')?.getBoundingClientRect();return !!r && r.top>100 && r.top<innerHeight-120 && window.scrollY>400})
 eq('jump centers the now marker',true,true)
@@ -104,8 +103,6 @@ await page.waitForTimeout(1700)
 eq('idle timer does not hide keyboard focus',await topButton.isVisible(),true)
 await page.keyboard.press('Enter')
 await page.waitForFunction(()=>window.scrollY===0)
-eq('at the top the same button offers the way back, and keeps the keyboard focus',
-   [await shortcut.count(),await backButton.evaluate(e=>e===document.activeElement)],[1,true])
 await page.waitForTimeout(750)
 await page.locator('[data-daykey="2026-12-12"]').tap()
 await page.waitForFunction(()=>document.querySelector('[data-now-nodule]')===null)
@@ -118,5 +115,32 @@ await nowButton.waitFor()
 await nowButton.tap()
 await page.waitForFunction(() => {const r=document.querySelector('[data-now-nodule]')?.getBoundingClientRect();return !!r && r.top>100 && r.top<innerHeight-120 && window.scrollY>400})
 eq('Jump to now returns from yesterday and scrolls on today',true,true)
+
+// One spot, whatever is open: above More, or above its open menu, beside the
+// open sidebar. Over nothing, and a tap on it always lands.
+for (const [width,height] of [[320,568],[390,664],[430,932],[1100,800]]) for (const side of [false,true]) for (const menu of [false,true]) {
+  const at = `${width}×${height}${side?', sidebar open':''}${menu?', ⋯ open':''}:`
+  await page.setViewportSize({width,height})
+  await page.evaluate(open=>localStorage.setItem('bloom_day_layers',JSON.stringify({open,on:{apps:true,places:true,songs:true}})),side)
+  await page.reload({waitUntil:'networkidle'}); await page.waitForTimeout(300)
+  await scroll(700); await page.waitForTimeout(200)
+  if (menu) { await drawer.tap(); await page.waitForTimeout(1900); eq(`${at} it stays while ⋯ is open`, await shortcut.count(),1) }
+  // Every frame of a scroll both ways: always there, never anywhere else.
+  const spots = await page.evaluate(() => new Promise(done => { const seen=new Set(); let k=0
+    const go=()=>{ window.scrollBy(0,k<40?7:-7); const q=document.querySelector('[data-testid="jump-button"]')?.getBoundingClientRect(); if(k>4) seen.add(q?`${q.left},${q.top}`:'gone'); ++k<80?requestAnimationFrame(go):done([...seen]) }
+    requestAnimationFrame(go) }))
+  eq(`${at} never moves or blinks while scrolling`, spots.length===1 && spots[0]!=='gone' || spots, true)
+  const hit = await page.evaluate(() => { const b=document.querySelector('[data-testid="jump-button"]'), q=b.getBoundingClientRect(), bad=[]
+    for (const s of document.querySelectorAll('.today-fab,.today-fab-more,.today-fab-item,.layer-handle,.layer-btn')) { const r=s.getBoundingClientRect(); if(r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top) bad.push(s.className) }
+    for (const x of [2,22,42]) for (const y of [2,22,42]) if(!b.contains(document.elementFromPoint(q.left+x,q.top+y)) && Math.hypot(x-22,y-22)<22) bad.push([x,y])
+    return bad })
+  eq(`${at} clear of every other button, and in front`, hit, [])
+  const edges = await page.evaluate(() => ['.jump-button > span','.today-fab-more','.today-fab','.today-fab-item'].flatMap(s => [...document.querySelectorAll(s)]).map(e => e.getBoundingClientRect().right))
+  eq(`${at} every right edge lines up`, edges.length === (menu ? 5 : 3) && edges.every(x=>Math.abs(x-edges[0])<.6) || edges, true)
+  if (process.env.SHOTS) await page.screenshot({path:`${process.env.SHOTS}/${width}${side?'-side':''}${menu?'-menu':''}.png`})
+  await topButton.tap(); await page.waitForTimeout(200)
+  eq(`${at} one tap goes to the top`, await page.evaluate(()=>scrollY), 0)
+}
+eq('no page errors', errors, [])
 await browser.close(); server.close();
 if (fail) process.exit(1)

@@ -8,7 +8,7 @@
 // Bloom. The open paper's player lives in PaperReader.
 // ─────────────────────────────────────────────────────────────
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { useJumpPage } from './JumpControl.jsx'
+import { usePagePlace } from './PagePlace.jsx'
 import { papersAvailable, listPapers, listProgress, narrationState, sendPdfToServer, askDeletePaper } from '../lib/papers.js'
 import { formatTime } from '../lib/paperText.js'
 import PaperReader from './PaperReader.jsx'
@@ -27,7 +27,7 @@ export default function Papers({ hidden, onShow }) {
   const [err, setErr] = useState('')
   const [openId, setOpenId] = useState(() => { try { return localStorage.getItem(OPEN_KEY) || null } catch { return null } })
   const [view, setView] = useState(() => (openId ? 'reader' : 'library'))   // library | reader | add
-  useJumpPage({ sub: view === 'reader' ? `reader ${openId}` : view, on: !hidden })
+  usePagePlace({ sub: view === 'reader' ? `reader ${openId}` : view, on: !hidden })
 
   const refresh = useCallback(async () => {
     if (!papersAvailable) return
