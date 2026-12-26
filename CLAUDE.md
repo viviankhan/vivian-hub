@@ -93,6 +93,12 @@ one thing is held or reached in several places, and fixes patched one place or a
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → Morning & night.
 
+## Questions come from the blob
+
+Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of Today: "It should be from the blob not a top of the screen thing. THIS FEELS
+SO STIFF". So a question Bloom has for her is a small thought beside the blob, and tapped, the blob says it (`BlobAsk.jsx`). Answer with a cloud where one
+fits, words optional, and always a × that ends it for good. Don't build a form for a question. The lines above the timeline are for things to settle about the day.
+
 ## The circle on a task
 
 Vivian (2026-12-26): "A single tap is for done and the circle is filled in with a check mark (the done icon should be customizable by theme btw),
