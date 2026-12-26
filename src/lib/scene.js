@@ -50,7 +50,7 @@ export function bodyScene({ checkins, episodeDays = [], effects = [], today }) {
   return { energy: level('energy', energyOf), health: level('health', c => c?.health), symptoms: episodeDays.filter(r => r.dates.length).map(r => ({ kind: 'symptom', id: r.id, name: r.name, n: r.dates.length, icon: fx.get(r.id)?.icon || 'pulse', color: fx.get(r.id)?.color || '#B5838D' })) }
 }
 
-export const goalScene = (progress) => (progress || []).map(g => ({ kind: 'goal', id: g.id, name: g.glance?.name || '', mins: g.mins || 0, icon: g.icon || null }))
+export const goalScene = (progress) => (progress || []).map(g => ({ kind: 'goal', id: g.id, name: g.glance?.name || '', mins: g.mins || 0, icon: g.icon || null, ...(g.ago && { ago: g.ago }) }))
 
 // table: lib/scientist.js dayTable(), one row a day. A null is a day nothing is
 // known about, so it stays apart from a 0. A row needs something on 2 days, and

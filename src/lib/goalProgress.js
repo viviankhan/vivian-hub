@@ -20,6 +20,8 @@
 //     week      this week's entries          all      every entry (lib/insights.js computeEntries)
 //     rank      lib/compass.js rankTime()    goals    the saved goals, [] when none are saved
 //
+//   lastProgress(input) → the goals with nothing this week, and when each last had some
+//
 // Pure: tests/goalProgress.test.mjs.
 import { matchGoal } from './compass.js'
 import { fmtHours } from './insights.js'
@@ -57,4 +59,15 @@ export function goalProgress({ week = [], all = week, rank = null, goals = [], r
   const kept = week.filter(e => e.once && e.set && !used.has(e) && !routine(e)).sort((a, b) => (a.date < b.date ? 1 : -1))
   for (const e of kept) out.push({ id: `kept:${e.date}:${norm(e.title)}`, mins: Number(e.mins) || 0, icon: e.icon || null, head: `You finished “${e.title}”.`, sub: `On ${day(e.date)}${Number(e.mins) > 0 ? `, ${fmtHours(e.mins)}` : ''}.`, glance: { text: `Finished ${e.title} this week`, short: `Finished ${e.title}`, name: e.title } })
   return out
+}
+
+// When each goal last had something logged toward it, for the ones with nothing
+// this week. → [{ id, icon, head, sub, glance, last, ago }], the most recent first
+export function lastProgress({ all = [], goals = [], today, not = [] }) {
+  const seen = new Set(not), out = []
+  for (const g of goals) { if (seen.has('goal:' + g.id)) continue
+    const e = all.filter(x => x?.date && x.date <= today && matchGoal({ ...x, cat: '' }, goals) === g.id).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!e) continue
+    const ago = Math.round((new Date(today + 'T12:00:00') - new Date(e.date + 'T12:00:00')) / 86400000), when = `${ago} day${ago === 1 ? '' : 's'} ago`
+    out.push({ id: 'goal:' + g.id, mins: 0, icon: g.icon || null, last: e.date, ago: when, head: `The last progress you logged on ${g.name} was ${day(e.date)}.`, sub: `That was “${e.title}”, ${when}.`, glance: { text: `${g.name}, last ${when}`, short: `${g.name}, last ${when}`, name: g.name } }) }
+  return out.sort((a, b) => b.last.localeCompare(a.last))
 }

@@ -72,6 +72,7 @@ export function areaFacts({ portrait: s, today, now = Date.now(), sessions = [],
     if (off(t.id)) continue
     const from = areaOf(t.driver), to = areaOf(t.outcome), where = from === to ? to : 'links'
     const item = { id: t.id, t, head: t.head, from, to, rank: t.verdict === 'held' ? 100 : t.strength === 'early pattern' ? 64 : 40 }
+    item.rank += Math.min(20, (t.salience ?? t.force ?? 0) * 12)
     if (t.verdict === 'dropped' || t.past || (t.lately && t.lately.state !== 'holds')) out.before[t.verdict ? where : 'links'].push(item)
     else out[t.verdict === 'held' && where !== 'goals' ? where : 'links'].push({ glance: null, ...item })
   }

@@ -34,7 +34,10 @@ const has = (v) => v != null && Number.isFinite(v)
 export const NAMES = { bed: 'Late phone use', quiet: 'Longer overnight phone inactivity', wake: 'Later start', phone: 'More time on phone', video: 'More time watching video', work: 'Longer at work', mood: 'Better mood', energy: 'More energy',
   moved: 'Exercise', people: 'People', done: 'More done that day', wrote: 'Journal', dose: 'Skipped dose', 'did:helping': 'Helping others', 'did:learning': 'Learning', 'did:making': 'Creative work', 'did:freedom': 'Independence', 'did:fairness': 'Fairness', 'did:achieve': 'Achieving', 'did:fun': 'Leisure', 'did:spirit': 'Faith' }
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
-export const nameOf = (d) => d.name || NAMES[d.key] || (d.key.startsWith('said:') ? `Wrote about ${d.key.slice(5)}` : null) || cap(d.key.replace(/^(genre|meal|did|task|med):/, ''))
+// A thing you did, wrote about or were at, and the small words over its name.
+const KIND = { said: 'You wrote about', task: 'You did', at: 'You were at', goal: 'Progress on', since: '3+ days without', med: 'You took' }
+export const titleOf = (key) => { const [, k, n] = /^(\w+):(.*)$/.exec(key) || []; return KIND[k] ? { over: KIND[k], name: k === 'said' ? cap(n) : n } : { over: '', name: nameOf({ key }) } }
+export const nameOf = (d) => d.name || NAMES[d.key] || (d.key.startsWith('said:') ? `Wrote about ${d.key.slice(5)}` : d.key.startsWith('since:') ? `3+ days without ${d.key.slice(6)}` : d.key.startsWith('goal:') ? `Progress on ${d.key.slice(5)}` : d.key.startsWith('at:') ? `At ${d.key.slice(3)}` : null) || cap(d.key.replace(/^(genre|meal|did|task|med|with|at|goal|since):/, ''))
 
 // The days again, with the feeling tapped and each symptom as columns. A symptom
 // is 1 on a day it was logged, and 0 only when something else was that day.

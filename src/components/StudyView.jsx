@@ -128,9 +128,9 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
     if (!blob || !recall || !whole) return null
     const work = (recurringTasks || []).find(t => t.block && t.location?.name)?.location?.name || ''
     try {
-      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, remembered: recall.remembered, records: recall.records, folders: recall.folders }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
+      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
     } catch (e) { console.error('The portrait could not be worked out', e); return null }
-  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, whole])
+  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, goalTime, whole])
   useEffect(() => {
     if (portrait?.ledgerChanged && latest.current) save({ ...latest.current, since: latest.current.since || today, theories: portrait.ledger })
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,7 +206,7 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const waiting = cutOff ? `${MISSING_TITLE} ${MISSING_LINE}` : portrait ? null : stillLoading   // what a blob’s page says instead of a count
   const shape = org || resting(), first = cutOff ? { kind: 'none', cutOff, title: MISSING_TITLE, note: MISSING_LINE } : firstThing({ portrait, facts, org }), area = shape.areas.find(a => 'area-' + a.id === at), part = all.find(p => p.id === at)
   const lastDays = (k) => Array.from({ length: 14 }, (_, i) => { const date = shift(today, i - 13), v = table.find(r => r.date === date)?.[k]; return { date, v: Number.isFinite(v) ? v : null } })
-  const ctx = { fb, mark, table, weekAgo, scene, rows, effects, today, around: aroundIt, days: { mind: lastDays('mood'), body: lastDays('energy') } }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const ctx = { fb, mark, table, weekAgo, scene, rows, effects, today, texts: portrait?.texts, chains: (portrait?.chains || []).filter(c => !c.steps.some(t => putAway(feed || {}, t.id))), others: (portrait?.others || []).filter(t => !putAway(feed || {}, t.id)), around: aroundIt, days: { mind: lastDays('mood'), body: lastDays('energy') } }, toggle = (id) => setMore(m => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const partsOf = (id) => [...(areas[id] || []), ...(id === 'mind' ? [all[0]] : [])]
   const NAMES = { front: 'Insights', links: 'Synthesize', ...Object.fromEntries(shape.areas.map(a => ['area-' + a.id, a.name])), ...Object.fromEntries(all.map(p => [p.id, p.title])) }
   const known = trail.length > 1 && NAMES[trail.at(-2).id]

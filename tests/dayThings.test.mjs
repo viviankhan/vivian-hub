@@ -1,16 +1,17 @@
 // Your own tasks, what you write about and your medicines as things Insights
 // can compare (src/lib/dayThings.js), and what may be behind a link (src/lib/why.js).
-import { dayThings, notesFrom, THINGS } from '../src/lib/dayThings.js'
+import { dayThings, notesFrom, THINGS, wroteOn } from '../src/lib/dayThings.js'
 import { dayTable, driversOf, driverOf, driverName, outdated, study } from '../src/lib/scientist.js'
+import { lastProgress } from '../src/lib/goalProgress.js'
 import { whyOf } from '../src/lib/why.js'
 import { cellPath, hugPath } from '../src/lib/blob.js'
 import { inRows } from '../src/lib/scene.js'
 let bad = 0, n = 0; const ok = (name, c, got) => { n++; if (!c) { bad++; console.log('  FAIL', name, got ?? '') } }
 const T = '2026-12-26', key = (i) => { const d = new Date(T + 'T12:00:00'); d.setDate(d.getDate() - i); return d.toLocaleDateString('en-CA') }, at = (i) => Date.parse(key(i) + 'T20:00:00')
 let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647
-const D = Array.from({ length: 80 }, (_, i) => ({ i: i + 1, lunch: r() < .5, wrote: r() < .6, exam: r() < .5, up: r() }))
-const entries = D.flatMap(d => [{ date: key(d.i), title: 'Laundry' }, ...(d.lunch ? [{ date: key(d.i), title: 'Team lunch' }] : []), ...(d.i === 3 ? [{ date: key(3), title: 'Once only' }] : [])])
-const texts = D.filter(d => d.wrote).map(d => ({ at: at(d.i), text: d.exam ? 'Worried about the qualifying exam again.' : 'The kitchen was cosy.', from: 'your journal' }))
+const D = Array.from({ length: 80 }, (_, i) => ({ i: i + 1, lunch: r() < .5, wrote: r() < .6, exam: r() < .5, tea: r() < .5, u: r(), up: r() }))
+const entries = D.flatMap(d => [{ date: key(d.i), title: 'Laundry' }, ...(d.lunch ? [{ date: key(d.i), title: 'Team lunch' }] : []), ...((d.lunch ? d.u < .75 : d.u < .25) ? [{ date: key(d.i), title: 'Dishes' }] : []), ...(d.i === 3 ? [{ date: key(3), title: 'Once only' }] : [])])
+const texts = D.filter(d => d.wrote).map(d => ({ at: at(d.i), text: d.exam ? 'Worried about the qualifying exam again.' : d.tea ? 'Quiet kitchen today.' : 'Long bus ride home.', from: 'your journal' }))
 const meds = [{ title: 'Vitamin D', takenDates: D.filter(d => d.i % 3).map(d => key(d.i)), skipped: D.filter(d => !(d.i % 3)).map(d => ({ date: key(d.i) })) }]
 { const x = dayThings({ entries, texts, meds })
   ok('a task done often is one', x.keys.includes('task:Team lunch'), x.keys)
@@ -32,8 +33,9 @@ const table = dayTable({ today: T, now: at(0), entries, texts, medDays: meds, ch
 const said = table.things.find(k => /exam/.test(k))
 { ok('they are compared like anything else', ['task:Team lunch', said, 'med:Vitamin D'].every(k => driversOf(table).some(d => d.key === k)))
   ok('one written down stays readable', !!driverOf('task:Team lunch') && !outdated({ driver: 'task:Team lunch', outcome: 'energy', id: 'x' }) && /Team lunch/.test(driverName('task:Team lunch')))
-  const full = { driver: 'wrote', outcome: 'mood', lag: 1, cut: null }, w = whyOf(full, table)
-  ok('writing before a lower mood is traced to what it was about', w[0]?.kind === 'about' || w[0]?.driver === said, w)
+  const full = { driver: 'task:Dishes', outcome: 'energy', lag: 0, cut: null }, w = whyOf(full, table)
+  ok('one task that only goes along with another is traced to the other', w[0]?.kind === 'instead' && w[0].driver === 'task:Team lunch', w)
+  ok('that you wrote, or did a lot, is never a cause by itself', !driversOf(table).some(d => ['wrote', 'done'].includes(d.key)) && outdated({ driver: 'wrote', outcome: 'mood', id: 'x' }))
   ok('no more than three, one of each', w.length <= 3 && new Set(w.map(x => x.kind)).size === w.length)
   ok('it never says one thing causes another', w.every(x => !/because|cause/i.test(x.text)))
   ok('no difference, no reason', whyOf({ driver: 'task:Team lunch', outcome: 'phone', lag: 0, cut: null }, table).length === 0)
@@ -45,4 +47,17 @@ const said = table.things.find(k => /exam/.test(k))
 { const g = (k, n) => ({ items: Array.from({ length: n }, (_, i) => ({ id: k + i, label: 'Word ' + i, size: 1 + i, tall: 1 })) })
   const { placed, bands } = inRows([g('a', 3), g('b', 3)], 300, 260, {}), a = placed.filter(x => x.id[0] === 'a'), b = placed.filter(x => x.id[0] === 'b')
   ok('each group has its own space', a.length && b.length && Math.max(...a.map(x => x.y + x.h / 2)) <= Math.min(...b.map(x => x.y - x.h / 2)) + 1, bands); ok('and stays in the width', placed.every(x => x.x - x.w / 2 >= -1 && x.x + x.w / 2 <= 301)) }
+// Who, where, and your goals.
+{ const people = D.flatMap(d => [{ date: key(d.i), title: 'Laundry' }, ...(d.lunch ? [{ date: key(d.i), title: 'Tea', people: ['Mara'] }] : []), ...(d.i % 6 === 0 ? [{ date: key(d.i), title: 'Pottery glazing' }] : [])])
+  const notes = [{ at: at(200), text: 'Old' }, { at: at(D.find(d => !d.lunch).i), text: 'Phoned Mara about the trip.' }], H = 3600000
+  const places = D.map(d => ({ name: d.tea ? 'City Library, 5th St' : 'Home', start: at(d.i) - 8 * H, end: at(d.i) - 6 * H })), goals = [{ id: 'p', name: 'Pottery', words: 'pottery' }]
+  const x = dayThings({ entries: people, texts: notes, places, goals, today: T }), quiet = D.filter(d => !d.lunch)
+  ok('someone you name is one, in a task or in what you wrote', x.on['with:Mara'][key(D.find(d => d.lunch).i)] === 1 && x.on['with:Mara'][key(quiet[0].i)] === 1 && x.on['with:Mara'][key(quiet[1].i)] === 0, x.keys)
+  ok('whether anyone came up is known for each day', x.social[key(quiet[1].i)] === 0 && x.social[key(quiet[0].i)] === 1)
+  ok('two places that take turns are said once', x.keys.filter(k => k.startsWith('at:')).length === 1, x.keys)
+  ok('a day toward a goal, and the days it had been too long', x.on['goal:Pottery'][key(6)] === 1 && x.on['since:Pottery'][key(3)] === 1 && x.on['since:Pottery'][key(5)] === 0, x.keys)
+  const q = wroteOn({ driver: 'said:qualifying exam', lag: 1, evidence: { withDates: [key(2), key(5)] } }, [{ at: at(3), text: 'Slept in. Worried about the qualifying exam again. Then tea.' }, { at: at(6), text: 'Nothing much.' }])
+  ok('it quotes the sentence about it, from the day it was written', q.length === 1 && q[0].date === key(3) && q[0].text === 'Worried about the qualifying exam again.', q)
+  const l = lastProgress({ all: people, goals, today: T })
+  ok('when a goal last had progress', l[0].ago === '6 days ago' && /Pottery glazing/.test(l[0].sub), l) }
 console.log(`${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0)

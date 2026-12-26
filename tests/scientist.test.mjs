@@ -96,7 +96,7 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   const s = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }, {})
   const again = S.study({ today: TODAY, now: at(TODAY, 12), data: { checkins }, checkins, entries, effects: [] }, { ledger: s.ledger })
   ok('reading the same days again writes nothing new', !again.ledgerChanged && again.theories.length === s.theories.length, JSON.stringify(again.theories.map(t => t.id)))
-  ok('from raw entries to a theory', s.theories.some(t => t.driver === 'moved' && t.outcome === 'mood') && s.ledgerChanged, JSON.stringify(s.theories.map(t => t.id)))
+  ok('from raw entries to a theory', s.theories.some(t => t.driver === 'task:Climbing' && t.outcome === 'mood') && s.ledgerChanged, JSON.stringify(s.theories.map(t => t.id)))
   ok('feelings are connected too', s.theories.some(t => t.outcome === 'feel:anxiety' && /you tagged anxiety on 0% of days with a check-in/.test(t.text)), JSON.stringify(s.theories.map(t => t.text)))
 }
 // ── Coverage: a missing record is unknown ─────────────────────
