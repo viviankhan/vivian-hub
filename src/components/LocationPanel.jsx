@@ -10,7 +10,7 @@
 //     it there, or sends it to the inbox to do later.
 // ─────────────────────────────────────────────────────────────
 
-import { CANCEL_TASK, MISSED_TASK } from '../lib/notDone.js'
+import { NOT_DONE_LABEL } from '../lib/notDone.js'
 
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const dayWord = (date) => {
@@ -27,7 +27,7 @@ export function inboxOffer(items = [], { onToday, onDone, onRemove }) {
   if (!items.length) return null
   return {
     key: 'inbox', kind: 'inbox', testId: 'inbox-card', about: items.map(i => i.key).filter(Boolean), text: `Inbox · ${items.length} to do`,
-    sub: items.every(i => i.reason === 'easier-day') ? 'Plans you set aside for later.' : items.some(i => i.reason === 'easier-day') ? 'Missed tasks, and ones you set aside for later.' : 'Tasks that needed a place and didn’t happen there.',
+    sub: items.every(i => i.reason === 'easier-day') ? 'Plans you set aside for later.' : items.some(i => i.reason === 'easier-day') ? 'Tasks from earlier, and ones you set aside for later.' : 'Tasks that needed a place and didn’t happen there.',
     body: items.map(i => (
       <div key={i.id} data-testid="inbox-item" className="line-item">
         <strong>{i.title}</strong>
@@ -55,8 +55,7 @@ export function didYouDoOffer(pending, { onYes, onDidnt, onNo }) {
     sub: `${dayWord(t.date)} ${clock(t.startMs)} at ${short(t.place.name)}. I couldn’t tell where you were.`,
     actions: [
       { label: 'Done', testId: 'did-yes', onClick: () => onYes(t) },
-      { label: MISSED_TASK, testId: 'did-didnt', onClick: () => onDidnt(t, false) },
-      { label: CANCEL_TASK, testId: 'did-cancel', onClick: () => onDidnt(t, true) },
+      { label: NOT_DONE_LABEL, testId: 'did-didnt', onClick: () => onDidnt(t) },
       { label: 'Do it later', testId: 'did-no', onClick: () => onNo(t) },
     ],
   }

@@ -211,7 +211,7 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
     const counts = (x) => x >= 2 && x >= n / 2
     const with_ = []
     for (const [title, x] of meal) if (counts(x)) with_.push({ kind: 'meal', what: title, n: x, of: n, line: `No ${title.toLowerCase()} was recorded that day on ${x} of the ${n} times.` })
-    if (counts(dose.n)) with_.push({ kind: 'dose', n: dose.n, of: n, line: `A dose was marked missed that day or the day before on ${dose.n} of the ${n} times.` })
+    if (counts(dose.n)) with_.push({ kind: 'dose', n: dose.n, of: n, line: `You didn’t get to a dose that day or the day before on ${dose.n} of the ${n} times.` })
     if (counts(low.n)) with_.push({ kind: 'low', n: low.n, of: n, line: `A low mood was logged the same day on ${low.n} of the ${n} times.` })
     conditions.push({
       id, name: fx.name, kind: fx.kind === 'mental' ? 'mental' : 'physical', good: isGoodState(fx), color: fx.color, icon: fx.icon,

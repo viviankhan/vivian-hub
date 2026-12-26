@@ -87,13 +87,13 @@ export default function FocusMode({ title, icon, color = '#4A9EB5', time, durati
   const withSteps = (steps || []).some(s => (s.text || '').trim())
 
   if (withSteps) {
-    // Finishing early records when it really ended, where the length can change.
-    const finish = onEndNow && endNowTrims && !done && !preview ? (count) => onEndNow({ elapsedMins: doneMin, count }) : onDone
     return (
       <div ref={screen} tabIndex={-1} className="fs-screen" style={{ outline: 'none', '--fb': bg, '--fd': deeper(bg) }}>
-        <FocusSteps shelf={shelf} title={title} steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} preview={preview} onStart={onStart} paused={paused} pausedAt={pausedAt}
-          onPause={onPause} onResume={onResume} onClose={onClose} onFinish={finish} taskDone={taskDone} repeating={repeating}
-          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} onRemoveSub={onRemoveSub} onRemoveStep={onRemoveStep} onAddStep={onAddStep} addStepAsks={addStepAsks} onOwnStep={onOwnStep} />
+        <button type="button" className="fs-x" aria-label="Exit focus" onClick={onClose}>✕</button>
+        <FocusSteps shelf={shelf} title={title} color={bg} totalMins={effDur} planned={time ? `${fmt12(time)}${effDur ? ` – ${fmt12(addMin(time, effDur))} · ${effDur} min` : ''}` : ''}
+          steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} preview={preview} onStart={onStart} paused={paused} pausedAt={pausedAt}
+          onPause={onPause} onResume={onResume} onClose={onClose} onFinish={onDone} onEndNow={onEndNow && !done ? count => onEndNow({ elapsedMins: doneMin, count }) : null} taskDone={taskDone} repeating={repeating}
+          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} addStepAsks={addStepAsks} />
       </div>
     )
   }

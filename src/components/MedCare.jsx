@@ -10,6 +10,7 @@
 //     of Novaline", "need a refill") stays on Today's lines until you say it's
 //     handled.
 // ─────────────────────────────────────────────────────────────
+import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import PromptCheckIn from './PromptCheckIn.jsx'

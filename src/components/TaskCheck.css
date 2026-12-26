@@ -1,0 +1,14 @@
+/* The circle on a task (TaskCheck.jsx). --tc is the task's own colour. */
+.task-check { position:relative; box-sizing:border-box; flex-shrink:0; padding:0; border:2px solid var(--tc); border-radius:50%; background:transparent; display:flex; align-items:center; justify-content:center; cursor:pointer; font-family:inherit; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+/* Easier to hit than it looks. */
+.task-check::before { content:''; position:absolute; inset:-9px; border-radius:50%; }
+.task-check[data-state=done] { background:var(--tc); }
+.task-check[data-state=missed] { background:color-mix(in srgb, var(--tc) 18%, transparent); }
+.task-check[data-state=missed]::after { content:''; width:46%; height:2.5px; border-radius:2px; background:var(--tc); }
+.not-done-chip { font-size:11px; font-weight:600; color:var(--muted); white-space:nowrap; }
+
+/* Settings → Look → Done icon */
+.done-picks { display:grid; grid-template-columns:repeat(auto-fill, minmax(48px, 1fr)); gap:12px 8px; justify-items:center; }
+.done-picks button { width:44px; height:44px; border-radius:50%; border:0; padding:0; display:flex; align-items:center; justify-content:center; background:var(--teal); color:var(--on-accent, #fff); cursor:pointer; font:600 12px 'DM Sans',sans-serif; opacity:.45; }
+.done-picks button[aria-pressed=true] { opacity:1; box-shadow:0 0 0 2px var(--cream), 0 0 0 4px var(--teal); }
+.done-picks button.more { opacity:1; background:color-mix(in srgb, var(--teal) 14%, transparent); color:var(--forest); }

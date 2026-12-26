@@ -34,10 +34,10 @@ export const DEFAULT_MIND_RULES = {
   askBody: true,             // ask how your body feels after a low mood or a rough pattern
   care: true,                // look after you from what you log: "Have you eaten?", an easier day after a rough stretch (lib/care.js)
   sleepNeedHours: 8,        // how much sleep you need before the first thing tomorrow        // offer a mood check-in when the day's behaviour gives a reason to
-  missGraceMins: 30,         // how long past its end before a task counts as missed
+  missGraceMins: 30,         // how long past its end before Bloom may ask about a task
   askLate: true,
   lateGraceMins: 10,         // minutes past the start before an arrival is "late"
-  studyWords: ['mcat'],      // a missed task with one of these is skipped study
+  studyWords: ['mcat'],      // a task with one of these is study
   morning: true,             // good morning is offered when you're up (components/Daybreak.jsx)
   parts: {},                 // what you added to or took out of good morning and goodnight (lib/daybreak.js PARTS)
   weather: true,             // use the forecast (lib/weather.js)
@@ -296,7 +296,7 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
   if (phone && phone.nightMins >= 30) signs.push(`${hmText(phone.nightMins)} on your phone after midnight`)
   if (phone && phone.videoMins >= 120) signs.push(`${hmText(phone.videoMins)} of video`)
   if (night && (night.noSleep || (Number.isFinite(night.sleepMins) && night.sleepMins < 5 * 60))) signs.push(night.noSleep ? 'no sleep last night' : `about ${hmText(Math.round(night.sleepMins))} of sleep`)
-  if (missed >= 2) signs.push(`${missed} planned things missed`)
+  if (missed >= 2) signs.push(`${missed} things you didn’t get to`)
   if (signs.length >= 2) return { kind: 'pattern', key, keys: [key], reason: `Today so far: ${signs.join(', ')}.` }
   return null
 }

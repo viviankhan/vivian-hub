@@ -8,7 +8,7 @@ const t = (props = {}) => ({ id:'r', kind:'recurring', title:'Review', startMs:0
 const opt = { now:5 }
 const classify = x => taskOutcome(t(x), 5)
 assert.equal(classify({}), 'unchecked')
-assert.equal(classify({ hasRecord:true, done:false }), 'unchecked', 'an unchecked expired scheduled task is missed')
+assert.equal(classify({ hasRecord:true, done:false }), 'unchecked', 'an empty circle is only that')
 assert.equal(classify({ done:true, assumed:true, hasRecord:true }), 'auto', 'clock ticks are not unchecked')
 assert.equal(classify({ done:true }), 'auto', 'a visible subjective check is not considered missed')
 assert.equal(classify({ done:true, hasRecord:true }), 'done')
@@ -20,8 +20,8 @@ assert.equal(classify({ createdMs:2, explicitCompletion:true }), 'done', 'retain
 for (const state of [{ block:true }, { canceled:true }, { cut:true }, { removed:true }, { deferred:true }, { openTimer:true }, { endMs:6 }, { startMs:6 }, { endMs:null }, { endMs:0 }, { endKnown:false }]) {
   assert.equal(classify({ notDone:true, ...state }), null)
 }
-assert.equal(classify({ notDone:true, didntHappen:true, kind:'commitment' }), null, 'a one-off that didn’t happen is not a miss')
-assert.equal(classify({ notDone:true, didntHappen:true, kind:'recurring' }), 'unchecked', 'a repeating one is only not checked off, never marked missed')
+for (const kind of ['commitment', 'recurring']) assert.equal(classify({ notDone:true, didntHappen:true, kind }), 'marked', 'the old “Cancel task” means the same now')
+assert.equal(classify({ notDone:true, dose:true }), 'marked', 'a skipped dose is the same thing too')
 assert.equal(classify({ notDone:true, didntHappen:true, kind:'commitment', explicitCompletion:true }), 'done')
 assert.equal(classify({ notDone:true, kind:'commitment' }), 'marked', 'older marks still count')
 const marked = t({ notDone:true })
@@ -37,12 +37,14 @@ assert.deepEqual(recordedTaskPatterns(d, opt).totals, { marked:3, unchecked:1, d
 assert.deepEqual(recordedTaskPatterns(d, opt).patterns, [], 'two misses for recurring series is below threshold')
 assert.equal(recordedTaskPatterns(d, opt).oneOffMisses.length, 1)
 d['2026-12-16'] = [t()]
+assert.deepEqual(recordedTaskPatterns(d, opt).patterns, [], 'empty circles never add up to a pattern')
+d['2026-12-18'] = [marked]; d['2026-12-19'] = [marked]
 d['2026-12-17'] = [checked]
 const result = recordedTaskPatterns(d, opt)
 assert.equal(result.patterns.length, 1)
 assert.equal(result.patterns[0].eligible, 5)
-assert.deepEqual(result.patterns[0].missedDates, ['2026-12-11', '2026-12-12', '2026-12-16'])
-assert.deepEqual(result.patterns[0].markedMissedDates, ['2026-12-11'])
+assert.deepEqual(result.patterns[0].missedDates, ['2026-12-11', '2026-12-18', '2026-12-19'])
+assert.deepEqual(result.patterns[0].markedMissedDates, ['2026-12-11', '2026-12-18', '2026-12-19'])
 assert.deepEqual(result.patterns[0].uncheckedDates, ['2026-12-12','2026-12-16'])
 assert.deepEqual(result.patterns[0].doneDates, ['2026-12-17'])
 assert.deepEqual(result.patterns[0].autoDates, ['2026-12-14'])

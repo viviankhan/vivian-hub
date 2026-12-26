@@ -65,7 +65,8 @@ const stepNames = await page.locator('[data-testid="focus-step"]').allInnerTexts
 ok('the five steps are headers', stepNames.length === 5, JSON.stringify(stepNames))
 const cur = await page.locator('[data-testid="focus-step"][data-current="1"]').innerText()
 ok('the first step is being timed', /Drink water/.test(cur), cur)
-ok('rows still to go show no estimates', !/min|est/.test(stepNames.join(' ')), stepNames.join(' '))
+ok('only a step with a time of its own shows one', stepNames.filter(t => /min est/.test(t)).length === 1 && /3 min est/.test(stepNames[1]), stepNames.join(' '))
+ok('Vivian’s design: the ring in five parts, the title, the plan and the buttons', await page.getByTestId('ring-seg').count() === 5 && await page.getByTestId('focus-title').isVisible() && /Planned: /.test(await page.getByTestId('focus-planned-window').innerText()) && (await page.locator('.fs-buttons button').allInnerTexts()).map(t => t.replace(/[^A-Za-z ]/g, '').trim()).join() === 'Mark done,End now,Pause,Exit', (await page.locator('.fs-buttons button').allInnerTexts()).join())
 ok('a step never timed counts up', await page.getByTestId('step-clock-word').innerText() === 'so far')
 if (SHOTS) await page.screenshot({ path: SHOTS + '/focus-start.png' })
 
@@ -110,9 +111,9 @@ console.log('\n— a countdown can cross zero before the parent task ends —')
 }
 
 console.log('\n— steps inside a step —')
-await page.getByTestId('focus-add-step').click(); await page.getByRole('button', { name:'Inside Brush teeth', exact:true }).click()
+await page.getByTestId('focus-add-step').click(); 
 await page.getByTestId('focus-add-name').fill('Floss'); await page.keyboard.press('Enter'); await page.getByRole('button', { name:'Today and later days', exact:true }).click(); await page.waitForTimeout(200)
-await page.getByTestId('focus-add-step').click(); await page.getByRole('button', { name:'Inside Brush teeth', exact:true }).click()
+await page.getByTestId('focus-add-step').click(); 
 await page.getByTestId('focus-add-name').fill('Brush'); await page.keyboard.press('Enter'); await page.getByRole('button', { name:'Today and later days', exact:true }).click(); await page.waitForTimeout(300)
 ok('two sub-steps under Brush teeth', await page.locator('[data-testid="focus-substep"]').count() === 2)
 await page.clock.runFor(30 * 1000)
@@ -212,7 +213,7 @@ console.log('\n— overdue task on a phone-sized timeline —')
     await p.clock.runFor(12000)
     const child = p.getByTestId('focus-substep').filter({ hasText:'Check first item' })
     // Neither has a time of its own, so the one clock counts up.
-    ok('the untimed nested step counts up', /^0:1[123]$/.test(await p.getByTestId('step-countdown').innerText()) && await p.getByTestId('step-clock-word').innerText() === 'so far' && /Now/.test(await child.innerText()))
+    ok('the untimed nested step counts up', /^0:1[123]$/.test(await p.getByTestId('step-countdown').innerText()) && await p.getByTestId('step-clock-word').innerText() === 'so far' && /so far/.test(await child.innerText()))
     ok('Focus has no add-time buttons', await p.getByRole('button', { name:/^\+(5|10|15)m$/ }).count() === 0)
     await child.getByTestId('focus-substep-check').tap()
     ok('ticking a sub-step keeps its actual elapsed time', /0:1[123][\s⋯]*✓/.test(await child.innerText()))
@@ -256,7 +257,7 @@ console.log('\n— documented routine timing is not its planned window —')
   await startFocus(p)
   const waterSubs = p.getByRole('group', { name:'Inside Drink water' })
   ok('Focus names the parent and marks the exact active child', await waterSubs.getByRole('button', { name:'Make bed', exact:true }).getAttribute('aria-current') === 'step' &&
-    (await p.getByTestId('focus-parent-label').innerText()) === 'Drink water')
+    (await p.getByTestId('focus-parent-label').innerText()) === 'Subtask of Drink water')
   await p.clock.runFor(53000)
   await p.getByRole('button',{ name:/Pause/ }).tap()
   await p.clock.runFor(80000)
@@ -274,7 +275,7 @@ console.log('\n— documented routine timing is not its planned window —')
   ok('combined subtask title is intact and readable, under its actual parent',
     (await floss.innerText()) === 'Floss and mouthwash and tongue scrape' &&
     await floss.evaluate(el => el.scrollHeight <= el.clientHeight + 1) &&
-    (await p.getByTestId('focus-parent-label').innerText()) === 'Brush teeth' &&
+    (await p.getByTestId('focus-parent-label').innerText()) === 'Subtask of Brush teeth' &&
     await brushSubs.getByTestId('focus-substep').count() === 1)
   ok('ticking the inclusive parent does not add the child a second time', /Timed steps: 2:1[2-9]/.test(parentTotal), parentTotal)
   await p.getByRole('button',{ name:'Exit focus', exact:true }).tap()

@@ -988,20 +988,8 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 
 /* Insights */
 .wl-empty { font-size: 13px; color: var(--muted); line-height: 1.5; }
-.wl-insights { display: flex; flex-direction: column; gap: 8px; }
-.wl-insight { display: flex; gap: 10px; align-items: flex-start; background: var(--cream); border-radius: 12px; padding: 11px 13px; border-left: 3px solid var(--muted); }
-.wl-insight.good { border-left-color: color-mix(in srgb, var(--good) 65%, #fff); }
-.wl-insight.watch { border-left-color: color-mix(in srgb, var(--watch) 65%, #fff); }
-.wl-insight-dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-top: 6px; opacity: .5; }
-.wl-insight-text { font-size: 13px; line-height: 1.45; color: var(--text); }
 
 /* The "how long have I felt this" ledger. */
-.wl-ledger { display: flex; flex-direction: column; gap: 10px; }
-.wl-ledger-top { display: flex; align-items: center; gap: 8px; }
-.wl-ledger-ico { width: 22px; height: 22px; border-radius: 7px; display: inline-grid; place-items: center; flex-shrink: 0; }
-.wl-ledger-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wl-ledger-count { font-size: 11px; color: var(--muted); flex-shrink: 0; }
-.wl-ledger-val { font-size: 12.5px; font-weight: 700; flex-shrink: 0; min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 
 .wl-footer { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.5; padding: 0 8px; }
 

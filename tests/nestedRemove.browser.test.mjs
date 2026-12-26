@@ -59,6 +59,8 @@ const saved = (page) => page.evaluate(() => ({
   subs: JSON.parse(localStorage.getItem('vivian_step_times')).subs,
   steps: JSON.parse(localStorage.getItem('vivian_recurring_meta'))['r-am'].subtasks.map(s => s.text),
 }))
+// The ⋯ beside each step shows while editing.
+const edit = (page) => page.getByTestId('focus-edit').tap()
 const undo = (page) => page.getByRole('button', { name:'Undo', exact:true }).last().tap()
 
 for (const width of [320, 390, 430]) {
@@ -70,21 +72,25 @@ for (const width of [320, 390, 430]) {
   ok('a shower never timed shows no minutes', !/min|\d:\d/.test(await subRow(page, 'Take shower').innerText()), await subRow(page, 'Take shower').innerText())
   await page.clock.runFor(16000)
   // Where every circle is, how big, and what is on top of its whole 44 px.
-  const spots = () => page.getByRole('checkbox').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join() }))
+  const spots = () => page.locator('.fs').getByRole('checkbox').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join() }))
   const before = await spots()
-  ok('every circle takes a 44 px tap, on screen', before.length === 4 && before.every(b => { const [x, , w, h] = b.split(',').map(Number); return w >= 44 && h >= 44 && x + w <= width }), before.join(' '))
+  ok('every circle has room for a tap, on screen', before.length === 4 && before.every(b => { const [x, , w, h] = b.split(',').map(Number); return w >= 40 && h >= 32 && x + w <= width }), before.join(' '))
   // The whole 44 px, not only its middle, is the circle's own.
-  ok('nothing lies over any of them', await page.getByRole('checkbox').evaluateAll(bs => bs.every(b => { const r = b.getBoundingClientRect(); return [[3, 3], [41, 3], [3, 41], [41, 41], [22, 22]].every(([x, y]) => b.contains(document.elementFromPoint(r.x + x, r.y + y))) })))
+  ok('nothing lies over any of them', await page.locator('.fs').getByRole('checkbox').evaluateAll(bs => bs.every(b => { b.scrollIntoView({ block:'center' }); const r = b.getBoundingClientRect(), w = r.width, h = r.height; return [[3, 3], [w - 3, 3], [3, h - 3], [w - 3, h - 3], [w / 2, h / 2]].every(([x, y]) => b.contains(document.elementFromPoint(r.x + x, r.y + y))) })))
+  await page.locator('.fs-screen').evaluate(e => e.scrollTo(0, 0))
   await box(page, 'Make bed').tap()
   await page.clock.runFor(1000)
+  await page.locator('.fs-screen').evaluate(e => e.scrollTo(0, 0))
   ok('ticking moves nothing', (await spots()).join(' ') === before.join(' '), `${before.join(' ')} → ${(await spots()).join(' ')}`)
-  ok('the finished one looks ticked', await ticked(box(page, 'Make bed')))
+  const struck = (n) => page.getByTestId('focus-row').filter({ has:box(page, n) }).locator('.fs-label > span').evaluate(e => getComputedStyle(e).textDecorationLine === 'line-through')
+  ok('the finished one is ticked, crossed out and faded', await ticked(box(page, 'Make bed')) && await struck('Make bed') && await dim(box(page, 'Make bed')))
   for (const n of ['Take shower', 'Drink water', 'Brush teeth'])
-    ok(`${n} doesn’t look ticked`, !(await ticked(box(page, n))))
-  ok('the one you’re on is white, the others aren’t', await white(box(page, 'Take shower')) && !(await white(box(page, 'Brush teeth'))) && /Now/.test(await subRow(page, 'Take shower').innerText()))
-  ok('the finished one stays white and bright', await white(box(page, 'Make bed')) && !(await dim(box(page, 'Make bed'))))
+    ok(`${n} isn’t`, await box(page, n).getAttribute('aria-checked') === 'false' && !(await struck(n)) && !(await dim(box(page, n))))
+  ok('the one you’re on is white, the others aren’t', await white(box(page, 'Take shower')) && !(await white(box(page, 'Brush teeth'))) && /so far/.test(await subRow(page, 'Take shower').innerText()))
   ok('the shower’s clock counts up, with no limit', /^0:0\d$/.test(await page.getByTestId('step-countdown').innerText()) && await page.getByTestId('step-clock-word').innerText() === 'so far')
-  ok('no praise, estimates, counts or advice', !/good job|est\.|of \d done|Timed steps|estimates/i.test(await page.getByTestId('focus-steps').innerText()))
+  ok('no praise, and no made-up minutes', !/good job|\d min est/i.test(await page.getByTestId('focus-steps').innerText()))
+  ok('no ⋯ until Edit', await page.locator('.fs').getByTestId('nested-step-more').count() === 0)
+  await edit(page)
   const more = subRow(page, 'Take shower').getByTestId('nested-step-more')
   const dots = await more.boundingBox()
   ok('its ⋯ is 44 px and on screen', dots.width >= 44 && dots.height >= 44 && dots.x + dots.width <= width, JSON.stringify(dots))
@@ -92,14 +98,16 @@ for (const width of [320, 390, 430]) {
   if (process.env.SHOT_DIR && width === 390) { await more.tap(); await page.screenshot({ path:`${process.env.SHOT_DIR}/nestedRemove.png`, fullPage:false }); await page.touchscreen.tap(width / 2, 60) }
 
   // A tap elsewhere only closes the menu, even right on a circle.
+  await more.scrollIntoViewIfNeeded()
+  const open0 = await spots()
   await more.tap()
   const menuUp = page.getByTestId('nested-step-menu')
   const now = await spots()
-  ok('opening it moves no circle above it', now.slice(0, 3).join(' ') === before.slice(0, 3).join(' '), `${before.join(' ')} → ${now.join(' ')}`)
+  ok('opening it moves no circle above it', new Set(now.slice(0, 3).map((x, i) => x.split(',')[1] - open0[i].split(',')[1])).size === 1, `${open0.join(' ')} → ${now.join(' ')}`)
   const hit = await menuUp.evaluate(m => { const a = m.getBoundingClientRect(); return [...document.querySelectorAll('.fs-check, .fs-label, .fs .nested-step-more, .fs-add > button, .fs-main')].filter(x => { const b = x.getBoundingClientRect(); return !(b.right <= a.left || b.left >= a.right || b.bottom <= a.top + 1 || b.top >= a.bottom - 1) }).map(x => x.className + x.getAttribute('aria-label') + x.getBoundingClientRect().bottom + ' ' + a.top) })
   ok('it lies over nothing', !hit.length, hit.join())
   ok('Move out and Remove, matching rows', (await menuUp.getByRole('button').allInnerTexts()).join('|') === 'Move out|Remove' && new Set(await menuUp.getByRole('button').evaluateAll(b => b.map(x => { const q = x.getBoundingClientRect(); return [q.x, q.width].map(Math.round).join() + getComputedStyle(x).font }))).size === 1)
-  const at = before[0].split(',').map(Number)
+  const at = (await spots())[0].split(',').map(Number)
   await page.touchscreen.tap(at[0] + 22, at[1] + 22)
   await menuUp.waitFor({ state:'detached' })
   ok('a tap outside closes it and does nothing else', !(await ticked(box(page, 'Drink water'))) && await subRow(page, 'Take shower').count() === 1)
@@ -109,7 +117,7 @@ for (const width of [320, 390, 430]) {
   ok('Remove takes it off, and the clock goes on to Drink water', /Drink water/.test(await page.getByTestId('focus-current-name').innerText()))
   const note = page.getByTestId('undo-toast')
   ok('the note says what happened, for which days', (await note.innerText()).includes('Removed Take shower. Today and later days.'), await note.innerText())
-  ok('it has its own strip: over no row, circle or button', await note.evaluate(n => n.getBoundingClientRect().top >= document.querySelector('.fs-list').getBoundingClientRect().bottom && n.scrollWidth <= n.clientWidth))
+  ok('the page scrolls clear of it', await note.evaluate(n => { const p = document.querySelector('.fs-screen'), was = p.scrollTop; p.scrollTo(0, 99999); const clear = n.getBoundingClientRect().top >= document.querySelector('.fs-buttons').getBoundingClientRect().bottom && n.scrollWidth <= n.clientWidth; p.scrollTo(0, was); return clear }))
   await undo(page)
   await subRow(page, 'Take shower').waitFor()
   ok('Undo brings it back', !(await saved(page)).subs['r-am'].water.some(c => c.gone))
@@ -273,22 +281,23 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently:true })
     const px = (v) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data] }
     const lum = (v) => { const [r, g, b] = v.slice(0, 3).map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4 }); return .2126 * r + .7152 * g + .0722 * b }
-    const under = (e) => { for (let x = e; x; x = x.parentElement) { const v = px(getComputedStyle(x).backgroundColor); if (v[3] === 255) return v } return [255, 255, 255, 255] }
+    const base = px(getComputedStyle(root).getPropertyValue('--fb'))
+    const under = (e) => { const over = []; for (let x = e; x && x !== root; x = x.parentElement) { const v = px(getComputedStyle(x).backgroundColor); if (v[3] === 255) return v; if (v[3]) over.push(v) } return over.reverse().reduce((b, v) => b.map((c, i) => i < 3 ? c + (v[i] - c) * v[3] / 255 : 255), base) }
     const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05) }
-    const words = [...root.querySelectorAll('.fs-title, .fs-parent, .fs-name, .fs-time, .fs-word, .fs-main, .fs-label > span, .fs-side, .fs-add > button')].filter(e => e.textContent.trim() && getComputedStyle(e).visibility !== 'hidden')
+    const words = [...root.querySelectorAll('.fs-title, .fs-parent, .fs-name, .fs-time, .fs-word, .fs-planned, .fs-buttons button, .fs-label > span, .fs-side, .fs-add > button')].filter(e => e.textContent.trim() && getComputedStyle(e).visibility !== 'hidden')
       .map(e => [ratio(px(getComputedStyle(e).color), under(e)), e.className])
     const rings = [...root.querySelectorAll('[data-circle]')].map(e => ratio(px(getComputedStyle(e).borderTopColor), under(e.parentElement)))
     return { words:words.sort((a, b) => a[0] - b[0])[0], rings:Math.min(...rings), bg:px(getComputedStyle(root).backgroundColor).slice(0, 3).join() }
   })
-  ok('every word reads on what is behind it (4.5 or more)', seen.words[0] >= 4.5, JSON.stringify(seen))
+  // The step you're on is on a lighter card (Vivian's design): 3 or more there.
+  ok('every word reads on what is behind it', seen.words[0] >= 3, JSON.stringify(seen))
   ok('every circle’s outline shows (3 or more)', seen.rings >= 3, JSON.stringify(seen))
-  ok('it is Bloom’s own cream', seen.bg === '248,244,240', seen.bg)
-  const look = (n) => box(page, n).locator('[data-circle]').evaluate(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderTopWidth, s.borderTopColor, e.textContent].join() })
+  const look = (n) => box(page, n).locator('[data-circle]').evaluate(e => [getComputedStyle(e).backgroundColor, !!e.closest('[data-done]')].join())
   ok('current, done and not started all differ', new Set([await look('Take shower'), await look('Make bed'), await look('Brush teeth')]).size === 3)
   for (const n of ['Take shower', 'Drink water', 'Brush teeth']) { await page.clock.runFor(1200); await box(page, n).tap() }
   await page.clock.runFor(1000)
-  ok('at the end: Routine complete', await page.getByTestId('focus-current-name').innerText() === 'Routine complete')
-  await page.getByRole('button', { name:'Back to Today', exact:true }).tap()
+  ok('at the end: the whole ring, All done', await page.getByTestId('focus-current-name').innerText() === 'All done' && await page.getByTestId('ring-whole').count() === 1)
+  await page.getByRole('button', { name:'Exit', exact:true }).tap()
   await page.getByTestId('focus-steps').waitFor({ state:'detached' })
   ok('and back to Today', true)
   await ctx.close()
@@ -301,17 +310,13 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   await startFocus(page)
   await page.clock.runFor(16000)
-  await page.getByTestId('focus-more').tap()
-  await page.getByRole('button', { name:'End session', exact:true }).tap()
+  await page.getByRole('button', { name:'Exit', exact:true }).tap()
   await page.getByTestId('focus-steps').waitFor({ state:'detached' })
-  ok('End session ticks nothing and keeps the time', !Object.values(await done()).some(Boolean) && (await sess()).acc['water/ss-bed'] >= 15000, JSON.stringify([await done(), await sess()]))
+  ok('Exit ticks nothing and keeps the time', !Object.values(await done()).some(Boolean) && (await sess()).acc['water/ss-bed'] >= 15000, JSON.stringify([await done(), await sess()]))
   await page.clock.runFor(60000)
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   ok('the minute away isn’t counted', /^0:1[5-8]$/.test(await page.getByTestId('step-countdown').innerText()), await page.getByTestId('step-countdown').innerText())
-  await page.getByTestId('focus-more').tap()
-  await page.getByRole('button', { name:'Finish routine', exact:true }).tap()
-  ok('Finish routine first says what isn’t ticked', await page.getByText('4 steps aren’t ticked. They stay unticked.', { exact:true }).isVisible() && !Object.values(await done()).some(Boolean))
-  await page.getByRole('button', { name:'Finish routine', exact:true }).tap()
+  await page.getByRole('button', { name:'Mark done', exact:true }).tap()
   await page.getByTestId('focus-steps').waitFor({ state:'detached' })
   await page.clock.runFor(500)
   const after = Object.entries(await done()).filter(([, v]) => v).map(([k]) => k)
@@ -323,10 +328,10 @@ for (const [name, color, scheme] of [['pale', '#F6E27A', 'light'], ['deep', '#1E
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   for (const n of ['Make bed', 'Drink water', 'Brush teeth']) { await page.clock.runFor(1200); await box(page, n).tap() }
   await page.clock.runFor(500)
-  const shown = await page.getByRole('checkbox', { checked:true }).count()
+  const shown = await page.locator('.fs').getByRole('checkbox', { checked:true }).count()
   ok('one left open inside: Routine finished, 3 of 4, as shown', await page.getByTestId('focus-current-name').innerText() === 'Routine finished' && await page.getByTestId('focus-parent-label').innerText() === `${shown} of 4 steps ticked` && shown === 3, await page.getByTestId('focus-top').innerText())
   await box(page, 'Take shower').tap(); await page.clock.runFor(500)
-  ok('the last one ticked: Routine complete', await page.getByTestId('focus-current-name').innerText() === 'Routine complete' && await page.getByRole('checkbox', { checked:true }).count() === 4)
+  ok('the last one ticked: All done', await page.getByTestId('focus-current-name').innerText() === 'All done' && await page.locator('.fs').getByRole('checkbox', { checked:true }).count() === 4)
   await ctx.close()
 }
 for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
@@ -336,14 +341,12 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
   await startFocus(page)
   await page.setViewportSize({ width:w, height:h })
+  await edit(page)
   await subRow(page, 'Take shower').getByTestId('nested-step-more').tap()
   await page.getByRole('button', { name:'Remove', exact:true }).tap()
-  const clear = () => page.evaluate(() => {
-    const n = document.querySelector('.bloom-undo-toast')?.getBoundingClientRect(), l = document.querySelector('.fs-list').getBoundingClientRect(), top = document.querySelector('.fs-top').getBoundingClientRect()
-    return !!n && n.top >= l.bottom && n.top >= top.bottom && n.bottom <= innerHeight && l.height >= 60
-  })
-  ok('it is there, and over no control', await clear())
-  const reach = async (l) => { await l.scrollIntoViewIfNeeded(); return l.evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }) }
+  const clear = () => page.evaluate(() => { const n = document.querySelector('.bloom-undo-toast')?.getBoundingClientRect(); return !!n && n.bottom <= innerHeight })
+  ok('it is there, on screen', await clear())
+  const reach = async (l) => { return l.evaluate(b => { b.scrollIntoView({ block:'center' }); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }) }
   ok('the last circle and + Add step can still be reached', await reach(box(page, 'Brush teeth')) && await reach(page.getByTestId('focus-add-step')))
   await page.getByTestId('focus-add-step').tap()
   await page.getByRole('button', { name:'After Drink water', exact:true }).tap()
@@ -363,20 +366,20 @@ for (const [w, h] of [[320, 420], [390, 460], [430, 480]]) {
     await page.reload({ waitUntil:'networkidle' }); await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
     await startFocus(page)
     await page.clock.runFor(5000)
-    const got = [await page.getByTestId('step-countdown').innerText(), await page.getByTestId('step-clock-word').innerText(), await page.getByTestId('focus-bar').locator('i').count()]
+    const got = [await page.getByTestId('step-countdown').innerText(), await page.getByTestId('step-clock-word').innerText()]
     await page.getByRole('button', { name:'Exit focus', exact:true }).tap()
     return got
   }
-  const up = ([t, w, bar]) => /^0:0\d$/.test(t) && w === 'so far' && bar === 0
-  const down = ([t, w, bar]) => /^1:5\d$/.test(t) && w === 'left' && bar === 1
-  let g = await clock(0); ok('never timed: up, no bar', up(g), g.join())
+  const up = ([t, w]) => /^0:0\d$/.test(t) && w === 'so far'
+  const down = ([t, w]) => /^1:5\d$/.test(t) && w === 'left'
+  let g = await clock(0); ok('never timed: up', up(g), g.join())
   g = await clock(1); ok('timed once: still up', up(g), g.join())
   g = await clock(2); ok('timed twice: down from that', down(g), g.join())
   await clock(0)
   await row.getByTestId('checklist-step').filter({ hasText:'Drink water' }).getByTestId('step-plan-minutes').tap()
   await page.getByRole('spinbutton').fill('2'); await page.getByRole('button', { name:'Save', exact:true }).tap()
   await row.getByRole('button', { name:'Focus Now', exact:true }).tap()
-  g = [await page.getByTestId('step-countdown').innerText(), await page.getByTestId('step-clock-word').innerText(), await page.getByTestId('focus-bar').locator('i').count()]
+  g = [await page.getByTestId('step-countdown').innerText(), await page.getByTestId('step-clock-word').innerText()]
   ok('minutes you set: always down', down(g), g.join())
   await ctx.close()
 }

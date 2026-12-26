@@ -3,6 +3,7 @@
 // accent), Accent color (follow the season, a preset, or a custom color),
 // Layout, and in-app sound. All applied live by App and
 // persisted per-device.
+import DoneIconPick from './DoneIconPick.jsx'
 import { useState, useRef } from 'react'
 import { THEMES, FONTS, LAYOUTS, tileBackground, SEASONS, BLOOM_LOOK, resolveSeason,
   BACKGROUNDS, bgCss, fileToBackgroundDataUri } from '../lib/appearance.js'
@@ -91,7 +92,7 @@ function BgTile({ label, css, selected, empty, onClick }) {
   )
 }
 
-export default function Customization({ font, onFont, theme, onTheme, season, onSeason, customColor, onCustomColor, background, onBackground, customBackground, onCustomBackground, mobileBackground, onMobileBackground, mobileCustomBackground, onMobileCustomBackground, layout, onLayout, soundOn, onSound, motions, onMotions }) {
+export default function Customization({ font, onFont, theme, onTheme, season, onSeason, customColor, onCustomColor, background, onBackground, customBackground, onCustomBackground, mobileBackground, onMobileBackground, mobileCustomBackground, onMobileCustomBackground, layout, onLayout, soundOn, onSound, motions, onMotions, onDoneIcon }) {
   const [more, setMore] = useState(false)   // font, layout, sound, motion: hidden until asked for
   const autoSeason = resolveSeason('auto')
   const own = resolveSeason(season).effect, on = drawn(motions || [], own), wx = useWeather()
@@ -152,6 +153,11 @@ export default function Customization({ font, onFont, theme, onTheme, season, on
       <div style={help}>
         Each theme has its own motion, below. <b>Auto</b> follows the calendar.
       </div>
+
+      {/* ── What a done circle is filled in with, for this theme ── */}
+      <div style={sectionLabel}>Done icon</div>
+      <div style={card}><DoneIconPick theme={resolveSeason(season)} onChange={onDoneIcon} /></div>
+      <div style={help}>For {resolveSeason(season).label}. Each theme keeps its own.</div>
 
       {/* ── Motion: tap to add, in the order they stack ───────── */}
       {onMotions && <>

@@ -1,16 +1,22 @@
 // src/components/FocusSteps.jsx
-// Focus Now for a task with steps (its subtasks). One step is timed at a time:
-// down from the minutes you set or what it usually takes, or up when it has
-// neither. A step can hold sub-steps, each timed too; ticking the step itself
-// records it as one time. Made for doing, half awake: one tap ticks, the list
-// never moves under your finger, and it asks and says nothing extra. Editing
-// lives on Today. The arithmetic is lib/stepTimer.js.
+// Focus Now for a task with steps (its subtasks). THE LOOK IS VIVIAN'S AND STAYS:
+// the ring split into the steps, shaded dark to light, the clock inside it, the
+// title, the roomy list with its dots and times, and the four buttons. It was
+// replaced once (2026-12-25) and she asked for it back (2026-12-26), sending
+// pictures of it: "why must you butcher this gorgeous design". Change what it
+// does if you must, not how it looks, unless she asks.
+// One step is timed at a time: down from the minutes you set or what it usually
+// takes, or up when it has neither. A step can hold sub-steps, each timed too;
+// ticking the step itself records it as one time. The arithmetic is
+// lib/stepTimer.js.
+import { InlineIcon } from './IconPicker.jsx'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
 import FocusShelf from './FocusShelf.jsx'
-import { NestedStepMenu, StepScope, useOutside } from './NestedStepControls.jsx'
+import { StepScope } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
+  startShares, stepPlans, layout, recordedChecklistMs,
   timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
@@ -33,7 +39,29 @@ export const putFocusSession = (k, v) => {
   try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
 }
 
-export default function FocusSteps({ shelf = null, title, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, addStepAsks = false, repeating = false, onAllDone }) {
+// #rrggbb → [r,g,b]; anything else falls back to Bloom's teal.
+function rgbOf(hex) {
+  const h = typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#4A9EB5'
+  return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+}
+const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t))
+const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`
+// The i-th of n segments, from a deep shade of the task's colour to a pale one.
+function shade(color, i, n) {
+  const base = rgbOf(color)
+  const dark = mix(base, [0, 0, 0], 0.55), light = mix(base, [255, 255, 255], 0.78)
+  return css(mix(dark, light, n > 1 ? i / (n - 1) : 0.5))
+}
+
+// An arc of the ring, from fraction a to b of the way round (0 = top).
+function arc(cx, cy, r, a, b) {
+  if (b - a >= 0.9999) b = a + 0.9999
+  const pt = (f) => [cx + r * Math.sin(2 * Math.PI * f), cy - r * Math.cos(2 * Math.PI * f)]
+  const [x1, y1] = pt(a), [x2, y2] = pt(b)
+  return `M ${x1} ${y1} A ${r} ${r} 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2} ${y2}`
+}
+
+export default function FocusSteps({ shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -176,6 +204,17 @@ export default function FocusSteps({ shelf = null, title, steps = [], subSteps =
   }
   const allDone = list.length > 0 && list.every(s => sess.done[s.id] != null || s.done)
 
+  // The ring: each step's part of it, from what it takes (lib/stepTimer.js).
+  const { plan: shares, own: timedSteps } = useMemo(() => stepPlans(record, taskKey, list, { setMins: totalMins, plannedMins }), [record, taskKey, list, totalMins, plannedMins])
+  const lay = layout(list.map(s => ({ id: s.id, share: sess.done[s.id] == null ? (shares[s.id] || 0) : 0, doneMs: sess.done[s.id] })), null, curStep, curRan)
+  // A step's sub-steps split its part the same way (the drawing only).
+  const subLayout = (s) => {
+    const allot = lay.segs.find(x => x.id === s.id)?.allotMs ?? null
+    const sh = startShares(s.subs.map(c => ({ id: c.id, usualMs: usualTime(record, { task: taskKey, step: c.id, parent: s.id, text: c.text })?.ms })), allot)
+    const curSub = sess.cur && sess.cur.startsWith(s.id + '/') ? sess.cur.slice(s.id.length + 1) : null
+    return layout(s.subs.map(c => ({ id: c.id, share: sh[c.id] || 0, doneMs: sess.done[subKey(s.id, c.id)] })), allot, curSub, curSub ? timeOn(sess, sess.cur, clock) : 0)
+  }
+
   // The target is kept from when the step started, so a time saved meanwhile
   // can't move the countdown's zero.
   const activeKey = sess.cur && !allDone ? sess.cur : null
@@ -258,134 +297,150 @@ export default function FocusSteps({ shelf = null, title, steps = [], subSteps =
   })()
 
   const completedTimes = { ...sess.done, ...recordedMsByStep }
-  // Adding a step: after or inside the one you were on when you tapped it.
-  const [adding, setAdding] = useState(null)   // { step: { id, text }, where, phase: 'where'|'name'|'when' }
+  // Adding a step inside the one you're on.
+  const [adding, setAdding] = useState(null)   // { step: { id, text }, phase: 'name'|'when' }
   const [draft, setDraft] = useState('')
   const addBox = useRef(null)
   const stopAdding = () => { setAdding(null); setDraft('') }
   const addTo = activeStep && onAddSub ? activeStep : null
-  const canPutAfter = (s) => !!onAddStep && !String(s.id).startsWith('in:')
-  const startAdding = () => setAdding({ step: { id: addTo.id, text: addTo.text }, ...(canPutAfter(addTo) ? { phase: 'where', where: null } : { phase: 'name', where: 'inside' }) })
   const add = (scope) => {
     const words = draft.trim()
-    if (adding.where === 'after') onAddStep(adding.step.id, words, scope); else onAddSub(adding.step.id, words, scope)
+    onAddSub(adding.step.id, words, scope)
     stopAdding()
   }
   useEffect(() => { if (adding) addBox.current?.scrollIntoView({ block: 'nearest' }) }, [adding])
 
-  // The menu beside the ✕: null | 'menu' | 'finish'
-  const [more, setMore] = useState(null)
-  const moreBox = useRef(null)
-  useOutside(moreBox, !!more, () => setMore(null))
   // Every row on the list once: each step, and each one inside it.
   const rows = list.flatMap(s => [[s.id, s.done], ...s.subs.map(c => [subKey(s.id, c.id), c.done])])
   const count = { ticked: rows.filter(([k, d]) => d || sess.done[k] != null).length, total: rows.length }
   const openCount = count.total - count.ticked
-  const finish = repeating ? 'Finish routine' : 'Finish task'
+  const timedMs = recordedChecklistMs(
+    list.map(s => ({ ...s, done: s.done || sess.done[s.id] != null })),
+    Object.fromEntries(list.map(s => [s.id, s.subs.map(c => ({ ...c, done: c.done || sess.done[subKey(s.id, c.id)] != null }))])),
+    completedTimes)
+  const R = 104, SW = 14, GAP = list.length > 1 ? 0.006 : 0
+  const ringTotal = lay.totalMs || 1
+  const est = (ms) => ms >= 60000 ? `${Math.round(ms / 60000)} min est.` : ''
+  const left = centre && centre.of != null ? centre.of - centre.ran : null
 
-  // One row: name, its time or Now, then the circle. The circle is one button
-  // in one place, whichever of the three it shows.
-  const row = ({ key, text, done, cur, menu = null }) => (
+  // One row: name, its time, then the circle.
+  const row = ({ key, text, done, cur, inside = null, side, note = '', dot = null }) => (
     <div className="fs-row" data-testid="focus-row" data-now={cur ? '' : undefined} data-done={done ? '' : undefined}>
-      <button type="button" className="fs-label" data-testid="focus-step-name" data-text={text} aria-label={text} aria-current={cur ? 'step' : undefined} onClick={() => { if (!done) pick(key) }}><span>{text}</span></button>
-      <span className="fs-side">{done ? (completedTimes[key] > 0 ? fmtLeft(completedTimes[key]) : '') : cur ? 'Now' : ''}</span>
-      {menu}
-      <button type="button" className="fs-check" role="checkbox" aria-checked={done} aria-label={text} data-testid={key.includes('/') ? 'focus-substep-check' : 'focus-step-check'} onClick={() => done ? reopen(key) : tick(key)}>
-        <span aria-hidden="true" data-circle>{done ? '✓' : ''}</span>
+      {dot && <span className="fs-dot" style={{ background: dot }} />}
+      <button type="button" className="fs-label" data-testid="focus-step-name" data-text={text} aria-label={text} aria-current={cur ? 'step' : undefined} onClick={() => { if (!done) pick(key) }}><span>{inside && cur ? '▸ ' : ''}{text}</span></button>
+      <span className="fs-side">{done ? (completedTimes[key] > 0 ? `✓ ${fmtLeft(completedTimes[key])}` : '✓') : side}{!done && note && <small>{note}</small>}</span>
+      <button type="button" className="fs-check" role="checkbox" aria-checked={done} aria-label={text} data-testid={inside ? 'focus-substep-check' : 'focus-step-check'} onClick={() => done ? reopen(key) : tick(key)}>
+        <span aria-hidden="true" data-circle>✓</span>
       </button>
     </div>
   )
-  const named = (name, parent, now) => <div key={(parent || '') + '/' + name} data-spare={now ? undefined : ''} aria-hidden={now ? undefined : true}>
-    {parent && <div className="fs-parent" data-testid={now ? 'focus-parent-label' : undefined}>{parent}</div>}
-    <div className="fs-name" data-testid={now ? 'focus-current-name' : undefined} role={now && allDone ? 'status' : undefined}>{name}</div>
-  </div>
-  const left = centre && centre.of != null ? centre.of - centre.ran : null
 
   return (
     <div className="fs" data-testid="focus-steps">
-      <div className="fs-top" data-testid="focus-top">
-        <div ref={moreBox}>
-          <div className="fs-head">
-            <span className="fs-title" data-testid="focus-title">{title}</span>
-            {!allDone && <button type="button" aria-label="More for this session" aria-expanded={!!more} data-testid="focus-more" onClick={() => setMore(m => m ? null : 'menu')}>⋯</button>}
-            <button type="button" aria-label="Exit focus" onClick={onClose}>✕</button>
-          </div>
-          {more && <div className="fs-panel"><div className="step-menu" data-testid="focus-more-menu">
-            {more === 'menu' ? <>
-              {!preview && <button type="button" className="step-menu-row" onClick={onClose}>End session</button>}
-              {onFinish && <button type="button" className="step-menu-row" onClick={() => setMore('finish')}>{finish}</button>}
-            </> : <>
-              <div className="step-menu-head"><span>{openCount === 1 ? '1 step isn’t ticked. It stays unticked.' : `${openCount} steps aren’t ticked. They stay unticked.`}</span></div>
-              <button type="button" className="step-menu-row" onClick={() => onFinish(count)}>{finish}</button>
-              <button type="button" className="step-menu-row" onClick={() => setMore(null)}>Cancel</button>
-            </>}
-          </div></div>}
-        </div>
-        <div className="fs-now">
-          <div className="fs-names">
-            {list.flatMap(s => [named(s.text, null, false), ...s.subs.map(c => named(c.text, s.text, false))])}
-            {named(centre ? centre.name : !allDone ? '' : openCount ? (repeating ? 'Routine finished' : 'Task finished') : repeating ? 'Routine complete' : 'All done',
-              centre?.parent || (allDone && openCount ? `${count.ticked} of ${count.total} steps ticked` : null), true)}
-          </div>
-          <div className="fs-clock">
-            {allDone ? (taskDone || !onFinish
-              ? <button type="button" className="fs-main" data-solid="" onClick={onClose}>Back to Today</button>
-              : <button type="button" className="fs-main" data-solid="" onClick={() => onFinish(count)}>{finish}</button>)
-              : centre && <>
-                <span><b className="fs-time" data-testid="step-countdown">{fmtLeft(Math.abs(left ?? centre.ran))}</b>
-                  <span className="fs-word" data-testid="step-clock-word">{onBreak ? 'paused' : left == null ? 'so far' : left < 0 ? 'over' : 'left'}</span></span>
-                {preview ? <button key="start" type="button" className="fs-main" data-solid="" onClick={onStart}>Start now</button>
-                  : paused ? <button type="button" className="fs-main" data-solid="" onClick={onResume}>Resume</button>
-                  : <button type="button" className="fs-main" onClick={onPause}>Pause</button>}
-              </>}
-          </div>
-          {/* Only for a step with a real time: how much of it has gone. */}
-          <div className="fs-bar" data-testid="focus-bar" data-on={left != null ? '' : undefined}>{left != null && <i style={{ width: `${Math.min(100, centre.ran / centre.of * 100)}%` }} />}</div>
+      <div className="fs-ring" data-testid="focus-top">
+        <svg width="240" height="240" style={{ position:'absolute' }} aria-hidden="true">
+          {allDone ? (
+            <circle cx="120" cy="120" r={R} fill="none" stroke="#fff" strokeWidth={SW} data-testid="ring-whole" />
+          ) : lay.segs.map((g, i) => {
+            if (g.lenMs <= 0) return null
+            const a = g.startMs / ringTotal + GAP / 2, b = (g.startMs + g.lenMs) / ringTotal - GAP / 2
+            if (b <= a) return null
+            const f = a + (b - a) * (g.lenMs ? g.fillMs / g.lenMs : 0)
+            const c = shade(color, i, lay.segs.length)
+            const parent = list.find(s => s.id === g.id)
+            const children = parent?.subs.length ? subLayout(parent) : null
+            return (
+              <g key={g.id} data-testid="ring-seg" data-state={g.state}>
+                <path d={arc(120, 120, R, a, b)} fill="none" stroke="#fff" strokeOpacity={0.16} strokeWidth={SW} strokeLinecap="butt" />
+                {/* Filled: a rim in the screen's text colour with the step's
+                    shade inside, so a shade close to the background still shows. */}
+                {f > a && <path d={arc(120, 120, R, a, f)} fill="none" stroke="#fff" strokeOpacity={0.9} strokeWidth={SW} strokeLinecap="butt" />}
+                {f > a && <path d={arc(120, 120, R, a, f)} fill="none" stroke={c} strokeWidth={SW - 5} strokeLinecap="butt" />}
+                {/* Smaller arcs show the subtask portions inside this parent's span, not extra time. */}
+                {children?.totalMs > 0 && children.segs.map(child => {
+                  if (child.lenMs <= 0) return null
+                  const span = b - a, track = children.totalMs
+                  const lo = a + span * Math.min(1, child.startMs / track)
+                  const hi = a + span * Math.min(1, (child.startMs + child.lenMs) / track)
+                  const gap = children.segs.length > 1 ? Math.min(0.002, (hi - lo) / 8) : 0
+                  const c0 = lo + gap, c1 = hi - gap
+                  if (c1 <= c0) return null
+                  const p = c0 + (c1 - c0) * child.fillMs / child.lenMs
+                  return <g key={child.id} data-testid="ring-subseg" data-state={child.state}>
+                    <path d={arc(120, 120, R - 14, c0, c1)} fill="none" stroke="#fff" strokeOpacity={child.state === 'current' ? .65 : .28} strokeWidth={5} />
+                    {p > c0 && <path data-testid="ring-subseg-fill" d={arc(120, 120, R - 14, c0, p)} fill="none" stroke="#fff" strokeWidth={5} />}
+                  </g>
+                })}
+              </g>
+            )
+          })}
+        </svg>
+        <div className="fs-centre">
+          {centre ? <>
+            {centre.parent && <div className="fs-parent" data-testid="focus-parent-label" title={centre.parent}>Subtask of {centre.parent}</div>}
+            <div className="fs-name" data-testid="focus-current-name" title={centre.name}>{centre.name}</div>
+            <div className="fs-time" data-testid="step-countdown" style={{ opacity: onBreak ? .55 : 1 }}>{fmtLeft(Math.abs(left ?? centre.ran))}</div>
+            <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : left == null ? 'so far' : left < 0 ? 'over' : 'left'}</div>
+          </> : allDone && <>
+            <div className="fs-end" data-testid="focus-current-name" role="status">{!openCount ? 'All done' : repeating ? 'Routine finished' : 'Task finished'}</div>
+            {openCount > 0 && <div className="fs-word" data-testid="focus-parent-label">{count.ticked} of {count.total} steps ticked</div>}
+          </>}
         </div>
       </div>
 
+      <div className="fs-title serif" data-testid="focus-title">{title}</div>
+      {preview ? <button type="button" className="fs-start" onClick={onStart}>Start now</button> : <div className="fs-total">
+        <div data-testid="focus-recorded-total">{timedMs > 0 ? <>Timed steps: <strong>{fmtLeft(timedMs)}</strong></> : 'No timed steps recorded yet'}</div>
+        <div>Subtask time is included in its parent step. Open-step times are estimates.</div>
+      </div>}
+
       <div className="fs-mid">
       <div className="fs-list" data-testid="focus-list">
-        {list.map((s) => {
-          const isCur = curStep === s.id && !allDone
+        {list.map((s, i) => {
+          const isCur = curStep === s.id && !allDone, isDone = s.done || sess.done[s.id] != null
+          const inSub = isCur && activeSub != null
+          const doneSubs = s.subs.filter(c => c.done || sess.done[subKey(s.id, c.id)] != null).length
           return (
-            <div key={s.id} data-testid="focus-step" data-current={isCur ? '1' : undefined}>
-              {row({ key: s.id, text: s.text, done: s.done || sess.done[s.id] != null, cur: isCur && activeSub == null,
-                menu: onRemoveStep && !String(s.id).startsWith('in:') ? <NestedStepMenu label={s.text} askRemove={addStepAsks} onRemove={scope => onRemoveStep(s.id, scope)} /> : null })}
+            <div key={s.id} className="fs-step" data-testid="focus-step" data-current={isCur ? '1' : undefined} data-done={isDone ? '' : undefined}>
+              {row({ key: s.id, text: s.text, done: isDone, cur: isCur && !inSub, dot: isDone ? '#fff' : shade(color, i, list.length),
+                side: isCur ? fmtLeft(stepTarget != null ? stepTarget - curRan : curRan) : timedSteps.has(s.id) ? est(shares[s.id]) : '',
+                note: inSub ? (stepTarget == null ? 'step so far' : stepTarget < curRan ? 'step over' : 'step left') : '' })}
               {s.subs.length > 0 && (
                 <div className="fs-subs" role="group" aria-label={`Inside ${s.text}`} data-testid="focus-subtask-group">
+                  <div className="fs-count"><span>Subtasks</span><span>{doneSubs} of {s.subs.length} done</span></div>
                   {s.subs.map(c => {
-                    const k = subKey(s.id, c.id)
+                    const k = subKey(s.id, c.id), cCur = sess.cur === k && !allDone, cDone = sess.done[k] != null || c.done
                     return (
-                      <div key={c.id} data-testid="focus-substep">
-                        {row({ key: k, text: c.text, done: sess.done[k] != null || c.done, cur: sess.cur === k && !allDone,
-                          menu: onRemoveSub && !c.own ? <NestedStepMenu label={c.text} parent={s.text} ask={c.ask} onRemove={() => onRemoveSub(s.id, c.id)}
-                            onOwnStep={onOwnStep && !String(s.id).startsWith('in:') ? scope => onOwnStep(s.id, c.id, scope) : null} /> : null })}
+                      <div key={c.id} className="fs-sub" data-testid="focus-substep" data-done={cDone ? '' : undefined}>
+                        {row({ key: k, text: c.text, done: cDone, cur: cCur, inside: s.text,
+                          side: cCur ? fmtLeft(subTarget != null ? subTarget - subUsed : subUsed) : est(ownSubMs(s.id, c)),
+                          note: !cCur ? '' : subTarget == null ? 'so far' : subTarget < subUsed ? 'subtask over' : 'subtask left' })}
                       </div>
                     )
                   })}
                 </div>
               )}
+              {adding?.step.id === s.id ? (adding.phase === 'when'
+                ? <div ref={addBox} className="step-menu fs-when" data-testid="focus-add"><StepScope heading="Add this step to your routine?" onCancel={stopAdding} onPick={add} /></div>
+                : <form ref={addBox} className="fs-form" data-testid="focus-add" onSubmit={e => { e.preventDefault(); if (!draft.trim()) stopAdding(); else if (addStepAsks) setAdding(a => ({ ...a, phase: 'when' })); else add('today') }}>
+                  <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label="Step name" placeholder="Step inside this one" data-testid="focus-add-name" />
+                  <button type="submit">Add</button>
+                </form>)
+                : isCur && addTo && <button type="button" className="fs-add" data-testid="focus-add-step" onClick={() => setAdding({ step: { id: s.id, text: s.text }, phase: 'name' })}>+ Add subtask</button>}
             </div>
           )
         })}
-        <div ref={addBox} className="fs-add">
-          {adding ? (
-            <div className="step-menu" data-testid="focus-add">
-              {adding.phase === 'where' ? <>
-                {[['after', 'After'], ['inside', 'Inside']].map(([where, word]) =>
-                  <button key={where} type="button" className="step-menu-row" onClick={() => setAdding(a => ({ ...a, where, phase: 'name' }))}>{word} {adding.step.text}</button>)}
-                <button type="button" className="step-menu-row" onClick={stopAdding}>Cancel</button>
-              </> : adding.phase === 'when' ? <StepScope heading="Add this step to your routine?" onCancel={stopAdding} onPick={add} />
-              : <form className="step-menu-form" onSubmit={e => { e.preventDefault(); if (!draft.trim()) return; if (addStepAsks) setAdding(a => ({ ...a, phase: 'when' })); else add('today') }}>
-                <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label="Step name" placeholder="Step name" data-testid="focus-add-name" />
-                <div><button type="submit" disabled={!draft.trim()}>Add</button><button type="button" onClick={stopAdding}>Cancel</button></div>
-              </form>}
-            </div>
-          ) : addTo && !allDone && <button type="button" data-testid="focus-add-step" onClick={startAdding}>+ Add step</button>}
-        </div>
       </div>
-      {shelf && !allDone && <FocusShelf {...shelf} watch={rows.length} />}
+      {shelf && !allDone && <FocusShelf {...shelf} />}
+      </div>
+
+      {planned && <div className="fs-planned" data-testid="focus-planned-window">Planned: {planned}</div>}
+      <div className="fs-buttons">
+        {onFinish && !taskDone && <button type="button" data-solid={preview ? undefined : ''} onClick={() => onFinish(count)}><span aria-hidden="true">✓ </span>Mark done</button>}
+        {onEndNow && !preview && !taskDone && <button type="button" onClick={() => onEndNow(count)}><InlineIcon id="stop" /> End now</button>}
+        {!preview && !allDone && (paused ? <button type="button" data-solid="" onClick={onResume}><InlineIcon id="play" /> Resume</button>
+          : onPause && <button type="button" onClick={onPause}><span aria-hidden="true">❚❚ </span>Pause</button>)}
+        <button type="button" data-clear="" onClick={onClose}>Exit</button>
       </div>
     </div>
   )

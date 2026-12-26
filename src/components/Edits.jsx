@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Your Focus page is back',
+    changes: [
+      'Focus on a task with steps looks like your morning one again: the ring split into the steps with the time inside it, the title under it, your font, the dots, each step’s minutes, and Mark done, End now, Pause and Exit at the bottom.',
+      'Start now is under the title. Nothing moves or counts until you tap it.',
+      'To remove or move a step, use the ⋯ beside it on Today.',
+      'A step still only shows minutes if you set them or it’s been timed at least twice.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'An inventory for your routines, and timers that follow you',
     changes: [
       'On a routine’s Focus page, a small tab on the left opens its inventory. Tap one to add it to that day’s steps only. Type under New to keep something there, and Edit takes one out.',
@@ -19,6 +29,18 @@ const EDIT_LOG = [
       'Something every other day can count from the last time you did it, also when you add it from the inventory.',
       'A weekly medication can count a week from the day you really took it. Early or late, the next one moves. If you tick it without a time, Bloom uses the day you ticked it, and you can correct it in its details.',
       'On days it isn’t due, Take meds’ details say when the next one is, with “I took it today”.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'One circle: tap for done, tap twice for “Didn’t get to it”',
+    changes: [
+      'One tap on a task’s circle is done, and it fills in with a check mark. Two taps is “Didn’t get to it”: a light circle with a small dash. Empty means nothing was said. The same tap again clears it, and so does Undo.',
+      'It works the same on Today, in Anytime, inside blocks, on the Calendar and for meds. Days that haven’t come yet only have the one tap.',
+      'Missed, canceled, skipped and “didn’t happen” are all one thing now, called “Didn’t get to it”. The ones you marked before read that way too. “Missed” on the medication card counts as the same thing. “Couldn’t take it” is separate, because that dose stays open.',
+      'An empty circle is no longer counted as missed anywhere. Only what you marked is.',
+      'Pick your done icon in Settings → Look → Done icon. Each theme keeps its own.',
+      'Wellness no longer repeats what Insights shows: its mood chart, patterns and time by condition are gone, with one link to Insights. Its Journal tab is now “Past days”, so only the Thought journal is called a journal. Task records lost the number tiles that repeated other pages.',
     ],
   },
   {

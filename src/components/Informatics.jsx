@@ -71,23 +71,6 @@ function Bar({ frac, color }) {
   )
 }
 
-// One headline number. Tapping a tile opens the view it summarizes.
-function StatTile({ label, value, sub, delta, good, swatch, onClick, wide = false }) {
-  const dir = delta == null || Math.abs(delta) < 0.05 ? null : delta > 0 ? 'up' : 'down'
-  const tone = dir == null ? 'flat' : (dir === 'up') === (good !== false) ? 'good' : 'watch'
-  return (
-    <button type="button" className={`in-tile${wide ? ' in-tile-wide' : ''}`} onClick={onClick}>
-      <span className="in-tile-label">{label}</span>
-      <span className="in-tile-value">
-        {swatch && <span className="in-tile-swatch" style={{ background: swatch }} />}
-        <span className="in-tile-num">{value}</span>
-        {dir && <span className={`in-tile-delta ${tone}`}>{dir === 'up' ? '↑' : '↓'} {Math.abs(delta)}</span>}
-      </span>
-      {sub && <span className="in-tile-sub">{sub}</span>}
-    </button>
-  )
-}
-
 // The actual entries behind a number — date, title, hours, and the description
 // and subtasks you wrote — newest first. `dark` inside the answer card.
 function EntryLog({ entries = [], dark = false, initial = 8 }) {
@@ -263,7 +246,6 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const fxRows = useMemo(() => [...fxTotals.values()]
     .map(r => ({ ...r, fx: effectList.find(f => f.id === r.effectId) }))
     .filter(r => r.fx).sort((a, b) => b.mins - a.mins), [fxTotals, effectList])
-  const fxMins = fxRows.reduce((a, r) => a + r.mins, 0)
 
   // ── Places (the same window) ──────────────────────────────────
   const travelIn = useTravels({ stops: mapStops, checkins: wlCheckins, episodes: wlEpisodes, effects: effectList, commitments, recurringTasks, completions, timeLogs })
@@ -308,7 +290,6 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
     .slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   const removingLogs = usePickerRemoveMode(rangeLogs.length)   // hold a row and each shows a ×
 
-  const topCat = agg.byCategory[0]
 
   // The answer to a question about time, shown under the question box.
   const timeAnswer = answer && ((answer.type === 'skills' ? answer.skills.length > 0 : answer.sessions > 0) ? (
@@ -600,25 +581,6 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
         )}</> },
             { id: 'records', title: 'Task records', note: 'Plans beside what got done', words: 'dates history completed skipped late tasks totals', render: () => <>{dated}
           {scheduledOn && <TaskPatterns scheduledOn={scheduledOn} from={tf.from} to={tf.to} checkins={wlCheckins} answered={patternAnswers} openTaskDate={openTaskDate} />}
-          {/* Headline tiles: each opens the view that explains it. */}
-      <div className="in-tiles">
-        <StatTile label="Time tracked" onClick={() => setView('time')}
-          value={hasHours ? fmtHours(agg.totalMins) : totalSessions ? sessions(totalSessions) : '—'}
-          sub={totalSessions ? `${hasHours ? sessions(totalSessions) + ' · ' : ''}${agg.days} active day${agg.days === 1 ? '' : 's'}` : `Nothing finished ${inRange}`} />
-        <StatTile label="Top area" onClick={() => setView('time')}
-          value={topCat ? topCat.label : '—'} swatch={topCat?.color}
-          sub={topCat ? (topCat.mins > 0 ? fmtHours(topCat.mins) : sessions(topCat.count)) : 'Finish a task to see one'} />
-        <StatTile label="Mood" onClick={() => setView('body')}
-          value={mood.avg != null ? `${mood.avg}` : '—'} delta={mood.days >= 4 ? mood.direction : null} good
-          sub={mood.avg != null ? `${moodMeta(Math.round(mood.avg)).label} · ${mood.days} of ${days} days` : 'No check-ins ' + inRange} />
-        <StatTile label="Conditions" onClick={() => setView('body')}
-          value={fxRows.length ? fmtDuration(fxMins) : '—'}
-          sub={fxRows.length ? `${fxRows[0].fx.name} most${fxRows.length > 1 ? ` · ${fxRows.length} tracked` : ''}` : 'None running ' + inRange} />
-        <StatTile wide label="Most time at" onClick={() => setView('places')}
-            value={placeData.top ? placeData.top.name : placeData.totalMins ? 'Somewhere else' : '—'}
-            sub={placeData.top ? `${fmtHM(placeData.top.mins)} · ${placeData.places.filter(p => !p.elsewhere).length} place${placeData.places.filter(p => !p.elsewhere).length === 1 ? '' : 's'} ${inRange}`
-              : placeData.totalMins ? `${fmtHM(placeData.totalMins)} at places you haven’t named` : 'No check-ins ' + inRange} />
-      </div>
 </> },
           ],
           // Not under a blob: the globe in the corner of Insights opens it.

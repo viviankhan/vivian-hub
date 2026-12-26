@@ -1,77 +1,73 @@
-/* Focus Now for a task with steps: the page is filled with the task's own colour
-   and everything on it is white (Vivian, 2026-12-26, sending her morning Focus
-   page as the one to match). --fb and --fd, set in FocusMode, are that colour
-   deep enough for white to read on, and its far end. */
+/* Focus Now for a task with steps: Vivian's design (see FocusSteps.jsx), filled
+   with the task's own colour, white on it. The whole page scrolls. --fb and
+   --fd, set in FocusMode, are that colour deep enough for white, and its far end. */
 .fs-screen {
-  --fs-ink: #fff; --fa: #fff;
-  --fs-soft: rgba(255,255,255,.86);
-  --fs-line: rgba(255,255,255,.4);
-  --fs-tint: rgba(255,255,255,.22);
-  position: fixed; inset: 0; z-index: 800; background: linear-gradient(165deg, var(--fb), var(--fd)); color: var(--fs-ink);
-  padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; align-items: center;
+  position: fixed; inset: 0; z-index: 800; background: linear-gradient(165deg, var(--fb), var(--fd)); color: #fff;
+  padding: max(64px, calc(env(safe-area-inset-top) + 56px)) 20px max(28px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; overflow-y: auto; overflow-x: hidden;
   font-family: 'DM Sans', sans-serif;
 }
 .fs-screen button { font-family: inherit; color: inherit; cursor: pointer; }
-.fs-screen button:focus-visible { outline: 3px solid var(--fa); outline-offset: -2px; }
-.fs { width: 100%; max-width: 460px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.fs-top { flex-shrink: 0; }
-.fs-head { display: flex; align-items: center; height: 48px; padding: 0 8px 0 20px; }
-.fs-title { font-family: 'Cormorant Garamond', serif; flex: 1; min-width: 0; font-size: 24px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fs-head button { width: 44px; height: 44px; padding: 0; border: 0; background: none; font-size: 20px; line-height: 1; }
-.fs-panel { padding: 4px 16px 8px; }
-.fs-now { padding: 16px 20px 0; }
-/* Every step's name is laid out here, unseen, so the space is as tall as the
-   tallest of them and never changes as you go from one to the next. */
-.fs-names { display: grid; align-items: end; }
-.fs-names > div { grid-area: 1 / 1; min-width: 0; }
-.fs-names > [data-spare] { visibility: hidden; }
-.fs-parent { font-size: 13px; line-height: 18px; color: var(--fs-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fs-name { font-size: 24px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.fs-clock { display: flex; align-items: center; gap: 12px; height: 56px; margin-top: 4px; }
-.fs-clock > span { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
-.fs-time { font-size: 40px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
-.fs-word { font-size: 13px; color: var(--fs-soft); }
-.fs-main { flex-shrink: 0; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 0; font-size: 15px; font-weight: 600; background: var(--fs-tint); }
-.fs-screen .fs-main { color: var(--fa); }
-.fs-screen .fs-main[data-solid] { background: #fff; color: var(--fd); }
-.fs-bar { height: 3px; margin: 6px 0 13px; border-radius: 2px; overflow: hidden; }
-.fs-bar[data-on] { background: var(--fs-line); }
-.fs-bar i { display: block; height: 100%; background: var(--fa); }
-.fs-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--fs-line); padding: 8px 8px calc(20px + env(safe-area-inset-bottom)); }
-.fs-row { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; border-radius: 12px; padding: 0 4px 0 12px; }
-.fs-row[data-now] { background: var(--fs-tint); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); }
-.fs-subs { margin-left: 12px; padding-left: 4px; border-left: 2px solid var(--fs-line); }
-/* The bold width is always allowed for, so becoming the current step can't
-   push a word onto another line. */
-.fs-label { flex: 1; min-width: 0; min-height: 52px; display: grid; align-items: center; padding: 6px 0; border: 0; background: none; text-align: left; font-size: 16px; line-height: 1.3; font-weight: 500; overflow-wrap: anywhere; }
-.fs-subs .fs-label { font-size: 15px; }
-.fs-label > span, .fs-label::after { grid-area: 1 / 1; min-width: 0; }
-.fs-label::after { content: attr(data-text); font-weight: 700; visibility: hidden; }
-.fs-row[data-now] .fs-label > span { font-weight: 700; }
+.fs-screen button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.fs-x { position: absolute; z-index: 1; top: max(20px, calc(env(safe-area-inset-top) + 8px)); right: 20px; width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,.22); font-size: 17px; }
+.fs { width: 100%; max-width: 420px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
+.fs-ring { position: relative; flex-shrink: 0; width: 240px; height: 240px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+.fs-centre { position: relative; text-align: center; max-width: 160px; }
+.fs-parent { font-size: 10px; opacity: .87; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 3px; }
+.fs-name { font-size: 13px; font-weight: 700; line-height: 1.15; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.fs-time { font-size: 44px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fs-word { font-size: 12px; opacity: .85; }
+.fs-end { font-size: 20px; font-weight: 700; }
+.fs-screen .fs-start { min-height: 50px; margin: 4px 0 16px; padding: 0 26px; border: 0; border-radius: 16px; background: #fff; color: var(--fb); font-size: 15px; font-weight: 700; }
+.fs-title { font-size: 24px; font-weight: 600; text-align: center; margin-bottom: 10px; overflow-wrap: anywhere; }
+.fs-total { width: 100%; margin-bottom: 10px; font-size: 13px; line-height: 1.45; }
+.fs-total > :last-child { opacity: .85; }
+.fs-list { width: 100%; display: grid; gap: 8px; }
+.fs-step { min-width: 0; border-radius: 16px; padding: 10px 12px; border: 1.5px solid transparent; }
+.fs-step[data-current] { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.6); }
+.fs-step[data-done], .fs-sub[data-done] { opacity: .6; }
+.fs-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.fs-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.fs-label { flex: 1; min-width: 0; min-height: 34px; padding: 0; border: 0; background: none; text-align: left; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 .fs-row[data-done] .fs-label > span { text-decoration: line-through; }
-.fs-side { flex-shrink: 0; min-width: 40px; padding-left: 6px; text-align: right; font-size: 13px; color: var(--fs-soft); font-variant-numeric: tabular-nums; }
-.fs-row[data-now] .fs-side { color: var(--fa); font-weight: 700; }
-.fs-row .nested-step-more { margin: 0; font-size: 20px; }
-.fs-check { width: 44px; height: 44px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; }
-.fs-check > span { box-sizing: border-box; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 800; line-height: 1; color: var(--fd); border: 2px solid #fff; background: transparent; }
-.fs-check[aria-checked="true"] > span { background: #fff; }
-.fs-row[data-now] .fs-check > span { background: #fff; border: 3px solid var(--fa); }
+.fs-side { flex-shrink: 0; text-align: right; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: .9; }
+.fs-side small { display: block; font-size: 9px; line-height: 1; }
+/* The circle, with a wider place to tap than it looks. */
+.fs-check { width: 44px; height: 44px; margin: -5px; flex-shrink: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; }
+.fs-check > span { box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #fff; font-size: 15px; font-weight: 800; line-height: 1; }
+.fs-screen :is(.fs-check[aria-checked="true"], .fs-row[data-now] .fs-check, .fs-step[data-current] > .fs-row .fs-check) > span { background: #fff; color: var(--fb); }
+.fs-subs { margin: 9px 0 0 19px; padding-left: 11px; border-left: 1.5px solid rgba(255,255,255,.6); display: grid; gap: 6px; }
+.fs-count { font-size: 11px; font-weight: 700; display: flex; justify-content: space-between; gap: 5px; }
+.fs-subs .fs-row { gap: 0 8px; }
+.fs-subs .fs-label { min-height: 26px; font-size: 14px; font-weight: 600; }
+.fs-subs .fs-row[data-now] .fs-label { font-weight: 800; }
+.fs-subs .fs-side { font-size: 12.5px; line-height: 1.1; opacity: .85; }
+.fs-subs .fs-check { width: 40px; height: 32px; margin: -3px -7px; }
+.fs-subs .fs-check > span { width: 26px; height: 26px; border-width: 1.5px; font-size: 12px; }
+.fs-screen .fs-add { display: block; min-height: 30px; margin: 2px 0 -4px 20px; padding: 0; border: 0; background: none; opacity: .75; font-size: 12.5px; font-weight: 600; }
+.fs-when { margin-top: 8px; }
+.fs-form { display: flex; gap: 6px; margin: 8px 0 0 20px; }
+.fs-form input { flex: 1; min-width: 0; font: 16px 'DM Sans', sans-serif; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.9); }
+.fs-screen .fs-form button { min-height: 44px; padding: 7px 14px; border-radius: 10px; border: 0; background: #fff; color: var(--fb); font-weight: 700; font-size: 13px; }
+.fs-planned { margin: 12px 0 30px; font-size: 14px; opacity: .85; }
+.fs-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.fs-planned:empty + .fs-buttons, .fs-mid + .fs-buttons { margin-top: 30px; }
+.fs-buttons button { min-height: 50px; padding: 0 22px; border-radius: 16px; border: 1.5px solid rgba(255,255,255,.6); background: rgba(255,255,255,.22); font-size: 15px; font-weight: 600; }
+.fs-screen .fs-buttons button[data-solid] { border-color: transparent; background: #fff; color: var(--fb); font-weight: 700; }
+.fs-buttons button[data-clear] { background: transparent; }
 /* The ⋯ choices and the boxes you type in stay on their own white. */
 .fs-screen :is(.step-menu, input) { color: var(--text); }
-.fs .step-menu { --step-menu-size: 15px; scroll-margin: 8px 0 20px; }
-.fs-add { padding: 4px 8px 0 12px; }
-.fs-add > button { min-height: 44px; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 500; }
-.fs-screen .fs-add > button { color: var(--fa); }
-/* The Undo note has its own strip under the list, never over a row. */
-body:has(.fs-screen):has(.bloom-undo-toast) .fs-list { margin-bottom: calc(68px + env(safe-area-inset-bottom)); }
+.fs .step-menu { --step-menu-size: 15px; scroll-margin: 8px 0 80px; }
+/* The Undo note sits at the very bottom, and the page can scroll clear of it. */
+body:has(.bloom-undo-toast) .fs-screen { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 body:has(.fs-screen) .bloom-feedback-stack { bottom: calc(8px + env(safe-area-inset-bottom)); }
-body:has(.fs-screen) .bloom-undo-toast { min-height: 52px; border-radius: 16px; }
+body:has(.fs-screen) .bloom-undo-toast { min-height: 52px; }
 .bloom-undo-toast[data-sentence] > span, body:has(.fs-screen) .bloom-undo-toast > span { white-space: normal !important; line-height: 1.25; }
 
 /* The inventory (FocusShelf.jsx): a tab in the left margin, clear of the words,
    with a wider place to tap. Open, it slides over the list. */
-.fs-mid { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.fs-shelf { position: absolute; left: 0; transform: translateY(-50%); z-index: 5; }
+.fs-mid { position: relative; width: 100%; }
+.fs-shelf { position: absolute; top: 50%; left: calc(50% - 50vw); transform: translateY(-50%); z-index: 5; }
 .fs-shelf-tab { display: block; width: 20px; height: 84px; padding: 6px 6px 6px 0; border: 0; background: none; }
 .fs-shelf-tab > span { display: grid; place-items: center; width: 14px; height: 72px; border-radius: 0 9px 9px 0; background: #fff; color: var(--fd); font-size: 17px; font-weight: 600; }
 .fs-shelf-panel { width: 220px; padding: 6px 14px 8px; box-sizing: border-box; border-radius: 0 16px 16px 0; background: #fff; box-shadow: 0 6px 22px rgba(0,0,0,.28); animation: fs-shelf .18s ease-out; }
