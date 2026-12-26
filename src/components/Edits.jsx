@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+    summary: 'Dinner isn’t an exam',
+    changes: [
+      'The blob asked what score you got on “Dinner + MCAT dinner quiz” because it took any name with “quiz” or “MCAT” in it for a real exam. Meals, walks, tutor sessions and anything that repeats aren’t asked about that way anymore.',
+      'It asks about the MCAT itself only when it’s on your calendar as the MCAT and it’s over, or once you’ve written that you took it.',
+      'The date on that question was when you wrote the line under it, not when the quiz was. The day of the quiz or exam comes first now, and only words from the week before it are shown.',
+      'A real quiz is asked about for two days at most, and an exam has to come up within a week, while you still remember it.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'Good morning ends with your first task',
     changes: [
       'After the campfire and the morning pages, the last page is the first thing on your day, with “Start now?” Tap Start and it begins, and Focus opens on it. What comes after it moves along, with no question.',

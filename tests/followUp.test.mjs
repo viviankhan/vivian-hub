@@ -5,6 +5,14 @@ const at = (d, h = 9, m = 0) => new Date(2026, 11, d, h, m).getTime(), D = (d) =
 const exam = { id: 'c1', date: D(14), title: 'Qualifying exam', end: at(14, 12) }, K = 'went:2026-12-14_qualifying exam', ask = (o) => nextFollowUp({ events: [exam], now: at(14, 18), ...o })
 for (const t of ['Qualifying exam', 'MCAT', 'Job interview', 'Thesis defense', 'Chem midterm', 'Lab meeting presentation']) ok(`${t} has a result`, isBig(t))
 for (const t of ['Study for exam', 'Practice exam', 'Eye exam', 'Prep interview slides', 'Blood test', 'Schedule MCAT', 'Climbing', 'Talk to Mara', 'MCAT Anki']) ok(`${t} doesn’t`, !isBig(t))
+for (const t of ['Dinner + MCAT dinner quiz', 'MCAT dinner quiz: Covalent bonds', 'MCAT night walk', 'MCAT lunch reading', 'MCAT biochem', 'Fanfic and MCAT']) ok(`${t} is studying`, !isBig(t))
+for (const t of ['Take the MCAT', 'MCAT exam', 'MCAT at the test center', 'MCAT 8am', 'Chem quiz']) ok(`${t} is the real thing`, isBig(t))
+{ const quiz = (d) => ({ id: 'q' + d, date: D(d), title: 'Chem quiz', end: at(d, 12) }), q = (o) => nextFollowUp({ now: at(14, 18), ...o }), mc = [W(2, 'Started preparing for the MCAT'), W(8, 'The MCAT is not going as well as I hoped'), W(12, 'Thinking about the MCAT')]
+  ok('a quiz is asked about while it’s fresh, never later', q({ events: [quiz(12)], checkins: [C(14, 18, 4)], now: at(14, 18, 10) }) && !q({ events: [quiz(11)], asked: { 'went:2026-12-11_chem quiz': { at: at(11, 18), asks: 1 } }, texts: [W(14, 'That quiz', 18)], now: at(14, 18, 10) }))
+  ok('old words aren’t shown with it', q({ events: [quiz(14)], texts: [W(2, 'That quiz is hard')] })?.quote === null)
+  ok('one that repeats is a habit', q({ events: [quiz(14)] }) && !q({ events: [quiz(14)], repeats: ['Chem quiz'] }) && !q({ events: [quiz(14), quiz(7), quiz(1)] }))
+  ok('the MCAT isn’t asked about until you say you took it', !q({ texts: mc, checkins: [C(14, 18, 4)], now: at(14, 18, 10) }) && q({ texts: [...mc, W(13, 'Took the MCAT today')], checkins: [C(14, 18, 4)], now: at(14, 18, 10) })?.title === 'mcat')
+  ok('nor a dinner quiz you wrote about', !q({ texts: [W(11, 'Did the dinner quiz'), W(12, 'My dinner quiz was long')], checkins: [C(14, 18, 4)], now: at(14, 18, 10) })) }
 // What: anything one-off you wrote about before it came.
 const show = { id: 'c3', date: D(14), title: 'Pottery showcase', end: at(14, 16) }
 ok('something you were nervous about counts', nextFollowUp({ events: [show], texts: [W(12, 'So nervous for the pottery showcase')], now: at(14, 19) })?.id === 'c3')

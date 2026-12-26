@@ -73,7 +73,8 @@ export function useFollowUp({ events, repeats, checkins, episodes, feels, quiet 
   return {
     key: it.key, about: [`${it.date}_${it.id}`], think: '?',
     say: scored ? `What score did you get on ${name}?` : `How did ${name} go?`,
-    sub: it.quote ? `${said(it.quote.date, today)} you wrote “${it.quote.text}”` : it.from === 'wrote' ? '' : said(it.date, today),
+    // The day it was comes first, so the day you wrote about it isn't taken for it.
+    sub: it.quote ? `${it.from === 'wrote' || it.quote.date === it.date ? '' : `${said(it.date, today)}. `}${said(it.quote.date, today)} you wrote “${it.quote.text}”` : it.from === 'wrote' ? '' : said(it.date, today),
     score: scored, clouds: !scored, title: it.title, at: it.from === 'wrote' ? undefined : it.end,
     onSave: save, onClose: () => { put({ closed: now }).catch(() => {}) },
     // Up beside the blob: it has been asked, so the next time needs more of an opening.
