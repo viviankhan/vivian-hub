@@ -24,7 +24,7 @@ In **Shortcuts**, tap **+**, name it **Bloom Alarm**, and add these actions:
 1. **If** → Shortcut Input → *has any value*.
    - Inside it: **Set Variable** → name it `Wake`, set to Shortcut Input.
    - Under **Otherwise**: **Get Contents of URL** with your wake-time link (Settings → Connections → Location & phone signals,
-     under Wake-up alarm: *Copy link: wake time*), then **Set Variable** `Wake` to Contents of URL.
+     under More Shortcuts: *Copy the wake time link*), then **Set Variable** `Wake` to Contents of URL.
 2. **If** → `Wake` → *is* → `none` → **Stop This Shortcut**.
 3. **Find Alarms** (it may be listed as Find Alarm) → **Add Filter** → Label *is* `Bloom`.
 4. **If** → Alarms → *has any value* → **Delete Alarms** → Alarms. This removes yesterday's Bloom alarm, and only that one.

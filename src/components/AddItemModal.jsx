@@ -30,8 +30,6 @@ import { getDurationPresets, setDurationPresets, resetDurationPresets, parseDura
 import { predictLabel } from '../lib/predictLabel.js'
 import { geolocationSupported, getCurrentLocation, searchPlaces, reverseGeocode, RADIUS_OPTIONS, radiusLabel } from '../lib/geofence.js'
 import { getSavedPlaces, getRecentPlaces, rememberPlace } from '../lib/places.js'
-import { placeHooksAvailable } from '../lib/placeHooks.js'
-import PlaceHookSetup from './PlaceHookSetup.jsx'
 import { isFixed } from '../lib/fixed.js'
 import { cleanDuring } from '../lib/during.js'
 import { activeAccent } from '../lib/appearance.js'
@@ -1981,7 +1979,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             <div style={{ display:'flex', alignItems:'center', gap:12, marginTop:14, paddingTop:14, borderTop:'1px solid #F1EDF2' }}>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:13.5, fontWeight:500, color:'var(--text)' }}>Remind me when I get here</div>
-                <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Instead of the usual alerts: a reminder when you arrive, or at its time if you’re already here. Needs iPhone check-ins.</div>
+                <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Instead of the usual alerts: a reminder when you arrive, or at its time if you’re already here. Needs location, set up in Settings → Connections.</div>
               </div>
               <button type="button" data-testid="remind-on-arrival" onClick={() => setLocRemind(!location.remindOnArrival)} aria-pressed={!!location.remindOnArrival}
                 style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: location.remindOnArrival ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: location.remindOnArrival ? 'flex-end' : 'flex-start' }}>
@@ -1994,9 +1992,6 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 <input type="time" value={location.notBefore || ''} onChange={e => setLocNotBefore(e.target.value)}
                   style={{ padding:'6px 8px', borderRadius:10, border:'1px solid var(--border)', fontSize:13, fontFamily:'DM Sans,sans-serif' }} />
               </label>
-            )}
-            {(location.autoStart || location.remindOnArrival) && placeHooksAvailable && (
-              <PlaceHookSetup />
             )}
             <button onClick={clearLocation}
               style={{ marginTop:12, fontSize:11, padding:'5px 12px', borderRadius:16, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, border:'1px solid var(--border)', background:'white', color:'var(--muted)' }}>

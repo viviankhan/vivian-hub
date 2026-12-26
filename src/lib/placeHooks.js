@@ -38,13 +38,6 @@ export async function getPlaceHookKey({ fresh = false } = {}) {
   return key
 }
 
-// The one link every automation uses, through the "Bloom check-in" shortcut.
-// LAT and LNG are placeholders the shortcut swaps for Current Location's
-// Latitude and Longitude.
-export function checkinUrl(key) {
-  return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}&lat=LAT&lng=LNG`
-}
-
 // OwnTracks (the app that reports where the phone is in the background): the
 // URL for its HTTP mode. It posts each location here as JSON.
 export function owntracksUrl(key) {
@@ -71,17 +64,22 @@ export function signalUrl(key, signal, app = '') {
   return `${supabaseUrl}/functions/v1/place-hook?k=${encodeURIComponent(key)}&s=${encodeURIComponent(signal)}${app.trim() ? `&n=${encodeURIComponent(app.trim())}` : ''}`
 }
 
-// The newest location check-in and the newest phone signal Bloom has
-// received, so the setup screen can say whether anything is arriving at all.
-// → { ping: { at } | null, signal: { at, name } | null, error?: string }
+// The newest location check-in, the newest app signal, and the apps that have
+// reported lately, so the setup screen can say whether anything is arriving.
+// → { ping: { at } | null, app: { at } | null, apps: [name], error?: string }
 export async function fetchLastReceived() {
-  if (!supabase) return { ping: null, signal: null }
-  const one = (kind) => supabase.from('place_events').select('task_id, at').eq('kind', kind).order('at', { ascending: false }).limit(1)
-  const [p, g] = await Promise.all([one('ping'), one('signal')])
-  if (p.error) return { ping: null, signal: null, error: p.error.message }
+  if (!supabase) return { ping: null, app: null, apps: [] }
+  const [p, g] = await Promise.all([
+    supabase.from('place_events').select('at').eq('kind', 'ping').order('at', { ascending: false }).limit(1),
+    supabase.from('place_events').select('task_id, at').eq('kind', 'signal').like('task_id', 'open%').order('at', { ascending: false }).limit(300),
+  ])
+  const error = p.error || g.error
+  if (error) return { ping: null, app: null, apps: [], error: error.message }
+  const seen = g.data || []
   return {
     ping: p.data?.[0] ? { at: Date.parse(p.data[0].at) } : null,
-    signal: g.data?.[0] ? { at: Date.parse(g.data[0].at), name: g.data[0].task_id } : null,
+    app: seen[0] ? { at: Date.parse(seen[0].at) } : null,
+    apps: [...new Set(seen.map(r => String(r.task_id).slice(5)).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
   }
 }
 

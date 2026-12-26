@@ -12,6 +12,7 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
+<<<<<<< HEAD
     summary: 'A bigger, easier map in Insights, with directions',
     changes: [
       'The map in Insights, Places fills more of the screen. Move it with one finger, pinch to zoom, or tap twice to go in and tap with two fingers to go out. You can also tap twice, hold, and slide down or up. It no longer goes blank while it zooms.',
@@ -20,6 +21,41 @@ const EDIT_LOG = [
       'The heavy bars are gone. The list is numbered, with a search box and an order: most or least traveled, most or least recent, furthest or shortest.',
       'The arrow on a row opens directions in Apple Maps on an iPhone, iPad or Mac, and in Google Maps on anything else. On a route it goes to the other end from where you are. If you’re at neither end, it asks which one.',
       'The blue arrow emoji between two places is a Bloom icon now. Bloom also checks its own screens for characters a phone would turn into emojis, before a change goes live.',
+=======
+    summary: 'A new good morning and goodnight with the weather and what to wear, and Bloom can call you by name',
+    changes: [
+      'Good morning is a few full-screen pages that fade one into the next, each with one picture and very few words: Good morning, a quote, the weather with what to wear, and your day. It waits as one line on Today until noon. Tap Open, then tap the arrow or swipe.',
+      'The sky behind them is painted live, so the clouds, rain, snow and stars are never the same twice. It follows the real one: the sun is there only if it’s up, and after dark it’s stars, with the moon in its real shape if the moon is up.',
+      'Clothes are laid out together, one over the other, with a line like “Dress warm. Layer up.” Tap them for the forecast and what each piece is.',
+      'Your day is a path with a picture for each thing at its time. The big ones, like an exam or an appointment, are larger. Tap one to read it.',
+      'Goodnight is the same the other way round: your day in pictures, tomorrow’s clothes and first thing, a quote, “Sleep tight” under tonight’s sky, and your coin.',
+      'You can tell Bloom what to call you, and your pronouns, in Settings, More, Your name. Change or empty them any time. Bloom uses the name for good morning, the clothes, check-ins and goodnight. Both are sent with what you ask the Assistant.',
+      'Settings, More, Morning & night is where you add or remove parts, turn either one off, and pick °F or °C. The small sliders at the top of the pages go there too. If you usually feel cold or warm, say so there and the clothes change with it.',
+      'Tomorrow’s outfit is a part you can add to goodnight. Tap pictures or type it, and it’s there in the morning. Bloom offers to add it once, if a few things about tomorrow say it could help, like an early start and rain. If it goes unused for five goodnights, Bloom offers once to take it out.',
+      'The temperature is beside the date on Today. Tap it for the day’s weather and clothes. The night in the layers sidebar has clouds if it was cloudy.',
+      'The old morning line, its drone music and the nightly report are gone, because these cover them.',
+      'The forecast comes from Open-Meteo, a free weather service. Bloom sends it a location rounded to about 7 miles, and nothing else about you. You can turn the weather off in Morning & night.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'The layers sidebar fades where nothing was recorded, and apps, sites and songs show their pictures',
+    changes: [
+      'In the layers sidebar, a past stretch with nothing recorded fades to clear, so your day shows through and you can tap it. The night you slept, and what’s still to come, stay as they were.',
+      'Apps show their real icon instead of a letter: in the sidebar, on your tasks and time blocks, and in phone time. Bloom looks them up by name in Apple’s App Store. One it can’t find keeps its letters.',
+      'Websites show their icons too. Bloom’s server gets them, so it doesn’t count as a visit in your log and no icon service sees your list.',
+      'Songs show their album cover in the day’s song list and on the tasks they played during. If a cover stops loading, Bloom looks for another.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Location and app use are quicker to set up',
+    changes: [
+      'In Settings, Connections, Location & phone signals, one button on your phone sets up OwnTracks. It also adds your saved places, so you don’t add them there one by one. Tap it again after you save a new place.',
+      'Recording an app takes one Shortcuts automation now, not two. Tick both Is Opened and Is Closed and paste one link. Automations you already made still work.',
+      'The top shows when your location and your apps last came in, and which apps are reporting.',
+      'The older ways to set these up are gone from the page, because these cover them. So are the copies of these steps in Reminders and in the task editor.',
+>>>>>>> origin/main
     ],
   },
   {

@@ -47,6 +47,11 @@ verify_jwt = false
 [functions.wake-alarm]
 verify_jwt = false
 
+# A website's own icon, for the websites list. Off for the CORS preflight; it
+# checks the caller's session itself and only fetches sites in their own log.
+[functions.site-icon]
+verify_jwt = false
+
 # Connects the websites log (NextDNS) from one pasted key, and hands out the
 # settings profile a device installs. A download can't carry a sign-in; saving
 # a key checks the caller's session itself.

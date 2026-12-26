@@ -15,9 +15,10 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FEELS, feelFor, answerLabels, artFor, ownMatch, MAX_OWN } from '../lib/songFeel.js'
 import { trackKey } from '../lib/music.js'
-import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
+import { findCover, coverFor, wantsCover, coverFailed, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
 import { compressPhoto, savePhoto, deletePhoto, loadPhoto, peekPhoto } from '../lib/photos.js'
 import { Glyph } from '../lib/glyphs.jsx'
+import { themeShade } from '../lib/usage.js'
 
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
@@ -37,21 +38,24 @@ export function useOwnArt(song) {
   return id ? (peekPhoto(id) || null) : null
 }
 
-// The cover the song came with, else one found online (looked up once).
-function useCover(song) {
+// Each song's cover: the one it came with, else one found online (looked up
+// once and remembered; lib/coverLookup.js). Re-renders when one is found.
+export function useSongCovers(songs) {
   const [, bump] = useState(0)
   useEffect(() => { const h = () => bump(v => v + 1); window.addEventListener(COVER_FOUND_EVENT, h); return () => window.removeEventListener(COVER_FOUND_EVENT, h) }, [])
-  useEffect(() => { if (song && !song.cover && song.track && knownCover(song) === undefined) findCover(song) }, [song?.artist, song?.track])   // eslint-disable-line react-hooks/exhaustive-deps
-  return (song && (song.cover || knownCover(song))) || null
+  const wanted = songs.filter(wantsCover).slice(0, 40)
+  useEffect(() => { for (const sg of wanted) findCover(sg) }, [wanted.map(sg => `${sg.artist}|${sg.track}`).join('~')])   // eslint-disable-line react-hooks/exhaustive-deps
+  return coverFor
 }
 
-// Your picture first, then the song's own cover.
+// Your picture first, then the song's own cover. The note shows until (or
+// unless) there is one. Under 20px it is drawn plainer, to sit in a line of words.
 export function Cover({ song, size = 44 }) {
   const own = useOwnArt(song)
-  const found = useCover(song)
+  const found = useSongCovers([song])(song)
   const url = own || found
   return (
-    <span className="song-cover np-cover" style={{ width: size, height: size }}>♪{url && <img key={url} src={url} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
+    <span className={`song-cover ${size < 20 ? 'tiny' : 'np-cover'}`} style={{ width: size, height: size, '--c': themeShade(song?.track) }}>♪{url && <img key={url} src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; coverFailed(url) }} />}</span>
   )
 }
 

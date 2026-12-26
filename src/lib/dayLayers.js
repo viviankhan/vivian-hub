@@ -117,7 +117,7 @@ export function layersFor({ startMs, endMs }, { sessions = [], plays = [] } = {}
   }
   const apps = [...by].map(([app, ms]) => ({ app, mins: Math.round(ms / 60000) })).filter(a => a.mins >= 1).sort((x, y) => y.mins - x.mins)
   const heard = (plays || []).filter(p => p.at >= startMs && p.at < endMs)
-  return { apps, songs: heard.length, song: heard.length ? { track: heard[0].track, artist: heard[0].artist } : null }
+  return { apps, songs: heard.length, song: heard.length ? { track: heard[0].track, artist: heard[0].artist, cover: heard[0].cover || null } : null }
 }
 
 // The pill's outline as an SVG path, for a pill `w` wide and `h` tall.

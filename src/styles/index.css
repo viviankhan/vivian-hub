@@ -2074,10 +2074,11 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 }
 .day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
 .day-rail > .layer-bar { z-index: 101; }
-.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: color-mix(in srgb, var(--side) 92%, transparent); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; }
+.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: color-mix(in srgb, var(--side) 92%, transparent); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; mask-clip: no-clip; }
+.layer-solid { position: absolute; left: 0; right: 0; pointer-events: auto; }
 /* Open, the sidebar is in front of the whole day: these cards sit above
    everything else on the page, and must not stick out over it. */
-.today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .morning-greeting, .move-list) { z-index: 0; }
+.today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .move-list) { z-index: 0; }
 .layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 38px; pointer-events: none; }
 .layer-mark { position: absolute; margin-right: 4px; width: 22px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
 .layer-trail { position: absolute; left: 9.5px; top: 11px; bottom: 0; width: 3px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
@@ -2107,6 +2108,11 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .song-what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-badge { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(145deg, color-mix(in srgb, var(--c) 62%, var(--teal)), var(--c)); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 11px/1 'DM Sans', sans-serif; box-shadow: 0 1px 4px rgba(20,30,40,.2), 0 0 0 1.5px rgba(255,255,255,.9); }
 .song-rows > .song-row.app-row { grid-template-columns: auto 1fr auto; }
+/* An app's or a site's own icon, over its letters until it loads. */
+.app-badge { position: relative; overflow: hidden; }
+.app-badge.tiny { box-shadow: none; }
+.app-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: color-mix(in srgb, var(--teal) 8%, #fff); }
+.song-cover.tiny { display: inline-flex; vertical-align: -3px; border-radius: 3px; font-size: 9px; box-shadow: none; }
 .app-sep { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: none; background: none; cursor: pointer; font: 700 10.5px/1 'DM Sans', sans-serif; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
 /* The small bubbles here, the count on an icon and what a tap tells you, are a
    pale tint of the theme's own colour with its dark one for the words. */
@@ -2126,6 +2132,7 @@ body:has(.rail-anchor) .bloom-feedback-stack { z-index: 999; }
 .night-falling { opacity: 0; animation: night-falling 13s linear infinite; }
 @keyframes night-falling { 0% { opacity: 0; transform: translateX(-50px); } 2% { opacity: 1; } 7% { opacity: 0; transform: translateX(90px); } 100% { opacity: 0; transform: translateX(90px); } }
 @media (prefers-reduced-motion: reduce) { .night-falling { animation: none; } }
+.night-clouds { position: absolute; inset: 0; pointer-events: none; }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
 .layer-night-moon { position: absolute; }
 .layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--side-ink); background: var(--side-box); border-radius: 999px; padding: 4px 8px; }
@@ -2691,18 +2698,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .mind-field input[type=number] { width: 72px; }
 .mind-field textarea { resize: vertical; line-height: 1.5; }
 
-/* ── The morning affirmation ── */
-.morning-greeting { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
-  padding: 12px 12px 12px 15px; margin: 0 0 12px; border-radius: 16px; border: 1px solid #eedacc; background: #fff6ed; color: #4d3933; }
-.morning-greeting-sun { width: 22px; height: 22px; border-radius: 50%; background: #f0b46e; box-shadow: 0 0 0 4px #f8e1c6; }
-.morning-greeting-title { margin: 0 0 3px; font-size: 12px; font-weight: 700; }
-.morning-greeting-line { margin: 0; font: 500 16px/1.3 'Fraunces', Georgia, serif; overflow-wrap: anywhere; }
-.morning-greeting textarea { width: 100%; box-sizing: border-box; font: 16px/1.4 inherit; border-radius: 12px; border: 1px solid var(--border); padding: 8px; }
-.morning-greeting button.morning-greeting-edit { width: auto; font-size: 13px; font-weight: 600; margin-right: 14px; text-align: left; }
-.morning-greeting > button { align-self: start; }
-.morning-greeting button { border: 0; background: transparent; cursor: pointer; color: inherit; font-size: 20px; width: 44px; height: 44px; }
-.morning-read { max-width: 100%; }
-.morning-read p { margin: 6px 0; overflow-wrap: anywhere; }
 
 /* ── The study of you (components/StudyView.jsx) ───────────────────── */
 .study { display: flex; flex-direction: column; gap: 18px; }
@@ -2915,7 +2910,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 
 /* ── Goodnight (components/Mind.jsx GoodnightSheet) ── */
 /* The day behind it is not readable: no "overdue" over your shoulder at bedtime. */
-.gn-scrim { background: rgba(14,19,34,.985); }
 .gn-sheet { transition: background .5s ease; }
 /* Always a separate exit from logging a check-in, skipping the night, or
    opening the sleep Shortcut. Keep the 44px target in reach while scrolling. */
@@ -2926,9 +2920,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
   font-size: 28px; line-height: 1; cursor: pointer; }
 .gn-sheet.night .sleep-sheet-close { background: #28334e; border-color: #667293; color: #F4EFE2; }
 .gn-lift { font-family: 'Fraunces', Georgia, serif; font-size: 17px; line-height: 1.45; color: var(--forest); margin: 14px 0 4px; }
-.gn-choices { display: flex; gap: 10px; }
-.gn-choices .rail-log { flex: 1; }
-.rail-log.gn-no { background: transparent; color: var(--forest); box-shadow: inset 0 0 0 1.5px var(--border); }
 .gn-sheet.night { background: linear-gradient(180deg, #131A2E, #1F2743); text-align: center; padding-top: 30px; }
 @keyframes gn-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes gn-coin-in { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
@@ -2939,7 +2930,6 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .gn-picks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 2px; }
 .gn-pick { border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #E8E4D8; border-radius: 12px; min-width: 58px; padding: 8px 6px 6px; display: grid; justify-items: center; gap: 4px; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; }
 .gn-pick.on { border-color: #DDE2EA; background: rgba(221,226,234,.16); }
-.rail-log.gn-done { background: rgba(255,255,255,.12); color: #F4EFE2; }
 .gn-sheet.night .mind-link { color: #AEB4CC; }
 .gn-sheet :focus-visible { outline: 2px solid #8FB8FF; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .gn-word, .gn-coin { animation-duration: .01s; animation-delay: 0s; } }
@@ -3204,7 +3194,7 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 /* The one line above the timeline, and what opens under it (components/QuietOffers.jsx). */
 .today-lines { min-width: 0; overflow-wrap: anywhere; }
 .today-lines .offer-more { margin: -4px 0 8px; }
-.today-lines .morning-greeting, .today-lines .move-list { position: relative; z-index: 46; margin: 10px 0 12px; }
+.today-lines .move-list { position: relative; z-index: 46; margin: 10px 0 12px; }
 .work-off .line-fold, .do-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
 .work-off .line-fold { margin: -11px -14px; width: calc(100% + 28px); padding: 11px 14px; border: 0; background: none; font-weight: 400; font-size: 13px; line-height: 1.45; }
 .line-fold > span:first-child, .do-now > span:first-child { min-width: 0; }

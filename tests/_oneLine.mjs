@@ -40,8 +40,9 @@ export async function openDay(browser, url, what, { width = 390, height = 844, q
     // Bloom was open a minute ago, so coming back isn't asked about.
     const presence = { seen: t(15, 9, 42), handled: null, handledAt: 0, visits: [[t(15, 9, 0), t(15, 9, 42)]] }
     localStorage.setItem('bloom_presence', JSON.stringify(presence)); set('wellness_presence', presence)
+    // Good morning was already opened today.
+    set('wellness_mind', { since: t(what === 'empty' ? 15 : 1, 9), rules: {}, mornings: { '2026-12-15': { at: t(15, 8), done: true } } })
     if (what === 'empty') return
-    set('wellness_mind', { since: t(1, 0), rules: { mantra: 'I can take the next step.' } })
     localStorage.setItem('bloom_use_local', JSON.stringify([{ id: 'night', app: 'YouTube', s: t(14, 23, 30), e: t(15, 2, 10) }, { id: 'woke', s: t(15, 9, 0), e: t(15, 9, 1) }]))
     set('recurring_tasks_v2', [
       { id: 'r-med', label: '08:00 — Morning meds', days: [], startDate: DAY },

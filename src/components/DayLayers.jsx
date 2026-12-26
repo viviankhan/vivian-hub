@@ -22,8 +22,9 @@
 // ─────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { findCover, knownCover, COVER_FOUND_EVENT } from '../lib/coverLookup.js'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown } from '../lib/dayLanes.js'
+import { coverFailed } from '../lib/coverLookup.js'
+import AppIcon, { useAppIcons } from './AppIcon.jsx'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown, clearStretches, fadeMask } from '../lib/dayLanes.js'
 import { themeShade } from '../lib/usage.js'
 import { skyFor, skyWords, skyNote } from '../lib/nightSky.js'
 import { dayPath } from '../lib/dayPath.js'
@@ -32,9 +33,11 @@ import { spotName } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
 import { tripMode, modeMeta } from '../lib/ride.js'
 import { feelFor } from '../lib/songFeel.js'
-import { FeelSheet, feelLine, useOwnArt, useSongPrefs } from './NowPlaying.jsx'
+import { Cover, FeelSheet, feelLine, useSongCovers, useSongPrefs } from './NowPlaying.jsx'
 import { Icon } from './IconPicker.jsx'
 import NightSky from './NightSky.jsx'
+import { useWeather } from '../lib/weatherStore.js'
+import { cloudOver } from '../lib/weather.js'
 import SpotMap, { SPOT_MAP_H } from './SpotMap.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
@@ -119,26 +122,11 @@ function useCoverColors(urls) {
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const span = (m) => (m.e - m.s > 90000 ? `${clock(m.s)} – ${clock(m.e)}` : clock(m.s))
 
-// One lane of marks: an icon, and its trail for as long as it lasted.
-// A song's cover: the one it came with, else one found online (looked up once
-// and remembered; see lib/coverLookup.js). Re-renders when one is found.
-function useSongCovers(songs) {
-  const [, bump] = useState(0)
-  useEffect(() => { const h = () => bump(v => v + 1); window.addEventListener(COVER_FOUND_EVENT, h); return () => window.removeEventListener(COVER_FOUND_EVENT, h) }, [])
-  useEffect(() => { for (const sg of songs.slice(0, 40)) if (sg && !sg.cover && sg.track && knownCover(sg) === undefined) findCover(sg) }, [songs.map(sg => `${sg?.artist}|${sg?.track}`).join('~')])   // eslint-disable-line react-hooks/exhaustive-deps
-  return (sg) => (sg && (sg.cover || knownCover(sg))) || null
-}
 
 // The stretch of listening you tapped, opened up: each song with its cover,
 // when it played and for how long; repeats folded into one row. Tap a song to
 // give it stars and say how it felt (NowPlaying.jsx FeelSheet); what you saved
 // shows under it.
-// A cover in the listening sheet: your own picture for the song if you set
-// one, else the song's own cover.
-function SheetCover({ song, size = 40, coverOf }) {
-  const url = useOwnArt(song) || coverOf(song)
-  return <span className="song-cover" style={{ width: size, height: size, '--c': themeShade(song.track) }}>♪{url && <img key={url} src={url} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>
-}
 function SongSheet({ mark, feels = [], onRate = null, onClose }) {
   const prefs = useSongPrefs()
   const rows = songTimeline(mark.plays)
@@ -171,7 +159,7 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
           {rows.map((r, i) => (
             <li key={i} className="song-row" data-testid="song-line">
               <span className="song-time">{clock(r.s)}</span>
-              <span className="song-covers">{r.songs.slice(0, 3).map((sg, k) => <SheetCover key={k} song={sg} size={r.songs.length > 1 ? 30 : 40} coverOf={coverOf} />)}</span>
+              <span className="song-covers">{r.songs.slice(0, 3).map((sg, k) => <Cover key={k} song={sg} size={r.songs.length > 1 ? 30 : 40} />)}</span>
               <span className="song-what">
                 {r.kind === 'loop'
                   ? <><b>{r.songs.length} songs on repeat ×{r.times}</b>{r.songs.map((sg, k) => <Song key={k} song={sg} at={r.s} />)}</>
@@ -194,7 +182,6 @@ function AppSheet({ mark, onClose }) {
   const [order, setOrder] = useState(false)
   const b = appBreakdown(mark.uses)
   const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
-  const Badge = ({ a }) => <span className="app-badge" style={{ '--c': a.color }}>{a.glyph}</span>
   return (
     <div className="mind-scrim" onClick={onClose} data-testid="app-sheet">
       <div className="mind-sheet song-sheet" role="dialog" aria-label="On your phone" onClick={(e) => e.stopPropagation()}>
@@ -203,7 +190,7 @@ function AppSheet({ mark, onClose }) {
         <ol className="song-rows">
           {b.apps.map((a, i) => (
             <li key={'a' + i} className="song-row app-row" data-testid="app-line">
-              <Badge a={a} />
+              <AppIcon name={a.app} size={30} />
               <span className="song-what"><b>{a.app}</b><span>opened {a.opens} time{a.opens === 1 ? '' : 's'}</span></span>
               <span className="song-dur">{dur(a.mins)}</span>
             </li>
@@ -212,7 +199,7 @@ function AppSheet({ mark, onClose }) {
           {order && b.rows.map((r, i) => (
             <li key={'r' + i} className="song-row" data-testid="app-order">
               <span className="song-time">{clock(r.s)}</span>
-              <Badge a={r} />
+              <AppIcon name={r.app} size={30} />
               <span className="song-what"><b>{r.app}</b></span>
               <span className="song-dur">{dur(r.mins)}</span>
             </li>
@@ -224,10 +211,12 @@ function AppSheet({ mark, onClose }) {
   )
 }
 
+// One lane of marks: an icon, and its trail for as long as it lasted.
 function Lane({ id, marks, frac, right, onOpen, openAt = null }) {
-  const lead = (m) => (m.plays && !m.cover ? m.plays[0] : null)
-  const found = useSongCovers(marks.map(lead).filter(Boolean))
-  marks = marks.map(m => (lead(m) && found(lead(m)) ? { ...m, cover: found(lead(m)) } : m))
+  // The cover heard most, else the first song's own.
+  const lead = (m) => m.plays && { ...m.plays[0], cover: m.cover }
+  const coverOf = useSongCovers(marks.map(lead).filter(Boolean)), iconOf = useAppIcons(marks.map(m => m.app))
+  marks = marks.map(m => (m.plays ? { ...m, cover: coverOf(lead(m)) } : m))
   const colorOf = useCoverColors(marks.map(m => m.cover).filter(Boolean))
   return (
     <div className="layer-lane" data-testid={`lane-${id}`} style={{ right }}>
@@ -239,8 +228,8 @@ function Lane({ id, marks, frac, right, onOpen, openAt = null }) {
             onClick={(e) => { e.stopPropagation(); onOpen(m, e) }}>
             <span className="layer-trail" />
             {m.cover
-              ? <span className="layer-icon cover">{glyphOf(m.glyph)}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} /></span>
-              : <span className="layer-icon">{glyphOf(m.glyph)}</span>}
+              ? <span className="layer-icon cover">{glyphOf(m.glyph)}<img src={m.cover} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; coverFailed(m.cover) }} /></span>
+              : <span className="layer-icon">{glyphOf(m.glyph)}{iconOf(m.app) && <img className="app-art" src={iconOf(m.app)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none' }} />}</span>}
             {m.badge && <span className="layer-badge">{m.badge}</span>}
           </button>
         )
@@ -258,6 +247,7 @@ function whereAt(stops, ms) {
 
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
 export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], feels = [], onRate = null }) {
+  const { fc } = useWeather()
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
@@ -280,7 +270,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const places = useMemo(() => (on.places
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
-  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }).map(z => ({ ...z, sky: skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)) })) : []), [layers.open, sessions, stops, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }).map(z => ({ ...z, sky: { ...skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)), cloud: cloudOver(fc, z.fullS, z.fullE) } })) : []), [layers.open, sessions, stops, fc, from])   // eslint-disable-line react-hooks/exhaustive-deps
   const moods = useMemo(() => (layers.open ? moodRuns(ribbonPieces(moodStops(checkins, { from, to }), sleeps, until)) : []), [layers.open, checkins, sleeps, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), tip.note ? 10000 : 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
@@ -299,12 +289,31 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // gap, bigger than the ones between the lines, before the first line.
   const BTN_STRIP = 78
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
+  // Where the past has nothing in it, the panel fades away and the day shows
+  // (and can be tapped) through it. Asleep counts as something; what's still to
+  // come stays as it was.
+  const px = (t) => frac(t) * high
+  const nowY = nowMs <= from ? 0 : nowMs >= to ? high : px(nowMs)
+  const clear = clearStretches([
+    ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [px(m.s), Math.max(px(m.e), px(m.s) + 24)]),
+    ...sleeps.map(z => [px(z.s), Math.max(px(z.e), px(z.s) + 26)]),
+    ...moods.map(run => [px(run[0].at), px(run[run.length - 1].at)]),
+  ], nowY, high)
+  const PANEL_OVER = 8   // how far the panel reaches past the day, top and bottom
+  const mask = clear.length ? fadeMask(clear, PANEL_OVER) : null
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (
     <div className="rail-layers" ref={root} data-testid="rail-layers" style={{ width }}>
       {/* The tab's own space: a frosted column down the right of the day. The
           lanes sit in it, lined up with the tasks beside it, not on them. */}
-      <div className="layer-panel" data-testid="layer-panel" style={{ width: panelW }} />
+      <div className="layer-panel" data-testid="layer-panel" data-clear={clear.length || undefined}
+        style={{ width: panelW, ...(mask && { pointerEvents: 'none', WebkitMaskImage: mask, maskImage: mask }) }}>
+        {/* Only the part you can see takes taps. */}
+        {mask && [...clear, null].map((c, i) => {
+          const y0 = i ? clear[i - 1].y1 - clear[i - 1].fadeOut / 2 + PANEL_OVER : 0
+          return <div key={i} className="layer-solid" style={{ top: y0, ...(c ? { height: Math.max(0, c.y0 + c.fadeIn / 2 + PANEL_OVER - y0) } : { bottom: 0 }) }} />
+        })}
+      </div>
       {/* Your moods, behind everything: a faint wash the full width, and the
           swell over it. Only to look at. */}
       {moods.length > 0 && (

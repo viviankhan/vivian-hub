@@ -1,4 +1,5 @@
 // src/components/PlaceHookSetup.jsx
+<<<<<<< HEAD
 // The "iPhone check-ins" panel: the one link every Shortcuts automation uses,
 // through a "Bloom check-in" shortcut that sends where the phone is. Bloom
 // matches each check-in to your places, so it knows where you were all day
@@ -7,86 +8,87 @@
 import { useState, useEffect } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import { getPlaceHookKey, checkinUrl, owntracksUrl, signalUrl, heyBloomUrl, wakeAlarmUrl, fetchLastReceived } from '../lib/placeHooks.js'
+=======
+// Location and phone signals, in Settings → Connections and nowhere else:
+// whether they are arriving, and how to set them up on the phone.
+//   • Where you are comes from the OwnTracks app, set up by one link
+//     (lib/owntracks.js). It also reports the battery and charging
+//     (lib/phoneSigns.js).
+//   • Which apps you use comes from one Shortcuts automation per app.
+//   • The rest (Hey Bloom, the wake time, bed and wake automations) is folded.
+// Older links (a shortcut per place, "an app opened") still work; they are no
+// longer offered because these two cover them. See lib/placeHooks.js.
+import { useState, useEffect, useMemo } from 'react'
+import { getPlaceHookKey, owntracksUrl, signalUrl, heyBloomUrl, wakeAlarmUrl, fetchLastReceived } from '../lib/placeHooks.js'
+import { owntracksSetupLink, regionsFrom } from '../lib/owntracks.js'
+import { getSavedPlaces } from '../lib/places.js'
+import { thisDevice, lastHeard, lastReport } from '../lib/web.js'
+import StatusPill from './StatusPill.jsx'
+>>>>>>> origin/main
 
-const btn = { width:'100%', padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--text)', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
-const head = { fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', margin:'14px 0 4px' }
-const steps = { fontSize:11.5, color:'var(--muted)', lineHeight:1.55, margin:0, paddingLeft:18 }
+const btn = { display:'block', width:'100%', boxSizing:'border-box', padding:'10px', borderRadius:10, border:'1px solid var(--border)', background:'transparent', color:'var(--text)', fontWeight:600, fontSize:13, textAlign:'center', textDecoration:'none', cursor:'pointer', fontFamily:'inherit' }
+const part = { borderTop:'1px solid var(--border)', paddingTop:12, marginTop:12 }
+const head = { fontSize:13.5, fontWeight:600, color:'var(--text)' }
+const small = { fontSize:12, color:'var(--muted)', lineHeight:1.5, margin:'4px 0 0' }
 
-export default function PlaceHookSetup({ startOpen = false }) {
-  const [open, setOpen] = useState(startOpen)
+export default function PlaceHookSetup() {
   const [key, setKey] = useState(null)
-  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [last, setLast] = useState(null)       // what has arrived; null until read
+  const [copied, setCopied] = useState('')
+  const [app, setApp] = useState('')
+  const places = useMemo(() => getSavedPlaces(), []), regions = regionsFrom(places).length
+  const onPhone = useMemo(() => !['Mac', 'computer'].includes(thisDevice(navigator.userAgent, navigator.maxTouchPoints).kind), [])
 
-  // What has actually arrived, so "is it recording?" has an answer on screen.
-  const [last, setLast] = useState(null)
-  const [copiedWhat, setCopiedWhat] = useState('')
-  const [appName, setAppName] = useState('')
   useEffect(() => {
-    if (!open) return
     let alive = true
     const load = () => fetchLastReceived().then(r => { if (alive) setLast(r) }).catch(() => {})
     load()
     const t = setInterval(load, 30000)
     return () => { alive = false; clearInterval(t) }
-  }, [open])
-  const copyText = async (what, text) => {
-    try { await navigator.clipboard.writeText(text); setCopiedWhat(what) }
-    catch { window.prompt('Copy this link:', text) }
-    setTimeout(() => setCopiedWhat(''), 2000)
-  }
-  const ago = (ms) => {
-    const m = Math.round((Date.now() - ms) / 60000)
-    if (m < 1) return 'just now'
-    if (m < 60) return `${m} min ago`
-    if (m < 48 * 60) return `${Math.round(m / 60)} h ago`
-    return `${Math.round(m / 1440)} days ago`
-  }
-
+  }, [])
   const loadKey = async (fresh = false) => {
-    setBusy(true); setErr('')
-    try { setKey(await getPlaceHookKey({ fresh })) }
-    catch (e) { setErr(e.message || String(e)) }
-    finally { setBusy(false) }
+    setErr('')
+    try { setKey(await getPlaceHookKey({ fresh })) } catch (e) { setErr(e.message || String(e)) }
   }
-  useEffect(() => { if (open && !key) loadKey() }, [open])   // eslint-disable-line react-hooks/exhaustive-deps
-  const copy = async () => {
-    if (!key) return
-    const url = checkinUrl(key)
-    try { await navigator.clipboard.writeText(url); setCopied(true) }
-    catch { window.prompt('Copy this link:', url) }
-    setTimeout(() => setCopied(false), 2000)
+  useEffect(() => { if (onPhone) loadKey() }, [onPhone])
+  const copy = async (what, text) => {
+    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { window.prompt('Copy this link:', text) }
   }
   const renew = () => {
-    if (window.confirm('Make a new link? The Bloom check-in shortcut will stop working until you paste the new one in.')) loadKey(true)
+    if (window.confirm('Replace this link? OwnTracks and shortcuts using the old link will stop until you reconnect them.')) loadKey(true)
   }
+  // `what` names the button for "Copied"; `words` is what it says until then.
+  const linkButton = (what, words, url) => <button type="button" style={{ ...btn, marginTop:8 }} disabled={!key} data-testid={`copy-${what}`} onClick={() => copy(what, url(key))}>{copied === what ? 'Copied' : words}</button>
 
+  const row = (name, at, testid) => {
+    const h = at ? lastHeard(at) : null
+    return (
+      <div data-testid={testid} style={{ display:'flex', alignItems:'center', gap:8, padding:'5px 0', fontSize:13, color:'var(--text)' }}>
+        <span style={{ flex:1, minWidth:0 }}>{name}</span>
+        <StatusPill tone={!h ? 'off' : h.quiet ? 'wait' : 'ok'}>{h ? lastReport(at) : 'No reports yet'}</StatusPill>
+      </div>
+    )
+  }
   return (
-    <div style={{ marginTop:14, paddingTop:14, borderTop:'1px solid #F1EDF2' }}>
-      <button type="button" onClick={() => setOpen(o => !o)}
-        style={{ display:'flex', alignItems:'center', width:'100%', gap:8, padding:0, border:'none', background:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', textAlign:'left' }}>
-        <span style={{ flex:1, minWidth:0 }}>
-          <span style={{ display:'block', fontSize:13.5, fontWeight:500, color:'var(--text)' }}>Location &amp; phone signals</span>
-          <span style={{ display:'block', fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Record where you are and when the phone is in use, even with Bloom closed.</span>
-        </span>
-        <span style={{ fontSize:9, color:'var(--muted)' }}>{open ? '▲' : '▼'}</span>
-      </button>
-      {open && (
-        <div style={{ marginTop:10 }}>
-          <div data-testid="hook-status" style={{ fontSize:12, lineHeight:1.5, padding:'8px 10px', borderRadius:10, background: last?.ping ? '#E7F3EC' : '#FDEFD9', color: last?.ping ? '#2F6B4F' : '#9A4B0B' }}>
-            {!last ? 'Checking what Bloom has received…'
-              : last.error ? `Bloom couldn’t read your check-ins: ${last.error}`
-              : last.ping ? `Location is arriving: last check-in ${ago(last.ping.at)}.`
-              : 'No location has arrived yet. Until one does, Bloom only knows where you are while it’s open.'}
-            {last && !last.error && (last.signal ? ` Last phone signal ${ago(last.signal.at)} (${last.signal.name}).` : ' No phone signals yet.')}
-          </div>
+    <div data-testid="place-setup">
+      {!last ? <p style={small}>Checking what has arrived…</p>
+        : last.error ? <p style={small} data-testid="hook-error">Bloom couldn’t check what has arrived: {last.error}</p>
+        : <>
+            {row('Location', last.ping?.at, 'hook-location')}
+            {row('Apps', last.app?.at, 'hook-apps')}
+            {last.apps?.length > 0 && <p style={{ ...small, margin:0 }} data-testid="hook-app-names">{last.apps.join(', ')}</p>}
+          </>}
 
-          <div style={head}>Easiest: the OwnTracks app</div>
-          <ol style={steps}>
-            <li>Install <b>OwnTracks</b> and allow location <b>Always</b>.</li>
-            <li>In its settings, set the mode to <b>HTTP</b> and paste this as the <b>URL</b>:</li>
+      {!onPhone && <p style={{ ...small, ...part }} data-testid="hook-on-phone">This is set up on your phone. Open this page on it.</p>}
+      {onPhone && <>
+        <div style={part} data-testid="setup-location">
+          <div style={head}>Location</div>
+          <ol className="mind-steps">
+            <li>Install <a href="https://apps.apple.com/app/id692424691" target="_blank" rel="noreferrer">OwnTracks</a>. To log arrivals and departures in the background, choose <b>Always</b> when asked for location access.</li>
+            <li>Return here, then tap <b>Set up OwnTracks</b>.</li>
           </ol>
+<<<<<<< HEAD
           <button type="button" disabled={!key} onClick={() => copyText('ot', owntracksUrl(key))} style={{ ...btn, margin:'8px 0' }}>{copiedWhat === 'ot' ? 'Copied ✓' : 'Copy OwnTracks URL'}</button>
           <div style={{ fontSize:10.5, color:'var(--muted)', lineHeight:1.45 }}>
             <b>For places you stop at (the gym, a café):</b> in OwnTracks, open <b>Regions</b> and add each one. OwnTracks then tells Bloom the moment you enter and leave it, even in “significant” mode, which otherwise says little once you’ve stopped. Or switch the mode to <b>Move</b>, which reports often and costs more battery.<br /><br />
@@ -166,8 +168,44 @@ export default function PlaceHookSetup({ startOpen = false }) {
               Make a new link
             </button>
           )}
+=======
+          {key && <a href={owntracksSetupLink(owntracksUrl(key), places)} data-testid="owntracks-setup" style={btn}>Set up OwnTracks</a>}
+          {regions > 0 && <p style={small}>Adds {regions} saved {regions === 1 ? 'place' : 'places'} to OwnTracks so Bloom can record arrivals and departures. Set it up again after adding a place. Deleted places also need to be removed in OwnTracks.</p>}
+          <p style={small}>OwnTracks can also report battery level and charging status.</p>
+          <details className="ms-steps" style={{ marginTop:6 }}>
+            <summary>Manual setup</summary>
+            <p style={small}>In OwnTracks’ settings, set the mode to <b>HTTP</b> and paste this as the URL.</p>
+            {linkButton('owntracks', 'Copy the URL', owntracksUrl)}
+          </details>
+>>>>>>> origin/main
         </div>
-      )}
+
+        <div style={part} data-testid="setup-apps">
+          <div style={head}>Which apps you use</div>
+          <ol className="mind-steps">
+            <li>In <b>Shortcuts → Automation</b>, tap <b>+</b>, then <b>App</b>. Pick one app and tick both <b>Is Opened</b> and <b>Is Closed</b>. Choose <b>Run Immediately</b>.</li>
+            <li>Add <b>Get Contents of URL</b> and paste the link for that app.</li>
+          </ol>
+          <input type="text" value={app} onChange={e => setApp(e.target.value)} placeholder="App name, like YouTube" aria-label="App name" maxLength={40} data-testid="app-name"
+            style={{ width:'100%', boxSizing:'border-box', padding:'8px 10px', border:'1px solid var(--border)', borderRadius:10, fontFamily:'inherit', fontSize:16, background:'transparent', color:'var(--text)' }} />
+          <button type="button" style={{ ...btn, marginTop:8 }} disabled={!key || !app.trim()} data-testid="copy-app" onClick={() => copy('app', signalUrl(key, 'toggle', app))}>{copied === 'app' ? 'Copied' : `Copy the link${app.trim() ? ` for ${app.trim()}` : ''}`}</button>
+          <p style={small}>Do this once for each app you want. Bloom records when you open and close the apps you choose, not what you do in them.</p>
+        </div>
+
+        <details className="ms-steps" style={part}>
+          <summary>More Shortcuts</summary>
+          <p style={{ ...small, marginTop:10 }}><b>Hey Bloom.</b> Make a shortcut named <b>Bloom</b>: <b>Dictate Text</b>, then <b>Get Contents of URL</b> with this link (Method POST, Request Body JSON, a Text field named <b>text</b> set to the Dictated Text), then <b>Show Result</b>. Say “Hey Siri, Bloom”, then a to-do.</p>
+          {linkButton('hey', 'Copy the Hey Bloom link', heyBloomUrl)}
+          <p style={{ ...small, marginTop:14 }}><b>Wake time.</b> Answers with your next wake time, so a shortcut can set the alarm. The steps are under How you’re running → settings → Sleep &amp; evenings.</p>
+          {linkButton('wake', 'Copy the wake time link', wakeAlarmUrl)}
+          <p style={{ ...small, marginTop:14 }}><b>Waking up and going to bed.</b> In Automation, use Alarm → Is Stopped or Sleep → Waking Up for the first link, and Sleep → Bedtime Begins for the second. Each runs <b>Get Contents of URL</b>.</p>
+          {linkButton('awake', 'Copy the waking up link', k => signalUrl(k, 'awake'))}
+          {linkButton('asleep', 'Copy the going to bed link', k => signalUrl(k, 'asleep'))}
+        </details>
+
+        <p style={{ ...small, marginTop:12 }}>Keep these links private. Anyone with one can submit check-ins as you.{key && <> <button type="button" className="mind-link inline" data-testid="hook-renew" onClick={renew}>Replace link</button></>}</p>
+        {err && <p role="alert" style={{ ...small, color:'#A63A2B' }}>{err}</p>}
+      </>}
     </div>
   )
 }

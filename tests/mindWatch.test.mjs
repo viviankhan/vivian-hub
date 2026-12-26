@@ -157,8 +157,6 @@ console.log('\n— what Bloom asks —')
   eq('snoozed → nothing', M.nextPrompt({ night, lates, misses, answered: {}, snoozedUntil: now + 1, now, rules }), null)
   eq('switched off → skipped', M.nextPrompt({ night, lates: [], misses, answered: {}, now, rules: { ...rules, askLateNights: false, askMissed: false } }), null)
 
-  eq('the mantra, a phrase at a time', M.mantraPhrases(M.DEFAULT_MANTRA),
-    ['I am grateful to pursue knowledge,', 'to discipline my body,', 'to be relied upon,', 'and to be kind.'])
   const pr = M.pruneMind({ answered: { old: now - 40 * 86400000, fresh: now - 1000 }, phases: { '2026-01-01': 'manic' }, rules: { lateAfter: 'nonsense', studyWords: ['  MCAT ', ''] } }, now)
   eq('old answers go, your word for a day stays, rules are cleaned', [Object.keys(pr.answered), pr.phases, pr.rules.lateAfter, pr.rules.studyWords], [['fresh'], { '2026-01-01': 'manic' }, '01:30', ['mcat']])
 }

@@ -63,51 +63,11 @@ async function open({ query = '', lateNight = true, justGreeting = false } = {})
 }
 const read = (page, k) => page.evaluate((k) => JSON.parse(localStorage.getItem('vivian_' + k) || 'null'), k)
 
-console.log('\n— you’re up: the morning affirmation —')
-{
-  const { ctx, page } = await open({ justGreeting: true, lateNight: false })
-  const greeting = page.getByTestId('morning-affirmation')
-  ok('Bloom shows your own line, word for word', await greeting.isVisible() &&
-    await greeting.getByTestId('morning-line').innerText() === 'I can take the next step.')
-  ok('the greeting is inline, with no timer, audio, modal, or confirmation step',
-    await greeting.getAttribute('role') === null &&
-    await page.getByTestId('morning-time').count() === 0 &&
-    await page.getByTestId('morning-session').count() === 0 &&
-    await greeting.getByRole('button').count() === 2)
-  await shot(page, '1-morning-affirmation')
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.waitForTimeout(500)
-  ok('it is not shown a second time on reload, even without a dismiss', !(await greeting.isVisible()))
-  const saved = await read(page, 'wellness_mind')
-  ok('existing session history stays intact, with no new session or check-in',
-    saved?.mornings?.['2026-12-06']?.done === true && !saved?.mornings?.['2026-12-07'] &&
-    (await read(page, 'wellness_checkins')).length === 0)
-  ok('no sideways scroll at phone width', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
-  await ctx.close()
-}
-
-console.log('\n— an old notification opens the affirmation once —')
-{
-  const { ctx, page } = await open({ query: '?morning=1', lateNight: false, justGreeting: true })
-  const greeting = page.getByTestId('morning-affirmation')
-  ok('the old ?morning=1 link still shows the greeting', await greeting.isVisible() && !new URL(page.url()).searchParams.has('morning'))
-  await greeting.getByRole('button', { name: 'Dismiss good morning' }).click()
-  ok('the greeting can be dismissed without a record', !(await greeting.isVisible()))
-  await page.reload({ waitUntil: 'networkidle' })
-  ok('the notification does not reopen on reload', !(await greeting.isVisible()))
-  await ctx.close()
-}
-if (process.env.MORNING_ONLY) {
-  await browser.close(); server.close()
-  console.log(`Morning affirmation: ${pass} passed, ${fail} failed`)
-  process.exit(fail ? 1 : 0)
-}
-
 console.log('\n— the late night, then what was missed —')
 {
   const { ctx, page } = await open()
   ok('nothing opens over the day by itself (ChatGPT, comms #56)', !(await page.locator('.mind-scrim').isVisible()))
-  ok('one quiet line instead, the morning greeting first', await page.locator('[data-offer]').count() === 1 && await page.getByTestId('morning-affirmation').isVisible(), await page.locator('[data-offer]').allInnerTexts())
+  ok('one quiet line instead, good morning first', await page.locator('[data-offer]').count() === 1 && await page.getByTestId('morning-offer').isVisible(), await page.locator('[data-offer]').allInnerTexts())
   await shot(page, '2-quiet-line')
   ok('the late night waits under Things to check', await offered(page, 'night') && /It looks like you were awake for part of last night\. Want to add a note\?/.test(await page.locator('[data-offer=night]').innerText()), await page.locator('[data-offer]').allInnerTexts())
   // The same after anything that isn't a tap on it.
@@ -232,8 +192,6 @@ console.log('\n— the late night, then what was missed —')
   ok('and taken back', /last sign of you awake 3:05 AM/.test(await page.getByTestId('mind-night').innerText()) && !(await read(page, 'wellness_mind')).nightFix?.['2026-12-06'])
   await page.getByTestId('mind-settings').click(); await page.waitForTimeout(200)
   ok('settings open as short groups, nothing long showing', (await page.getByTestId('mind-settings-panel').locator('textarea').count()) === 0 && await page.getByTestId('ms-ask').isVisible())
-  await page.getByTestId('ms-morning').click(); await page.waitForTimeout(200)
-  ok('the mantra can be changed', /I am grateful to pursue knowledge/.test(await page.getByTestId('mind-settings-panel').locator('textarea').inputValue()))
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ok('no sideways scroll at phone width', wide <= 0, `${wide}px`)
   await ctx.close()
@@ -335,6 +293,8 @@ console.log('\n— what you were listening to —')
       tr('Phoebe', 'Funeral', 6, 23, 0), ...(late ? [tr('Lorde', 'Liability', 7, 3, 0)] : []),
     ].sort((a, b) => b.listened_at - a.listened_at) : [] } }) })
   })
+  await page.route('https://itunes.apple.com/**', r => { const q = new URL(r.request().url()).searchParams; r.fulfill({ contentType: 'text/javascript', body: `${q.get('callback')}(${JSON.stringify({ results: [{ artworkUrl100: 'https://covers.test/' + encodeURIComponent(q.get('term')) + '/100x100bb.jpg' }] })})` }) })
+  await page.route('https://covers.test/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#7a4bd0"/></svg>' }))
   for (let i = 0; i < 4 && await page.locator('.mind-scrim').isVisible(); i++) { await page.locator('.mind-scrim .mind-link').first().click(); await page.waitForTimeout(300) }
   await openInsights(page); await openView(page, 'state')
   await shot(page, '6c-insights-tabs')
@@ -351,6 +311,8 @@ console.log('\n— what you were listening to —')
   const music = page.getByTestId('mind-music')
   ok('today’s songs, most played first', /4 songs/.test(await music.innerText()) && /Speed Drive/.test(await music.getByTestId('song-row').first().innerText()) && /×3/.test(await music.getByTestId('song-row').first().innerText()), await music.innerText())
   ok('with the small hours counted', /3 between midnight and 5 AM/.test(await music.innerText()))
+  await page.waitForTimeout(3500)
+  ok('each with its album cover', await music.getByTestId('song-row').evaluateAll(l => l.length > 1 && l.every(e => e.querySelector('.song-cover img')?.naturalWidth > 0)))
   await music.getByTestId('song-row').first().click(); await page.waitForTimeout(200)
   await music.getByTestId('song-manic').click(); await page.waitForTimeout(400)
   ok('a song can be tied to a state', (await read(page, 'wellness_mind')).songTags?.['charli — speed drive'] === 'manic', JSON.stringify((await read(page, 'wellness_mind')).songTags))

@@ -38,8 +38,8 @@ eq('the snippet shows the words around the match', /…?T cell subsets figure: T
   eq('it says where the place is', S.searchIndex(all, 'api key')[0].snippet, 'Settings → Connections → Websites')
   eq('words that are not on screen still find the place',
     [top('spotify')[0], top('owntracks')[0], top('font')[0], top('sign out')[0], top('mantra')[0], top('backup')[0], top('notifications')[0], top('screen time')?.[0] != null],
-    ['Music (ListenBrainz)', 'Location & phone signals', 'Look', 'Account', 'Good morning', 'Saved versions', 'Reminders', true])
-  eq('a group inside the card opens the card at that group', top('nightly report'), ['Sleep & evenings', { mind: 'night' }])
+    ['Music (ListenBrainz)', 'Location & phone signals', 'Look', 'Account', 'Morning & night', 'Saved versions', 'Reminders', true])
+  eq('a group inside the card opens the card at that group', top('sleep hours'), ['Sleep & evenings', { mind: 'night' }])
   eq('Saved tasks is found by its name and by the old one, and is not mixed up with the editor rows', [top('saved tasks'), top('task menu'), top('templates'), top('editor rows')],
     [['Saved tasks', { tab: 'taskmenu' }], ['Saved tasks', { tab: 'taskmenu' }], ['Saved tasks', { tab: 'taskmenu' }], ['Task editor rows', { settings: 'taskmenu' }]])
   // Nothing in the app is left out of the map: every Settings section, every
