@@ -48,11 +48,13 @@ export const isTiring = (fx) => !!fx && (TIRING_IDS.has(fx.id) || TIRING_NAME.te
 export const isHunger = (fx) => !!fx && /\b(hungry|hunger|starving|starved)\b/i.test(String(fx.name || ''))
 
 // Plans that stay put on an easier day: ones with other people or a place,
-// a meal, sleep, or a block. The rest can be set aside.
+// a meal, sleep, or a block. The rest can be set aside. A medication (dose) and
+// a plan with Fixed time, a person or any place on it (stays) are known from
+// the task itself, whatever it is called.
 const FIXED_WORDS = /\b(meeting|meet|class|lecture|seminar|lab|coffee|call|appointment|appt|doctor|dentist|therapy|exam|test|shift|interview|happy hour|dinner with|lunch with|chat|talk|flight|train|bus|pick ?up|drop ?off)\b/i
 const KEEP_WORDS = /\b(breakfast|brunch|lunch|dinner|supper|snack|meal|eat|sleep|bed|wind ?down|meds?|pills?|water|shower)\b/i
-export const isFixed = (t) => !!(t && (t.block || t.place || FIXED_WORDS.test(String(t.title || ''))))
-export const isKeep = (t) => !!(t && KEEP_WORDS.test(String(t.title || '')))
+export const isFixed = (t) => !!(t && (t.block || t.place || t.stays || FIXED_WORDS.test(String(t.title || ''))))
+export const isKeep = (t) => !!(t && (t.dose || KEEP_WORDS.test(String(t.title || ''))))
 
 const pad = (n) => String(n).padStart(2, '0')
 export const keyOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
