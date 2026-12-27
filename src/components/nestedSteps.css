@@ -26,6 +26,9 @@
   border-inline-start: 2px solid var(--border); min-width: 0;
 }
 .editor-nested-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Held, to be dragged up or down: no text gets selected under the finger. */
+.editor-nested-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.editor-nested-row.lifted { --lift: color-mix(in srgb, var(--teal) 14%, var(--card, white)); position: relative; z-index: 1; border-radius: 14px; background: var(--lift); box-shadow: 0 0 0 5px var(--lift), 0 4px 14px color-mix(in srgb, var(--forest) 24%, transparent); }
 .editor-nested-item {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px;
   font-size: 13px; color: var(--text); overflow-wrap: anywhere;

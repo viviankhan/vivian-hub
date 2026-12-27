@@ -1,6 +1,7 @@
 import { addWords } from './addWords.js'
 import { useEffect, useRef, useState } from 'react'
 import StepMinutes from './StepMinutes.jsx'
+import { useDragReorder } from '../lib/reorder.js'
 import './nestedSteps.css'
 
 // While something is open, a tap anywhere outside it only closes it: whatever
@@ -19,6 +20,17 @@ export function useOutside(box, open, close) {
     window.addEventListener('keydown', key)
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('click', click, true); window.removeEventListener('keydown', key) }
   }, [open])
+}
+
+// The steps inside a step, in the task sheet. Hold one and drag it up or down to
+// change their order. `row(c, hold)` draws one; `hold` goes on what you press.
+export function NestedStepRows({ items, onReorder, row }) {
+  const byId = new Map(items.map(c => [c.id, c]))
+  const drag = useDragReorder({ ids: items.map(c => c.id), onReorder: ids => onReorder(ids.map(id => byId.get(id))), disabled: items.length < 2 })
+  return drag.order.map(id => {
+    const { ref, ...hold } = drag.itemProps(id)
+    return <div key={id} ref={ref} className={`editor-nested-row${drag.dragId === id ? ' lifted' : ''}`}>{row(byId.get(id), drag.disabled ? {} : hold)}</div>
+  })
 }
 
 // Which days a change to a repeating task is for. Nothing is chosen until one

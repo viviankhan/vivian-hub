@@ -44,7 +44,7 @@ import RepeatFields, { repeatSummary, ordinal, weekdayOf, WEEKDAY_ORDER } from '
 import { useEditorNested } from '../lib/useEditorNested.js'
 import { waits } from '../lib/fromLast.js'
 import { stepInUse, stepOnDay, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
-import { NestedStepEntry } from './NestedStepControls.jsx'
+import { NestedStepEntry, NestedStepRows } from './NestedStepControls.jsx'
 import { addWords } from './addWords.js'
 import { Glyph } from '../lib/glyphs.jsx'
 import { compressImage } from '../lib/trackers.js'
@@ -483,17 +483,24 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     : [])
   const [nestedDraft, setNestedDraft] = useState({})
   const [nestedRules, setNestedRules] = useState({})   // how often a saved one comes, changed here: { stepId: { id: entry } }
+  const [nestedOrder, setNestedOrder] = useState({})   // the ones you dragged: { stepId: [entry, …] }
   // Any task's steps can hold steps, wherever the sheet is opened. A saved task
   // and a new component can't keep them.
   const ownNested = useEditorNested(existing || rec, occurrenceDate || existing?.date || localTodayStr(), !givenSaveNested && !editingTemplate && !componentOnly)
   const nestedSteps = givenNested || ownNested?.steps || {}
   const onSaveNested = givenSaveNested || (ownNested && (draft => { ownNested.save(draft).catch(() => {}) }))
+  // What is inside a step, saved and just typed, in the order you put them.
+  const insideStep = (sid) => {
+    const list = [...(nestedSteps[sid] || []), ...(nestedDraft[sid] || []).map(c => ({ ...c, fresh:true }))], put = (nestedOrder[sid] || []).map(c => c.id)
+    return [...put.map(id => list.find(c => c.id === id)).filter(Boolean), ...list.filter(c => !put.includes(c.id))]
+  }
   const stageNested = (parent, text) => {
     const id = 'ss-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
     setNestedDraft(p => ({ ...p, [parent]: [...(p[parent] || []), { id, text }] }))
   }
   const saveNested = (id, day, scope) => onSaveNested?.({
     id, day, scope, parents: subtasks.filter(s => s.text.trim()).map(s => s.id), draft: nestedDraft, rules: nestedRules,
+    order: Object.fromEntries(Object.keys(nestedOrder).map(sid => [sid, insideStep(sid)])),
   })
   const [newSub, setNewSub]       = useState('')
   // A step for one other day, that starts later, or that you took off: kept, but not shown here.
@@ -1244,7 +1251,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // while the task, as this sheet shows it, is happening now. Anything you
   // changed here is saved first, the way Save changes does it. If it can't be
   // saved, the sheet stays open with your edits in it.
-  const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, nestedRules, newSub.trim(),
+  const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, nestedRules, nestedOrder, newSub.trim(),
     person, location, block, useDefault, reminders, color, icon, sound, repeatFreq, routine, autoComplete, fixed, during, duringDraft.trim(),
     medTouched.current && isMed, recordValues, extraSlots])
   const opened = useRef(draft)
@@ -2163,20 +2170,20 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               {onSaveNested && <div className="editor-nested" data-testid="editor-nested" aria-label={`Steps inside ${s.text}`}>
                 {/* The steps inside this one, ticked for the day the editor is
                     open on (the same ticks as the checklist on Today). */}
-                {[...(nestedSteps[s.id] || []), ...(nestedDraft[s.id] || []).map(c => ({ ...c, fresh:true }))].map(c => {
+                <NestedStepRows items={insideStep(s.id)} onReorder={list => setNestedOrder(p => ({ ...p, [s.id]: list.map(({ id, text }) => ({ id, text })) }))} row={(c, hold) => {
                   const key = `${s.id}/${c.id}`, ticks = onToggleNested && !c.fresh
                   const remove = c.fresh ? () => setNestedDraft(p => ({ ...p, [s.id]:p[s.id].filter(x => x.id !== c.id) })) : onRemoveNested && (() => onRemoveNested(s.id, c.id))
                   const said = <span style={{ flex:1, minWidth:0, textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
-                  return <div key={c.id} className="editor-nested-row">
-                    {ticks ? <div className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox} style={{ cursor:'pointer' }}>
+                  return <>
+                    {ticks ? <div {...hold} className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox} style={{ ...hold.style, cursor:'pointer' }}>
                       <StepBox done={!!c.done} {...stepMarks?.of(key, !!c.done, { stepDone: stepDone(s) })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
                         onMissed={stepMarks ? on => stepMarks.set(key, c.text, on) : null} />{said}</div>
-                      : <div className="editor-nested-item" data-testid="editor-nested-item"><span aria-hidden="true" className="editor-nested-box">{c.done ? '✓' : ''}</span>{said}</div>}
+                      : <div {...hold} className="editor-nested-item" data-testid="editor-nested-item"><span aria-hidden="true" className="editor-nested-box">{c.done ? '✓' : ''}</span>{said}</div>}
                     {repeatPill(key, nestedNow(s, c), s)}
                     {remove && <button type="button" aria-label={`Remove ${c.text} from ${s.text}`} onClick={remove} style={stepX}>✕</button>}
                     {repeatFields(key, nestedNow(s, c), change => setNestedRepeat(s, c, change), s)}
-                  </div>
-                })}
+                  </>
+                }} />
                 <div className="editor-step-actions">
                   <NestedStepEntry variant="editor" label={s.text} items={[...(nestedSteps[s.id] || []), ...(nestedDraft[s.id] || [])]} onDraft={text=>{ typedInside.current[s.id] = text }} onAdd={text=>stageNested(s.id,text)} />
                   {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}

@@ -144,7 +144,11 @@ export function useDragReorder({ ids = [], onReorder = () => {}, disabled = fals
     if (e.cancelable) e.preventDefault()
     p.moved = true
     const over = idAt(e.clientX, e.clientY)
-    if (!over || over === p.id) return
+    if (!over || over === p.id) { p.over = null; return }
+    // Still on the one just traded with (a tall row under a short one): trading
+    // again would only put it back.
+    if (over === p.over) return
+    p.over = over
     if (groupOf && groupOf(over) !== groupOf(p.id)) return
     const base = previewRef.current || orderRef.current
     const next = moveOver(base, p.id, over)
@@ -187,6 +191,17 @@ export function useDragReorder({ ids = [], onReorder = () => {}, disabled = fals
     suppress.current = false
     e.preventDefault(); e.stopPropagation()
   }
+
+  // A row that changes places can lose hold of the finger, so while one is being
+  // carried the whole window is listened to as well.
+  const live = useRef({})
+  live.current = { move, end, cancel }
+  useEffect(() => {
+    if (!dragId) return
+    const on = Object.entries({ pointermove: 'move', pointerup: 'end', pointercancel: 'cancel' }).map(([type, name]) => [type, e => live.current[name](e)])
+    on.forEach(([type, f]) => window.addEventListener(type, f))
+    return () => on.forEach(([type, f]) => window.removeEventListener(type, f))
+  }, [dragId])
 
   // Arrow keys on a focused grip do the same thing without a mouse.
   const keyMove = (e, id) => {

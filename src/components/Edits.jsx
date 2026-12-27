@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Drag steps inside a step',
+    changes: [
+      'In a task’s sheet, hold a step that’s inside another step (Floss, under Dental hygiene) and drag it up or down to change the order. Save keeps it, and Today and Focus follow the same order.',
+      'On a repeating task, Save asks which days like it does for any change, so the new order can be just that day or every day.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Goodnight ends at the campfire',
     changes: [
       'The page with your day in floating pictures is gone. Goodnight starts with tomorrow and your clothes, and its last button is “Campfire” with an arrow.',

@@ -155,3 +155,21 @@ console.log('hiding a nested step for one day passed')
   const copied = addFromEditor(got, 'r', '2026-12-21', { id:'occ-r-2026-12-21', day:'2026-12-21', scope:'once', parents:['a'], draft:{} })
   assert.deepEqual([on(copied, 'occ-r-2026-12-21', '2026-12-21'), on(copied, 'r', '2026-12-23')], ['x,y', 'y'])
 }
+
+// Dragged into another order: kept on each one, for every copy, and one added since comes last.
+{
+  const had = { r:{ a:[{ id:'x', text:'Floss' }, { id:'y', text:'Mouthwash' }, { id:'z', text:'Brush' }] }, 'occ-r-2026-12-10':{ a:[{ id:'w', text:'Tongue scrape', day:'2026-12-10', reuse:'task' }] } }
+  const on = (subs, id, day) => (nestedFor(subs, id, day).a || []).map(c => c.id).join()
+  const order = { a:[{ id:'z', text:'Brush' }, { id:'w', text:'Tongue scrape' }, { id:'n', text:'Rinse' }, { id:'x', text:'Floss' }, { id:'y', text:'Mouthwash' }] }
+  const save = { day:'2026-12-20', parents:['a'], draft:{ a:[{ id:'n', text:'Rinse' }] }, order }
+  const all = addFromEditor(had, 'r', '2026-12-20', { ...save, id:'r', scope:'task' })
+  assert.equal(on(all, 'r', '2026-12-21'), 'z,w,n,x,y')
+  assert.equal(on({ ...all, r:{ a:[{ id:'late', text:'Gum' }, ...all.r.a] } }, 'r', '2026-12-21'), 'z,w,n,x,y,late')
+  // Just that day: every other day keeps its order.
+  const once = addFromEditor(had, 'r', '2026-12-20', { ...save, id:'occ-r-2026-12-20', scope:'once' })
+  assert.equal(on(once, 'occ-r-2026-12-20', '2026-12-20'), 'z,w,n,x,y')
+  assert.equal(on(once, 'r', '2026-12-21'), on(had, 'r', '2026-12-21'))
+  const later = addFromEditor(had, 'r', '2026-12-20', { ...save, id:'r2', scope:'future' })
+  assert.equal(on(later, 'r2', '2026-12-21'), 'z,n,x,y')
+  assert.equal(on(later, 'r', '2026-12-19'), on(had, 'r', '2026-12-19'))
+}

@@ -5,6 +5,7 @@
 // only, 'pending' while you haven't been asked yet. `gone` is the day you took
 // it off: it shows on the days before that, with their ticks, and not after.
 // `off` lists single days it is hidden on (it is a step of its own that day).
+// `pos` is its place among the others, once you've dragged them into an order.
 // `days` and `repeat` say how often it comes, as for any step (stepList.js).
 import { seriesOf } from './stepTimer.js'
 import { ruleOnDay } from './stepList.js'
@@ -56,7 +57,23 @@ export function nestedFor(subs, taskId, day, { all: every = false } = {}) {
       }
     }
   }
+  for (const sid of Object.keys(out)) out[sid] = inOrder(out[sid])
   return out
+}
+// In the order you dragged them into; one added since comes after those.
+const inOrder = (list) => {
+  const at = (c) => Number.isFinite(c.pos) ? c.pos : Number.MAX_SAFE_INTEGER
+  return list.some(c => Number.isFinite(c.pos)) ? [...list].sort((a, b) => at(a) - at(b)) : list
+}
+
+// Put the steps inside one step in this order (`list`: those steps, in it), for
+// the task and its copies. The place is kept on each one, because saved lists
+// are merged between devices by id and not by where each stands.
+export function orderNested(subs, taskId, stepId, list) {
+  const fam = seriesOf(taskId)
+  const place = (c) => { const i = list.findIndex(x => x.id === c.id); return i >= 0 ? i : list.findIndex(x => norm(x.text) === norm(c.text)) }
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
+    : [key, { ...steps, [stepId]: steps[stepId].map(c => { const i = c ? place(c) : -1; return i < 0 ? c : { ...c, pos: i } }) }]))
 }
 
 // The same, with when each one that waits a week from its last time was last
@@ -150,7 +167,7 @@ export function splitNested(subs, taskId, stepId, entry, day) {
   const key = Object.keys(off).find(k => (off[k]?.[stepId] || []).some(c => c?.id === entry.id))
   if (!key) return subs
   const have = new Set(off[key][stepId].map(c => c.id))
-  const parts = words.map((text, i) => ({ id: `${entry.id}-${i + 1}`, text, day, reuse: entry.reuse || 'future' })).filter(c => !have.has(c.id))
+  const parts = words.map((text, i) => ({ id: `${entry.id}-${i + 1}`, text, day, reuse: entry.reuse || 'future', ...(Number.isFinite(entry.pos) ? { pos: entry.pos + i / words.length } : {}) })).filter(c => !have.has(c.id))
   const at = off[key][stepId].findIndex(c => c.id === entry.id)
   const list = [...off[key][stepId]]
   list.splice(at + 1, 0, ...parts)
@@ -173,7 +190,7 @@ export function unsplitNested(subs, taskId, stepId, entry, day) {
 
 // What was typed inside steps in the task sheet, saved with the task. `sourceId`
 // and `originalDay`: the task the sheet was opened on, and its day.
-export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, parents, draft, rules = {} }, dated = subs) {
+export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, parents, draft, rules = {}, order = {} }, dated = subs) {
   // `dated`: the same steps from nestedWithLast, to know which are due that day.
   const due = (sid, c) => ruleOnDay((dated?.[sourceId]?.[sid] || []).find(x => x?.id === c.id) || c, originalDay)
   const current = subs?.[id] || {}, sourceSteps = subs?.[sourceId] || {}
@@ -198,6 +215,16 @@ export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, par
   // How often one comes, changed in the sheet: { stepId: { entryId: { text, days, repeat } } }.
   // Saved for this occurrence only, it's just whether it shows that day.
   let all = { ...subs, [id]: next }
+  // Dragged into another order: { stepId: [entry, …] }. For one day only, that
+  // day's copy holds them all, so no other day's order changes.
+  for (const [sid, list] of Object.entries(order)) {
+    if (scope !== 'once') { all = orderNested(all, id, sid, list); continue }
+    const mine = all[id][sid] || [], has = (c) => mine.some(x => x.id === c.id || norm(x.text) === norm(c.text))
+    const shown = nestedFor(dated, sourceId, originalDay)[sid] || []
+    const rest = shown.filter(c => !has(c)).map(({ days, repeat, fromLast, last, off, ...c }) => ({ ...c, day, reuse: 'once' }))
+    const put = orderNested({ [id]: { [sid]: [...mine, ...rest] } }, id, sid, list)
+    all = { ...all, [id]: { ...all[id], [sid]: put[id][sid] } }
+  }
   for (const [sid, list] of Object.entries(rules)) for (const [cid, r] of Object.entries(list)) {
     if (scope === 'once') { if (!ruleOnDay(r, day)) all = hideNestedOn(all, id, sid, { id: cid, text: r.text }, day) }
     else all = setNestedRule(all, id, sid, { id: cid, text: r.text }, r)
