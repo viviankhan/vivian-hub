@@ -1,5 +1,5 @@
 // src/components/RichField.jsx
-// A box to write in with bullets, numbers, bold, italic, underline and strike.
+// A box to write in with bullets, numbers, bold, italic, underline, strike, and left, center or right.
 // "- " or "1. " at the start of a line makes a list by itself; Enter carries it on, and Enter on an
 // empty one ends it. `value` is { text, marks } (lib/noteText.js), never HTML.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -15,6 +15,13 @@ const LOOKS = [
   ['underline', 'Underline', <u>U</u>],
   ['strikeThrough', 'Strikethrough', <s>S</s>],
 ]
+// Where the line sits: one button that shows it, and a tap goes on to the next.
+const SIDES = [
+  ['justifyLeft', 'Left', 'M3 5h18v2H3zm0 4h12v2H3zm0 4h18v2H3zm0 4h12v2H3z'],
+  ['justifyCenter', 'Center', 'M3 5h18v2H3zm3 4h12v2H6zm-3 4h18v2H3zm3 4h12v2H6z'],
+  ['justifyRight', 'Right', 'M3 5h18v2H3zm6 4h12v2H9zm-6 4h18v2H3zm6 4h12v2H9z'],
+]
+const ASKED = [...LOOKS, ...SIDES].map(([what]) => what)
 const run = (what, words) => { try { return document.execCommand(what, false, words) } catch { return false } }
 
 // The words, drawn.
@@ -36,8 +43,8 @@ export default function RichField({ value, onChange, label, placeholder = '', di
       if (!at?.rangeCount || !box.current?.contains(at.anchorNode)) return
       caret.current = at.getRangeAt(0).cloneRange()
       const now = {}
-      for (const [what] of LOOKS) { try { now[what] = document.queryCommandState(what) } catch { /* not known here */ } }
-      setOn(was => LOOKS.every(([what]) => !!was[what] === !!now[what]) ? was : now)
+      for (const what of ASKED) { try { now[what] = document.queryCommandState(what) } catch { /* not known here */ } }
+      setOn(was => ASKED.every(what => !!was[what] === !!now[what]) ? was : now)
     }
     document.addEventListener('selectionchange', look)
     return () => document.removeEventListener('selectionchange', look)
@@ -53,7 +60,7 @@ export default function RichField({ value, onChange, label, placeholder = '', di
     }
     run('styleWithCSS', false)
     run(what)
-    setOn(now => ({ ...now, [what]: document.queryCommandState?.(what) }))
+    setOn(now => ({ ...now, ...Object.fromEntries(ASKED.map(w => [w, !!document.queryCommandState?.(w)])) }))
     tell()
   }
 
@@ -73,11 +80,14 @@ export default function RichField({ value, onChange, label, placeholder = '', di
     if (Number(m[2]) > 1) { const here = document.getSelection().anchorNode, ol = (here?.nodeType === 1 ? here : here?.parentElement)?.closest('ol'); if (ol) ol.start = Number(m[2]) }
   }
 
+  const side = on.justifyCenter ? 1 : on.justifyRight ? 2 : 0
   return (
     <div className={`rich ${className}`}>
       <div className="rich-bar" role="toolbar" aria-label="Formatting">
         {LOOKS.map(([what, name, face]) => <button key={what} type="button" aria-label={name} title={name} aria-pressed={!!on[what]} disabled={disabled}
           onMouseDown={e => e.preventDefault()} onClick={() => press(what)}>{face}</button>)}
+        <button type="button" aria-label={`Align: ${SIDES[side][1]}`} title={`Align: ${SIDES[side][1]}`} disabled={disabled} onMouseDown={e => e.preventDefault()} onClick={() => press(SIDES[(side + 1) % 3][0])}>
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="currentColor" d={SIDES[side][2]} /></svg></button>
       </div>
       <div ref={box} className="rich-box rich-words" contentEditable={!disabled} suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={label}
         data-hint={value.text ? undefined : placeholder} onFocus={e => { run('defaultParagraphSeparator', 'div'); onFocus?.(e) }}

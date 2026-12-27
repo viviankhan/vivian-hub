@@ -3417,7 +3417,7 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 /* Words with bullets, numbers and bold, and the row that sets them (components/RichField.jsx). The row stays in sight however long the note is. */
 .rich-words { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rich-words :is(ul, ol) { margin: 0; padding: 0 0 0 1.45em; list-style: disc; } .rich-words ol { list-style: decimal; }
-.rich-words li { margin: 0; padding: 0; } .rich-words li::marker { color: var(--forest); }
+.rich-words li { margin: 0; padding: 0; } .rich-words li:is([style*="center"], [style*="right"]) { list-style-position: inside; } .rich-words li::marker { color: var(--forest); }
 .rich-words b, .rich-words strong { font-weight: 600; -webkit-text-stroke: .4px currentColor; }
 .rich-box { position: relative; min-height: 1.45em; outline: none; cursor: text; -webkit-user-select: text; user-select: text; }
 .rich-box[data-hint]::before { content: attr(data-hint); position: absolute; color: var(--muted); pointer-events: none; }

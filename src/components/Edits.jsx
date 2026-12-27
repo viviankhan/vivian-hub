@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: left, center and right',
+    changes: [
+      'There’s one more button at the end of the formatting row. It shows how the line sits, and each tap goes left, center, right. Select a few lines to move them together.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: bullets, numbers, bold and the rest',
     changes: [
       'Tap the box on Thoughts, or open a note, and there’s a row of buttons: bullets, numbers, bold, italic, underline and strikethrough. Select words first, or tap one and keep typing.',

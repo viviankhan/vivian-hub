@@ -1,7 +1,8 @@
 // src/lib/noteText.js
 // A note's words and how they look. The words stay plain ("- milk", "1. eggs"), so search and
 // everything else that reads notes reads them as they are. Bold, italic, underline and strike are
-// kept beside them as [from, to, 'biu'] places in those words.
+// kept beside them as [from, to, 'biu'] places in those words; a line in the center or to the right is
+// one of those too, 'c' or 'r', over the whole line.
 //   { text, marks }  →  toHtml  →  what's drawn on a card and in the box
 //   the box          →  fromDom →  { text, marks }
 // Pure: tested in tests/noteText.test.mjs.
@@ -21,13 +22,16 @@ function inline(text, marks, from, to) {
   }).join('')
 }
 
+const SIDE = { c: 'center', r: 'right' }
+const sideAt = (marks, from, to) => { const m = marks.find(([a, b, look]) => SIDE[look] && a <= from && b >= to && to > from); return m ? `text-align:${SIDE[m[2]]}` : '' }
+
 export function toHtml({ text = '', marks = [] } = {}) {
   if (!text) return ''
   let html = '', open = null, at = 0
   const close = () => { if (open) html += `</${open.kind}>`; open = null }
   for (const line of text.split('\n')) {
-    const m = MARK.exec(line), end = at + line.length
-    if (!m) { close(); html += `<div>${inline(text, marks, at, end)}</div>` }
+    const m = MARK.exec(line), end = at + line.length, side = sideAt(marks, at, end), sits = side && ` style="${side}"`
+    if (!m) { close(); html += `<div${sits}>${inline(text, marks, at, end)}</div>` }
     else {
       const kind = m[2] ? 'ul' : 'ol', pad = m[1], n = Number(m[3])
       if (!open || open.kind !== kind || open.pad !== pad || (kind === 'ol' && n !== open.n + 1)) {
@@ -35,7 +39,7 @@ export function toHtml({ text = '', marks = [] } = {}) {
         html += `<${kind}${pad ? ` data-pad="${pad.length}" style="margin-left:${pad.length * .6}em"` : ''}${kind === 'ol' && n !== 1 ? ` start="${n}"` : ''}>`
       }
       open = { kind, pad, n }
-      html += `<li>${inline(text, marks, at + m[0].length, end)}</li>`
+      html += `<li${sits}>${inline(text, marks, at + m[0].length, end)}</li>`
     }
     at = end + 1
   }
@@ -54,8 +58,8 @@ function lookOf(el, now) {
 // What's in the box, whichever way the phone or browser built it.
 export function fromDom(root) {
   const lines = []
-  let cur = null
-  const start = (lead = '') => { cur = { lead, runs: [] }; lines.push(cur) }
+  let cur = null, side = ''
+  const start = (lead = '') => { cur = { lead, runs: [], side }; lines.push(cur) }
   const say = (words, look) => words.split('\n').forEach((bit, i) => {
     if (i) { if (!cur) start(); cur = null }
     if (bit) { if (!cur) start(); cur.runs.push([bit, look]) }
@@ -69,24 +73,29 @@ export function fromDom(root) {
       if (name === 'BR') { if (!cur) start(); cur = null; continue }
       if (!BLOCK.test(name)) { walk(kid, now, pad); continue }
       if (cur?.runs.length) cur = null
+      const was = side, set = kid.style?.textAlign || kid.getAttribute('align') || ''
+      if (set) side = set === 'center' ? 'c' : /^(right|end)$/.test(set) ? 'r' : ''
       if (name === 'LI') { start(' '.repeat(pad) + (el.nodeName === 'OL' ? `${n++}. ` : '- ')); walk(kid, now, pad) }
       else if (name === 'UL' || name === 'OL') { cur = null; walk(kid, now, kid.hasAttribute('data-pad') ? Number(kid.getAttribute('data-pad')) : /^(UL|OL|LI)$/.test(el.nodeName) ? pad + 2 : 0) }
       else walk(kid, now, pad)
-      cur = null
+      cur = null; side = was
     }
   }
   walk(root, '', 0)
   let text = ''
-  const marks = []
+  const marks = [], sides = []
   lines.forEach((line, i) => {
-    text += (i ? '\n' : '') + line.lead
+    text += i ? '\n' : ''
+    const from = text.length
+    text += line.lead
     for (const [bit, look] of line.runs) {
       const last = marks.at(-1)
       if (look) { if (last && last[1] === text.length && last[2] === look) last[1] += bit.length; else marks.push([text.length, text.length + bit.length, look]) }
       text += bit
     }
+    if (line.side && text.length > from) sides.push([from, text.length, line.side])
   })
-  return { text, marks }
+  return { text, marks: [...marks, ...sides] }
 }
 
 const within = (marks, from, to) => marks.map(([a, b, look]) => [Math.max(a, from) - from, Math.min(b, to) - from, look]).filter(([a, b]) => a < b)
