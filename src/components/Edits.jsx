@@ -12,6 +12,11 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'The ground under the coin jar is really ground',
+    changes: ['The gray strip under the jar looked like water. Now it’s grass and earth, and it changes with the season and the weather: green in spring and summer, golden in fall, straw in winter, frosted when it’s freezing, darker in the rain, warmer in the sun, and leaning in the wind.'],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The weather gets in the coin jar',
     changes: [
       'The jar is open now. Rain, snow, leaves and petals that come down over it go in, and land on the coins.',

@@ -11,6 +11,7 @@ import { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { themeRgb } from './LiveSky.jsx'
 import { drawLeaf, newLeaf } from '../lib/leafShapes.js'
 import { calmed } from '../lib/ground.js'
+import { turfNow } from '../lib/camp.js'
 
 export const GROUND_H = 250, JAR_H = 340   // px of page it takes up, and with the jar
 const STEP = 5, clamp = (n, a, b) => Math.max(a, Math.min(b, n))
@@ -34,13 +35,13 @@ const SEEN = 'bloom_jar_seen'
 const seenOn = (date) => { try { const s = JSON.parse(localStorage.getItem(SEEN) || 'null'); return new Set(s?.date === date ? s.ids : []) } catch { return new Set() } }
 const sawCoin = (date, id) => { try { localStorage.setItem(SEEN, JSON.stringify({ date, ids: [...seenOn(date).add(id)] })) } catch {} }
 
-export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm = false, sun = false, jar = null }) {
+export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm = false, sun = false, season = 'summer', temp = null, jar = null }) {
   const ref = useRef(null), want = useRef(null), scene = useRef(null), redraw = useRef(null), stirred = useRef(null), tall = jar ? JAR_H : GROUND_H
   const [open, setOpen] = useState(null), picked = open && open !== 'jar' ? jar?.coins.find(c => c.id === open) : null
   // The jar and its physics come in only once there's a jar to show.
   const [ready, setReady] = useState(false), some = !!jar
   useEffect(() => { let on = true; if (some && !scene.current) import('./jarScene.js').then(m => { if (on) { scene.current ||= m.makeJar(); setReady(true) } }).catch(() => {}); return () => { on = false } }, [some])
-  want.current = { ground, rain, snowing, wind, storm, sun, picked: picked?.id }
+  want.current = { ground, rain, snowing, wind, storm, sun, season, temp, picked: picked?.id }
   const poke = useRef(null)
   useEffect(() => {
     const el = ref.current, x = el.getContext('2d'); if (!x) return
@@ -158,8 +159,13 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     const paint = (ms) => {
       const g = want.current.ground; x.clearRect(0, 0, W, H); const before = (p) => jar && p.tall <= 62 && Math.abs(p.x - W / 2) > 66   // some grow in front of the jar, none over the coins
       if (jar && riseOf(g) > 0) {
-        const f = x.createLinearGradient(0, floor - 10, 0, H), rise = Array.from({ length: n }, (_, i) => hill(i)), tint = mix(mix(C.teal, C.lav, .45), WHITE, .45)
-        f.addColorStop(0, css(mix(tint, WHITE, .45), .75)); f.addColorStop(1, css(tint, .6)); body(rise); x.fillStyle = f; x.fill(); line(rise); x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 1.6; x.stroke()
+        // Solid ground with short grass along it, by the season and the weather (turfNow), and a little of the theme.
+        const t = turfNow(want.current), own = (c) => mix(c, C.teal, c[0] > c[1] ? .03 : .12), earth = own(t.earth), rise = Array.from({ length: n }, (_, i) => hill(i)), r = seeded(4211), breeze = want.current.wind > .5 && !still
+        const f = x.createLinearGradient(0, floor - 10, 0, H); f.addColorStop(0, css(earth)); f.addColorStop(1, css(mix(earth, WHITE, .4)))
+        const row = (from, up, big) => { x.lineCap = 'round'; x.lineWidth = 1.7; for (let px = -2; px < W + 4; px += 3.4) { const tall = big * (.4 + r() * .6), c = own(t.grass[Math.floor(r() * t.grass.length)]), k = r(), bend = (r() - .5) * 7 + lean * 6 + (breeze ? 2.5 + Math.sin(ms / 420 + px * .03) * 2.5 : 0), y = floor - from(px) + 3; x.strokeStyle = css(mix(c, WHITE, up + k * .22)); x.beginPath(); x.moveTo(px, y); x.quadraticCurveTo(px, y - tall * .6, px + bend, y - tall); x.stroke(); if (t.frost > .2 && k > .45) { x.fillStyle = `rgba(255,255,255,${.95 * Math.min(1, t.frost * 1.4)})`; x.beginPath(); x.arc(px + bend, y - tall, 1.5, 0, 7); x.fill() } } }
+        const at = (px) => rise[clamp(Math.round(px / STEP), 0, n - 1)]
+        row(at, 0, 15); body(rise); x.fillStyle = f; x.fill()
+        x.save(); body(rise); x.clip(); for (const [d, big] of [[22, 9], [48, 10], [76, 11]]) { x.globalAlpha = .5; row((px) => at(px) - d - Math.sin(px * .021 + d) * 7, .12, big) } x.restore()
       }
       for (const p of plants) if (!before(p)) plant(p, ms)
       // Leaves lie behind the jar and around its foot, never up over the coins.
@@ -221,7 +227,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     scene.current.onDrop = (id) => sawCoin(jar.date, id)
     scene.current.weather(want.current.ground); scene.current.set(jar.coins, seenOn(jar.date)); stirred.current?.(); redraw.current?.()
   }, [inJar, jar?.date, ready])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { stirred.current?.(); redraw.current?.() }, [picked?.id, rain, snowing, wind, storm, sun])
+  useEffect(() => { stirred.current?.(); redraw.current?.() }, [picked?.id, rain, snowing, wind, storm, sun, season, temp])
   // The box behind the jar, and the page makes room for all of it.
   const back = useRef(null), [hold] = useState(() => (el) => { back.current = el; setPlace(el) })
   // Vivian (2026-12-27): "it's okay if it sinks. Selecting the list of tasks Pops out". So a tap
