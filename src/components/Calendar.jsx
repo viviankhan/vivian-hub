@@ -1,5 +1,6 @@
 import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import { stepMarks } from '../lib/stepMarks.js'
+import { stepTicks } from '../lib/stepList.js'
 import { isMedSync } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { placedPartClock, ownTime } from '../lib/containerParts.js'
@@ -796,6 +797,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       {editingRec && (
         <AddItemModal
           existingRecurring={editingRec} {...sheetMissed(editingRec, editingRecDate)}
+          stepTicks={stepTicks(editingRec, editingRecDate, { todos, syncToggle, taskDone: todos?.[`${editingRecDate}_${editingRec.id}`] === true })}
           onSaveToSaved={addTaskTemplate ? (r => saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
           occurrenceDate={editingRecDate}
           categories={categories}

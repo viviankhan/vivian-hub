@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'A task’s sheet and Today show the same ticks',
+    changes: [
+      'Open a repeating task and its steps are ticked the way they are on Today. Before, its main steps always looked empty there, and ticking one in the sheet didn’t count.',
+      'Tick or untick a step in either place and it changes in both, right away. It’s the same from the Calendar.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Condition sliders don’t say “than usual” anymore',
     changes: [
       'Something like nausea now reads Mild, Moderate, Severe or Worst it gets. Something good, like Calm, reads Barely there, A little, Pretty good, Really good or Best it gets. “Average” under the middle is gone too.',
@@ -32,7 +40,7 @@ const EDIT_LOG = [
     date: '2026-12-27',
     summary: 'A task you finish in Focus shines',
     changes: [
-      'When Focus closes on a finished task, one sharp star flashes on its circle, anime style. It stays in the circle a moment, then fades into your done icon.',
+      'When Focus closes on a finished task, a soft star of light in your theme’s color opens on its circle, anime style. It stays in the circle a moment, then fades into your done icon.',
       'If the task is off the screen, Today scrolls to it first. If it’s in a folded block or routine, that row gets the star.',
     ],
   },

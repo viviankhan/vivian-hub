@@ -83,6 +83,7 @@ import { useLifelogVersion } from './DayNote.jsx'
 import { moveDose, plannedMins as doseAsked } from '../lib/medCheck.js'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { stepMarks } from '../lib/stepMarks.js'
+import { stepTicks } from '../lib/stepList.js'
 import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
 import { notDoneState, notDoneLabel, saidNotDone, missedBelow, blockSays, NOT_DONE_LABEL } from '../lib/notDone.js'
@@ -2746,6 +2747,10 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // The same for the steps of a task here (lib/stepMarks.js).
   const marksOf = (task) => canMarkNotDone(task) ? stepMarks(task, dateKey, { above: !effectiveDone(task) && markedNotDone(task), save: saveNotDone }) : null
   // …and of an open task sheet, whichever day it is for.
+  const sheetTicks = (task, date) => {
+    const row = sheetRow(task.id, date), t = stepTicks(task, date, { todos, syncToggle, taskDone: row ? effectiveDone(row) : (todos || {})[`${date}_${task.id}`] === true })
+    return t && { ...t, set: (s, next) => { if (row) markManualCheck(row, s.id); t.set(s, next) } }
+  }
   const sheetMarks = (task, date) => marksOf(sheetRow(task.id, date)) || stepMarks(task, date, { above: !!isNotDone?.(task.id, date), save: saveNotDone })
 
   function getStatus(task) {
@@ -6613,7 +6618,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
         onSaveToSaved={addTaskTemplate ? (r=>saveTaskToSaved(taskTemplates, addTaskTemplate, r)) : null}
         onNotDone={notDoneRowFor(editingRec.id, editingRecDate || dateKey) ? (()=>{ const r = notDoneRowFor(editingRec.id, editingRecDate || dateKey); markNotDone(r, !saidIt(r)) }) : null}
-        notDoneOn={saidIt(notDoneRowFor(editingRec.id, editingRecDate || dateKey))} stepMarks={sheetMarks(editingRec, editingRecDate || dateKey)}
+        notDoneOn={saidIt(notDoneRowFor(editingRec.id, editingRecDate || dateKey))} stepMarks={sheetMarks(editingRec, editingRecDate || dateKey)} stepTicks={sheetTicks(editingRec, editingRecDate || dateKey)}
         onDeleteWhy={sheetRow(editingRec.id, editingRecDate || dateKey) ? (reason => handleDelete(sheetRow(editingRec.id, editingRecDate || dateKey), reason)) : null}
         occurrenceDate={editingRecDate}
         onSaveOccurrence={async (origDate, occ, reminderMins, { labelGuessed } = {})=>{

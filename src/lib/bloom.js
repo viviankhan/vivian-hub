@@ -116,11 +116,15 @@ function shine(row) {
   const star = document.createElement('span')
   star.className = 'glint'
   star.setAttribute('aria-hidden', 'true')
-  star.innerHTML = `<svg viewBox="-50 -50 100 100"><defs><radialGradient id="glint-fill" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="44"><stop offset=".12" stop-color="#fff"/><stop offset=".34" style="stop-color:var(--teal)"/><stop offset="1" style="stop-color:var(--teal)"/></radialGradient></defs>
-    <g class="glint-big"><path class="glint-glow" d="${STAR}"/><path class="glint-flash" fill="url(#glint-fill)" d="${STAR}"/><path class="glint-stay" d="${STAR}"/></g>
-    <g transform="translate(23 -33)"><path class="glint-small" d="${STAR}"/></g></svg>`
-  const mark = check?.firstElementChild
-  if (mark) star.style.setProperty('--mark', getComputedStyle(mark).color)
+  // Light, not a shape: a white middle, rays that melt away at the tips, and a
+  // haze of the theme's color around it. Nothing has an edge.
+  const GLOW = 'hsl(from var(--teal) h calc(s * 1.5) l)'
+  const fade = (id, color, stops) => `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="50">${stops.map(([at, o]) => `<stop offset="${at}" style="stop-color:var(--teal);stop-color:${color};stop-opacity:${o}"/>`).join('')}</radialGradient>`
+  star.innerHTML = `<svg viewBox="-50 -50 100 100"><defs>${fade('glint-haze', GLOW, [[0, .75], [.3, .38], [.65, .1], [1, 0]])}${fade('glint-ray', GLOW, [[0, .9], [.5, .6], [1, 0]])}${fade('glint-white', '#fff', [[0, 1], [.45, .95], [.8, 0]])}</defs>
+    <g class="glint-big"><circle r="50" fill="url(#glint-haze)"/>
+      <path class="glint-cross" fill="url(#glint-ray)" transform="rotate(45) scale(.62)" d="${STAR}"/>
+      <path class="glint-ray" fill="url(#glint-ray)" d="${STAR}"/><path class="glint-white" fill="url(#glint-white)" transform="scale(.86)" d="${STAR}"/><circle class="glint-white" r="6" fill="#fff"/></g>
+    <g transform="translate(25 -30)"><g class="glint-small"><path class="glint-ray" fill="url(#glint-ray)" d="${STAR}"/><path class="glint-white" fill="url(#glint-white)" transform="scale(.7)" d="${STAR}"/></g></g></svg>`
   if (!check) star.classList.add('glint-corner')
   row.classList.add('task-shine')
   check?.classList.add('has-glint')
