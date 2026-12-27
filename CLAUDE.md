@@ -97,7 +97,7 @@ one thing is held or reached in several places, and fixes patched one place or a
 
 Vivian (2026-12-27), of a row of weekdays that opened under a step: "We already have a way to determine how frequently tasks are done. I HATE IT WHEN YOU
 REDESIGN SOMETHING THAT ALREADY FUNCTIONS WONDERFULLY IN A DIFFERENT PLACE. Reuse your goddamn code". So how often is picked in one component, `RepeatFields.jsx`,
-for a task and for a step (`withStepRule` in `src/lib/stepList.js`). The same day: a medication's steps can hold steps like any other; checking a step checks what is
+for a task, a step and a step inside a step (`withStepRule` in `src/lib/stepList.js`). The same day: a medication's steps can hold steps like any other; checking a step checks what is
 inside it (`checkOffInside` in `App.jsx`); and "complete tasks should automatically collapse when done".
 
 ## Questions come from the blob
@@ -113,6 +113,9 @@ thought or a picture of something pretty or a positive sticky note anything like
 can write or keep a photo goes in `joyful` there.
 Of "How was this?": "dumb. Bloom is supposed to be growing and learning about you. It should be a question mark with the normal menu". So every question's thought is
 just "?", it opens the normal menu, and it asks about the thing itself, from what Bloom knows ("What is it about snow?"), never a line that fits anything.
+
+Meds too (2026-12-27): "the did you take your meds question is supposed to be from the blob". So `MedDue` is in the blob's sheet (`medAsk` in `DayRail.jsx`), before any other
+question, and nothing about a dose sits at the top of a page.
 
 ## Components in a block
 
@@ -148,6 +151,9 @@ any screen she already likes: match what is there, and show a picture before cha
 
 Then, of the ring (2026-12-26): "sub segments are beneath and when they are completed, they fuse and commit to the bigger segment piece", which "expands or
 shrinks ti accommodate the extra or less time it took", and "The full completed ring can do a spin". That is `FocusRing.jsx`, from `src/lib/focusRing.js`.
+
+Vivian (2026-12-27): "focus now is supposed to shift that task to the time the focus now starts". So tapping Focus Now starts the task and moves it to now, meds and components
+of a block included (`openFocus` and `startInBlock` in `Today.jsx`), and asks nothing.
 
 ## Weather and the sky
 

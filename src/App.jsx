@@ -121,7 +121,7 @@ import { noteKey, doseMarks, dosePlan } from './lib/lifelogPure.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
 import { NOT_DONE_LABEL, saidNotDone, missedBelow } from './lib/notDone.js'
 import { DONE_ICON_EVENT } from './lib/doneIcon.js'
-import { MedSkipSheet, MedDue, announceMedSkip } from './components/MedCare.jsx'
+import { MedDue, useUnticked, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey, askAgainAt, plannedMins, moveDose, putDoseBack, takeNow } from './lib/medCheck.js'
 import { DOSE_ANSWER_EVENT } from './components/DoseCant.jsx'
 import { reviewLocatedTasks, lineUp, suggestTaskPlaces, DEFAULT_TASK_MINS } from './lib/locationCheck.js'
@@ -3670,6 +3670,9 @@ export default function App() {
     didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo }),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
   // One question from the blob at a time, and not while "Did you do it?" about the same thing is waiting.
+  // Meds are asked about by the blob too: its "?" stays until the dose is answered.
+  const [untickedMed, clearUnticked] = useUnticked()
+  const medAsk = { due: !!untickedMed || pendingMeds.length > 0, sheet: (close) => <MedDue nick={mindWatch.daybreak?.you?.nick} movedTo={medMovedTo} onPutBack={putMedBack} pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} texts={doseTexts} unticked={untickedMed} onUnticked={clearUnticked} onEmpty={close} /> }
   const blobAsk = [howItWent, missWhy.line].find(a => a && !quietOffers.some(o => o.kind === 'did' && o.about?.some(id => a.about.includes(id)))) || null
   // ── Inbox tasks (no date, not done) ──────────────────────────
   // Published to a small shared store so the add sheet's "Inbox tasks" bubble
@@ -3911,12 +3914,10 @@ export default function App() {
       </header>
 
       <main className="content">
-        <MedDue nick={mindWatch.daybreak?.you?.nick} movedTo={medMovedTo} onPutBack={putMedBack} pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} texts={doseTexts} />
         {momentEdit && <MomentDetails key={momentEdit.checkinId} {...mindWatch.checkInProps} checkinId={momentEdit.checkinId} checkins={wlCheckins} episodes={wlEpisodes}
           title={momentEdit.title} sub={momentEdit.sub} pics={momentEdit.pics} onSave={(next) => { saveMomentDetails(next); momentEdit.onSaved?.() }} onClose={() => setMomentEdit(null)} />}
-        <MedSkipSheet texts={doseTexts} onAnswer={answerMedCheck} />
         <SongPrefs.Provider value={mindWatch.songPrefs || null}>
-        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} campfire={mindWatch.campfire} nameAsk={mindWatch.nameAsk} blobAsk={blobAsk} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} onPhoto={mindWatch.openPhoto} pics={mindWatch.pics} onOpenPic={mindWatch.openPic} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
+        {tab==='today' && <ScreenGuard name="today"><Today       {...sharedProps} campfire={mindWatch.campfire} nameAsk={mindWatch.nameAsk} blobAsk={blobAsk} medAsk={medAsk} weatherChip={mindWatch.weatherChip} offers={quietOffers} appendLog={appendLog} scheduled={scheduled} deleteCommitment={deleteCommitment} usualLeaveMins={usualLeave} scheduledOn={scheduledOn} onLogFood={mindWatch.openFood} onPhoto={mindWatch.openPhoto} pics={mindWatch.pics} onOpenPic={mindWatch.openPic} foods={mindWatch.foods} onOpenMeal={mindWatch.openMeal}
           appUse={appUse} plays={mindWatch.plays} bedtime={mindWatch.bedtime} sleepPlan={mindWatch.sleepPlan} nights={mindWatch.nights} sleepBadges={mindWatch.badges} sleepNeedHours={mindWatch.sleepNeedHours}
           nowSong={mindWatch.nowSong} songFeels={mindWatch.songFeels} rateSong={mindWatch.rateSong}
           placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }}

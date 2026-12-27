@@ -12,6 +12,30 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Steps inside a step have their own Repeat',
+    changes: [
+      'Tap how often on a step inside a step (each med in Take meds) and pick Daily, Weekly, every 2 days and so on, the same as any step. On days it isn’t due it’s not on Today or in Focus.',
+      'Their boxes and ×s look like the ones on the steps above them now.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Focus Now moves the task to when you start',
+    changes: [
+      'Tap Focus Now and the task starts right then and moves to that time, with no second Start now. If it runs into what’s after it, that moves along. One Undo puts it all back.',
+      'Meds move too, and so does a task inside a block. Before, both stayed at their planned time. Something with a fixed time, like a class, still stays put.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Your meds question comes from the blob',
+    changes: [
+      'The meds card at the top of every page is gone. When a dose is waiting, the blob on Today thinks “?”, and tapping it asks, with the same Taken, Missed, Start now and Reschedule.',
+      'Un-ticking a med asks there too, and so does why, after Missed.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'A meal you logged opens as logged',
     changes: [
       'Tapping a meal on your timeline used to open Log food again, with the box and a Save button, as if it wasn’t in yet. Now it says Lunch, shows everything you wrote, and says it’s logged and for when.',

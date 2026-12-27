@@ -2,9 +2,8 @@
 // ─────────────────────────────────────────────────────────────
 // The two places medications get extra care:
 //
-//   • <MedSkipSheet> — un-tick a med and one line asks whether you missed it.
-//     Missed (saved as `skipped`) opens the same card as on <MedDue>, which
-//     asks why, if you want to say.
+//   • <MedDue> — the blob's question about a dose: one that's due, or one you
+//     just un-ticked. Missed (saved as `skipped`) asks why, if you want to say.
 //   • useMedNotes — anything you wrote that reads like a med problem ("ran out
 //     of Novaline", "need a refill") stays on Today's lines until you say it's
 //     handled.
@@ -25,33 +24,17 @@ export function announceMedSkip(detail) {
   try { window.dispatchEvent(new CustomEvent(MED_SKIPPED_EVENT, { detail })) } catch {}
 }
 
-export function MedSkipSheet({ texts = [], onAnswer }) {
+// A dose you just unticked, until it's answered. Left alone, it goes before the
+// card asks about the same dose (App.jsx, an hour).
+export function useUnticked() {
   const [skip, setSkip] = useState(null)   // { taskId, date, title }
-  const [missed, setMissed] = useState(null)   // you said Missed: the same card asks why
   useEffect(() => {
-    const h = (e) => {
-      const d = e.detail || {}
-      if (!d.taskId || !d.date) return
-      setSkip(d); setMissed(null)
-    }
+    const h = (e) => { const d = e.detail || {}; if (d.taskId && d.date) setSkip(d) }
     window.addEventListener(MED_SKIPPED_EVENT, h)
     return () => window.removeEventListener(MED_SKIPPED_EVENT, h)
   }, [])
-  // Left alone, it goes before the card asks about the same dose (App.jsx, an hour).
   useEffect(() => { if (!skip) return; const t = setTimeout(() => setSkip(null), 59 * 60000); return () => clearTimeout(t) }, [skip])
-  if (missed) return <MissedCard key={`${missed.date}_${missed.id}`} dose={missed} texts={texts} onAnswer={onAnswer} onDone={() => setMissed(null)} />
-  if (!skip) return null
-  // When its next dose is due isn't known here, so this one isn't offered to move.
-  const dose = { id: skip.taskId, date: skip.date, title: skip.title || 'Your medication', dueMs: skip.aboutAt, stays: true }
-  return (
-    <section className="med-due" data-testid="med-unticked">
-      <p>{dose.title} isn’t ticked now. Did you miss it?</p>
-      <div className="med-answers">
-        <button type="button" data-testid="med-unticked-skip" onClick={() => { onAnswer(dose, 'skip'); setMissed(dose); setSkip(null) }}>Missed</button>
-        <button type="button" data-testid="med-unticked-not" onClick={() => setSkip(null)}>No</button>
-      </div>
-    </section>
-  )
+  return [skip, () => setSkip(null)]
 }
 
 // Each one still open, for the lines above today's timeline (Today.jsx).
@@ -62,8 +45,9 @@ export function useMedNotes() {
   return ready ? medAlerts(snapshot()).map(a => ({ ...a, clear: () => clearMedAlert(a.id) })) : []
 }
 
-// <MedDue> — a dose whose time has passed with no answer (lib/medCheck.js). It
-// stays at the top until it's answered, and never covers the day. One dose at a
+// <MedDue> — a dose whose time has passed with no answer (lib/medCheck.js). The
+// blob thinks "?" until it's answered (DayRail.jsx), and tapped, this is what its
+// sheet holds (Vivian, 2026-12-27: "supposed to be from the blob"). One dose at a
 // time, oldest first. Nothing is assumed: a dose with no answer is only
 // unanswered, and "Taken" saves the answer at once without a time. Then the same
 // card asks when, and Done leaves that unknown. Start now and Reschedule aren't
@@ -134,13 +118,16 @@ function MissedCard({ dose, texts, onAnswer, onDone }) {
   )
 }
 
-export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [], isTaken = () => true, texts = [], onAnswer, onTime }) {
+export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [], isTaken = () => true, texts = [], onAnswer, onTime, unticked = null, onUnticked, onEmpty }) {
   const [when, setWhen] = useState(null)   // the dose just ticked, while its time can be added
   const [moving, setMoving] = useState('')   // the dose whose new time is being picked
   const [missed, setMissed] = useState(null)   // the dose just marked missed
   const [error, setError] = useState('')
   const [said, setSaid] = useState('')
   useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(''), 4000); return () => clearTimeout(t) }, [said])
+  // Nothing left to ask: the sheet closes.
+  const empty = !(when && isTaken(when)) && !missed && !unticked && !pending[0] && !said
+  useEffect(() => { if (empty) onEmpty?.() }, [empty])   // eslint-disable-line react-hooks/exhaustive-deps
   if (when && isTaken(when)) return (
     <section className="med-due" data-testid="med-when" aria-label="When you took it">
       <p><InlineIcon id="capsule" size={16} /> <strong>{when.title || 'Your meds'}</strong>: Taken ✓. Want to add when?</p>
@@ -149,6 +136,19 @@ export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [
     </section>
   )
   if (missed) return <MissedCard key={`${missed.date}_${missed.id}`} dose={missed} texts={texts} onAnswer={onAnswer} onDone={() => setMissed(null)} />
+  if (unticked) {
+    // When its next dose is due isn't known here, so this one isn't offered to move.
+    const was = { id: unticked.taskId, date: unticked.date, title: unticked.title || 'Your medication', dueMs: unticked.aboutAt, stays: true }
+    return (
+      <section className="med-due" data-testid="med-unticked">
+        <p>{was.title} isn’t ticked now. Did you miss it?</p>
+        <div className="med-answers">
+          <button type="button" data-testid="med-unticked-skip" onClick={() => { onAnswer(was, 'skip'); setMissed(was); onUnticked() }}>Missed</button>
+          <button type="button" data-testid="med-unticked-not" onClick={onUnticked}>No</button>
+        </div>
+      </section>
+    )
+  }
   const dose = pending[0]
   if (!dose) return said ? <section className="med-due" data-testid="med-said" role="status"><p>{said}</p></section> : null
   const key = `${dose.date}_${dose.id}`, picking = moving === key
@@ -165,7 +165,7 @@ export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [
         <div className="med-answers">
           <button type="button" className="yes" data-testid="med-took" onClick={() => { setError(''); setWhen(dose); onAnswer(dose, 'took') }}>Taken</button>
           <button type="button" data-testid="med-skip" onClick={() => { onAnswer(dose, 'skip'); setMissed(dose) }}>Missed</button>
-          {room && !dose.startedMs && <button type="button" data-testid="med-start" onClick={() => onAnswer(dose, 'start')}>Start now</button>}
+          {room && !dose.startedMs && <button type="button" data-testid="med-start" onClick={() => { onAnswer(dose, 'start'); onEmpty?.() }}>Start now</button>}
           {room && <button type="button" data-testid="med-move-open" onClick={() => setMoving(key)}>Reschedule</button>}
         </div>
       )}
