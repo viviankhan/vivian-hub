@@ -74,9 +74,12 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
-    summary: 'The night sky covers all of your sleep',
+    summary: 'The night lines up with your sleep, and empty parts of the sidebar are see-through',
     changes: [
-      'In the layers sidebar, the night faded in after you fell asleep and out before you woke, so some of your sleep looked blue, like you were up. Now it’s night for all of it, and the soft edges are in the time you were awake.',
+      'In the layers sidebar, the night sky and your Sleep block are the same hours now. They go by the bedtime and wake-up you logged, or else by when your phone was put down and picked up.',
+      'The whole time you’re asleep is night, with no blue in it.',
+      'Past time with nothing recorded fades to see-through even when it’s short. Before, only long stretches did.',
+      'The Sleep block says when your phone was down instead of “no sleep times logged”.',
     ],
   },
   {

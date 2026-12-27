@@ -5,6 +5,7 @@ import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, rec
 import { partKeyOf, recurringPartKey, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
+import { sleepSpans } from '../lib/dayLanes.js'
 import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
 import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
@@ -2088,10 +2089,15 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // The Sleep band follows what you recorded for that night (lib/sleep.js):
   // the bedtime you logged or when you saved Goodnight, and the wake-up you
   // logged. With nothing recorded it stays where it was planned.
+  const night0 = new Date(dateKey + 'T00:00:00').getTime(), slept = sleepSpans(appUse, { from: night0, to: night0 + 86400000 }, nights)
+  const sleptFor = (b) => slept.find(z => z.night === (b.start < 720 ? night0 : night0 + 86400000)) || null
   for (const b of blocks) {
     if (!isSleepItem(b)) continue
-    const w = sleepBandWindow(b, b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges, new Date(dateKey + 'T00:00:00').getTime())
-    if (w) { b.wakeRecorded = w.end !== b.end; b.start = w.start; b.end = w.end; b.plannedEnd = w.end; b.sleepRecorded = true }
+    const eve = b.start < 720 ? addDays(dateKey, -1) : dateKey
+    b.sleepSaid = sleepBandRecord(eve, nights, sleepBadges, sleptFor(b))
+    const w = sleepBandWindow(b, eve, nights, sleepBadges, night0, sleptFor(b))
+    // Only a wake-up you logged outranks the next task; one seen on the phone doesn't.
+    if (w) { b.wakeRecorded = w.end !== b.end && nights.find(n => n.date === eve)?.wakeSrc === 'you'; b.start = w.start; b.end = w.end; b.plannedEnd = w.end; b.sleepRecorded = true }
   }
   // Sleep ends at your next task (Dec 17: the morning routine was moved to
   // 5:30 and Sleep still ran to 7:00 over it). A wake-up you recorded still
@@ -6071,7 +6077,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
-          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} campfire={campfire} nameAsk={nameAsk} blobAsk={timing ? null : blobAsk} medAsk={medAsk}
+          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong, nights }} bedtime={bedtime} campfire={campfire} nameAsk={nameAsk} blobAsk={timing ? null : blobAsk} medAsk={medAsk}
           dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} onPhoto={componentMode ? null : onPhoto} pics={pics} onOpenPic={onOpenPic} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
@@ -6251,7 +6257,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
           const b = blocks.find(x=>x.id===s.bid)
           const bandId = 'blk-'+s.bid
           const bb = (seg, controls) => <BlockBand key={'seg-'+seg.id} seg={seg}
-            sleepRecord={seg.label && isSleepItem(b) ? sleepBandRecord(b.start < 720 ? addDays(dateKey, -1) : dateKey, nights, sleepBadges) : null}
+            sleepRecord={seg.label && isSleepItem(b) ? b.sleepSaid : null}
             sleepPlanned={!b?.sleepRecorded}
             look={taskLook({ startMs: dayStartMs + seg.start * 60000, endMs: dayStartMs + seg.end * 60000 }, wlCheckins)}
             layers={null}
