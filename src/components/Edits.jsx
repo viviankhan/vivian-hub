@@ -12,6 +12,23 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'The rest of the day is see-through in the sidebar too',
+    changes: [
+      'In the layers sidebar, the hours after now were still a solid strip. With nothing logged in them they’re see-through now, like empty hours in the past, and you can tap your day through them.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'A task’s pop-up fits the screen properly',
+    changes: [
+      'It stops below the clock now, so ⋯ and × aren’t blurred at the top.',
+      'A long task name shows in full, on as many lines as it needs.',
+      'Save stays at the bottom of the pop-up while you scroll, so it isn’t cut in half.',
+      'The odd box around “Add subtask” is gone.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: every notecard hangs its own way, and the tape peels',
     changes: [
       'Each card has its own lean, left or right, and its tape, in the middle, is at its own angle. A card always keeps the same one. When they’re sorted there’s cork between them, so tape is never stuck to another card.',
