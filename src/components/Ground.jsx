@@ -172,7 +172,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
   // What's behind the jar stands on the ground too, and the page makes room for all of it.
   const back = useRef(null), [hold] = useState(() => (el) => { back.current = el; setPlace(el) }), under = Math.round(Math.max(ground.snow * DEEP, wetOf(ground)))
   // Vivian (2026-12-27): "it's okay if it sinks. Selecting the list of tasks Pops out". So a tap
-  // on it brings it in front of the jar, where its rows work as usual. A tap anywhere else puts it back.
+  // on it lifts it out above the jar, where its rows work as usual. A tap anywhere else puts it back.
   const [out, setOut] = useState(false)
   useEffect(() => {
     if (!out) return
@@ -181,7 +181,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
   }, [out])
   useEffect(() => {
     const el = back.current, root = document.documentElement; if (!el) return
-    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.setProperty('--under', `${under}px`); el.style.bottom = `${(nav?.offsetHeight || 0) + under + 6}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + under + 14 : 0}px`) }
+    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.bottom = `${(nav?.offsetHeight || 0) + under + 6}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + under + 14 : 0}px`) }
     const size = new ResizeObserver(fit); size.observe(el); addEventListener('resize', fit); fit()
     return () => { size.disconnect(); removeEventListener('resize', fit); root.style.removeProperty('--behind-jar') }
   }, [under, some])
