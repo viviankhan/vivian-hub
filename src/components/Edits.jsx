@@ -12,6 +12,22 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: the box you write in stays above the keyboard',
+    changes: [
+      'Tap “What’s on your mind?” and it moves up under the title bar, with Photo, the folder and Pin it all in sight. It was ending up behind the keyboard. Search does the same.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Hold to delete: a small ×, and the list stays put',
+    changes: [
+      'Holding a task in your Inbox puts a small × on the corner of its icon, in your theme’s colors, instead of the big pink box.',
+      'The list doesn’t jump or squash the names when the ×s show. Done is in the same place as before, laid over the line above the list.',
+      'It’s the same in every list where you hold to delete.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Inbox tasks open all the way, and clouds stay at the top',
     changes: [
       'A task opened from Inbox tasks on Thoughts was stuck inside the Inbox card, with its top cut off. It opens over the whole screen now, like it does everywhere else.',
