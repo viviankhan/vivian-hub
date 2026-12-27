@@ -5658,6 +5658,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     try {
       const result = await saveComponents(next, extra)
       setComponentResult(result || null)
+      // Something was added: the block opens, so it's seen going in, not folded out of sight.
+      if (!result && (extra || next.length > componentIds.length) && collapsedBlocks[composeHost.id]) toggleBlockCollapsed(composeHost.id, true)
       return result
     } catch {
       const message = 'The layout could not be confirmed. Reopen the block to check what saved.'

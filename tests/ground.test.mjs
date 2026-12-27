@@ -18,4 +18,9 @@ is('leaves build up', much(8, 10) < much(9, 1) && much(9, 1) < much(10, 10) && m
 is('petals in spring, leaves in fall', leavesNow(on(3, 20)).what === 'petal' && leavesNow(on(9, 20)).what === 'leaf'); is('the other way round in the south', leavesNow(on(3, 20), -30).what === 'leaf' && leavesNow(on(9, 20), -30).what === 'petal')
 // Water never turns to teeth, and calming it doesn't lose any.
 let teeth = Array.from({ length: 30 }, (_, i) => (i % 2 ? 9 : -9)); for (let i = 0; i < 40; i++) teeth = calmed(teeth); is('teeth smooth out', teeth.every((q, i) => !i || Math.abs(q - teeth[i - 1]) < .3), teeth); const bump = [0, 0, 12, 0, 0]; is('none lost', Math.abs(calmed(bump).reduce((a, b) => a + b) - 12) < 1e-9)
+// The page leaves room under the day for the jar and the box behind it, set in one rule. A second one after it once
+// won, and the box covered the last thing on Today (2026-12-27: "it deleted the block").
+const css = (await import('node:fs')).readFileSync(new URL('../src/styles/index.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '')
+const page = [...css.matchAll(/([^{}]*\.app-page)\s*\{([^}]*)\}/g)], pads = page.filter(m => /padding(-bottom)?:/.test(m[2]))
+is('one rule makes the room', pads.length === 1 && /var\(--under-day/.test(pads[0][2]) && page.some(m => /has-jar/.test(m[1]) && /--under-day:.*--behind-jar/.test(m[2])), pads.map(m => m[0]))
 console.log('ground: all passed')

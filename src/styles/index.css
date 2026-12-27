@@ -2983,7 +2983,8 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 /* The coin jar at the bottom of Today (components/Ground.jsx). */
 .ground-box { position: absolute; left: 0; right: 0; bottom: 0; z-index: 45; pointer-events: none; }
 .ground-box .ground, .ground-box button, .jar-word { pointer-events: auto; }
-.has-jar .app-page { padding-bottom: max(260px, var(--behind-jar, 0px)); min-height: calc(100vh + max(260px, var(--behind-jar, 0px))); }
+/* Room under the day for the jar and the box behind it, so neither covers the last thing on it. Used in one place, .has-ground .app-page below. */
+.has-jar .app-page { --under-day: max(260px, var(--behind-jar, 0px)); }
 /* Finished tasks with no time, behind the jar. */
 .behind-jar { position: absolute; z-index: 44; left: 0; right: 0; max-width: 860px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; pointer-events: auto; }
 .behind-jar > div { background: var(--sheet); border: 1px solid var(--border); border-radius: 14px; padding: 4px 14px; box-shadow: 0 4px 16px color-mix(in srgb, var(--forest) 10%, transparent); transition: transform .38s cubic-bezier(.3, 1.5, .5, 1), box-shadow .25s; }
@@ -3360,7 +3361,7 @@ body:has(.component-pick-notice) .bloom-undo-toast { margin-bottom:62px; }
 /* Clouds, mist and sun stay just under the header, never down over what's on the page. */
 .motion[data-motion=weather] > .wash { mix-blend-mode: multiply; height: calc(170px + env(safe-area-inset-top)) !important; }
 /* What it left on the ground: below everything on Today, found by scrolling to the very end. */
-.has-ground .app-page { position: relative; box-sizing: border-box; min-height: calc(100vh + 170px); padding-bottom: 170px; } .ground { position: absolute; left: 0; bottom: 0; width: 100%; display: block; z-index: 1; touch-action: pan-y; }
+.has-ground .app-page { position: relative; box-sizing: border-box; min-height: calc(100vh + var(--under-day, 170px)); padding-bottom: var(--under-day, 170px); } .ground { position: absolute; left: 0; bottom: 0; width: 100%; display: block; z-index: 1; touch-action: pan-y; }
 /* The motions you can pick, numbered back to front */
 .motion-tile { display: grid; justify-items: center; gap: 7px; border: 0; background: none; padding: 0; cursor: pointer; font: 600 13px/1.2 'DM Sans', sans-serif; color: var(--muted); }
 .motion-tile > span { position: relative; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 20px; color: var(--forest); background: color-mix(in srgb, var(--teal) 12%, var(--cream)); transition: background .25s; }

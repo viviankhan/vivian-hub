@@ -240,7 +240,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
   }, [out])
   useEffect(() => {
     const el = back.current, root = document.documentElement; if (!el) return
-    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.bottom = `${(nav?.offsetHeight || 0) + BOX}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + BOX + 8 : 0}px`) }
+    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.bottom = `${(nav?.offsetHeight || 0) + BOX}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + BOX + 24 : 0}px`) }
     const size = new ResizeObserver(fit); size.observe(el); addEventListener('resize', fit); fit()
     return () => { size.disconnect(); removeEventListener('resize', fit); root.style.removeProperty('--behind-jar') }
   }, [some])

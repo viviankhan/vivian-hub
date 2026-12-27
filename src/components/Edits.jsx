@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'The end of the day is never hidden behind the coin jar',
+    changes: [
+      'The box of finished tasks behind the jar was sitting on top of the last thing on Today. A folded block is only one row, so Night routine, with Wind down and Take meds inside it, was completely covered and looked deleted. Now the page always leaves room for the whole box.',
+      'When you add something to a folded block, the block opens, so you can see it went in.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Insights tests everything you record, more strictly',
     changes: [
       'Every task, person, place, medicine, topic, feeling and condition with at least 5 days is now tested by itself. Before, only the few most common were. Your nights, exercise, time out, video, music and time with Claude or ChatGPT are also looked at as things that can follow from something else.',
