@@ -15,13 +15,13 @@ const HOLD_MS = 450
 const pic = (f) => ({ kind: 'symptom', icon: f.icon, color: f.color })
 const seedOf = (s) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 7
 
-function FolderArt({ it }) {
+export function FolderArt({ it }) {
   const s = it.s, w = s * .7, h = s * .46, x = (s - w) / 2, y = s * .16, shown = it.list.slice(0, s > 140 ? 5 : 3)
   const minis = pack(shown.map((f, i) => ({ id: f.id, fx: f, size: 1 - i * .12, label: '', wide: 1, tall: 1 })), w, h, { most: s * .3, least: 14, gap: 2 })
   return <>
-    <Living className="fx-shape" w={s} h={s} d={cellPath(s, s, seedOf(it.folder))} spots={[{ x: s / 2, y: s * .42, r: s * .72, color: colorOf(pic(it.list[0])) }]} />
+    <Living className="fx-shape" w={s} h={s} d={cellPath(s, s, seedOf(it.folder))} spots={[{ x: s / 2, y: s * .42, r: s * .72, color: it.list.length ? colorOf(pic(it.list[0])) : 'color-mix(in srgb, var(--teal) 45%, var(--cream))' }]} />
     {minis.map(m => <span key={m.id} className="fx-mini" style={{ left: x + m.x - m.s * .42, top: y + m.y - m.s * .42 }}><Pic it={pic(m.fx)} size={m.s} /></span>)}
-    <b style={{ top: s * .64, fontSize: Math.max(13, Math.min(s * .16, 26, s * 1.5 / it.folder.length)) }}>{it.folder}</b>
+    <b style={{ top: s * .64, fontSize: Math.max(13, Math.min(s * .16, 26, s * 1.5 / (it.folder.length || 1))) }}>{it.folder}</b>
   </>
 }
 
