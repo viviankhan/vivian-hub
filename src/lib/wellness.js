@@ -406,20 +406,21 @@ export function intensityLabel(n) {
   if (v <= 0) return ''
   if (v <= 3) return 'Mild'
   if (v <= 6) return 'Moderate'
-  if (v <= 8) return 'Severe'
+  if (v <= 9) return 'Severe'
   return 'Worst it gets'
 }
-// How a 1–10 reads, with 5 as an ordinary amount of it. The words lean one
-// way for something bad (a migraine) and the other for something good (calm).
+// How a condition's 1–10 reads, on its slider and everywhere after. It says how
+// much of it there is now, never against a usual: something that happens once
+// has no usual (Vivian, 2026-12-27).
 export function strengthLabel(n, good = false) {
+  if (!good) return intensityLabel(n)
   const v = Math.round(n || 0)
   if (v <= 0) return ''
   if (v <= 2) return 'Barely there'
-  if (v <= 4) return 'Less than usual'
-  if (v === 5) return 'Average'
-  if (v <= 7) return 'More than usual'
-  if (v <= 9) return good ? 'Really good' : 'Severe'
-  return good ? 'Best it gets' : 'Worst it gets'
+  if (v <= 4) return 'A little'
+  if (v <= 6) return 'Pretty good'
+  if (v <= 9) return 'Really good'
+  return 'Best it gets'
 }
 export function strengthColor(n, good = false) {
   if (!good) return intensityColor(n)
@@ -431,7 +432,7 @@ export function strengthColor(n, good = false) {
 // have. A strong migraine reads hot (orange, red); a strong Healthy or Calm
 // reads green, because more of it is better.
 export function conditionIntensityColor(n, fx) { return strengthColor(n, isGoodState(fx)) }
-export function conditionIntensityLabel(n, fx) { return isGoodState(fx) ? strengthLabel(n, true) : intensityLabel(n) }
+export function conditionIntensityLabel(n, fx) { return strengthLabel(n, isGoodState(fx)) }
 // The scale runs cool → hot, so the row of dots reads as a ramp at a glance and
 // a severe day is visibly a severe day in the journal.
 export function intensityColor(n) {

@@ -11,6 +11,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-27',
+    summary: 'Condition sliders don’t say “than usual” anymore',
+    changes: [
+      'Something like nausea now reads Mild, Moderate, Severe or Worst it gets. Something good, like Calm, reads Barely there, A little, Pretty good, Really good or Best it gets. “Average” under the middle is gone too.',
+      'The slider and the saved card use the same words now. What you already rated keeps its number.',
+    ],
+  },
+  {
     date: '2026-12-26',
     summary: 'Bloom asks when you’re on your phone and it’s time to shower',
     changes: [

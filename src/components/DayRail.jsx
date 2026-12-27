@@ -63,7 +63,7 @@ import {
   DEFAULT_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
-  INTENSITY_MAX, intensityLabel, intensityColor, conditionIntensityColor, conditionIntensityLabel, isGoodState, strengthLabel, strengthColor,
+  INTENSITY_MAX, intensityColor, conditionIntensityColor, conditionIntensityLabel, isGoodState, strengthLabel, strengthColor,
   episodeMinutes, fmtDuration, applyCheckIn, awardPetals,
   cloudScale,
 } from '../lib/wellness.js'
@@ -1035,7 +1035,7 @@ const nowHHMM = () => {
 const hhmmMins = (t) => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0) }
 
 // ── Strength — how much of a condition there is, 1–10 ──────────
-// One slider, with 5 as an ordinary amount of it. For something bad it runs
+// One slider, with 5 in the middle. For something bad it runs
 // from barely there to the worst it gets; for something good (you say which
 // when you make the condition) from barely there to the best it gets, in
 // green. All the way left clears it: a rating is always optional.
@@ -1054,7 +1054,7 @@ function IntensityScale({ value, onChange, label = 'How strong is it?', good = f
         <input type="range" className="mood-slide" min="0" max={INTENSITY_MAX} step="1" value={v} data-testid="intensity-slider"
           aria-label={label} aria-valuetext={v ? `${v} out of ${INTENSITY_MAX}, ${strengthLabel(v, good)}` : 'Not set'}
           onChange={e => { const n = Number(e.target.value); onChange(n > 0 ? n : null) }} />
-        <span aria-hidden="true">barely there</span><span aria-hidden="true">5 · average</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
+        <span aria-hidden="true">barely there</span><span aria-hidden="true">{good ? 'pretty good' : 'moderate'}</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
       </div>
     </div>
   )
