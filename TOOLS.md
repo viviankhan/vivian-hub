@@ -70,7 +70,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **How she is:** `wellness.js`, `phase.js`, `energy.js`, `filled.js` (days with nothing logged), `care.js`, `healthProfile.js`, `moodLinks.js`, `taskMoodPattern.js`.
 - **Who, what and why:** `people.js`, `topics.js`, `skills.js`, `joy.js` (what makes her happy), `whoAsk.js` (what it doesn't know about her, for the blob to ask), `followUp.js` (what's worth asking after), `compass.js` (goals), `you.js`, `callYou.js`, `mind.js` (what it asked and what she said).
 - **Predicting:** `predictLabel.js` (a label from the same title, other meals, or its words), `walkName.js`, `stepTimer.js` (how long steps really take), `medName.js` (is this a med, from its name).
-- **Patterns between things:** `scientist.js` finds, tests and words them; what Insights says is picked in `areaFacts.js`; this week beside the usual, and the months, is `ratingWords.js`. `src/lib/evidence/` is only used by its own tests. Also `scientist.js`, `why.js`, `threads.js`, `around.js`, `dayThings.js`.
+- **Patterns between things:** `scientist.js` finds, tests and words them; where her time went is `timeSpent.js`; every mood she kept, wherever it was, is `allMoods` (`moodLinks.js`); what Insights says is picked in `areaFacts.js`; this week beside the usual, and the months, is `ratingWords.js`. `src/lib/evidence/` is only used by its own tests. Also `scientist.js`, `why.js`, `threads.js`, `around.js`, `dayThings.js`.
 - **Asking her records a question:** `ask.js`, `recall.js`, `recallData.js`, `placeAnswer.js`. Finding one: `searchIndex.js` with `SearchOverlay.jsx`.
 - **Weather and sky:** `weather.js`, `weatherStore.js`, `realSky.js`, `nightSky.js`, `skyLook.js`, `ground.js`.
 

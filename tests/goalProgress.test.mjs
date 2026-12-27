@@ -60,6 +60,9 @@ assert.deepEqual(when({ recurringTasks: [{ id: 'n', title: 'Read a novel' }], lo
 assert.deepEqual(when({ commitments: [{ id: 'c', text: 'Chemistry report', date: key(-3), done: true }], log: [{ date: key(0), label: 'Chemistry report', storageKey: 'c' }] }), [key(0)])
 // Something deleted was not done.
 assert.deepEqual(when({ log: [{ date: key(1), label: 'Deleted: Chemistry report', tag: 'deleted' }] }), [])
+// Moved or skipped was not done either, and an old one's time is at the front of its name.
+assert.deepEqual(computeEntries({ log: [{ date: key(1), label: 'Rescheduled: Lab → Friday', tag: 'rescheduled' }, { date: key(1), label: 'Skipped: 9:00 AM — Lab', tag: 'lab' }] }), [])
+assert.equal(computeEntries({ log: [{ date: key(1), label: '5:15 PM — Lab', tag: 'lab' }] })[0].start, Date.parse(`${key(1)}T17:15`))
 // Over the months: how many days each had something toward it, beside the days with anything logged.
 const chemG = goal('chem', 'Chemistry', 'chemistry'), many = (m, n, title) => Array.from({ length: n }, (_, i) => ({ date: `2026-${m}-${String(i + 1).padStart(2, '0')}`, title }))
 const months = [...many('09', 8, 'Lunch'), ...many('09', 3, 'Chemistry report'), ...many('10', 6, 'Lunch'), ...many('11', 2, 'Lunch'), ...many('12', 9, 'Chemistry report')]

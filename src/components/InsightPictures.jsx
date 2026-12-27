@@ -314,7 +314,7 @@ export function factPic(x, scene) {
   if (id === 'avg:body') return scene.body.health || { icon: 'heart' }
   if (id === 'felt') return scene.mind.feelings[0] || { icon: 'heart' }
   if (/^(goal|kept):/.test(id)) return scene.goals.find(g => g.id === id) || { kind: 'goal', name: x.glance?.name || '', icon: x.icon || null }
-  const icon = id.startsWith('meal:') ? 'utensils' : id.startsWith('said:') || id === 'gap' ? 'pencil' : id.startsWith('change:') ? iconOf(id.slice(7)) : { sleep: 'moon', moved: 'run', dose: 'capsule', app: 'phone', song: 'headphones', work: 'briefcase', places: 'pin' }[id] || (id.startsWith('fx:') ? 'pulse' : 'sparkle')
+  const icon = id.startsWith('meal:') ? 'utensils' : id.startsWith('said:') || id === 'gap' ? 'pencil' : id.startsWith('change:') ? iconOf(id.slice(7)) : { sleep: 'moon', spent: 'clock', moved: 'run', dose: 'capsule', app: 'phone', song: 'headphones', work: 'briefcase', places: 'pin' }[id] || (id.startsWith('fx:') ? 'pulse' : 'sparkle')
   return { icon }
 }
 export { GUESSES }

@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Insights reads how you spend your time',
+    changes: [
+      'Mind says what took the most of your time in the last 7 days, what it was in the 4 weeks before, and what it was each month. It’s from the things you checked off that have a length, and time you logged.',
+      'Your moods are set beside the tasks before them: things toward each goal, things with someone, and exercise you checked off. Before, only apps, music and exercise logged by hand counted. One shows up when it’s more than luck.',
+      'Moods you kept on a task’s note or a journal entry count everywhere in Insights now. Most were being left out.',
+      'Something rescheduled or skipped was counted as something you did. It isn’t any more.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Log things that just happen, and the blob checks on what’s still going',
     changes: [
       'Conditions have a Status switch. On, it keeps going until you end it, like before. Off, it’s logged once, at that time: a bowel movement, a nosebleed. It’s one mark on the timeline with no tail, and you can log it as often as it happens. The 1 to 10, note and photos are there either way.',

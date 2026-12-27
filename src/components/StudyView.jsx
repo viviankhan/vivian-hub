@@ -32,7 +32,7 @@ import { listPapers, papersAvailable } from '../lib/papers.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { emotionMeta } from '../lib/wellness.js'
 import { useMissing, MISSING_TITLE, MISSING_LINE } from '../lib/useCoverage.js'
-import { linksFrom } from '../lib/moodLinks.js'
+import { allMoods, linksFrom } from '../lib/moodLinks.js'
 import { dayStory, filler } from '../lib/filled.js'
 import { makeDayReflection } from '../lib/dayRecall.js'
 import { getJournal } from '../lib/lifelog.js'
@@ -59,7 +59,7 @@ const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ' }
 
-export default function StudyView({ sessions = [], checkins = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
+export default function StudyView({ sessions = [], checkins: checked = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -97,6 +97,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
       .then(([life, thoughts, timeLogs, notes, papers, records, folders, remembered]) => { if (alive) setRecall({ data: life || {}, thoughts: Array.isArray(thoughts) ? thoughts : [], records, folders, remembered: remembered.flat().filter(Boolean) }); if (alive) setLogged(Array.isArray(timeLogs) ? timeLogs : []); if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
     return () => { alive = false }
   }, [])
+  // Every mood you kept, on a check-in, a journal entry or a task's own note.
+  const checkins = useMemo(() => allMoods({ checkins: checked, journal, dayNotes: recall?.data?.dayNotes }), [checked, journal, recall])
   const [q, setQ] = useState('')
   const [reply, setReply] = useState(null)
   const [openRow, setOpenRow] = useState(null)
@@ -108,8 +110,8 @@ export default function StudyView({ sessions = [], checkins = [], placeStops = [
   const records = useMemo(() => dayRecords({ sessions, checkins, arrivals, today, days: 60 }), [sessions, checkins, arrivals, today])
   const F0 = useMemo(() => (whole ? findings(records) : []), [records, whole])
   // What goes with your mood (lib/moodLinks.js), shown and marked like the rest.
-  const links = useMemo(() => !whole ? [] : linksFrom({ appUse: sessions, webRows, checkins, journal, timeLogs: logged, episodes, effects, plays, songFeels, feelChoices, now: Date.now() }).links,
-    [sessions, webRows, checkins, journal, logged, episodes, effects, plays, songFeels, feelChoices, whole])
+  const links = useMemo(() => !whole ? [] : linksFrom({ appUse: sessions, webRows, checkins, journal, timeLogs: logged, episodes, effects, plays, songFeels, feelChoices, tasks: entries, goals: goalTime?.goals || [], now: Date.now() }).links,
+    [sessions, webRows, checkins, journal, logged, episodes, effects, plays, songFeels, feelChoices, entries, goalTime, whole])
   const F = useMemo(() => [...F0, ...links], [F0, links])
   const L = useMemo(() => locked(records), [records])
 

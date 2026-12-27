@@ -32,6 +32,7 @@ import { trackKey } from './music.js'
 import { MOVE, mixedP, putAway } from './scientist.js'
 import { rated, beside, usual, longRun } from './ratingWords.js'
 import { nameOf } from './around.js'
+import { timeSpent } from './timeSpent.js'
 
 const has = (v) => v != null && Number.isFinite(v)
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
@@ -205,6 +206,10 @@ export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], 
     add('links', { id: f.id, mark: f.id, from, to: 'mind', days: f.days, head: `Your moods were ${f.diff > 0 ? 'higher' : 'lower'} ${when}.`, sub: `Early evidence, ${span(dayKey(f.first), dayKey(f.last))}. Your mood was ${rated(f.withMean)} on average across ${plural(f.nWith, 'mood')} on ${plural(f.days, 'day')}, and ${beside(f.withoutMean, f.withMean)} across the ${f.nWithout} at other times.`, rank: f.sure === 'likely' ? 76 : 66 })
   }
   for (const v of (s.values?.rows || []).filter(v => v.saidDays >= 2 && !off('value:' + v.id)).slice(0, 2)) if (!(v.gap && v.didDays === 0)) add('mind', { id: 'said:' + v.id, mark: 'value:' + v.id, head: `You wrote about ${v.name[0].toLowerCase() + v.name.slice(1)} on ${plural(v.saidDays, 'day')}.`, sub: `In the last 60 days, matched by words. Logged on ${plural(v.didDays, 'day')}.`, aside: true, rank: 45, part: 'study' })
+
+  // ── Where your time went, from everything you checked off (lib/timeSpent.js) ──
+  const spent = timeSpent({ entries, goals: goalTime?.goals || [], today })
+  if (spent) add('mind', { id: 'spent', ...spent, rank: 78, part: 'study' })
 
   // ── Goals ──
   for (const [i, g] of (goalTime?.progress || []).entries()) add('goals', { also: g.sub, ...g, rank: 88 - i, part: 'goals' })

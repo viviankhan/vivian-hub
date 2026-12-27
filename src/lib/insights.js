@@ -57,30 +57,36 @@ export function cleanTitle(label) {
   return (label || '').replace(/^\s*\d{1,2}:\d{2}\s*(?:am|pm)?\s*[—–-]\s*/i, '').trim()
 }
 
+const clock24 = (label) => { const m = /^\s*(\d{1,2}):(\d{2})\s*(am|pm)\s*[—–-]/i.exec(label || ''); return m ? `${String(Number(m[1]) % 12 + (/pm/i.test(m[3]) ? 12 : 0)).padStart(2, '0')}:${m[2]}` : '' }
+const startOf = (date, time) => { const at = Date.parse(`${date}T${String(time || '').slice(0, 5)}`); return date && time && Number.isFinite(at) ? { start: at } : {} }
+
 // The richer "activity" list, built from the completion log so it captures
 // EVERYTHING you finished — not just work that had a duration. Each entry gets
 // its minutes filled in when the task's duration is known (a one-off commitment
 // or a recurring template), and 0 otherwise. `once` or `repeats` says which of
 // those it was, and `set` whether a one-off keeps its time (lib/fixed.js). This is what lets the page surface
 // topics studied / projects done / skills used even with no hours attached.
+// `start` is when it was planned for, in ms, when that is known: what a mood after it is set beside (lib/moodLinks.js).
 //   log: [{ date, label, tag, storageKey, ts }]
 export function computeActivity({ log = [], commitments = [], recurringTasks = [] }) {
   const cById = new Map((commitments || []).map(c => [c.id, c]))
   const rById = new Map((recurringTasks || []).map(t => [t.id, t]))
   const out = []
   for (const e of (log || [])) {
-    if (e.tag === 'deleted') continue   // something you removed isn't something you did
+    // Something you removed, moved to another day or didn't get to isn't something you did.
+    if (e.tag === 'deleted' || e.tag === 'rescheduled' || /^(rescheduled|skipped|deleted): /i.test(e.label || '')) continue
     const key = e.storageKey || ''
     const tapped = e.date || (e.ts ? String(e.ts).slice(0, 10) : '')
     if (!tapped) continue
     // The log keeps the day you tapped. Checked off late, it still belongs to the
     // day it was on. One done ahead of its day counts when you tapped it.
     const on = key.match(DATE_KEY_RE)?.[1] || cById.get(key)?.date, date = on && on < tapped ? on : tapped
-    let from = {}, mins = 0, cat = e.tag || '', title = cleanTitle(e.label || ''), desc = '', subs = '', subList = []
+    // An older one says its time at the front of its name: "8:00 AM — Lab".
+    let from = startOf(date, clock24(e.label)), mins = 0, cat = e.tag || '', title = cleanTitle(e.label || ''), desc = '', subs = '', subList = []
     const c = cById.get(key)
     if (c) {
       if (c.block) continue
-      from = { once: true, set: isFixed(c) }
+      from = { once: true, set: isFixed(c), ...from, ...startOf(c.date, c.time) }
       mins = c.durationMins || 0; cat = cat || c.cat || ''; if (!title) title = (c.text || '').trim()
       desc = c.description || ''; subs = subtaskText(c.subtasks); subList = subtaskList(c.subtasks)
     } else {
@@ -88,7 +94,9 @@ export function computeActivity({ log = [], commitments = [], recurringTasks = [
       if (m && rById.has(m[2])) {
         const t = rById.get(m[2])
         if (t.block) continue
-        from = { repeats: true }
+        // A repeating one can be moved for a day, so its usual time only counts when it was checked off after it.
+        const at = startOf(m[1], t.time), tap = Date.parse(e.ts)
+        from = { repeats: true, ...from, ...(at.start <= tap && tap - at.start < 12 * 3600000 ? at : {}) }
         mins = t.durationMins || 0; cat = cat || t.cat || t.tag || ''
         if (!title) title = (t.title || t.text || '').trim()
         desc = t.note || t.description || ''; subs = subtaskText(t.subtasks); subList = subtaskList(t.subtasks)

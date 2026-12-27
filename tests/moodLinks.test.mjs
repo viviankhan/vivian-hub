@@ -2,7 +2,7 @@
 // against moods at other times, only from when Bloom could see that factor,
 // and the break ask that a found link can bring.
 import assert from 'node:assert/strict'
-import { moodPoints, linkFactors, moodLinks, breakAsk, LINK } from '../src/lib/moodLinks.js'
+import { allMoods, moodPoints, linkFactors, moodLinks, breakAsk, LINK } from '../src/lib/moodLinks.js'
 import { careFor } from '../src/lib/care.js'
 
 const at = (date, h, m = 0) => new Date(`${date}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime()
@@ -12,6 +12,21 @@ const ci = (d, h, mood) => ({ ts: new Date(at(d, h)).toISOString(), mood })
 // Mood points from check-ins and journal entries; no mood, no point.
 const pts0 = moodPoints({ checkins: [ci(day(1), 9, 4), { ts: 'x', mood: 3 }, ci(day(1), 10, null)], journal: [{ at: new Date(at(day(1), 8)).toISOString(), mood: '2' }, { at: at(day(1), 7), mood: null }] })
 assert.deepEqual(pts0.map(p => p.v), [2, 4])
+
+// A mood kept on a journal entry or a task's note is a mood too, once.
+const kept = allMoods({ checkins: [ci(day(1), 9, 4)], journal: [{ id: 'a', at: at(day(1), 9, 2), mood: 4 }, { id: 'b', at: at(day(2), 9), mood: 2 }], dayNotes: { x: { date: day(3), time: '20:40:00', mood: 5 }, y: { date: day(3), text: 'no mood' } } })
+assert.deepEqual(kept.map(c => [c.date || day(1), c.mood]), [[day(1), 4], [day(2), 2], [day(3), 5]])
+assert.equal(moodPoints({ checkins: kept, journal: [{ at: at(day(2), 9), mood: 2 }] }).length, 3, 'never counted twice')
+
+// Tasks: moods an hour after something toward a goal, beside others the same days.
+{
+  const goals = [{ id: 'art', name: 'Art', words: 'painting', cats: [], projects: [] }], tasks = [], good = [], flat = []
+  for (let d = 1; d <= 8; d++) { tasks.push({ title: 'Painting', start: at(day(d), 12), mins: 60 }); for (const [h, v] of [[9, 2], [11, 2], [14, 5], [20, 2]]) { good.push(ci(day(d), h, v)); flat.push(ci(day(d), h, d % 2 ? 2 : 5)) } }
+  const f = linkFactors({ tasks, goals, now: at(day(20), 9) })
+  assert.deepEqual(moodLinks(moodPoints({ checkins: good }), f).map(l => l.factor), ['goal:art'])
+  assert.deepEqual(moodLinks(moodPoints({ checkins: flat }), f), [], 'a good day is not something the task did')
+  assert.equal(linkFactors({ tasks: [{ title: 'Climbing', start: at(day(1), 18), mins: 60 }], now: at(day(2), 9) }).find(x => x.id === 'move').spans.length, 1, 'climbing you checked off counts')
+}
 
 // Six days: an evening sitting of two hours, then a mood of 2 an hour later;
 // a morning mood of 4 with nothing before it.
