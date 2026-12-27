@@ -24,6 +24,11 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: '“Got to”, not “finished”',
+    changes: ['Checking off a deck doesn’t mean you finished the deck. Goals in Insights, and the end of the day, say you “got to” it now.'],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Insights uses your months of data',
     changes: [
       'Tap a goal in Insights and it also says how many days each month had something toward it, for up to the last 6 months, beside how many days you logged anything at all. The goal your work hours count toward leaves this out, as finished tasks alone would make it look much smaller than it is.',

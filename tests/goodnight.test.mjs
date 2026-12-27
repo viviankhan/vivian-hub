@@ -44,14 +44,14 @@ const task = (title, h, mins, done, extra = {}) => ({ title, startMs: ms(`2026-1
 const PEACE = 'I hope the rest of your evening is peaceful.'
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, true, { icon: 'glyph:book' }), task('Gym', '17', 45, true)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 4 }], activities: ['Dinner out'] })
-  eq('what was finished, and logged, and nothing read into it', r.lines, ['You finished MCAT practice and Gym.', 'You logged Dinner out.'])
+  eq('what was finished, and logged, and nothing read into it', r.lines, ['You got to MCAT practice and Gym.', 'You logged Dinner out.'])
   eq('a quote to end on, not a made-up line', [r.kind, r.lift, !!r.signals], ['allDone', '', true])
   eq('the coin: the task’s own icon, in silver, called what it is', [r.badge.glyph, r.badge.metal, r.badge.why], ['glyph:book', 'silver', 'Book'])
   eq('other symbols, each named literally', r.choices.map(c => c.why), ['Book', 'Dumbbell', 'Moon', 'Star', 'Heart', 'Sun'])
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('A', '07', 30, true), task('B', '08', 30, true), task('C', '09', 30, true), task('D', '10', 30, true), task('Laundry', '19', 30, false)] })
-  eq('more than two: two names and how many more', r.lines, ['You finished A, B and 2 more.'])
+  eq('more than two: two names and how many more', r.lines, ['You got to A, B and 2 more.'])
   eq('no clear symbol: the moon', [r.badge.glyph, r.badge.why, r.badge.metal], ['glyph:moon', 'Moon', 'silver'])
 }
 {
@@ -64,7 +64,7 @@ const PEACE = 'I hope the rest of your evening is peaceful.'
   eq('nothing recorded: no list, just the quote and a coin', [r.lines, !!r.signals, r.badge.glyph], [[], true, 'glyph:moon'])
   eq('a count with no names', [G.dayRecap({ date: '2026-12-09', loggedDone: 1 }).lines, G.dayRecap({ date: '2026-12-09', loggedDone: 4 }).lines], [['You checked off one item.'], ['You checked off 4 items.']])
   const mix = G.dayRecap({ date: '2026-12-09', glyphOf, loggedDone: 3, tasks: [task('A', '07', 30, true), task('B', '08', 30, false)] })
-  eq('a log total is never put beside names it might not cover', mix.lines, ['You finished A.'])
+  eq('a log total is never put beside names it might not cover', mix.lines, ['You got to A.'])
 }
 
 console.log('\n— not claiming more than happened —')
@@ -77,7 +77,7 @@ console.log('\n— not claiming more than happened —')
   eq('nor once its time is over: only your own ticks count', [over.kind, over.finished, over.lines], ['quiet', false, []])
   eq('a real tick counts whenever it was made', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [task('Bedtime routine', '23', 30, true)] }).kind, 'allDone')
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, now, openUntimed: 1, tasks: [task('Study', '17', 45, true)] })
-  eq('an unticked thing with no time means the plan is not all done', [r.kind, r.lines[0]], ['mostDone', 'You finished Study.'])
+  eq('an unticked thing with no time means the plan is not all done', [r.kind, r.lines[0]], ['mostDone', 'You got to Study.'])
 }
 
 console.log('\n— the finished-day coin —')
@@ -90,7 +90,7 @@ console.log('\n— the finished-day coin —')
   const bed = G.dayRecap({ date: '2026-12-09', glyphOf, now, bedMs: ms('2026-12-09T23:00'), tasks: [...day, sleep, task('Read in bed', '23', 20, false)] })
   eq('nor does what starts at goodnight or after', bed.finished, true)
   const winding = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, wind, sleep] })
-  eq('winding down the clock would tick, under way and not ticked by you: not finished', [winding.finished, winding.badge.full, winding.lines[0]], [false, false, 'You finished Lab and Gym.'])
+  eq('winding down the clock would tick, under way and not ticked by you: not finished', [winding.finished, winding.badge.full, winding.lines[0]], [false, false, 'You got to Lab and Gym.'])
   const miss = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, task('Laundry', '19', 30, false), sleep] })
   eq('something whose time is over and unticked: not finished', [miss.finished, miss.badge.full], [false, false])
   eq('nothing done at all is never a finished day', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [sleep] }).finished, false)
@@ -103,7 +103,7 @@ console.log('\n— the finished-day coin —')
   eq('a block whose time is over leaves it to the tasks inside it', G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, block('Lab block', '08', 300)] }).finished, true)
   const inside = task('Pipette practice', '10', 30, true, { assumed: true })
   const guessed = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, block('Lab block', '08', 300), inside] })
-  eq('a task inside a block the clock ticked is not counted as done', [guessed.finished, guessed.badge.full, guessed.lines], [false, false, ['You finished Lab and Gym.']])
+  eq('a task inside a block the clock ticked is not counted as done', [guessed.finished, guessed.badge.full, guessed.lines], [false, false, ['You got to Lab and Gym.']])
   const later = G.dayRecap({ date: '2026-12-09', glyphOf, now, bedMs: ms('2026-12-09T23:00'), tasks: [...day, task('Laundry', '22', 30, false), sleep] })
   eq('an unticked task later this evening, before goodnight: not finished', [later.finished, later.badge.full, later.kind], [false, false, 'mostDone'])
   const running = G.dayRecap({ date: '2026-12-09', glyphOf, now, tasks: [...day, task('Dishes', '22', 30, false)] })
