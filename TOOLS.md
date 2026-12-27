@@ -1,0 +1,109 @@
+# What Bloom already has
+
+Read this before building anything. Vivian (2026-12-27): "you need to be aware of what tools are already built so you don't go reinventing the wheel",
+and "you seem to think you need to rebuild things that already exist within bloom when all I'm asking is for already developed features to be added to
+different contexts or applied for bloom's advantage".
+
+**How to use it**
+1. She says "add X to Y", or "Bloom should do X when Y". Find X below. X is almost always here.
+2. Open that same X from Y, looking and working as it does now. If it's missing something, add it to X itself, so every place that uses X gets it.
+3. Tell her in one line what's being reused before writing code: "Using the blob's mood sheet for this."
+4. If nothing here does it, say so and ask before making a new screen, sheet, card, menu or picker.
+5. If something was added, moved or removed, change its line here in the same commit. `tests/tools.test.mjs` fails when a file isn't listed, or a name here is gone.
+
+Several of these look alike and are separate on purpose. This list says what to reuse; it isn't a list of things to merge.
+Where each page and setting is: `appMap.js` (what search reads). Names below are files in `src/components` or `src/lib`, or functions in them.
+
+## Doing something with a task
+
+| To… | Use | How to reach it from somewhere else |
+|---|---|---|
+| Open, make or edit any task, block, saved task, Inbox task or component | The task sheet, `AddItemModal.jsx` | On Today: `openTask(task)`, `openContainer(id)`. Elsewhere render `AddItemModal` with `existing`, `existingRecurring` or `savedTemplate`; with none of those it's a new task (`presetText`, `presetDate`, `presetTime`…). An Inbox task: `InboxTaskEditor` |
+| Pick how often something repeats | `RepeatFields.jsx` | A task, a step, a step inside a step. The rule is `repeatRule.js`, with `fromLast.js` for "a week after the last time" |
+| Do, or say "Didn't get to it" | The circle: `TaskCheck`, `StepBox` or `useTaps`, all in `TaskCheck.jsx` | The words are in `notDone.js`, a step's marks in `stepMarks.js` |
+| Run a timer on a task | Focus: `FocusMode.jsx` | On Today, `openFocus(task)`. With steps it draws `FocusSteps.jsx`, `FocusRing.jsx`, and `FocusShelf.jsx` (its inventory: things not on that day, one tap to add) |
+| Pick from what's saved, or from the Inbox | `SavedTasks.jsx` in the + sheet | `InboxTasksPanel.jsx` is the Inbox on Thoughts; `InboxTaskRow` (`InboxTasksSheet.jsx`) is one row |
+| Put tasks in a block and order them | `RoutineComponents.jsx` in the block's task sheet | Picking makes the tasks on Today pulse (`componentMode`). Rules: `containerParts.js`. The older list of a block's parts is `BlockPartsSheet.jsx` |
+| Move the rest of the day after a change | `ShiftChooser.jsx` (all, some, none) | Without asking: `slideDay.js`, `fitDay.js`, `stepAround` in `fixed.js`; `FitNote.jsx` says what moved |
+| Undo anything | `pushUndo(label, undo)` | Several changes, one Undo: `asOneUndo(run)`. Both come from `App.jsx` |
+| Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js` |
+| Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
+| Delete from a list | Hold it: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx` | |
+| Drag to reorder | `reorder.js` | On the timeline, `holdDrag.js` |
+
+## Bloom asking or telling her something
+
+| To… | Use | How to reach it from somewhere else |
+|---|---|---|
+| Ask her a question | **The blob**, `DayRail.jsx`. It thinks "?", and a tap opens the sheet that's already there | Hand Today a `blobAsk`: `clouds` gives the mood sheet, anything else gives words. `FollowUp.jsx` and `MissWhy.jsx` are two that do this |
+| Ask about a dose | The same blob, through `medAsk`, with `MedDue` (`MedCare.jsx`) in it | "Can't take it": `DoseCant.jsx`. "When did you take it?": `DoseTime.jsx` |
+| Settle something about the day (it moved, are you off) | One line above the timeline, `QuietOffers.jsx` | Which one goes first: `oneLine.js`. The day-off lines: `WorkOff.jsx`. An easier version or time: `MomentNote.jsx` |
+| Say something just happened | The Undo message, `pushUndo` | |
+| Say something in the morning or at night | A page in `Daybreak.jsx` | What's in each: `daybreak.js`, and Settings → Morning & night (`DaybreakSettings.jsx`) |
+| Remind her when Bloom is closed | `notifications.js`, `push.js`, and the `send-reminders` function | At night: `goodnight.js` |
+
+## Logging something
+
+| To… | Use | How to reach it from somewhere else |
+|---|---|---|
+| Log mood, feelings, energy, health or conditions, for now or an earlier time | The mood sheet, `MomentSheet` in `DayRail.jsx` | It takes `title`, `begin`, `initialStart`, `retrospective` and `moodOnly`. Inside another sheet: `inSheet`. Changing one already saved: `MomentDetails` |
+| Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
+| Log a photo of anything | The blob's Photo, `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
+| Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |
+| Rate a song | `FeelSheet` in `NowPlaying.jsx` | |
+| Say what she did in an app | `AppAskSheet` in `Mind.jsx` | It becomes a finished task at that time |
+| Say which days a stretch covered | `StretchCalendar.jsx` | Used by the blob's catch-up sheet |
+| Remember a past day | Look Back, `DayRecall.jsx` | |
+| Record money, hours or miles | Records: `Insights.jsx`, `TrackerFolder.jsx` | Fields a label asks for on a task: `LabelFields.jsx` |
+
+## Things Bloom already knows (look here before asking her)
+
+- **Where she is and was:** `visits.js` (stays), `placeStamps.js` (arrivals), `places.js` (saved places), `homeSpot.js`, `travels.js`, `ride.js`, `placeKinds.js`, `placeLog.js`, `placeNames.js`, `dayPath.js`. Names looked up: `placeLookup.js`, `placeLookupPure.js`. Against the plan: `locationCheck.js`, `placeClash.js`, `geofence.js`. From the phone: `placeHooks.js`, `owntracks.js`.
+- **What she's using or hearing:** `usage.js` (apps), `phoneSigns.js` (battery, charging; runs in `place-hook`), `web.js` and `webSync.js` (sites), `music.js`, `genres.js`, `songFeel.js`, `aiTime.js` and `duetActivity.js` (Claude and ChatGPT), `bloomUse.js`, `bloomUsePure.js`, `presence.js`, `absence.js`.
+- **Work, or off:** `timeOff.js` (at work, remote, off), `workHours.js`, `offWork.js`, `afterWork.js`, `eveningPlan.js`.
+- **Sleep and mornings:** `sleep.js`, `goodnight.js` (bedtime and waking), `morningFit.js`, `firstUp.js`.
+- **What's on any day:** `occurrences.js` (the one schedule), `dayMoves.js` and `dayMovesPure.js` (moved for one day), `occurrenceEdit.js`, `clashes.js`, `doNow.js` (the one thing to do now), `fixed.js`, `dayLayers.js` (what was going on during a task).
+- **Whether it got done, and why not:** `taskOutcomes.js`, `missWhy.js`, `patterns.js`, `doseRecords.js`, `doseWhy.js`, `medCheck.js`, `meals.js` (did she eat).
+- **How she is:** `wellness.js`, `phase.js`, `energy.js`, `filled.js` (days with nothing logged), `care.js`, `healthProfile.js`, `moodLinks.js`, `taskMoodPattern.js`.
+- **Who, what and why:** `people.js`, `topics.js`, `skills.js`, `joy.js` (what makes her happy), `followUp.js` (what's worth asking after), `compass.js` (goals), `you.js`, `callYou.js`, `mind.js` (what it asked and what she said).
+- **Predicting:** `predictLabel.js` (a label from past tasks), `walkName.js`, `stepTimer.js` (how long steps really take).
+- **Patterns between things:** `src/lib/evidence/` works out what Insights says and `evidence/checks.js` judges it. Also `scientist.js`, `why.js`, `threads.js`, `around.js`, `dayThings.js`.
+- **Asking her records a question:** `ask.js`, `recall.js`, `recallData.js`, `placeAnswer.js`. Finding one: `searchIndex.js` with `SearchOverlay.jsx`.
+- **Weather and sky:** `weather.js`, `weatherStore.js`, `realSky.js`, `nightSky.js`, `skyLook.js`, `ground.js`.
+
+## Reading things in from outside
+
+- **Typed words or a photo into tasks:** the Assistant, `AiAssistant.jsx` (`parseEvent.js`, `assistantQueue.js`, `assistantDetails.js`, `assistantSeries.js`, `assistantAvailability.js`, `availabilityFromPhoto.js`, `docText.js`, `sameEvent.js`).
+- **"Hey Bloom" by voice:** `heyBloom.js`. **A to-do written in passing:** `todoCatch.js`, `useTodoCatcher.js`.
+- **Words in a picture, read on the phone:** `imageText.js`, `emailPhotoDraft.js`. **Receipts:** `parseReceipt.js`. **When and where a photo was taken:** `photoFacts.js`.
+- **Other calendars:** `ExternalCalendars.jsx`, `CalendarLegend.jsx`, `ImportedCalendarCard.jsx` (`calendars.js`, `calendarList.js`, `ical.js`, `importedTasks.js`, `busyNames.js`).
+- **Everything connected:** `Connections.jsx`, `PlaceHookSetup.jsx`, `VisitMemory.jsx`, `StatusPill.jsx`.
+
+## Small pieces to put on a screen
+
+- **Time and date:** `TimeField.jsx`, `DateField.jsx`, `MiniCalendar.jsx`; both together `TaskSchedule.jsx`; a range of days `Timeframe.jsx` (`timeframe.js`). Lengths: `durations.js`. Clock math: `clockSpan.js`, `wheelStart.js`. A reminder time: `AlertPicker.jsx`.
+- **Icon:** draw any with `Icon` or `InlineIcon` (`IconPicker.jsx`). Pick with a color: `ColorIconPicker.jsx`. Without: `IconSearchSheet.jsx`. The done icon: `DoneIconPick.jsx`, `doneIcon.js`. An app's or site's own: `AppIcon.jsx`, `appIcons.js`. The sets: `iconset.js`, `glyphs.jsx`, `glyphsExtra.jsx`, `emojiGlyph.js`.
+- **Color:** her saved ones `ColorSwatchRow.jsx`; for feelings and conditions `ColorPickRow.jsx`; a shade for a name `themeShade` (`usage.js`); Focus `focusColor.js`.
+- **Photos:** `PhotoPicker`, `PhotoAttacher`, `PhotoStrip` and `PhotoLightbox`, all in `PhotoAttach.jsx` (`photos.js`). Round, and movable: `PhotoFace.jsx` (`photoFace.js`).
+- **Mood clouds and sliders:** `MoodPick.jsx`; as words `ratingWords.js`. **Tabs in a page:** `Segmented.jsx`.
+- **Charts:** `MoodChart.jsx`, `TrackerCharts.jsx`, `trackerUi.jsx`. **Maps:** `SpotMap.jsx` (`spotMap.js`) for one spot, `TravelMap.jsx` (`landDots.js`, `roads.js`) for many.
+- **Sheets:** closing with a flick `swipeClose.js`; staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
+- **Finishing something:** `bloom.js` (the flower), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
+- **Clothes:** `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
+
+## Pages, and what's on them
+
+- **Today** `Today.jsx`: the timeline, the blob and its menu (`DayRail.jsx`), the layers at the side (`DayLayers.jsx`, `dayLanes.js`), where she was (`PlacesDay.jsx`, `LocationPanel.jsx`), phone use (`ScreenDay.jsx`), the ground and jar (`Ground.jsx`, `jarScene.js`), `ScrollJump.jsx`.
+- **Calendar** `Calendar.jsx`, `RecurringFilter.jsx` (`viewFilter.js`). **Thoughts** `ThoughtsBoard.jsx` (`boardSpot.js`). **Wellness** `BloomWellness.jsx` (`critters.jsx`, `space.js`, `spaceart.jsx`). **MCAT** `McatReport.jsx` (`mcatSnapshot.js`).
+- **Papers** `Papers.jsx`, `PaperReader.jsx`, `PaperAdd.jsx` (`papers.js`, `paperImport.js`, `paperText.js`, `pdfFigures.js`, `quickVoice.js`, `notation.js`).
+- **Insights** `Informatics.jsx` around `StudyView.jsx`: `InsightBlobs.jsx`, `InsightPictures.jsx`, `StudyPortrait.jsx`, `LivingInsights.jsx`, `YouCard.jsx`, `YouLandscape.jsx`, `HealthProfile.jsx`, `LifeCards.jsx`, `WellnessInsights.jsx`, `GoalsView.jsx`, `PlacesInsights.jsx`, `TaskPatterns.jsx` (`study.js`, `insights.js`, `organism.js`, `scene.js`, `areaFacts.js`, `goalProgress.js`, `taste.js`, `blob.js`, `placeInsights.js`, `travelList.js`, `useGoalTime.js`, `insightSchedule.js`).
+- **Good morning, goodnight, sleep mode** `Daybreak.jsx`, `Campfire.jsx`, `CampLife.jsx`, `LiveSky.jsx`, `NightSky.jsx`, `RealSky.jsx`, `DayCoin.jsx` (`camp.js`, `pets.js`, `crackle.js`, `blobSays.js`).
+- **Settings:** Look `Customization.jsx` (`appearance.js`, `motion.js`, moving things `AppWeather.jsx` and `SeasonalEffects.jsx`); Reminders `NotificationsSettings.jsx`; Recurring `RecurringTasksManager.jsx`; Events `EventsManager.jsx`; Your name `CallYou.jsx`; Task editor rows `TaskMenuSettings.jsx` (`taskMenuPrefs.js`); Undo history `History.jsx`; Versions `VersionHistory.jsx` (`versions.js`); Notes `Notes.jsx`; What changed `Edits.jsx`; Art studio `ArtStudio.jsx` (`art.js`).
+
+## Underneath
+
+- **Saving and syncing:** `storage.js`, `offline.js`, `merge3.js`, `paging.js`, `kept.js`, `coverage.js`, `useCoverage.js`, `prefs.js`, `lifelog.js`, `lifelogPure.js`, `migrate.js`, `SyncStatus.jsx`. Signing in: `Auth.jsx`, `auth.js`. Breaking safely: `ErrorBoundary.jsx`, `ScreenGuard.jsx`, `crashLog.js`.
+- **Tasks:** `savedTasks.js`, `useSavedRepeats.js`, `inbox.js`, `inboxTasks.js`, `labels.js`, `labelOrder.js`, `trackers.js`, `openEndedTask.js`, `alreadyOver.js`, `autoBlocks.js`, `during.js`, `routineBlocks.js`, `useEditorNested.js`, `nestedRecords.js`, `doseTime.js`, `undoWords.js`, `fridayRepair.js`.
+- **Blocks:** `containerRecipes.js`, `containerPartStorage.js`, `blockParts.js`, `blockPartsPure.js`.
+- **Other rules:** `focusRing.js`, `foodDraft.js`, `foodIntake.js`, `foodPhoto.js`, `foodPhotoCache.js`, `quickLog.js`, `dayRecall.js`, `moments.js`, `coverLookup.js`, `swipeNav.js`, `PagePlace.jsx`.
+- **On the server** (`supabase/functions/`): `parse-event`, `parse-meal`, `parse-receipt`, `hey-bloom`, `place-hook`, `send-reminders`, `wake-alarm`, `web-connect`, `web-sync`, `site-icon`, `ics-proxy`, `tutor-sync`, `narrate-now`, `paper-walkthrough`.
