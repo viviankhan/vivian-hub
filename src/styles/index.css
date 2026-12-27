@@ -1970,7 +1970,7 @@ body {
 .rail-running .rail-scale { margin: 7px 0 3px; }
 /* Bubbles for conditions, and folders of them (ConditionBubbles.jsx). */
 .fx-field { position: relative; margin: 4px 0; }
-.fx-at { position: absolute; } .fx-at.moving { z-index: 5; }
+.fx-at { position: absolute; } .fx-at.moving { z-index: 5; filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--forest) 30%, transparent)); }
 .fx-bub { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; font: 600 12px/16px 'DM Sans', sans-serif; color: var(--text); cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; }
 .fx-bub, .fx-bub * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .fx-bub i { display: block; font-style: normal; white-space: pre; }
@@ -1978,7 +1978,7 @@ body {
 .fx-bub .pic-disc { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 20%, var(--cream)); }
 .fx-bub.on .fx-disc { box-shadow: 0 0 0 2px color-mix(in srgb, var(--fx) 60%, transparent); }
 .fx-bub.sel .fx-disc { box-shadow: 0 0 0 1.5px var(--cream), 0 0 0 4px var(--fx), 0 5px 16px color-mix(in srgb, var(--fx) 34%, transparent); } .fx-bub.sel i { font-weight: 700; }
-.fx-bub:disabled { opacity: .45; cursor: default; }
+.fx-bub[aria-disabled=true] { opacity: .45; cursor: default; }
 .fx-shape { position: absolute; left: 0; top: 0; overflow: visible; } .fx-shape .ground { fill: color-mix(in srgb, var(--cream) 90%, transparent); } .fx-shape .edge { stroke: color-mix(in srgb, var(--cream) 80%, transparent); stroke-width: 1.5; }
 .fx-bub.folder.sel .fx-shape .edge { stroke: var(--fx); stroke-width: 3; }
 .fx-bub.over { filter: brightness(1.06) drop-shadow(0 0 8px var(--fx)); }

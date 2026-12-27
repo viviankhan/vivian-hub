@@ -1,6 +1,6 @@
 // Folders for conditions: filled by hand, what was logged untouched, and no bubble ever left out.
 import assert from 'node:assert/strict'
-import { bubblesOf, fillFolder, foldersOf, layOut, loggedDays, putIn, renameFolder, suggestFor } from '../src/lib/fxFolders.js'
+import { bubblesOf, fillFolder, foldersOf, layOut, loggedDays, nameFor, putIn, renameFolder, suggestFor } from '../src/lib/fxFolders.js'
 import { makeEffect } from '../src/lib/wellness.js'
 
 // Made-up conditions, none of them anyone's.
@@ -11,6 +11,7 @@ assert.deepEqual(foldersOf(list), [], 'no folders until one is made')
 assert.deepEqual(suggestFor('Joints', list).sort(), ['knee', 'wrist', 'hip', 'should', 'odd'].sort(), 'aches, joints, and what shares their color')
 assert.deepEqual(suggestFor('Stomach', list), ['queasy', 'gassy', 'reflux'])
 assert.deepEqual(suggestFor('Tuesday', list), [], 'a name it can’t place ticks nothing')
+assert.equal(nameFor([fx('a', 'Sore knee'), fx('b', 'Hip cramp')], []), 'Aches'); assert.equal(nameFor([fx('a', 'Sore knee'), fx('b', 'Tired')], ['folder']), 'Folder 2')
 let l = fillFolder(list, 'Joints', ['knee', 'wrist'])
 assert.deepEqual(foldersOf(l), ['Joints'])
 assert.ok(!suggestFor('Aches', l).includes('knee'), 'never one already in a folder')

@@ -45,7 +45,7 @@ const EDIT_LOG = [
       'In the mood sheet, conditions are bubbles like the ones on Insights. The bigger one is, the more of the last 28 days you logged it on.',
       'Tap + and pick Folder to make one and name it. Bloom ticks the ones it thinks belong, from their names and the colors you gave them. Change any of them. Nothing moves until you tap Done.',
       'Tap a folder to open it. Tap outside its blob, or ‹, to go back. What you picked stays picked, and its folder gets a ring.',
-      'In Edit list, drag one onto another to make a folder, onto a folder to add it, or off an open folder’s blob to take it out. You can rename the folder there too. ✕ on a folder lets out what’s in it.',
+      'Tap and hold a condition to pick it up and move it, like an app on your phone. Drop it on another to make a folder, on a folder to add it, or off an open folder’s blob to take it out. While they wiggle you can rename the open folder, and ✕ on a folder lets out what’s in it. Tap an empty spot to finish.',
       'A new condition you add from inside a folder goes in that folder, in its color. Everything you already logged is the same.',
     ],
   },
