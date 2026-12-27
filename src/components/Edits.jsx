@@ -40,6 +40,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Every pop-up has the same buttons: Edit, Save and ×',
+    changes: [
+      '× at the top right leaves. The big button at the bottom is Save, or Edit where something is only being shown. Delete is small, under it.',
+      'After a photo, the “Got dressed” and food cards have Edit and ×. Change, Undo and “It’s something else” are gone: Edit has the time, the clothes, and what the photo is of, all in one place.',
+      'Close and Cancel buttons are gone from pop-ups. A question still has its answers, now drawn the same way in all of them.',
+      'This covers photos, food, moods, songs, phone use, icons, alerts, moving tasks, routines, blocks, conditions, trackers, notes, papers, your wardrobe, the Assistant and the Thought journal.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'A task’s sheet and Today show the same ticks',
     changes: [
       'Open a repeating task and its steps are ticked the way they are on Today. Before, its main steps always looked empty there, and ticking one in the sheet didn’t count.',

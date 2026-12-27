@@ -12,6 +12,7 @@
 // Either way the paper is saved as text first and narrated afterwards by the
 // narrator (see PAPERS.md), which is pinged right away.
 // ─────────────────────────────────────────────────────────────
+import SheetHead from './SheetHead.jsx'
 import { useState, useEffect, useRef } from 'react'
 import { insertPaper, requestNarration, describeFigure } from '../lib/papers.js'
 import { readPdf, saveWalkthrough, cutFigure } from '../lib/paperImport.js'
@@ -337,12 +338,8 @@ function FigureCropper({ doc, page: page0, box: box0, onCancel, onDone }) {
             </div>
           )}
         </div>
-        <div className="papers-modal-btns">
-          <button className="btn-ghost" onClick={() => setBox([0, 0, 1000, 1000])}>Whole page</button>
-          <span style={{ flex: 1 }} />
-          <button className="btn-ghost" onClick={onCancel}>Cancel</button>
-          <button className="btn-primary" disabled={!img} onClick={() => onDone(page, box)}>Use this crop</button>
-        </div>
+        <button type="button" className="rail-log" disabled={!img} onClick={() => onDone(page, box)}>Use this crop</button>
+        <div className="mind-links"><button type="button" className="mind-link" onClick={() => setBox([0, 0, 1000, 1000])}>Whole page</button></div>
       </div>
     </div>
   )

@@ -14,6 +14,7 @@
 // The game/analysis logic is all in lib/wellness.js; this file only lays it out
 // and persists through the callbacks App.jsx hands it.
 // ─────────────────────────────────────────────────────────────
+import SheetHead from './SheetHead.jsx'
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
@@ -140,9 +141,9 @@ function EffectEditor({ draft, onChange, onSave, onDelete, onClose }) {
   const canSave = (draft.name || '').trim().length > 0
   const [pickIcon, setPickIcon] = useState(false)
   return (
-    <div className="wl-modal-scrim" onClick={onClose}>
-      <div className="wl-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="wl-modal-title serif">{draft.id ? 'Edit condition' : 'New condition'}</div>
+    <div className="mind-scrim" onClick={onClose}>
+      <div className="mind-sheet" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title={draft.id ? 'Edit condition' : 'New condition'} onClose={onClose} />
         <label className="wl-field-label">Name</label>
         <input className="wl-input" autoFocus value={draft.name}
           onChange={(e) => onChange({ ...draft, name: e.target.value })}
@@ -171,12 +172,8 @@ function EffectEditor({ draft, onChange, onSave, onDelete, onClose }) {
             onPick={(v) => onChange({ ...draft, icon: v })} onClose={() => setPickIcon(false)} />
         )}
 
-        <div className="wl-modal-actions">
-          {draft.id && <button className="wl-btn ghost danger" onClick={onDelete}>Delete</button>}
-          <div style={{ flex: 1 }} />
-          <button className="wl-btn ghost" onClick={onClose}>Cancel</button>
-          <button className="wl-btn primary" disabled={!canSave} onClick={onSave}>Save</button>
-        </div>
+        <button type="button" className="rail-log" disabled={!canSave} onClick={onSave}>Save</button>
+        {draft.id && <div className="mind-links"><button type="button" className="mind-link" onClick={onDelete}>Delete</button></div>}
       </div>
     </div>
   )
@@ -195,8 +192,9 @@ function ShareSheet({ game, tracked, stage, onClose }) {
     else doCopy()
   }
   return (
-    <div className="wl-modal-scrim" onClick={onClose}>
-      <div className="wl-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 380 }}>
+    <div className="mind-scrim" onClick={onClose}>
+      <div className="mind-sheet" onClick={(e) => e.stopPropagation()}>
+        <SheetHead title="Your progress" onClose={onClose} />
         <div className="wl-share-card">
           <div className="wl-share-emoji"><Companion level={lv.level} size={104} /></div>
           <div className="wl-share-name serif">Level {lv.level} · {stage.name}</div>
@@ -207,12 +205,8 @@ function ShareSheet({ game, tracked, stage, onClose }) {
           </div>
           <div className="wl-share-tag">Growing a calmer week, one check-in at a time.</div>
         </div>
-        <div className="wl-modal-actions" style={{ marginTop: 14 }}>
-          <button className="wl-btn ghost" onClick={doCopy}>{copied ? 'Copied ✓' : 'Copy'}</button>
-          <div style={{ flex: 1 }} />
-          <button className="wl-btn ghost" onClick={onClose}>Close</button>
-          <button className="wl-btn primary" onClick={doShare}>Share with a friend</button>
-        </div>
+        <button type="button" className="rail-log" onClick={doShare}>Share with a friend</button>
+        <div className="mind-links"><button type="button" className="mind-link" onClick={doCopy}>{copied ? 'Copied ✓' : 'Copy'}</button></div>
         <div className="wl-share-note">Sharing sends a text summary through your device's share sheet — no account or friend list needed.</div>
       </div>
     </div>
@@ -264,15 +258,15 @@ function DayDetail({ date, checkins, episodes, effects, log, treasures, onAddTre
   }
 
   return (
-    <div className="wl-modal-scrim" onClick={onClose}>
-      <div className="wl-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="mind-scrim" onClick={onClose}>
+      <div className="mind-sheet" onClick={(e) => e.stopPropagation()}>
+<SheetHead title={dayLabel(date)} onClose={onClose} />
         <div className="wl-day-detail-head">
           <div className="wl-detail-cloud">
             <DayCloud segments={seg.segments} emotions={seg.emotions} weights={weights} dominant={seg.dominant}
               faceMood={date === dayKey() ? seg.overall : null} face={date === dayKey()} size={104} />
           </div>
           <div>
-            <div className="wl-modal-title serif" style={{ marginBottom: 2 }}>{dayLabel(date)}</div>
             <div className="wl-day-legend" style={{ marginTop: 4 }}>
               {seg.props.map(p => (
                 <span key={p.v} className="wl-legend-item">
@@ -362,18 +356,10 @@ function DayDetail({ date, checkins, episodes, effects, log, treasures, onAddTre
             <img src={draft.image} alt="new treasure" />
             <textarea className="wl-note" rows={2} value={draft.desc} placeholder="What is this? Why does it matter?"
               onChange={(e) => setDraft({ ...draft, desc: e.target.value })} />
-            <div className="wl-modal-actions">
-              <button className="wl-btn ghost" onClick={() => setDraft(null)}>Discard</button>
-              <div style={{ flex: 1 }} />
-              <button className="wl-btn primary" onClick={saveTreasure}>Save treasure</button>
-            </div>
+            <button type="button" className="rail-log" onClick={saveTreasure}>Save</button>
+            <div className="mind-links"><button type="button" className="mind-link" onClick={() => setDraft(null)}>Delete</button></div>
           </div>
         )}
-
-        <div className="wl-modal-actions" style={{ marginTop: 18 }}>
-          <div style={{ flex: 1 }} />
-          <button className="wl-btn ghost" onClick={onClose}>Close</button>
-        </div>
       </div>
     </div>
   )

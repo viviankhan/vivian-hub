@@ -19,7 +19,7 @@ import { compressPhoto, loadPhoto, peekPhoto, savePhoto, deletePhoto, MAX_PHOTOS
 
 // ── Full-size viewer ───────────────────────────────────────────
 // Rendered through a portal on purpose: both places a thumbnail can be tapped
-// sit inside a transformed ancestor (.rail-sheet is translated, .wl-modal is
+// sit inside a transformed ancestor (.rail-sheet is translated, the old wellness sheet was
 // animated), and a transform makes `position: fixed` resolve against that
 // element instead of the viewport — the lightbox would be trapped inside the
 // sheet. On document.body it covers the screen from either one.

@@ -12,6 +12,7 @@
 // tab (the parent just hides the text), so the audio keeps playing; `compact`
 // swaps the full player bar for a small pill.
 // ─────────────────────────────────────────────────────────────
+import SheetHead from './SheetHead.jsx'
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import { createPortal } from 'react-dom'
@@ -625,9 +626,8 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
       {term && (
         <div className="papers-sheet-scrim" onClick={() => setTerm(null)}>
           <div className="papers-sheet" style={{ bottom: navOffset + ((canPlay || showQuickBar) && !compact ? barH : 0) }} onClick={e => e.stopPropagation()}>
-            <div className="papers-sheet-term">{term.term}</div>
+            <SheetHead title={term.term} onClose={() => setTerm(null)} />
             <div className="papers-sheet-def">{term.def}</div>
-            <button className="btn-ghost" onClick={() => setTerm(null)}>Close</button>
           </div>
         </div>
       )}
@@ -719,7 +719,7 @@ function FigureEditor({ paperId, si, fig, context, onClose, onSave }) {
   return (
     <div className="papers-sheet-scrim" onClick={busy ? undefined : onClose}>
       <div className="papers-modal" onClick={e => e.stopPropagation()}>
-        <h3>Figure for section {si + 1}</h3>
+        <SheetHead title={`Figure for section ${si + 1}`} onClose={busy ? undefined : onClose} />
         {(preview || existing) && <img className="papers-modal-img" src={preview || existing} alt="" />}
         <label className="btn-ghost papers-file-btn">
           {fig?.path || blob ? 'Replace image' : 'Choose an image'}
@@ -734,12 +734,8 @@ function FigureEditor({ paperId, si, fig, context, onClose, onSave }) {
           {describing ? 'Describing…' : caption ? 'Describe again with AI' : 'Describe with AI'}
         </button>
         {msg && <div className="papers-note papers-note-error">{msg}</div>}
-        <div className="papers-modal-btns">
-          {fig?.path && <button className="btn-danger" disabled={busy} onClick={clear}>Remove</button>}
-          <span style={{ flex: 1 }} />
-          <button className="btn-ghost" disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
-        </div>
+        <button type="button" className="rail-log" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+        {fig?.path && <div className="mind-links"><button type="button" className="mind-link" disabled={busy} onClick={clear}>Delete</button></div>}
       </div>
     </div>
   )

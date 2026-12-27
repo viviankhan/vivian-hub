@@ -20,6 +20,7 @@
 //
 // Nothing shows until you ask for it; what you switch on is remembered.
 // ─────────────────────────────────────────────────────────────
+import SheetHead from './SheetHead.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { coverFailed } from '../lib/coverLookup.js'
@@ -153,7 +154,7 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
   return (
     <div className="mind-scrim" onClick={onClose} data-testid="song-sheet">
       <div className="mind-sheet song-sheet" role="dialog" aria-label="What you listened to" onClick={(e) => e.stopPropagation()}>
-        <div className="mind-ask">What you listened to</div>
+        <SheetHead title="What you listened to" onClose={onClose} />
         <div className="mind-sub">{clock(mark.s)} – {clock(mark.e)} · {dur(total)} · {mark.plays.length} song{mark.plays.length === 1 ? '' : 's'}</div>
         <ol className="song-rows">
           {rows.map((r, i) => (
@@ -169,7 +170,6 @@ function SongSheet({ mark, feels = [], onRate = null, onClose }) {
             </li>
           ))}
         </ol>
-        <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
       </div>
       {rating && <FeelSheet play={rating} feel={feelFor(feels, rating)} onSave={(a) => onRate(rating, a)} onClose={() => setRating(null)} />}
     </div>
@@ -185,7 +185,7 @@ function AppSheet({ mark, onClose }) {
   return (
     <div className="mind-scrim" onClick={onClose} data-testid="app-sheet">
       <div className="mind-sheet song-sheet" role="dialog" aria-label="On your phone" onClick={(e) => e.stopPropagation()}>
-        <div className="mind-ask">On your phone</div>
+        <SheetHead title="On your phone" onClose={onClose} />
         <div className="mind-sub">{clock(mark.s)} – {clock(mark.e)} · about {dur(b.totalMins)} in {b.apps.length} app{b.apps.length === 1 ? '' : 's'}</div>
         <ol className="song-rows">
           {b.apps.map((a, i) => (
@@ -205,7 +205,6 @@ function AppSheet({ mark, onClose }) {
             </li>
           ))}
         </ol>
-        <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
       </div>
     </div>
   )

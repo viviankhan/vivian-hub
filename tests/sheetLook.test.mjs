@@ -11,5 +11,14 @@ for (const f of files) readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
   if (/position: ?'?fixed'?[;,] ?inset: ?'?0/.test(l) && /background: ?'?(rgba\(|#|black|white)/.test(l)) bad.push(`${at} covers the page in its own color. Use var(--film).`)
   if (/border-?[rR]adius: ?'?2\dpx 2\dpx 0 0/.test(l) && /background: ?'?(#|white|var\(--cream)/.test(l)) bad.push(`${at} is a sheet in its own color. Use var(--sheet).`)
 })
+// And every one has the same buttons: "Everything can just have edit, save, exit as the fundamental functions" (2026-12-27).
+// × is the only way out (SheetHead.jsx), and a sheet is .mind-scrim > .mind-sheet, never one drawn by hand.
+const own = { 'src/App.jsx': 1, 'src/components/AddItemModal.jsx': 1 }   // Settings, and the task sheet, which has its own header
+const pages = /(Informatics|PlacesDay|ThoughtsBoard|TrackerFolder|NotificationsSettings|Today|NestedStepControls|StepMinutes|BloomWellness|PaperAdd|AddItemModal)\.jsx$/   // small forms on a page or in a row, not sheets
+for (const f of files.filter(f => f.endsWith('.jsx'))) {
+  const t = readFileSync(f, 'utf8')
+  if ((t.match(/background: ?'var\(--film\)'/g) || []).length > (own[f] || 0)) bad.push(`${f} draws a sheet by hand. Use mind-scrim and mind-sheet, with SheetHead on top.`)
+  if (/mind-sheet|SheetHead/.test(t) && (/>Close<\/button>/.test(t) || (!pages.test(f) && />(Cancel|Undo)<\/button>/.test(t)))) bad.push(`${f} has a Close, Cancel or Undo button. The × does that (SheetHead.jsx).`)
+}
 assert.deepEqual(bad, [], '\n' + bad.join('\n') + '\n')
 console.log('sheetLook: ok')

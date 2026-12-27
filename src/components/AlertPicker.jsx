@@ -3,6 +3,7 @@
 // global Settings → Reminders screen. Scroll the hours + minutes columns (they
 // snap to the centered value) or tap a quick preset, then Add. `onAdd` receives
 // the total lead in minutes before the start (0 = right at the start).
+import SheetHead from './SheetHead.jsx'
 import { useState, useRef, useLayoutEffect } from 'react'
 import { leadLabel } from '../lib/notifications.js'
 
@@ -58,26 +59,21 @@ export function AlertPicker({ onClose, onAdd }) {
   const quick = (hh, mm) => { setH(hh); setM(mm); setNonce(n => n + 1) }
   const summary = total === 0 ? 'at the start' : `${leadLabel(total)} before`
   return (
-    <div onClick={onClose} style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:660, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, boxShadow:'0 -10px 44px rgba(20,40,60,.28)', padding:'18px 18px calc(20px + env(safe-area-inset-bottom))' }}>
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:14 }}>
-          <div className="serif" style={{ fontSize:19, fontWeight:700, color:'var(--text)' }}>Add Alert</div>
-          <button onClick={onClose} aria-label="Close" style={{ width:34, height:34, borderRadius:'50%', border:'none', background:'#E6E4EA', color:'var(--muted)', fontSize:16, cursor:'pointer' }}>✕</button>
-        </div>
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:4, background:'white', borderRadius:16, padding:'6px 12px', marginBottom:14 }}>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex:660 }}>
+      <div className="mind-sheet" role="dialog" aria-label="Add alert" onClick={e => e.stopPropagation()}>
+        <SheetHead title="Add alert" onClose={onClose} />
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:4, background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:16, padding:'6px 12px', marginBottom:14 }}>
           <Wheel key={'h'+nonce} values={hours} value={h} onChange={setH} width={54} />
           <span style={{ fontSize:14, color:'var(--muted)', fontWeight:600, width:40 }}>hr</span>
           <Wheel key={'m'+nonce} values={minutes} value={m} onChange={setM} width={54} />
           <span style={{ fontSize:14, color:'var(--muted)', fontWeight:600, width:64 }}>min before</span>
         </div>
-        <div style={{ display:'flex', gap:8, marginBottom:16 }}>
+        <div className="sheet-picks four">
           {[['1 min',0,1],['5 min',0,5],['30 min',0,30],['1 hr',1,0]].map(([label,hh,mm]) => (
-            <button key={label} onClick={() => quick(hh, mm)}
-              style={{ flex:1, padding:'11px 4px', borderRadius:14, border:'none', background:'#E9E7EE', color:'var(--text)', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>{label}</button>
+            <button key={label} onClick={() => quick(hh, mm)}>{label}</button>
           ))}
         </div>
-        <button onClick={() => { onAdd(total); onClose() }}
-          style={{ width:'100%', padding:'14px', borderRadius:16, border:'none', background:'var(--forest)', color:'var(--green-light)', fontWeight:700, fontSize:16, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+        <button type="button" className="rail-log" onClick={() => { onAdd(total); onClose() }}>
           Add alert · {summary}
         </button>
       </div>

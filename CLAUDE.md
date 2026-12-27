@@ -63,6 +63,9 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 - Vivian (2026-12-27), of the outfit's sheet, plain cream over a grey page: "This interface sucks. Bloom has themes and flavors, pop ups like this dime a dozen but EVERY
   GODDAMN TIME I HAVE TO CRITIQUE IT". So every sheet is `var(--sheet)`, the page behind it `var(--film)`, and what's on it `var(--glass)`, all in one place in `index.css`
   (`tests/sheetLook.test.mjs`). Before showing her one, look at it and ask what she'd say: is it in the theme, is there empty space doing nothing, is anything on it a plain box?
+- Vivian (2026-12-27), of "Got dressed", with Change, Undo and "It's something else" on it: "WHY ALL THESE FUCKING POP UPS HAVE DIFFERENT BUTTON LAYOUTS", then "Everything can just have edit, save, exit
+  as the fundamental functions". So a pop-up has × at the top right to leave, one main button (Save, or Edit where something is only shown), and Delete small underneath. A question has its answers instead. No Close,
+  Cancel or Undo on it, and no buttons of its own shape: `SheetHead.jsx` and `.sheet-picks` (`TOOLS.md`). Still different: the task sheet's × is on the left with ⋯ on the right, and the campfire scene has no buttons that look like an app's.
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 

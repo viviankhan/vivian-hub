@@ -1,3 +1,4 @@
+import SheetHead from './SheetHead.jsx'
 import { PhotoStrip } from './PhotoAttach.jsx'
 import { isCommitmentIdConflict } from '../lib/storage.js'
 // src/components/AddItemModal.jsx
@@ -2251,30 +2252,23 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
           <button onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave}
             style={{ width:'100%', padding:'14px', borderRadius:14, border:'none', background: canSave ? headerColor : '#E1E1E6', color: canSave ? 'white' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15, letterSpacing:.3 }}>
-            {(date && saveLabel) || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : 'Save changes') : (isEdit || isRecEdit) ? 'Save changes' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title))))}
+            {(date && saveLabel) || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : 'Save') : (isEdit || isRecEdit) ? 'Save' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title))))}
           </button>
         </div>
       </div>
 
       {/* Save-time chooser for a single occurrence of a recurring series. */}
       {scopePrompt && (
-        <div onClick={() => setScopePrompt(false)}
-          style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:700, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
-          <div onClick={e => e.stopPropagation()}
-            style={{ background:'var(--sheet)', borderRadius:18, padding:20, maxWidth:330, width:'100%', boxShadow:'0 24px 64px rgba(0,0,0,.3)' }}>
-            <div className="serif" style={{ fontSize:17, fontWeight:600, color:'var(--text)', marginBottom:6 }}>Save changes to…</div>
-            <div style={{ fontSize:13, color:'var(--muted)', marginBottom:16, lineHeight:1.5 }}>{protectLayout ? 'This repeating block has saved components. Apply the task details to all events without moving their schedules?' : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
-            <div style={{ display:'flex', flexDirection:'column', gap:9 }}>
-              {!protectLayout && <button type="button" onClick={() => { setScopePrompt(false); submit('occurrence') }}
-                style={{ padding:'12px', borderRadius:12, border:'none', background: headerColor, color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>Just this event</button>}
+        <div className="mind-scrim" onClick={() => setScopePrompt(false)} style={{ zIndex:700 }}>
+          <div className="mind-sheet" role="dialog" aria-label="Save changes to" onClick={e => e.stopPropagation()}>
+            <SheetHead title="Save changes to…" onClose={() => setScopePrompt(false)} />
+            <div className="mind-sub">{protectLayout ? 'This repeating block has saved components. Apply the task details to all events without moving their schedules?' : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
+            <div className="sheet-picks list">
+              {!protectLayout && <button type="button" onClick={() => { setScopePrompt(false); submit('occurrence') }}>Just this event</button>}
               {canEditFuture && !protectLayout && (
-                <button type="button" onClick={() => { setScopePrompt(false); submit('future') }}
-                  style={{ padding:'12px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>This &amp; all future events</button>
+                <button type="button" onClick={() => { setScopePrompt(false); submit('future') }}>This &amp; all future events</button>
               )}
-              <button type="button" onClick={() => { setScopePrompt(false); submit('series') }}
-                style={{ padding:'12px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>Apply to all events</button>
-              <button type="button" onClick={() => setScopePrompt(false)}
-                style={{ padding:'9px', borderRadius:12, border:'none', background:'none', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:13 }}>Cancel</button>
+              <button type="button" onClick={() => { setScopePrompt(false); submit('series') }}>Apply to all events</button>
             </div>
           </div>
         </div>

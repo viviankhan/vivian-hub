@@ -42,6 +42,7 @@ import { dbGet, dbMergeSet, currentStorageUser } from '../lib/storage.js'
 import { deletePhoto } from '../lib/photos.js'
 import FoodLog from './FoodLog.jsx'
 import { usePhotoLog } from './PhotoLog.jsx'
+import { nutritionWords } from '../lib/foodIntake.js'
 import { SLOT_WORD, mealFace, useFoodPhoto, whenWords } from './FoodPhoto.jsx'
 import { mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
 import { removeFoodPhoto, sweepFoodPhotos, writeFoodPhoto } from '../lib/foodPhotoCache.js'
@@ -181,7 +182,7 @@ export function useMindWatch({
   }
   // One photo in, one entry out (components/FoodPhoto.jsx).
   const foodFacts = useRef({})
-  const foodPhoto = useFoodPhoto({ foods, save: saveFoodChange, known: () => foodFacts.current, onChange: (record, image) => setFoodOpen({ editId: record.id, image }) })
+  const foodPhoto = useFoodPhoto({ foods, save: saveFoodChange, known: () => foodFacts.current, onEdit: (record, image) => setFoodOpen({ editId: record.id, image }), onFilled: (...a) => saidFood.current(...a) }), saidFood = useRef(null)
   const foodTexts = useCallback(day => mealEvidenceFromFood(foods, at => dayKeyOf(at) === day), [foods])
 
   useEffect(() => {
@@ -1096,8 +1097,12 @@ export function useMindWatch({
     }).catch(() => {})
     also?.()
   }
+  saidFood.current = (record, before, also, image = null) => {
+    const said = [record.foodNameMissing && !record.guess ? '' : record.food, record.eatenAt == null ? 'not eaten' : `${SLOT_WORD[record.slot]}, ${whenWords(record.eatenAt)}`, nutritionWords(record)?.main].filter(Boolean).join(' · ')
+    pushUndo?.(`${before && !before.foodNameMissing ? 'Saved' : 'Logged'} ${said}`, foodUndo(record.id, before, image, record, also), { sentence: true })
+  }
   const closeFood = () => { setFoodOpen(null); setOpenKey(k => k && /^care:/.test(k) ? null : k) }
-  const foodSheet = ({ ask = null, ...at }) => <FoodLog key={at.editId || at.startId || 'new'} {...at} ask={ask} entries={foods || {}} drafts={foodDrafts}
+  const foodSheet = ({ ask = null, onKept = null, ...at }) => <FoodLog key={at.editId || at.startId || 'new'} {...at} ask={ask} entries={foods || {}} drafts={foodDrafts}
     infer={foodPhoto.infer} nearAte={foodPhoto.ateNear} onClose={closeFood}
     takePhoto={async (file, typed) => {
       // For an earlier day it only joins the sheet: read by itself, it would be logged for today.
@@ -1116,12 +1121,11 @@ export function useMindWatch({
         saveMind(m => ({ ...m, meals: addMeal(m.meals, { at: record.eatenAt, slot: record.slot, what: record.foodNameMissing ? '' : record.food }) }))
         ask.onAte(); return true
       }
+      onKept?.()
       if (record.maybe) { foodPhoto.askSame(record, image); return true }
       const also = ate ? ask?.onAte() : null
-      // Its calories are being filled in: the card has the Undo.
-      if (foodPhoto.fill(record, { before, also })) return true
-      const said = [record.foodNameMissing && !record.guess ? '' : record.food, record.eatenAt == null ? 'not eaten' : `${SLOT_WORD[record.slot]}, ${whenWords(record.eatenAt)}`].filter(Boolean).join(' · ')
-      pushUndo?.(`${before && !before.foodNameMissing ? 'Saved' : 'Logged'} ${said}`, foodUndo(record.id, before, image, record, also), { sentence: true })
+      // Its calories are being filled in: it's said once that's done.
+      if (!foodPhoto.fill(record, { before, also })) saidFood.current(record, before, also, image)
       return true
     }}
     onRemove={async (record, image) => {
@@ -1267,9 +1271,9 @@ export function useMindWatch({
   } : null
   const openMeal = id => setFoodOpen({ editId: id })
   // One of the photos from the blob is of food (PhotoLog.jsx): it goes where a food photo goes.
-  foodFromPhoto.current = foods ? async (file, dayAt) => {
-    const got = await foodPhoto.take(file, { typed: !!dayAt, wait: true, onLocal: photo => setFoodOpen({ photo }) })
-    if (got?.same) setFoodOpen({ editId: got.same.id }); else if (got) setFoodOpen({ photo: got, dayAt })
+  foodFromPhoto.current = foods ? async (file, dayAt, { at = null, onKept = null } = {}) => {
+    const got = await foodPhoto.take(file, { typed: !!dayAt, wait: true, at, onKept, onLocal: photo => setFoodOpen({ photo, onKept }) })
+    if (got?.same) { onKept?.(); setFoodOpen({ editId: got.same.id }) } else if (got) setFoodOpen({ photo: got, dayAt, onKept })
   } : null
   // The weather beside a date on Today, for today and the days there's a forecast for.
   const weatherChip = (date) => {
@@ -1459,7 +1463,7 @@ export function DidItHappen({ items, today, sub, onDid, onMissed, onMove, onLate
   const one = items.length === 1 ? items[0] : null
   const title = one ? `Did ${one.title} happen?` : 'Did these happen?'
   const buttons = (t) => (
-    <div className="did-answers">
+    <div className="sheet-picks">
       <button type="button" data-testid="did-happen" aria-label={one ? undefined : `${t.title}: done`} onClick={() => answer(onDid, t)}>Done</button>
       <button type="button" data-testid="missed-task" aria-label={one ? undefined : `${t.title}: ${NOT_DONE_LABEL}`} onClick={() => answer(onMissed, t)}>{NOT_DONE_LABEL}</button>
       {onMove && <button type="button" data-testid="did-move" onClick={() => answer(onMove, t)}>Do it later</button>}

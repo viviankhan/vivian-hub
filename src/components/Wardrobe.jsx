@@ -5,6 +5,7 @@
 //   WardrobePage      Settings → Wardrobe
 // A photo is only read after you say yes, once. A redrawn copy goes (no place or
 // time in it), only the pieces are kept, and the photo isn't (lib/foodPhoto.js).
+import SheetHead from './SheetHead.jsx'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Garment } from './Clothes.jsx'
@@ -19,7 +20,7 @@ export const Closet = createContext({ wardrobe: {}, onPieces: null })
 export const useCloset = () => useContext(Closet)
 
 // Above everything, and a tap or swipe in it never reaches the page behind.
-function Over({ label, testId, onClose, children }) {
+function Over({ label, title = label, testId, onClose, children }) {
   const box = useRef(null), stop = (e) => e.stopPropagation()
   useEffect(() => {
     const was = document.activeElement; box.current?.focus()
@@ -27,7 +28,7 @@ function Over({ label, testId, onClose, children }) {
     window.addEventListener('keydown', key, true); return () => { window.removeEventListener('keydown', key, true); was?.focus?.() }
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(<div className="wd-over" onClick={e => { stop(e); if (e.target === e.currentTarget) onClose() }} onTouchStart={stop} onTouchEnd={stop} onKeyDown={stop}>
-    <div ref={box} tabIndex={-1} className="wd-card" role="dialog" aria-modal="true" aria-label={label} data-testid={testId}>{children}</div>
+    <div ref={box} tabIndex={-1} className="wd-card" role="dialog" aria-modal="true" aria-label={label} data-testid={testId}><SheetHead title={title} onClose={onClose} />{children}</div>
   </div>, document.body)
 }
 
@@ -35,7 +36,7 @@ export function PieceEditor({ id = null, piece = null, onClose }) {
   const { onPieces } = useCloset(), [p, setP] = useState(piece || { kind: 'sweater', color: '#7fb0b8', color2: '', pattern: 'plain', name: '' })
   const put = (patch) => setP(x => ({ ...x, ...patch }))
   const save = () => { const n = normalizePiece({ ...p, at: p.at || Date.now() }), key = id || newPieceId(); if (n) onPieces({ [key]: n }); onClose(n ? key : null) }
-  return <Over label={id ? 'Change this piece' : 'Add a piece'} testId="wd-editor" onClose={() => onClose(null)}>
+  return <Over label={id ? 'Edit this piece' : 'Add a piece'} testId="wd-editor" onClose={() => onClose(null)}>
     <div className="wd-big"><Garment id={p.kind} piece={p} size={150} /></div>
     <div className="wd-row wd-colors">
       <label className="wd-color" style={{ background: p.color }}><input type="color" value={p.color} aria-label="Color" data-testid="wd-color" onChange={e => put({ color: e.target.value })} /></label>
@@ -44,15 +45,17 @@ export function PieceEditor({ id = null, piece = null, onClose }) {
     </div>
     <div className="wd-row wd-kinds" role="group" aria-label="What it is">{Object.keys(PIECES).filter(k => k !== 'sunscreen').map(k => <button key={k} type="button" className="wd-chip" data-kind={k} aria-label={PIECES[k]} aria-pressed={p.kind === k} onClick={() => put({ kind: k })}><Garment id={k} piece={{ ...p, kind: k }} size={48} /></button>)}</div>
     <input className="rail-emo-input" value={p.name} maxLength={40} placeholder={PIECES[p.kind]} aria-label="Name" data-testid="wd-name" onChange={e => put({ name: e.target.value })} />
-    <div className="wd-end">{id && <button type="button" className="mind-link" data-testid="wd-remove" onClick={() => { onPieces({ [id]: null }); onClose(null) }}>Remove</button>}<button type="button" className="fl-word" data-testid="wd-save" onClick={save}>Save</button></div>
+    <button type="button" className="rail-log" data-testid="wd-save" onClick={save}>Save</button>
+    {id && <div className="mind-links"><button type="button" className="mind-link" data-testid="wd-remove" onClick={() => { onPieces({ [id]: null }); onClose(null) }}>Delete</button></div>}
   </Over>
 }
 
 function Ask({ onYes, onHand, onClose }) {
-  return <Over label="Read clothes from photos" testId="wd-ask" onClose={onClose}>
+  return <Over label="Read clothes from photos" title="Photos" testId="wd-ask" onClose={onClose}>
     <p>Bloom can find the clothes in your photos and draw them. A copy of the photo goes through Bloom’s server to Gemma, an open AI model run by Cloudflare. That includes anyone in the photo. Bloom doesn’t keep the photo.</p>
     <p>Cloudflare says it doesn’t train AI on what’s sent. <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noreferrer">How Cloudflare handles data</a></p>
-    <div className="wd-end"><button type="button" className="mind-link" data-testid="wd-by-hand" onClick={onHand}>Add by hand</button><button type="button" className="fl-word" data-testid="wd-yes" onClick={onYes}>Read my photos</button></div>
+    <button type="button" className="rail-log" data-testid="wd-yes" onClick={onYes}>Read my photos</button>
+    <div className="mind-links"><button type="button" className="mind-link" data-testid="wd-by-hand" onClick={onHand}>Add by hand</button></div>
   </Over>
 }
 

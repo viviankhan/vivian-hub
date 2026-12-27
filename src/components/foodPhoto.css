@@ -5,8 +5,6 @@
   background: var(--sheet); color: var(--text); border: 1px solid var(--sheet-edge); border-radius: 22px; padding: 12px;
   box-shadow: 0 8px 28px rgba(40, 60, 76, .16); font-family: 'DM Sans', sans-serif;
 }
-.food-card .food-x { position: absolute; top: 4px; right: 4px; margin: 0; }
-.food-card .food-card-words b { padding-right: 40px; }
 .food-card-top { display: flex; align-items: flex-start; gap: 12px; }
 .food-card-top img, .food-thumb { width: 60px; height: 60px; flex: none; border-radius: 12px; object-fit: cover; background: var(--pearl, #F8F4F0); }
 .food-card-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
@@ -16,25 +14,18 @@
 .food-card-words small { font-size: 12.5px; line-height: 1.35; color: #5F6E79; }
 .food-part { white-space: nowrap; }
 [data-testid='food-photo-settings'] .page-sub { font-size: 14px; line-height: 1.45; color: #55646F; }
-.food-x { flex: none; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; background: none; color: #55646F; font-size: 24px; line-height: 1; cursor: pointer; }
-.food-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-.food-btns[data-three] { grid-template-columns: auto auto 1fr; }
-.food-btns > :only-child { grid-column: 1 / -1; }
-.food-btn { min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; color: var(--text); font: 600 15px/1.2 'DM Sans', sans-serif; cursor: pointer; }
-.food-btn[data-main] { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
-.food-quiet { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: #55646F; font: 500 14px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+.food-card .rail-sheet-head { margin: 0 0 8px; } .food-card .rail-sheet-head::before { content: none; }
 .food-consent { position: relative; display: grid; gap: 10px; }
-.food-consent p { font-size: 16px; line-height: 1.5; margin: 0 44px 6px 0; }
+.food-consent p { font-size: 16px; line-height: 1.5; margin: 0; }
 .food-consent a { color: var(--forest); }
-.food-consent .food-x { position: absolute; top: 12px; right: 12px; margin: 0; }
 /* Log food (FoodLog.jsx). The title and Save stay put and the middle scrolls,
    so Save is there with the keyboard up too. Nothing may be wider than the
    sheet, and text is 16px or more so an iPhone doesn't zoom in on it. */
 .food-scrim { overscroll-behavior: contain; }
 .mind-sheet.food-sheet { display: flex; flex-direction: column; padding: 0; overflow: hidden; outline: none; cursor: auto; }
 .food-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 14px 4px 18px; }
-.food-head .mind-title, .food-head .food-x { margin: 0; }
-.food-head .mind-title { flex: 1; font-size: 18px; }
+.food-head .mind-title { flex: 1; margin: 0; font-size: 19px; }
+.food-head .rail-sheet-head { position: static; flex: 1; margin: 0; padding: 0; } .food-head .rail-sheet-head::before { content: none; }
 /* The icon it has on the timeline. Tap it to pick another. */
 .food-icon { flex: none; width: 44px; height: 44px; margin-left: -5px; padding: 0; display: grid; place-items: center; border: 0; background: none; cursor: pointer; }
 .food-icon > span { width: 34px; height: 34px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--teal); color: var(--on-accent); }
@@ -43,8 +34,7 @@
 .food-body { flex: 1 1 auto; min-width: 0; min-height: 0; padding: 4px 18px; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .food-body > fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .food-foot { flex: none; padding: 8px 18px 18px; }
-.food-foot .food-btn { display: block; width: 100%; font-size: 14px; }
-.food-foot .food-btn:disabled { opacity: .6; }
+.food-foot .rail-log { margin-top: 0; } .food-foot .mind-links:empty { display: none; }
 /* One box: what you had, with the camera inside it. */
 .food-what { display: flex; align-items: center; height: 46px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
 .food-what[data-plain] { height: auto; min-height: 44px; border-color: transparent; background: none; }
@@ -102,4 +92,3 @@ body:has(.food-card) :is(.today-fab, .today-fab-menu, .rail-blob, .layer-bar:not
 body:has(.food-card) .bloom-feedback-stack { bottom: calc(100px + env(safe-area-inset-bottom) + var(--food-card-h, 170px)); }
 body:has(.food-sheet, .food-consent) .bloom-feedback-stack { bottom: auto; top: calc(8px + env(safe-area-inset-top)); }
 @media (min-width: 769px) { .food-card { bottom: 24px; } body:has(.food-card) .bloom-feedback-stack { bottom: calc(32px + var(--food-card-h, 170px)); } }
-@media (max-width: 350px) { .food-btns[data-three] { grid-template-columns: 1fr 1fr; } .food-btns[data-three] > :last-child { grid-column: 1 / -1; } }

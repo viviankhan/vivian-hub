@@ -3,6 +3,7 @@
 // task picker uses (see ColorIconPicker), minus the color row. Used to choose a
 // status-condition icon so the roster is the whole set, looked up by name,
 // instead of a fixed handful. Returns "glyph:<id>" or an uploaded image URI.
+import SheetHead from './SheetHead.jsx'
 import { useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { isImageIcon, fileToIconDataUri, Icon, InlineIcon } from './IconPicker.jsx'
@@ -53,15 +54,10 @@ export default function IconSearchSheet({ icon, tint = '#2A9D8F', onPick, onClos
   // zIndex sits above every sheet that can open it — the rail overlay (1000) and
   // the wellness "Edit condition" modal (960) — or the grid paints behind them.
   return createPortal((
-    <div onClick={e => { e.stopPropagation(); onClose() }}
-      style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 1200, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div onClick={e => e.stopPropagation()}
-        style={{ background:'var(--sheet)', borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 480, height: '86vh', display: 'flex', flexDirection: 'column', boxShadow: '0 -10px 44px rgba(20,40,60,.28)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px 12px', flexShrink: 0 }}>
-          <span className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--text)' }}>Choose an icon</span>
-          <button onClick={onClose} aria-label="Done"
-            style={{ width: 34, height: 34, borderRadius: '50%', border: 'none', background: '#F0EEF3', color: 'var(--text)', fontSize: 16, cursor: 'pointer' }}>✕</button>
-        </div>
+    <div className="mind-scrim" onClick={e => { e.stopPropagation(); onClose() }} style={{ zIndex:1200 }}>
+      <div className="mind-sheet" role="dialog" aria-label="Choose an icon" onClick={e => e.stopPropagation()}
+        style={{ height:'86dvh', padding:0, overflow:'hidden', display:'flex', flexDirection:'column' }}>
+        <div style={{ padding:'18px 18px 0', flexShrink:0 }}><SheetHead title="Choose an icon" onClose={onClose} closeLabel="Done" /></div>
 
         <div style={{ padding: '0 18px 12px', flexShrink: 0 }}>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search icons" autoFocus

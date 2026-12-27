@@ -61,7 +61,7 @@ function PromptMoments({ pastAt, checkInProps, onSave, saveId, extra, allowEmpty
         draft={then ? thenDraft : nowDraft} onDraftChange={then ? setThenDraft : setNowDraft} />
       {extra}
       {clash && <div className="mind-sub" role="status">That condition is already running. Clear it from “Right now” before saving.</div>}
-      <div className="rail-save"><button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>Save check-in</button></div>
+      <div className="rail-save"><button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>Save</button></div>
     </>
   )
 }
