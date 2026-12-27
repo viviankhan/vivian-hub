@@ -145,8 +145,12 @@ Its menu (2026-12-27): "I only like max three bubbles off the blob", with food a
 Meds too (2026-12-27): "the did you take your meds question is supposed to be from the blob". So `MedDue` is in the blob's sheet (`medAsk` in `DayRail.jsx`), before any other
 question, and nothing about a dose sits at the top of a page.
 
-Then (2026-12-27): "move those pop-up questions into the blob". So everything Bloom asks is a "?" beside it: what an app was for, being late, unchecked tasks, a break, an easier day,
-meals, moods, last night (`asks` in `Mind.jsx`; the order is in `App.jsx`). None of them is a line on Today, and none has a sheet of its own look. "Zzz" is the only thing that offers goodnight.
+Then (2026-12-27): "move those pop-up questions into the blob". So everything Bloom asks is a "?" beside it: what an app was for, unchecked tasks, a break, an easier day,
+meals, moods (`asks` in `Mind.jsx`; the order is in `App.jsx`). None of them is a line on Today, and none has a sheet of its own look. "Zzz" is the only thing that offers goodnight.
+
+When it asks (2026-12-27), of "How was last night?" after a late one: "ITS HELLA REDUNDANT THEN AND ALREAYD KNOWS"; then "It has a ton of info on me and doesn't need to check in unless it thinks I want to
+be checked in on", "Or that it is curious" and "needs info about me". So what Bloom recorded is never by itself a reason to ask: not a late night, being late, a long video, the gym or being up past bedtime, on Today or as a
+notification. `nudgeFor`, `bodyAskFor`, `appAskFor` and `nextPrompt` in `src/lib/mind.js` hold what's left. A new question has to pass that first.
 
 ## Components in a block
 
@@ -252,7 +256,8 @@ should be my 'start now?' And then enter focus mode for that." The last page is 
 ## Bedtime and meds
 
 Vivian (2026-12-26): Bloom should "nudge me gently that I need to sleep soon" and "tell me to exit X app", and know that she
-hasn't taken her meds and "reschedule for when I next open the app". One bedtime, from her schedule, goes by `sleepAskMs`. The
+hasn't taken her meds and "reschedule for when I next open the app". One bedtime, from her schedule, goes by `sleepAskMs`. The blob's
+"Zzz" doesn't wait for a late Sleep block: it comes 8½ hours before she wakes if that's sooner (`zzzFromMs`). The
 reminders are `nightReminders` in `src/lib/goodnight.js`; `send-reminders` and `place-hook` add the app (`frontApp`, copied from
 `src/lib/usage.js`; a change there has to be copied and both functions deployed). At most one after bedtime. The meds part is `src/lib/medCheck.js`.
 

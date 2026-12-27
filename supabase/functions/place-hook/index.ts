@@ -181,14 +181,9 @@ async function notePhone(userId: string, ot: any, at: string, lng: number) {
   }
 }
 
-// ── "How are you?" from what the phone is doing ─────────────────
-// You forget to log a mood; your behaviour doesn't forget to happen. So when
-// an app signal shows you up on the phone in the small hours, or closing a
-// video app after a long sit, Bloom sends one notification that opens the
-// mood check-in. At most one every six hours. The ask is recorded as a
-// signal row ("nudge:late" / "nudge:video") so it can be rate-limited.
-const NUDGE_REPEAT_MS = 6 * 3600 * 1000
-const VIDEO_APP = /crunchyroll|netflix|prime video|youtube|hulu|disney|max\b|twitch|tiktok|plex|vlc|tubi|peacock|paramount/i
+// ── Notifications ───────────────────────────────────────────────
+// Being up late or watching something long is never a reason to ask how you are:
+// Bloom already has both. Past bedtime it says which app to leave (maybeNudge).
 async function sendPush(userId: string, note: { title: string; body: string; url: string; tag: string }): Promise<number> {
   if (!pushReady) return 0
   try {
@@ -242,7 +237,6 @@ async function maybeNudge(userId: string, stored: string) {
   try {
     const [what, app = ''] = stored.split(':')
     if (what !== 'open' && what !== 'close') return
-    let kind = '', body = ''
     // Past bedtime and in an app: say which one to leave, once a night. The app
     // keeps the plan in kv_store 'sleep_plan' (components/Mind.jsx). Not in the
     // first quarter hour: goodnight itself has only just been sent.
@@ -262,28 +256,6 @@ async function maybeNudge(userId: string, stored: string) {
         }
       }
     }
-    if (what === 'close' && VIDEO_APP.test(app)) {
-      const oq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=eq.${encodeURIComponent('open:' + app)}&select=at&order=at.desc&limit=1`)
-      const [o] = oq.ok ? await oq.json() : []
-      const mins = o ? Math.round((Date.now() - Date.parse(o.at)) / 60000) : 0
-      if (mins >= 90 && mins <= 8 * 60) { kind = 'video'; body = `That was ${Math.floor(mins / 60)}h ${mins % 60}m of ${app}. How are you feeling?` }
-    }
-    if (!kind && what === 'open') {
-      // The small hours, by the sun where the phone last was.
-      const pq = await db(`place_events?user_id=eq.${userId}&kind=eq.ping&select=lng&order=at.desc&limit=1`)
-      const [pg] = pq.ok ? await pq.json() : []
-      if (pg && Number.isFinite(pg.lng)) {
-        const d = new Date()
-        const solar = (((d.getUTCHours() + d.getUTCMinutes() / 60 + pg.lng / 15) % 24) + 24) % 24
-        if (solar >= 1 && solar < 4.5) { kind = 'late'; body = 'Still up. How are you feeling right now?' }
-      }
-    }
-    if (!kind) return
-    const nq = await db(`place_events?user_id=eq.${userId}&kind=eq.signal&task_id=like.nudge:*&select=at&order=at.desc&limit=1`)
-    const [n] = nq.ok ? await nq.json() : []
-    if (n && Date.now() - Date.parse(n.at) < NUDGE_REPEAT_MS) return
-    await db('place_events', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: userId, kind: 'signal', task_id: `nudge:${kind}` }) })
-    await sendPush(userId, { title: 'Bloom', body, url: './?checkin=1', tag: 'bloom-checkin' })
   } catch (e) {
     console.error('[place-hook] nudge:', (e as Error)?.message)
   }

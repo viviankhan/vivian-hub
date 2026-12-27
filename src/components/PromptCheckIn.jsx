@@ -15,12 +15,12 @@ export function PromptSheet({ title, sub, testId, onClose, children }) {
   return <AskFrame title={title} sub={sub} testId={testId} onClose={close} onNo={onClose || by?.no || close}>{children}</AskFrame>
 }
 
-export default function PromptCheckIn({ title, reason, pastAt, eventFirst = false, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
+export default function PromptCheckIn({ title, reason, pastAt, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
   laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty }) {
   return (
     <PromptSheet title={title} sub={reason} testId={testId} onClose={onClose}>
       {children}
-      <PromptMoments pastAt={pastAt} eventFirst={eventFirst} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
+      <PromptMoments pastAt={pastAt} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
       <div className="mind-links">
         <button type="button" className="mind-link" data-testid={laterId} onClick={onLater}>{laterLabel}</button>
         {onNever && <button type="button" className="mind-link" data-testid={neverId} onClick={onNever}>{neverLabel}</button>}
@@ -29,8 +29,8 @@ export default function PromptCheckIn({ title, reason, pastAt, eventFirst = fals
   )
 }
 
-function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra, allowEmpty = false }) {
-  const [view, setView] = useState(eventFirst ? 'then' : 'now')
+function PromptMoments({ pastAt, checkInProps, onSave, saveId, extra, allowEmpty = false }) {
+  const [view, setView] = useState('now')
   const [thenDraft, setThenDraft] = useState({})
   const [nowDraft, setNowDraft] = useState({})
   const { effects, episodes } = checkInProps
@@ -52,7 +52,7 @@ function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra
     <>
       {past && (
         <div className="check-in-perspectives" role="group" aria-label="Which time are you checking in about?">
-          <button type="button" aria-pressed={then} className={then ? 'on' : ''} onClick={() => setView('then')}>{eventFirst ? 'About this event' : 'About that time'}</button>
+          <button type="button" aria-pressed={then} className={then ? 'on' : ''} onClick={() => setView('then')}>About that time</button>
           <button type="button" aria-pressed={!then} className={!then ? 'on' : ''} onClick={() => setView('now')}>Right now</button>
         </div>
       )}

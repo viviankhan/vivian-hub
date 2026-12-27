@@ -24,7 +24,7 @@ import { EffectIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
 import { shiftKey } from '../lib/timeframe.js'
-import { MomentSheet, RunningCondition } from './DayRail.jsx'
+import { MomentSheet, RunningCondition, GoodOrBad } from './DayRail.jsx'
 import { PhotoStrip, PhotoAttacher } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { photoIds, savePhotos } from '../lib/photos.js'
@@ -156,6 +156,8 @@ function EffectEditor({ draft, onChange, onSave, onDelete, onClose }) {
               onClick={() => onChange({ ...draft, kind: k })}>{k === 'physical' ? 'Physical' : 'Mental'}</button>
           ))}
         </div>
+
+        <div style={{ marginTop: 8 }}><GoodOrBad draft={draft} onChange={onChange} look="wl-seg" /></div>
 
         <label className="wl-field-label">Color</label>
         <ColorPickRow colors={EFFECT_COLORS} value={draft.color} onChange={(c) => onChange({ ...draft, color: c })} />

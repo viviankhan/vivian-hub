@@ -130,32 +130,17 @@ console.log('\n— what Bloom asks —')
   const misses = M.missedTasks(tasks, { now, graceMins: 30, studyWords: ['mcat'] })
   eq('over, not done, not a block', misses.map(m => [m.title, m.study]), [['MCAT practice', true], ['Gym', false]])
 
-  const place = { name: 'Lab', lat: 45.3936, lng: -87.8486, radius: 100 }
-  const near = (pt, p) => Math.abs(pt.lat - p.lat) < 0.001 && Math.abs(pt.lng - p.lng) < 0.001
-  const work = { key: 'w', title: 'Work', startMs: ms('2026-12-07T09:00'), endMs: ms('2026-12-07T17:00'), place }
-  const stop = (start, end, here = true) => ({ lat: here ? 45.3936 : 45.4229, lng: -87.8486, start: ms(start), end: end ? ms(end) : null })
-  eq('arrived 9:25 → 25 min late', M.lateArrivals([work], [stop('2026-12-07T07:00', '2026-12-07T09:25', false), stop('2026-12-07T09:25', null)], { now, graceMins: 10, near }).map(l => l.lateMins), [25])
-  eq('there since 8:50 → on time', M.lateArrivals([work], [stop('2026-12-07T08:50', null)], { now, graceMins: 10, near }), [])
-  eq('7 minutes is inside the grace', M.lateArrivals([work], [stop('2026-12-07T09:07', null)], { now, graceMins: 10, near }), [])
-  eq('never seen there → not "late"', M.lateArrivals([work], [stop('2026-12-07T07:00', null, false)], { now, graceMins: 10, near }), [])
-
   const rules = M.normalizeMind(null).rules
-  const night = { date: '2026-12-06', bedMs: ms('2026-12-07T03:00'), wakeMs: ms('2026-12-07T08:00') }
-  const lates = M.lateArrivals([work], [stop('2026-12-07T09:25', null)], { now, graceMins: 10, near })
-  const p1 = M.nextPrompt({ night, lates, misses, answered: {}, now, rules })
-  eq('the night first', [p1.kind, p1.key], ['night', 'night:2026-12-06'])
-  const p2 = M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1 }, now, rules })
-  eq('then the late arrival', [p2.kind, M.promptAbout(p2)], ['late', '25 min late to Work'])
-  const p3 = M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1, 'late:w': 1 }, now, rules })
-  eq('then everything missed, in one question', [p3.kind, p3.keys, p3.items.map(i => i.title)], ['miss', ['miss:a', 'miss:e'], ['MCAT practice', 'Gym']])
+  const p3 = M.nextPrompt({ misses, answered: {}, now, rules })
+  eq('everything missed, in one question', [p3.kind, p3.keys, p3.items.map(i => i.title)], ['miss', ['miss:a', 'miss:e'], ['MCAT practice', 'Gym']])
   const gym = misses[1], moodAt = (iso, more = {}) => [{ ts: new Date(iso).toISOString(), mood: 4, ...more }]
   eq('a mood already there for the event: during it, given for it, or on its note', [
     M.moodLogged(gym, moodAt('2026-12-07T13:20')), M.moodLogged(gym, moodAt('2026-12-07T18:00', { eventKey: gym.key })), M.moodLogged({ ...gym, noteMood: 4 }, [])], [true, true, true])
   eq('a mood from another time, or for something else at the same time, isn’t one', [
     M.moodLogged(gym, moodAt('2026-12-07T14:10')), M.moodLogged(gym, moodAt('2026-12-07T13:00', { eventKey: 'other' })), M.moodLogged(gym, [])], [false, false, false])
-  eq('all answered → nothing', M.nextPrompt({ night, lates, misses, answered: { 'night:2026-12-06': 1, 'late:w': 1, 'miss:a': 1, 'miss:e': 1 }, now, rules }), null)
-  eq('snoozed → nothing', M.nextPrompt({ night, lates, misses, answered: {}, snoozedUntil: now + 1, now, rules }), null)
-  eq('switched off → skipped', M.nextPrompt({ night, lates: [], misses, answered: {}, now, rules: { ...rules, askLateNights: false, askMissed: false } }), null)
+  eq('all answered → nothing', M.nextPrompt({ misses, answered: { 'miss:a': 1, 'miss:e': 1 }, now, rules }), null)
+  eq('snoozed → nothing', M.nextPrompt({ misses, answered: {}, snoozedUntil: now + 1, now, rules }), null)
+  eq('switched off → skipped', M.nextPrompt({ misses, answered: {}, now, rules: { ...rules, askMissed: false } }), null)
 
   const pr = M.pruneMind({ answered: { old: now - 40 * 86400000, fresh: now - 1000 }, phases: { '2026-01-01': 'manic' }, rules: { lateAfter: 'nonsense', studyWords: ['  MCAT ', ''] } }, now)
   eq('old answers go, your word for a day stays, rules are cleaned', [Object.keys(pr.answered), pr.phases, pr.rules.lateAfter, pr.rules.studyWords], [['fresh'], { '2026-01-01': 'manic' }, '01:30', ['mcat']])
@@ -306,17 +291,14 @@ console.log('\n— websites and services —')
 
 console.log('\n— a check-in Bloom asks for —')
 {
-  const base = { today: '2026-12-08', now: ms('2026-12-08T10:00'), hour: 10, checkins: [], answered: {}, rules: M.DEFAULT_MIND_RULES }
-  eq('up on the phone after midnight: asked the next morning, with the reason', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 0 } }),
-    { kind: 'nudge', key: 'nudge:2026-12-08:late', keys: ['nudge:2026-12-08:late'], reason: 'You were on your phone for 45 minutes after midnight.' })
-  eq('a long sit of video', M.nudgeFor({ ...base, phone: { nightMins: 0, videoMins: 130 } })?.reason, '2h 10m of video today.')
-  eq('back from the gym', M.nudgeFor({ ...base, activity: { title: 'Climbing at Roca', endMs: ms('2026-12-08T09:20') } })?.reason, 'Climbing at Roca.')
-  eq('nothing logged by mid-afternoon', M.nudgeFor({ ...base, now: ms('2026-12-08T15:30'), hour: 15 })?.reason, 'Nothing logged yet today.')
-  eq('a quiet morning with nothing to go on: no ask', M.nudgeFor(base), null)
-  eq('not right after you checked in', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 0 }, checkins: [{ date: '2026-12-08', ts: new Date(ms('2026-12-08T09:00')).toISOString() }] }), null)
-  eq('each reason is asked once', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 130 }, answered: { 'nudge:2026-12-08:late': 1 } })?.key, 'nudge:2026-12-08:video')
-  eq('"not today" stops them for the day', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 130 }, answered: { 'nudge:2026-12-08:off': 1 } }), null)
-  eq('and it can be switched off', M.nudgeFor({ ...base, phone: { nightMins: 45, videoMins: 0 }, rules: { ...M.DEFAULT_MIND_RULES, askCheckins: false } }), null)
+  const base = { today: '2026-12-08', now: ms('2026-12-08T15:30'), hour: 15, answered: {}, rules: M.DEFAULT_MIND_RULES }
+  const felt = (iso) => [{ ts: new Date(ms(iso)).toISOString(), mood: 3 }]
+  eq('three days without a mood: Bloom can’t know, so it asks', M.nudgeFor({ ...base, checkins: felt('2026-12-05T09:00') })?.key, 'nudge:2026-12-08:quiet')
+  eq('one yesterday is enough', M.nudgeFor({ ...base, checkins: felt('2026-12-07T09:00') }), null)
+  eq('a late night, a long video or the gym is no reason to ask', M.nudgeFor({ ...base, checkins: felt('2026-12-07T09:00'), phone: { nightMins: 90, videoMins: 200 }, activity: { title: 'Gym', endMs: base.now - 60000 } }), null)
+  eq('not in the morning, not twice, not after "not today", not switched off', [
+    M.nudgeFor({ ...base, hour: 10 }), M.nudgeFor({ ...base, answered: { 'nudge:2026-12-08:quiet': 1 } }), M.nudgeFor({ ...base, answered: { 'nudge:2026-12-08:off': 1 } }),
+    M.nudgeFor({ ...base, rules: { ...M.DEFAULT_MIND_RULES, askCheckins: false } })], [null, null, null, null])
   eq('the check-in says what it was about', M.promptAbout({ kind: 'nudge', reason: '2h 10m of video today.' }), '2h 10m of video today.')
 }
 
@@ -326,10 +308,6 @@ console.log('\n— up too late for tomorrow, and how healthy it feels —')
   const plan = M.sleepPlan({ tasks, date: '2026-12-08', needHours: 8, fmt: () => '7:00 AM' })
   eq('asleep by eight hours before the first thing of the morning', [plan.title, plan.firstStart, plan.bedBy], ['Rise and Shine', ms('2026-12-08T07:00'), ms('2026-12-07T23:00')])
   eq('no morning plans, no deadline', M.sleepPlan({ tasks: [{ title: 'Dinner', startMs: ms('2026-12-08T18:00') }], date: '2026-12-08' }), null)
-  const late = M.nudgeFor({ today: '2026-12-08', now: ms('2026-12-08T01:30'), hour: 1, checkins: [{ date: '2026-12-08', ts: new Date(ms('2026-12-08T01:00')).toISOString() }], plan, answered: { 'nudge:2026-12-08:off': 1 }, rules: M.DEFAULT_MIND_RULES })
-  eq('still up past it: Bloom asks to talk, whatever else it asked today', [late.key, late.talk, late.reason], ['nudge:2026-12-08:bed', true, 'Rise and Shine is at 7:00 AM. If you slept right now you’d get 5h 30m.'])
-  eq('once a night', M.nudgeFor({ today: '2026-12-08', now: ms('2026-12-08T01:30'), hour: 1, plan, answered: { 'nudge:2026-12-08:bed': 1 }, rules: M.DEFAULT_MIND_RULES }), null)
-  eq('before the deadline: nothing', M.nudgeFor({ today: '2026-12-07', now: ms('2026-12-07T22:00'), hour: 22, checkins: [{ date: '2026-12-07', ts: new Date(ms('2026-12-07T21:00')).toISOString() }], plan, rules: M.DEFAULT_MIND_RULES }), null)
   const felt = (feels) => P.scoreDay({ date: '2026-12-07', moods: feels.map(x => x.mood), feels })
   eq('high but unhealthy leans high', felt([{ mood: 4.6, health: 1.5 }]).why.up.includes('Felt high but unhealthy'), true)
   eq('low and unhealthy leans low', felt([{ mood: 1.8, health: 2 }]).why.down.includes('Felt low and unhealthy'), true)

@@ -75,14 +75,9 @@ console.log('— how is your body feeling? —')
   eq('two rough signs in a day ask; one alone does not', [ask({ phone: { nightMins: 45, videoMins: 150 } })?.kind, ask({ phone: { nightMins: 45, videoMins: 0 } }), ask({ night: { sleepMins: 200 }, missed: 3 })?.kind], ['pattern', null, 'pattern'])
   eq('it says what it saw', ask({ night: { noSleep: true }, missed: 2 })?.reason, 'Today so far: no sleep last night, 2 things you didn’t get to.')
   eq('not within half an hour of the last answer, then it asks', [ask({ checkins: [ci(14.95, 1)] }), ask({ checkins: [ci(14.45, 1)] })?.kind], [null, 'low'])
-  // Up past bedtime: the once-a-night question waits if you just answered one (Dec 16, 12:29 then 12:31 AM).
-  const night = Date.parse('2026-12-16T00:31:00'), plan = { date: '2026-12-16', bedBy: Date.parse('2026-12-15T23:00:00'), firstStart: Date.parse('2026-12-16T07:00:00'), title: 'Rise and Shine', firstLabel: '7:00 AM' }
-  const rules = { ...Mi.DEFAULT_MIND_RULES, askCheckins: true }
+  eq('the phone after midnight and the short sleep are one late night, so not two signs', ask({ phone: { nightMins: 90, videoMins: 0 }, night: { sleepMins: 200 } }), null)
+  const night = Date.parse('2026-12-16T00:31:00')
   const at = (iso) => [{ ts: new Date(Date.parse(iso)).toISOString(), mood: 3 }]
-  eq('up late: asked, but not two minutes after an answer', [
-    Mi.nudgeFor({ today: '2026-12-16', now: night, plan, rules, checkins: at('2026-12-15T20:00:00') })?.key,
-    Mi.nudgeFor({ today: '2026-12-16', now: night, plan, rules, checkins: at('2026-12-16T00:29:00') }),
-  ], ['nudge:2026-12-16:bed', null])
   eq('just answered: within half an hour only', [Mi.justCheckedIn(at('2026-12-16T00:29:00'), night), Mi.justCheckedIn(at('2026-12-15T23:59:00'), night), Mi.justCheckedIn([], night)], [true, false, false])
   const event = { ts:'2026-12-15T22:00:00', retrospective:true, answeredAt:'2026-12-16T00:29:00' }
   eq('an older event answer uses its answer time, not the time in the log', Mi.justCheckedIn([event], night), true)
@@ -133,6 +128,9 @@ console.log('— what was that for? —')
   const long = [{ app: 'ChatGPT', s: m(60), e: m(40) }, { app: 'ChatGPT', s: m(38), e: m(20) }, { app: 'Claude', s: m(15), e: m(12) }]
   const a = ask(long)
   eq('a quarter of an hour or more in one app, just ended: asked once, with its length', [a?.app, a?.mins, Math.round((now - a.e) / 60000)], ['ChatGPT', 38, 20])
+  const app = (name, labels) => Mi.appAskFor({ today, now, sessions: [{ app: name, s: m(60), e: m(20) }], labels })?.app
+  eq('videos and scrolling, or an app whose answer is always the same, aren’t asked about', [
+    app('TikTok'), app('Instagram'), app('Claude', { Claude: { 'Bloom dev': 4, Reading: 1 } }), app('Claude', { Claude: { 'Bloom dev': 2, Reading: 2 } })], [undefined, undefined, undefined, 'Claude'])
   eq('short uses, one still going, one already asked, or switched off: not asked', [ask([{ app: 'Claude', s: m(15), e: m(12) }]), ask([{ app: 'ChatGPT', s: m(40), e: m(1) }]), ask(long, { [a.key]: 1 }), ask(long, {}, { askApps: false })], [null, null, null, null])
 }
 console.log('— running behind, with something fixed ahead —')

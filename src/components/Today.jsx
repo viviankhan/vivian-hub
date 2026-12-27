@@ -1,6 +1,5 @@
 import SheetHead from './SheetHead.jsx'
 import RoutineComponents from './RoutineComponents.jsx'
-import { shineOnce } from '../lib/bloom.js'
 import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import { partKeyOf, recurringPartKey, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
@@ -65,7 +64,7 @@ import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes,
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
-import { driftReminders, driftWords } from '../lib/drift.js'
+import { driftReminders, driftWords, notYet, laterReminder, LATER_MINS } from '../lib/drift.js'
 import { PromptSheet } from './PromptCheckIn.jsx'
 import { savedYou } from '../lib/callYou.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -499,7 +498,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     const done = onToggle ? checked : !!seg.done
     const notDone = onToggle ? missed : !!seg.missed
     return (
-      <div data-folds={seg.bid} data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
+      <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
@@ -750,7 +749,7 @@ function routineGlyph(routine) {
 function RoutineCollapseRow({ onEdit, routine, count, expanded, onToggle, menu = [] }) {
   const tint = routine?.tint || '#EDE7F0'
   return (
-    <div data-folds={routine?.id} style={{ position:'relative', zIndex:0, display:'flex', gap:0, minHeight:52, opacity:.85 }}>
+    <div style={{ position:'relative', zIndex:0, display:'flex', gap:0, minHeight:52, opacity:.85 }}>
       <div style={{ position:'absolute', top:6, bottom:6, left:44, right:0, background:tint, opacity:.4, borderRadius:16, zIndex:-1 }} />
       <div style={{ width:52, flexShrink:0 }} />
       <div style={{ width:52, flexShrink:0, display:'flex', justifyContent:'center', alignItems:'center' }}>
@@ -1061,7 +1060,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   })
 
   return (
-    <div ref={rowRef} data-task-body="1" data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone ? DONE_OPACITY : 1, transition:drag ? 'none' : 'opacity .3s',
+    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone ? DONE_OPACITY : 1, transition:drag ? 'none' : 'opacity .3s',
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
@@ -1613,6 +1612,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
   }
   const pauseKeyFor = (task) => `${dateKey}:${task.id}`
+  // "Not yet" was tapped; and "10 more minutes", kept so a reload doesn't lose it.
+  const [notNow, setNotNow] = useState(false)
+  const [askLater, setAskLater] = useState(() => { try { const x = JSON.parse(localStorage.getItem('bloom_ask_later')); return x?.at > Date.now() ? x : null } catch { return null } })
   // What a tapped "Are you showering right now?" is about (lib/drift.js).
   const [doing, setDoing] = useState(() => { try { return new URLSearchParams(window.location.search).get('doing') } catch { return null } })
   useEffect(() => {
@@ -3248,19 +3250,6 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // the timeline that is in progress and has a length to place it in.
   // The task in Focus as it is now (its steps tick while the screen is open).
   const focusLive = focusTask ? (renderTasks.find(t => (t._key||t.id) === (focusTask._key||focusTask.id)) || focusTask) : null
-  // Back from Focus with the task finished there: it shines once, or the folded
-  // block or routine it is in does. One that was already done doesn't.
-  const focusWas = useRef(null), openedDone = useRef(false)
-  useEffect(() => {
-    const was = focusWas.current
-    focusWas.current = focusTask
-    if (!was || focusTask || openedDone.current) return
-    const t = tasksWithStatus.find(x => (x._key||x.id) === (was._key||was.id)) || tasksWithStatus.find(x => x.id === was.id)
-    if (!t || !effectiveDone(t)) return
-    const b = blockAt(t._mins)
-    return shineOnce(t.id, [t.routine, ...(b ? [b, ...ancestorsOf(b).reverse()].map(x => x.id) : [])])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusTask])
   const nowTaskKey = (() => { const t = isToday ? renderTimed.find(x => x._status==='current' && x._dur && x._mins!=null && !effectiveDone(x)) : null; return t ? (t._key||t.id) : null })()
   // What sits inside a task (the MCAT session during the walk, a task drawn
   // inside it) taken as its steps, for a task with no checklist of its own.
@@ -3580,10 +3569,12 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const doNowTask = doNow && (doNow.item || doNow.upcoming) ? doNowTasks.get((doNow.item || doNow.upcoming).key) || null : null
   // On your phone when it's time for a shower: one gentle question, sent by the
   // cloud only if you really are (lib/drift.js). Tapping it asks here (doingSheet).
-  const driftList = !isToday ? null : (() => {
+  const lastTick = (() => {
     const ticks = Object.values(stepTimes.manualChecks?.[dateKey] || {}).flatMap(x => Object.values(x || {}))
     const ran = (stepTimes.runs || []).filter(r => r.day === dateKey).map(r => r.at || 0)
-    const lastTick = Math.max(0, ...ticks, ...ran)
+    return Math.max(0, ...ticks, ...ran)
+  })()
+  const driftList = !isToday ? null : (() => {
     const open = doNowItems.filter(it => !it.done && (it === doNow?.item || it.start > now))
     return driftReminders({ now: Date.now(), nick: savedYou()?.nick || '', url: import.meta.env.BASE_URL || '/',
       items: open.map(it => {
@@ -3596,15 +3587,35 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const driftSig = driftList && JSON.stringify(driftList)
   useEffect(() => { if (driftList) setExtraReminders('drift', driftList) }, [driftSig])   // eslint-disable-line react-hooks/exhaustive-deps
   // "Are you showering right now?", from the notification, in the blob's sheet.
-  // Yes leaves you to it. Already did ticks it. Not yet asks how you are, since
-  // being stuck is often about that. Nothing is marked as missed.
-  const doingSheet = (() => {
-    const task = doing && [...doNowTasks].find(([k]) => doing === `${dateKey}/${k}` || doing.startsWith(`${dateKey}/${k}/`))
+  // Yes leaves you to it. Already did ticks it. Not yet gets an answer from what
+  // was logged (notYet), with Focus, a reminder, or "Didn't get to it" to pick.
+  const askedAbout = (at) => {
+    const task = isToday && at && [...doNowTasks].find(([k]) => at === `${dateKey}/${k}` || at.startsWith(`${dateKey}/${k}/`))
     if (!task) return null
-    const [key, t] = task, [sid, cid] = doing.slice(`${dateKey}/${key}/`.length).split('/')
+    const [key, t] = task, [sid, cid] = at.slice(`${dateKey}/${key}/`.length).split('/')
     const step = sid && stepsOf(t).find(x => x.id === sid), sub = cid && (subStepsOf(t)[sid] || []).find(c => c.id === cid)
     if (settled(t) || (sid && (!step || answered(t, sid, step))) || (cid && (!sub || answered(t, subKey(sid, cid), sub, step.done)))) return null
-    const close = () => setDoing(null)
+    return { t, sid, cid, text: sub?.text || step?.text || t.title || stripTimePrefix(t.label || '') }
+  }
+  const doingSheet = (() => {
+    const x = askedAbout(doing)
+    if (!x) return null
+    const { t, sid, cid, text } = x
+    const close = () => { setDoing(null); setNotNow(false) }
+    if (notNow) {
+      const start = t._mins == null ? 0 : dayStartMs + t._mins * 60000
+      const r = notYet({ sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [] })
+      const picks = {
+        start: ['Start it', () => { close(); openFocus(t) }],
+        later: [`${LATER_MINS} more minutes`, () => { const later = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(later); try { localStorage.setItem('bloom_ask_later', JSON.stringify(later)) } catch {} }],
+        missed: [NOT_DONE_LABEL, () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }],
+      }
+      const rest = ['start', 'later', 'missed'].filter(k => k !== r.first)
+      return <PromptSheet key="not-yet" title={r.say} sub={r.seen.join(' ')} testId="doing-next" onClose={close}>
+        <button type="button" className="rail-log" data-testid={`next-${r.first}`} onClick={picks[r.first][1]}>{picks[r.first][0]}</button>
+        <div className="mind-links">{rest.map(k => <button key={k} type="button" className="mind-link" data-testid={`next-${k}`} onClick={picks[k][1]}>{picks[k][0]}</button>)}</div>
+      </PromptSheet>
+    }
     const did = () => {
       close()
       if (cid) { markManualCheck(t, subKey(sid, cid)); setSubStep(t, sid, cid, true) }
@@ -3612,14 +3623,19 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       else if (sid) { markManualCheck(t, sid); toggleSubtask(t, sid) }
       else syncToggle(t.id, t.title || t.label, t.tag, t.isCommitment ? null : dateKey, true)
     }
-    return <PromptSheet title={driftWords(sub?.text || step?.text || t.title || stripTimePrefix(t.label || ''))} testId="doing-sheet" onClose={close}>
+    return <PromptSheet key="doing" title={driftWords(text)} testId="doing-sheet" onClose={close}>
       <button type="button" className="rail-log" data-testid="doing-yes" onClick={close}>Yes</button>
       <div className="mind-links">
         <button type="button" className="mind-link" data-testid="doing-did" onClick={did}>Already did</button>
-        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => { close(); window.dispatchEvent(new Event('bloom-how-are-you')) }}>Not yet</button>
+        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => setNotNow(true)}>Not yet</button>
       </div>
     </PromptSheet>
   })()
+  // Asked again after the ten minutes, unless it's answered by then.
+  const laterAbout = askLater && askLater.at > Date.now() ? askedAbout(askLater.key) : null
+  const laterList = laterAbout ? [laterReminder(askLater, { nick: savedYou()?.nick || '', text: laterAbout.text, url: import.meta.env.BASE_URL || '/' })] : []
+  const laterSig = JSON.stringify(laterList)
+  useEffect(() => { if (isToday) setExtraReminders('driftLater', laterList) }, [laterSig, isToday])   // eslint-disable-line react-hooks/exhaustive-deps
   // ?now=1: open Focus Now on that task once the day is worked out.
   useEffect(() => {
     if (!doNowOpen || !doNow) return
@@ -4929,7 +4945,6 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     if (cur?.pausedAt && cur.closedAt != null) {
       persistFocusPauses({ ...focusPauses, [key]:{ ...cur, closedAt:null } })
     }
-    openedDone.current = effectiveDone(task)
     setFocusTask(task)
     if (isToday && !isRunning(task) && !effectiveDone(task)) handleShiftToNow(task, { ask:false })
   }

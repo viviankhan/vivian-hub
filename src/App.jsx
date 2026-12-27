@@ -3238,7 +3238,7 @@ export default function App() {
       if (next.episodes !== was.episodes) persistWlEpisodes(was.episodes)
     }, { sentence: true })
   }
-  // Bloom's read, and its questions: a late night, something missed, getting
+  // Bloom's read, and its questions: something missed, getting
   // somewhere late, the morning session. See components/Mind.jsx.
   // (planVer changes only when what's planned or ticked does, so the hook
   // doesn't re-walk every repeating task on each render.)

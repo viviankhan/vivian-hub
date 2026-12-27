@@ -11,6 +11,34 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-26',
+    summary: 'The Zzz comes on time',
+    changes: [
+      'The blob thinks “Zzz” 8½ hours before you wake, so 10:30 PM for a 7:00 morning. It had been waiting for your Sleep block, which starts at 12:10 AM.',
+      'Your Sleep block and the bedtime reminders haven’t moved. If your bedtime is the earlier of the two, the Zzz comes then.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Condition sliders read right for every condition',
+    changes: [
+      'The slider is headed by the condition’s name, like “In pain · 7/10 · Really bad”. It used to ask things like “How strong is the in pain?”.',
+      'New condition and Edit condition in Wellness have Negative and Positive now, like the one from the blob. Bloom picks from the name, and what you tap wins.',
+      'Bloom gets names like “Pain free”, “Hydrated” and “Not rested” the right way round.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Bloom stopped asking what it already knows',
+    changes: [
+      '“How was last night?” is gone, and so is asking about being late. Bloom already had both. Late nights still count in your sleep and your patterns.',
+      'A late night, a long video, coming back from the gym or being up past bedtime no longer get you a “How are you feeling?”, in Bloom or as a notification.',
+      'It still asks how you are after a low mood, on a day with more than one rough thing in it, or when it hasn’t heard for three days.',
+      'It doesn’t ask what a video or scrolling app was for, or an app you’ve given mostly the same answer for. For the rest, it asks twice a day at most.',
+      'The time a night counts as late from is now in Insights → How you’re running → Settings → Sleep & evenings.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Every pop-up has the same buttons: Edit, Save and ×',
     changes: [
@@ -41,17 +69,10 @@ const EDIT_LOG = [
     summary: 'Bloom asks when you’re on your phone and it’s time to shower',
     changes: [
       'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, you get one notification: “Are you showering right now?”, with your nickname.',
-      'Tap it to answer. Yes leaves you to it, Already did checks it off, and Not yet asks how you are. Nothing gets marked as missed.',
+      'Tap it to answer. Yes leaves you to it, and Already did checks it off.',
+      'Not yet gets an answer from what’s already logged: the apps you’ve been in, your energy, and any condition still going. So it might offer to keep it quick with Netflix on, or to let you finish up in the app you’re in. You can start it, take 10 more minutes and be asked again, or say Didn’t get to it.',
       'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
       'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',
-    ],
-  },
-  {
-    date: '2026-12-27',
-    summary: 'A task you finish in Focus shines',
-    changes: [
-      'When Focus closes on a finished task, a soft star of light in your theme’s color opens on its circle, anime style. It stays in the circle a moment, then fades into your done icon.',
-      'If the task is off the screen, Today scrolls to it first. If it’s in a folded block or routine, that row gets the star.',
     ],
   },
   {

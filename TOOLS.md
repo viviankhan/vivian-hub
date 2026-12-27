@@ -41,7 +41,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Settle something about the day (it moved, are you off) | One line above the timeline, `QuietOffers.jsx` | Which one goes first: `oneLine.js`. The day-off lines: `WorkOff.jsx`. An easier version or time: `MomentNote.jsx` |
 | Say something just happened | The Undo message, `pushUndo` | |
 | Say something in the morning or at night | A page in `Daybreak.jsx` | What's in each: `daybreak.js`, and Settings → Morning & night (`DaybreakSettings.jsx`) |
-| Remind her when Bloom is closed | `notifications.js`, `push.js`, and the `send-reminders` function | At night: `goodnight.js`. On your phone when it's time for a shower: `drift.js`, with `drifting` (`usage.js`) |
+| Remind her when Bloom is closed | `notifications.js`, `push.js`, and the `send-reminders` function | At night: `goodnight.js`. On your phone when it's time for a shower: `drift.js`, with `drifting` (`usage.js`); what it says to "Not yet" is `notYet` there |
 
 ## Logging something
 
@@ -92,7 +92,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **Buttons on a sheet, always these:** `SheetHead.jsx` (its name, and × to leave), one main button `.rail-log` (Save, or Edit), a question's answers or a list to pick from in `.sheet-picks`, and anything lesser as a `.mind-link` in `.mind-links` under it. No Close, Cancel or Undo. A new kind of button row fails `tests/sheetLook.test.mjs`.
 - **What was just logged from a photo:** `PhotoCard` in `FoodPhoto.jsx` (Edit and ×), for food and for `PhotoLog.jsx`.
 - **Sheets:** closing with a flick `swipeClose.js`; staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
-- **Finishing something:** `bloom.js` (the flower, and `shineOnce` for a task finished in Focus), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
+- **Finishing something:** `bloom.js` (the flower), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
 - **Clothes:** `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
 
 ## Pages, and what's on them
