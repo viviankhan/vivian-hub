@@ -53,7 +53,7 @@ import { dayThings, isFiller, notesFrom, resultsFrom } from './dayThings.js'
 
 const MIN = 60000, HOUR = 3600000, DAY = 86400000
 export const RULES = {
-  days: 120,          // how far back it reads
+  days: 365,          // how far back it reads
   minSide: 5,         // days needed on each side of a comparison
   shuffles: 1500,     // how many times the days are shuffled
   fdr: 0.1,           // share of flukes allowed among the stronger theories
