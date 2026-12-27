@@ -1827,6 +1827,9 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
   background: #fff; color: var(--teal); font: 700 10.5px/1.1 'DM Sans', sans-serif; box-shadow: 0 4px 14px rgba(40,60,90,.22);
   animation: rail-pop .22s ease-out both; }
 .rail-bub span { color: var(--forest); }
+/* Food and photo in one: both icons side by side, tinted while the two are out. */
+.rail-bub-two { flex-direction: row; gap: 3px; }
+.rail-bub-two[aria-expanded="true"] { background: color-mix(in srgb, var(--teal) 22%, var(--cream)); }
 /* Mood is the cloud itself, a little bigger, as it always was. */
 .rail-bub-cloud { width: 58px; height: 58px; box-shadow: 0 6px 20px rgba(40,60,90,.3); animation: rail-pop .28s cubic-bezier(.34,1.56,.64,1) both; }
 .rail-bub:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }

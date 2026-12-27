@@ -48,7 +48,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 |---|---|---|
 | Log mood, feelings, energy, health or conditions, for now or an earlier time | The mood sheet, `MomentSheet` in `DayRail.jsx` | It takes `title`, `begin`, `initialStart`, `retrospective` and `moodOnly`. Inside another sheet: `inSheet`. Changing one already saved: `MomentDetails` |
 | Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
-| Log a photo of anything | The blob's Photo, `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
+| Log a photo of anything | The blob's Photo (in the bubble it shares with food), `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
 | Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |
 | Rate a song | `FeelSheet` in `NowPlaying.jsx` | |
 | Say what she did in an app | `AppAskSheet` in `Mind.jsx` | It becomes a finished task at that time |

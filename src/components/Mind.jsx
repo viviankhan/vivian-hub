@@ -1209,13 +1209,7 @@ export function useMindWatch({
         : prompt.kind === 'miss' ? (items.length === 1 ? `${items[0].title} is still unchecked.` : items.length === 2 ? 'Two things from earlier are still unchecked.' : `${items.length} things from earlier are still unchecked.`)
         : `You got to ${items[0]?.title} ${items[0]?.lateMins} min late. Want to note anything about it?` })
   }
-  if (mind && rules.goodnight && nightDue && !nightSeen(nightDue.date) && !nightBegun && !nightOpen && !nightForced) {
-    const { date } = nightDue
-    if (!quiet(`bed:${date}`)) offers.push({ key: `bed:${date}`, kind: 'bed', text: 'Want to wrap up your day?', actions: [
-      { label: 'Goodnight', testId: 'offer-open', onClick: () => { setNightBegun(date); setNightAsk(true) } },
-      { label: 'Dismiss', testId: 'offer-dismiss', onClick: () => markAnswered([`quiet:bed:${date}`]) },
-    ] })
-  }
+  // Bedtime isn't one of these: the blob's "Zzz" is the only place Today brings it up.
   // A reminder you tapped on your phone opens what it was about.
   const tappedKey = askedIn && nudge?.key.endsWith(':push') ? nudge.key : askedCare && careAsk?.kind === 'eat' ? careAsk.key : null
   useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
@@ -1278,7 +1272,7 @@ export function useMindWatch({
       you={mind.you} liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
-  // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
+  // `due` is when the thought shows. It is never a button in the blob's menu; sooner than that, goodnight opens from Settings.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
     ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null

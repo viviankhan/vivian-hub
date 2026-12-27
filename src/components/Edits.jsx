@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Fewer bubbles off the blob',
+    changes: [
+      'There are never more than three now. Food and photo share one bubble. Tap it and the two come out of it.',
+      'Sleep isn’t a button anymore. Near bedtime the blob thinks “Zzz”, and tapping that starts goodnight. To start it sooner, it’s in Settings → Morning & night.',
+      'The “Want to wrap up your day?” card at the top of Today is gone, since it did the same thing as the “Zzz”.',
+      'The cloud is the same. The campfire is still there at night only.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Bloom knows a meds task by its name',
     changes: [
       'Name a task “Take meds”, “Morning pills” or “Take ibuprofen” and its Medication switch comes on by itself. An errand like “Refill meds” doesn’t count. Tasks you already have are included, and Bloom says so once, with Undo.',

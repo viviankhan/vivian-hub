@@ -3,7 +3,7 @@
 // The unintrusive wellness rail down the left of the Today tab. A luminescent
 // "mind" blob rides the left edge at the current time and drifts down as the day
 // goes on. Tapping it dims the rest of the screen (a film tinted to your accent)
-// and brings out a few round buttons: mood, sleep when it applies, food, and a photo of anything.
+// and brings out at most three round buttons: mood, one that opens into food and a photo of anything, and the campfire at night.
 // The blob says nothing of its own there. Mood opens one sheet for how you are:
 // a mood moment (with an optional note about *why*) and a physical/mental
 // condition (with an optional description), either or both, logged together.
@@ -948,14 +948,13 @@ export default function DayRail({
           {menu && !sheet && !moodDetail && anchor && (
             <BlobMenu anchor={anchor} items={[
               { id: 'mood', cloud: todayMoments.length ? todayMoments[todayMoments.length - 1].mood : 4, testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
-              // Go to sleep now, without waiting for the blob to think of it.
-              isToday && bedtime && { id: 'sleep', icon: 'moon', testId: 'rail-sleep-now', label: 'Go to sleep now. Start goodnight.', onClick: () => { closeAll(); bedtime.start() } },
+              // Food and photos share one bubble, which opens into the two. A photo can be of anything: Bloom works out what it is.
+              { id: 'add', label: 'Food or a photo', testId: 'log-add', two: [
+                onLogFood && { id: 'food', icon: 'utensils', testId: 'log-food', label: 'Log food', onClick: () => { closeAll(); onLogFood(isToday ? undefined : dateKey) } },
+                onPhoto && { id: 'photo', icon: 'camera', testId: 'log-photo', label: 'Add photos of what you’re wearing, food or anything else', onClick: () => { closeAll(); onPhoto(isToday ? undefined : dateKey) } },
+              ].filter(Boolean) },
               // By the fire, only at night. By day it's gone, and nothing says where it went.
               isToday && campfire && { id: 'fire', icon: 'flame', testId: 'rail-fire', label: 'Sit by the campfire', onClick: () => { closeAll(); campfire.visit() } },
-              // A meal.
-              onLogFood && { id: 'food', icon: 'utensils', testId: 'log-food', label: 'Log food', onClick: () => { closeAll(); onLogFood(isToday ? undefined : dateKey) } },
-              // A photo of anything: Bloom works out what it is.
-              onPhoto && { id: 'photo', icon: 'camera', testId: 'log-photo', label: 'Add photos of what you’re wearing, food or anything else', onClick: () => { closeAll(); onPhoto(isToday ? undefined : dateKey) } },
             ].filter(Boolean)} />
           )}
           {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
@@ -984,30 +983,40 @@ export default function DayRail({
 }
 
 // ── The blob's buttons ──────────────────────────────────────────
-// Two or three of the same round button, close around the blob's right side so
-// they stay off the day itself. Near the top or the foot of the screen they
-// turn away from the edge. Sleep and food carry their own word.
+// Never more than three (Vivian, 2026-12-27: "I only like max three bubbles off
+// the blob"), close around its right side so they stay off the day itself. Near
+// the top or the foot of the screen they turn away from the edge. Going to sleep
+// isn't one of them: that is only ever the "Zzz" thought.
 // Mood is Vivian's cloud, wearing the last mood logged that day, with no word.
-const BUB = 54, CLOUD_BUB = 58
-function BlobMenu({ anchor, items }) {
-  const first = useRef(null)
+// A bubble with `two` wears both their icons, and tapped, they come out of it.
+const BUB = 54, CLOUD_BUB = 58, OFF = 64
+function BlobMenu({ anchor, items: all }) {
+  const first = useRef(null), firstOff = useRef(null), [open, setOpen] = useState(false)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
-  const foot = window.innerHeight - anchor.top < 96, head = anchor.top < 100
-  const three = items.length > 2, four = items.length > 3, five = items.length > 4
+  useEffect(() => { if (open) firstOff.current?.focus({ preventScroll: true }) }, [open])
+  const items = all.flatMap(it => (it.two && it.two.length < 2 ? it.two : [it]))
+  const foot = window.innerHeight - anchor.top < 96, head = anchor.top < 100, three = items.length > 2
   // Where the first one goes, how far to the next, and how far from the blob. A
-  // quarter turn, by an edge, holds three only a little further out, and four or five further still.
-  const [from, step, r] = five ? (foot || head ? [foot ? -90 : 0, 22.5, 142] : [-88, 44, 82]) : four ? (foot || head ? [foot ? -90 : 0, 30, 106] : [-80, 50, 78]) : foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
+  // quarter turn, by an edge, holds three only a little further out.
+  const [from, step, r] = foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
+  const bubble = (it, x, y, delay, ref, more = {}) => {
+    const size = it.cloud ? CLOUD_BUB : BUB
+    return (
+      <button key={it.id} type="button" ref={ref} className={`rail-bub ${it.cloud ? 'rail-bub-cloud' : ''} ${it.two ? 'rail-bub-two' : ''}`} data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
+        style={{ left: Math.round(x - size / 2), top: Math.round(y - size / 2), animationDelay: `${delay}s` }} {...more}>
+        {it.cloud ? <MoodCloud v={it.cloud} size={40} /> : it.two ? it.two.map(t => <InlineIcon key={t.id} id={t.icon} size={19} />) : <><InlineIcon id={it.icon} size={22} /><span>{it.id}</span></>}
+      </button>
+    )
+  }
   return (
     <div className="rail-anchor" role="group" aria-label="Log" style={{ left: anchor.left, top: anchor.top }}>
       <div className="rail-anchor-blob" aria-hidden="true"><GuideBlob size={54} tint="#8FB0D8" speaking /></div>
-      {items.map((it, i) => {
-        const a = (from + step * i) * Math.PI / 180, size = it.cloud ? CLOUD_BUB : BUB
-        return (
-          <button key={it.id} type="button" ref={i ? undefined : first} className={`rail-bub ${it.cloud ? 'rail-bub-cloud' : ''}`} data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
-            style={{ left: Math.round(Math.cos(a) * r - size / 2), top: Math.round(Math.sin(a) * r - size / 2), animationDelay: `${i * .04}s` }}>
-            {it.cloud ? <MoodCloud v={it.cloud} size={40} /> : <><InlineIcon id={it.icon} size={22} /><span>{it.id}</span></>}
-          </button>
-        )
+      {items.flatMap((it, i) => {
+        const deg = from + step * i, at = (d, far) => [Math.cos(d * Math.PI / 180) * far, Math.sin(d * Math.PI / 180) * far], [x, y] = at(deg, r)
+        const ref = i ? undefined : first
+        if (!it.two) return [bubble(it, x, y, i * .04, ref)]
+        return [bubble(it, x, y, i * .04, ref, { 'aria-expanded': open, onClick: () => setOpen(o => !o) }),
+          ...(open ? it.two.map((t, n) => { const [dx, dy] = at(deg + (n ? 32 : -32), OFF); return bubble(t, x + dx, y + dy, n * .04, n ? undefined : firstOff) }) : [])]
       })}
     </div>
   )

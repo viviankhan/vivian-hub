@@ -133,6 +133,9 @@ can write or keep a photo goes in `joyful` there.
 Of "How was this?": "dumb. Bloom is supposed to be growing and learning about you. It should be a question mark with the normal menu". So every question's thought is
 just "?", it opens the normal menu, and it asks about the thing itself, from what Bloom knows ("What is it about snow?"), never a line that fits anything.
 
+Its menu (2026-12-27): "I only like max three bubbles off the blob", with food and photos "merged into a single blob that has two offshoot bubbles when clicked", and
+"The cloud stays". Sleep "should only appear as a zzz blob thing though off the blob not an actual button". So nothing more goes in that menu (`BlobMenu` in `DayRail.jsx`).
+
 Meds too (2026-12-27): "the did you take your meds question is supposed to be from the blob". So `MedDue` is in the blob's sheet (`medAsk` in `DayRail.jsx`), before any other
 question, and nothing about a dose sits at the top of a page.
 
