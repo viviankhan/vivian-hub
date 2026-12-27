@@ -155,6 +155,9 @@ When it asks (2026-12-27), of "How was last night?" after a late one: "ITS HELLA
 be checked in on", "Or that it is curious" and "needs info about me". So what Bloom recorded is never by itself a reason to ask: not a late night, being late, a long video, the gym or being up past bedtime, on Today or as a
 notification. `nudgeFor`, `bodyAskFor`, `appAskFor` and `nextPrompt` in `src/lib/mind.js` hold what's left. A new question has to pass that first.
 
+Nudges are different. Vivian (2026-12-27), of "Want to keep it quick?" after "Not yet" to a shower: "Bloom needs to basically nudge me when I need help coming to my senses". So when she's stuck on her phone,
+Bloom says what to do, by name, and what it saw (`notYet` in `src/lib/drift.js`). It doesn't ask, and it can't be put off again and again.
+
 ## Components in a block
 
 Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing

@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: '“Not yet” gets you a nudge, not another question',
+    changes: [
+      'Bloom used to answer Not yet with “Want to keep it quick?”. Now it tells you what to do, like “Time to put the phone down and shower.”, with the apps you’ve been in and since when.',
+      '10 more minutes works once. After that it reminds you when you said it, and the choices are to start or say Didn’t get to it.',
+      'Putting off a shower no longer mixes up with Later on Bloom’s other questions.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Pop-ups look like the rest of Bloom',
     changes: [
       'The titles are in Bloom’s own soft lettering. They were set in a font Bloom never loaded, so your phone was using a heavy one instead.',
@@ -88,7 +97,7 @@ const EDIT_LOG = [
     changes: [
       'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, you get one notification: “Are you showering right now?”, with your nickname.',
       'Tap it to answer. Yes leaves you to it, and Already did checks it off.',
-      'Not yet gets an answer from what’s already logged: the apps you’ve been in, your energy, and any condition still going. So it might offer to keep it quick with Netflix on, or to let you finish up in the app you’re in. You can start it, take 10 more minutes and be asked again, or say Didn’t get to it.',
+      'Not yet gets you a nudge.',
       'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
       'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',
     ],
