@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts looks like the rest of Bloom, and works more like Keep',
+    changes: [
+      'Tap a notecard to open it. Its words, photos, Save, Mark done, Schedule, Folder and Delete are in there, so the cards have no buttons on them. A long card shows its start until you open it.',
+      'The corkboard keeps its weave and depth, and the notecards are still taped up. The board, cards and folders are in your theme’s colors now and change with it.',
+      'The board gets taller the more notes you have, so they don’t bury each other. They keep the arrangement you gave them, and you can still drag them.',
+      'The writing box is one line until you tap it. Then photo, folder and Pin it show up.',
+      'List is now Grid: two straight columns on the same corkboard.',
+      'The paragraph of instructions at the top is gone.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Adding a condition or folder gets the whole pop-up',
     changes: [
       'The box for a new condition or folder opened underneath all the bubbles, where the keyboard cut it off. Now the bubbles step aside: you see the new one, its name, its color and Save, all above the keyboard. ‹ takes you back.',

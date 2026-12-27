@@ -3405,12 +3405,10 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-search input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 4px; font: 400 15px 'DM Sans', sans-serif; }
 .th-folder-name { flex: 1; min-width: 120px; border: 0; background: none; padding: 4px; font: 600 22px 'Cormorant Garamond', Georgia, serif; color: var(--forest); }
 .th-empty { border-radius: 24px; padding: 28px; text-align: center; }
-/* A corkboard: real cork's fleck (drawn as noise, so no shape repeats), in a frame of the theme's color. */
-.th-board { --cork: color-mix(in srgb, #E8CFA6 90%, var(--bloom-header-rose)); position: relative; overflow: hidden; border-radius: 22px; border: 7px solid color-mix(in srgb, var(--teal) 30%, var(--cream)); background: var(--cork);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--forest) 18%, transparent); }
-.th-board::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.38' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .17 2.4 1.6 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23c)'/%3E%3C/svg%3E"); }
-.th-board::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 3px 14px color-mix(in srgb, var(--forest) 30%, transparent); }
+/* The corkboard. Vivian (2026-12-27), of its tan: "Only the pattern is fine and the depth". So the weave and the shadow stay, and its colors are the theme's. */
+.th-board { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--cream)); box-shadow: inset 0 2px 18px color-mix(in srgb, var(--forest) 34%, transparent);
+  background: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--forest) 9%, transparent) 2px 4px),
+    linear-gradient(160deg, color-mix(in srgb, var(--teal) 34%, var(--cream)), color-mix(in srgb, var(--teal) 24%, var(--bloom-header-mid)) 55%, color-mix(in srgb, var(--teal) 28%, var(--bloom-header-rose))); }
 .th-board.flat { padding: 18px 12px 16px; }
 .th-board.flat > * { position: relative; z-index: 1; }
 .th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }

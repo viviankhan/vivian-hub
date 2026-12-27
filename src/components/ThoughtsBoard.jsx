@@ -196,6 +196,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const [heights, setHeights] = useState({})
   const noteHeight = (id, h) => setHeights(now => now[id] === h ? now : { ...now, [id]: h })
   const tallest = Math.max(0, ...Object.values(heights))
+  // Room for all of them: places are kept as a share of the board, so a taller board spreads the notes out.
+  const roomFor = Math.round(Object.values(heights).reduce((sum, h) => sum + h, 0) * .8)
   const dragRef = useRef(null)
   const startDrag = (e, kind, item) => {
     // Let the buttons and photos work — only drag from the body.
@@ -498,7 +500,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         </div>
       ) : !asList ? (
         // ── Scattered board ──
-        <div ref={boardRef} className="th-board" style={{ minHeight:`max(64vh, ${tallest + 40}px)` }}>
+        <div ref={boardRef} className="th-board" style={{ minHeight:`max(64vh, ${Math.max(tallest + 40, roomFor)}px)` }}>
           {shownFolders.map(f => {
             const dragging = dragId === f.id
             return (
