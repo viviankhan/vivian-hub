@@ -1968,38 +1968,35 @@ body {
 .rail-active-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; text-align: left; padding: 8px 4px 8px 14px; }
 .rail-active-chip > .rail-x { flex: none; padding: 8px 14px; opacity: .85; font-size: 11px; }
 .rail-running .rail-scale { margin: 7px 0 3px; }
-.rail-fxgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-/* Each tile is glass in its own shade of the theme. */
-.rail-fxpick { --tint: color-mix(in srgb, var(--teal) 32%, var(--cream)); display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid var(--glass-edge);
-  background: linear-gradient(155deg, color-mix(in srgb, var(--cream) 82%, transparent), color-mix(in srgb, color-mix(in srgb, var(--tint) 32%, var(--cream)) 58%, transparent));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cream) 90%, transparent), 0 3px 10px color-mix(in srgb, var(--forest) 9%, transparent);
-  border-radius: 18px; padding: 12px 6px 10px; font-size: 11.5px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
-.rail-fxpick-wrap:nth-child(5n+2) > .rail-fxpick { --tint: var(--bloom-header-mid, var(--teal)); }
-.rail-fxpick-wrap:nth-child(5n+3) > .rail-fxpick { --tint: var(--bloom-header-rose, var(--teal)); }
-.rail-fxpick-wrap:nth-child(5n+4) > .rail-fxpick { --tint: var(--bloom-header-peach, var(--teal)); }
-.rail-fxpick-wrap:nth-child(5n) > .rail-fxpick { --tint: var(--bloom-header-start, var(--teal)); }
-.rail-fxpick.sel { border-color: var(--fx); background: linear-gradient(155deg, color-mix(in srgb, var(--fx) 16%, var(--cream)), color-mix(in srgb, var(--fx) 42%, var(--cream))); box-shadow: 0 0 0 1.5px var(--fx), 0 5px 16px color-mix(in srgb, var(--fx) 34%, transparent); }
-.rail-fxpick:disabled { opacity: .45; cursor: default; }
-.rail-fxpick.armed { border-color: #d98a8a; }
+/* Bubbles for conditions, and folders of them (ConditionBubbles.jsx). */
+.fx-field { position: relative; margin: 4px 0; }
+.fx-at { position: absolute; } .fx-at.moving { z-index: 5; }
+.fx-bub { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; font: 600 12px/16px 'DM Sans', sans-serif; color: var(--text); cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; }
+.fx-bub, .fx-bub * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fx-bub i { display: block; font-style: normal; white-space: pre; }
+.fx-disc { display: grid; width: fit-content; margin-inline: auto; border-radius: 50%; transition: box-shadow .15s; }
+.fx-bub .pic-disc { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 20%, var(--cream)); }
+.fx-bub.on .fx-disc { box-shadow: 0 0 0 2px color-mix(in srgb, var(--fx) 60%, transparent); }
+.fx-bub.sel .fx-disc { box-shadow: 0 0 0 1.5px var(--cream), 0 0 0 4px var(--fx), 0 5px 16px color-mix(in srgb, var(--fx) 34%, transparent); } .fx-bub.sel i { font-weight: 700; }
+.fx-bub:disabled { opacity: .45; cursor: default; }
+.fx-shape { position: absolute; left: 0; top: 0; overflow: visible; } .fx-shape .ground { fill: color-mix(in srgb, var(--cream) 90%, transparent); } .fx-shape .edge { stroke: color-mix(in srgb, var(--cream) 80%, transparent); stroke-width: 1.5; }
+.fx-bub.folder.sel .fx-shape .edge { stroke: var(--fx); stroke-width: 3; }
+.fx-bub.over { filter: brightness(1.06) drop-shadow(0 0 8px var(--fx)); }
+.fx-mini { position: absolute; } .fx-bub b { position: absolute; left: 0; right: 0; font: 600 20px/1 'Cormorant Garamond', Georgia, serif; }
+.fx-bub.add { border: 1.5px dashed var(--teal); border-radius: 50%; font-size: 22px; font-weight: 800; color: var(--teal); }
+.fx-field.editing .fx-bub { touch-action: none; animation: fx-wiggle .26s ease-in-out infinite alternate; } .fx-field.editing .fx-at:nth-child(2n) > .fx-bub { animation-delay: -.13s; }
+.fx-at > .rail-emo-del { top: 0; right: 0; }
+.fx-top { display: flex; align-items: center; gap: 4px; min-height: 44px; } .fx-top b { font: 600 24px/1.1 'Cormorant Garamond', Georgia, serif; color: var(--forest); }
+.fx-back { width: 40px; height: 44px; margin-left: -10px; border: 0; background: none; color: var(--teal); font: 600 30px/1 'Cormorant Garamond', Georgia, serif; cursor: pointer; }
 .rail-fxpick-ico { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; }
 .rail-fxpick-ico.sm { width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0; }
-.rail-fxpick-wrap { position: relative; display: flex; }
 /* The same for feeling chips: no text selection on a hold, and a wiggle while editing. */
 .rail-emo, .rail-emo *, .wl-emo, .wl-emo * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .rail-emos.editing .rail-emo-wrap > .rail-emo, .wl-emotions.editing .wl-emo-wrap > .wl-emo { animation: fx-wiggle .26s ease-in-out infinite alternate; }
 .rail-emos.editing .rail-emo-wrap:nth-child(2n) > .rail-emo, .wl-emotions.editing .wl-emo-wrap:nth-child(2n) > .wl-emo { animation-delay: -.13s; }
 @media (prefers-reduced-motion: reduce) { .rail-emos.editing .rail-emo-wrap > .rail-emo, .wl-emotions.editing .wl-emo-wrap > .wl-emo { animation: none; } }
-/* Holding a tile must not select its text or pop the iOS callout. */
-.rail-fxpick, .rail-fxpick * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-/* Edit mode: every tile wiggles a little (the ✕ beside it stays still). */
-.rail-fxgrid.editing .rail-fxpick-wrap > .rail-fxpick { animation: fx-wiggle .26s ease-in-out infinite alternate; }
-.rail-fxgrid.editing .rail-fxpick-wrap:nth-child(2n) > .rail-fxpick { animation-delay: -.13s; }
 @keyframes fx-wiggle { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
-@media (prefers-reduced-motion: reduce) { .rail-fxgrid.editing .rail-fxpick-wrap > .rail-fxpick { animation: none; } }
-.rail-fxpick-wrap > .rail-fxpick { width: 100%; }
-/* A plain "+" tile that matches the condition grid but reads as an add affordance. */
-.rail-fxpick-add { border-style: dashed; justify-content: center; color: var(--teal); }
-.rail-fxpick-plus { font-size: 22px; font-weight: 800; line-height: 1; color: var(--teal); }
+@media (prefers-reduced-motion: reduce) { .fx-field.editing .fx-bub { animation: none; } }
 /* Compact "new condition" form inside the status sheet. */
 .rail-fx-adder { margin-top: 12px; }
 .rail-fx-seg { display: flex; gap: 6px; margin-top: 10px; }

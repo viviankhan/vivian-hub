@@ -157,6 +157,12 @@ When it asks (2026-12-27), of "How was last night?" after a late one: "ITS HELLA
 be checked in on", "Or that it is curious" and "needs info about me". So what Bloom recorded is never by itself a reason to ask: not a late night, being late, a long video, the gym or being up past bedtime, on Today or as a
 notification. `nudgeFor`, `bodyAskFor`, `appAskFor` and `nextPrompt` in `src/lib/mind.js` hold what's left. A new question has to pass that first.
 
+## Conditions in folders
+
+Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is getting hella cluttered", "DONT TRIM", "modeled like insights with bubbles that operate like folders and whose sizes
+relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
+`src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. No condition is ever left off for room.
+
 ## Components in a block
 
 Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing

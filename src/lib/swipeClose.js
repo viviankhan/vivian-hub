@@ -21,6 +21,7 @@
 // ─────────────────────────────────────────────────────────────
 const SLOP = 6          // px before it is clear which way the finger is going
 const FAR = 80          // px down, at least
+const REST_MS = 200     // held still this long first, it's a hold (a step being moved)
 const KEYBOARD = 120    // px a keyboard takes, at the very least
 const STAY_MS = 8000    // how long the picture stays
 const WIDE = 84         // px across the picture
@@ -57,7 +58,7 @@ const picture = (el) => {
   const { width, height } = el.getBoundingClientRect(), copy = el.cloneNode(true)
   // A copy doesn't carry what was typed, or what's drawn on a canvas.
   const from = el.querySelectorAll('input, textarea, select, canvas'), to = copy.querySelectorAll('input, textarea, select, canvas')
-  from.forEach((f, i) => { try { if (f.tagName === 'CANVAS') to[i].getContext('2d')?.drawImage(f, 0, 0); else if (f.type !== 'file') to[i].value = f.value } catch { /* it shows without it */ } })
+  from.forEach((f, i) => { try { if (f.tagName === 'CANVAS') { if (f.getContext('2d')) to[i].getContext('2d').drawImage(f, 0, 0); else to[i].style.display = 'none' } else if (f.type !== 'file') to[i].value = f.value } catch { /* it shows without it */ } })
   copy.dataset.putBy = ''; copy.setAttribute('inert', ''); copy.removeAttribute('role'); copy.removeAttribute('aria-modal')
   copy.querySelectorAll('[id], [data-testid], [name]').forEach(n => { if (!n.closest('svg')) { n.removeAttribute('id'); n.removeAttribute('name') } n.removeAttribute('data-testid') })
   copy.removeAttribute('data-testid')
@@ -100,7 +101,7 @@ const taken = (from, sheet) => {
 }
 
 const watch = (el) => {
-  let st = null   // { id, x, y, dy, on, keys }
+  let st = null   // { id, x, y, dy, t, on, keys }
   const back = () => {
     if (st?.on) { el.style.transition = 'translate .2s ease'; el.style.translate = '' }
     st = null
@@ -108,7 +109,7 @@ const watch = (el) => {
   el.addEventListener('touchstart', (e) => {
     if (e.touches.length > 1) { back(); return }
     const p = e.touches[0], onHeader = !!el.firstElementChild?.contains(e.target)
-    st = (!onHeader && el.scrollTop > 0) || taken(e.target, el) ? null : { id: p.identifier, x: p.clientX, y: p.clientY, dy: 0, on: false, keys: keyboardUp() }
+    st = (!onHeader && el.scrollTop > 0) || taken(e.target, el) ? null : { id: p.identifier, x: p.clientX, y: p.clientY, dy: 0, t: e.timeStamp, on: false, keys: keyboardUp() }
   }, { passive: true })
   el.addEventListener('touchmove', (e) => {
     if (!st) return
@@ -118,7 +119,7 @@ const watch = (el) => {
     if (!st.on) {
       if (Math.hypot(dx, dy) < SLOP) return
       // Clearly down, or it isn't ours. Not cancelable: already scrolling.
-      if (dy < Math.abs(dx) * 1.5 || !e.cancelable) { st = null; return }
+      if (dy < Math.abs(dx) * 1.5 || !e.cancelable || e.defaultPrevented || e.timeStamp - st.t > REST_MS) { st = null; return }
       st.on = true
       el.style.transition = 'none'
     }

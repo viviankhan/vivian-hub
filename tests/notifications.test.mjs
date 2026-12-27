@@ -234,6 +234,18 @@ workerWindow = null
 await workerEvent('notificationclick', { notification: { data:greeting.options.data, close() {} } })
 ok('a tap opens the original link if the app is closed', workerOpened[0] === legacyMorning.url)
 
+// A repeating task has an end too. App.jsx once left its length out, so "at the
+// end" never came for any of them (Vivian, 2026-12-26).
+NOW = at(12, 0)
+localStorage.setItem('bloom_default_alerts', JSON.stringify([15, 5, 0, 'end']))
+const rep = { id: `rec:r-1@${DAY}`, leadId: 'r-1', date: DAY, time: '21:52', text: 'Wind down', durationMins: 30, arrive: null }
+const repQueued = N.buildScheduledPushes([], [], [rep])
+ok('a repeating task queues its start alerts and its end', repQueued.length === 4 &&
+  Date.parse(repQueued.find(q => q.tag.endsWith(':end'))?.at) === at(22, 22))
+const app = readFileSync(resolve(REPO, 'src/App.jsx'), 'utf8')
+const list = app.slice(app.indexOf('const recurringReminderItems'), app.indexOf('"Did you take your meds?"'))
+ok('App hands over the length, and follows the block it is in', /durationMins:/.test(list) && /partDays, containerDayFor\]/.test(list))
+
 unlinkSync(shimPath)
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
