@@ -22,6 +22,24 @@ const EDIT_LOG = [
     ],
   },
   {
+    date: '2026-12-27',
+    summary: 'Pop-ups look like the rest of Bloom',
+    changes: [
+      'The titles are in Bloom’s own soft lettering. They were set in a font Bloom never loaded, so your phone was using a heavy one instead.',
+      'The big dark bars are gone. Save and Edit are soft pills in your theme’s colors, answers are rounded to match, and the plain white boxes are see-through.',
+      '“Got dressed” shows your photo bigger, with your clothes drawn beside it instead of listed in words.',
+    ],
+  },
+  {
+    date: '2026-12-26',
+    summary: 'Finish your day and the Zzz is there',
+    changes: [
+      'Once your night routine is done, or the last task of the day is, the blob thinks “Zzz” right away. It stays until you say goodnight or it’s time to wake up.',
+      'If you finish very early, it waits until two hours before it would usually come (8:30 PM for a 7:00 morning).',
+      'Something marked “Didn’t get to it” doesn’t hold it back. If your meds still need an answer, the blob asks about those first.',
+    ],
+  },
+  {
     date: '2026-12-26',
     summary: 'The Zzz comes on time',
     changes: [

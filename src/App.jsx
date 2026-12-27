@@ -122,6 +122,7 @@ import { LIFELOG_EVENT, loadLifelog, isMedSync, getMedIds, setMedTask, setDayNot
 import { noteKey, doseMarks, dosePlan } from './lib/lifelogPure.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
 import { NOT_DONE_LABEL, saidNotDone, missedBelow } from './lib/notDone.js'
+import { eveningDone } from './lib/goodnight.js'
 import { DONE_ICON_EVENT } from './lib/doneIcon.js'
 import { MedDue, useUnticked, announceMedSkip } from './components/MedCare.jsx'
 import { pendingMedChecks, dayKey, askAgainAt, plannedMins, moveDose, putDoseBack, takeNow } from './lib/medCheck.js'
@@ -1674,6 +1675,40 @@ export default function App() {
     }
     return out
   }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, categories, routineIdSet, placeStops, placeByOcc, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Is the evening of `date` done: the night routine, or the last task of the day
+  // (lib/goodnight.js eveningDone)? Your own ticks and answers count, meds included, and so
+  // does what Today ticks by the clock once its time is over.
+  const nightDoneOn = useCallback((date, now = Date.now()) => {
+    const [y, mo, d] = date.split('-').map(Number), eve = new Date(y, mo - 1, d, 17).getTime(), dawn = new Date(y, mo - 1, d + 1, 4).getTime()
+    const readDay = (k, fb) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? fb } catch { return fb } }
+    const list = []
+    for (const day of [date, dayKey(dawn)]) {
+      const gone = new Set(readDay('vivian_deleted_' + day, [])), { hosts, partMoves } = containerDayFor(day), moves = { ...readDay('vivian_timeshift_' + day, {}), ...partMoves }
+      const rows = scheduledOn(day).filter(r => !r.removed && !r.deferred && !r.cut), notes = lifelogSnapshot().dayNotes || {}
+      const [dy, dm, dd] = day.split('-').map(Number)
+      const said = (id) => {
+        const row = rows.find(r => r.id === id), note = notes[noteKey(day, id)]
+        const ticked = completions[`${day}_${id}`] === true || completions[id] === true || commitments.some(c => c.id === id && c.done)
+        if (isMedSync(id)) { const a = doseAnswer({ done: ticked, note }); return { done: a === 'taken', missed: !!a && a !== 'taken' } }
+        return { done: !saidNotDone(note) && (ticked || !!(row?.done && (!row.assumed || row.endMs <= now))), missed: saidNotDone(note) }
+      }
+      // Medications and "when I get home" tasks aren't in scheduledOn.
+      const others = recurringOccurrencesForDate(recurringTasksEnriched, day, scheduleExceptions)
+        .filter(o => o._time && !o.block && !gone.has(o.id) && (isMedSync(o.id) || o.location?.remindOnArrival))
+        .map(o => { const [h, m] = o._time.split(':').map(Number), startMs = new Date(dy, dm - 1, dd, 0, Number.isFinite(moves[o.id]) ? moves[o.id] : h * 60 + (m || 0)).getTime(); return { id: o.id, title: o.title || o.text, startMs, endMs: startMs + (o._dur || 0) * 60000 } })
+      const all = [...rows, ...others], blocks = rows.filter(r => r.block)
+      const inside = (b) => hosts[b.id] ? hosts[b.id].parts.map(p => p.id) : all.filter(x => !x.block && x.startMs >= b.startMs && x.startMs < b.endMs).map(x => x.id)
+      const held = new Set(blocks.flatMap(inside))
+      for (const r of all) {
+        // Not what is in a block, which the block speaks for, nor time in an app put down afterwards.
+        if (r.startMs < eve || r.startMs >= dawn || held.has(r.id) || String(r.id).startsWith('c-app-')) continue
+        const own = notes[noteKey(day, r.id)]
+        list.push({ title: r.title, cat: r.cat, catName: r.catName, startMs: r.startMs, endMs: r.endMs,
+          ...(r.block ? { done: !saidNotDone(own) && (completions[`${day}_${r.id}`] === true || r.explicitCompletion), missed: saidNotDone(own), items: inside(r).map(said) } : said(r.id)) })
+      }
+    }
+    return eveningDone(list)
+  }, [scheduledOn, containerDayFor, commitments, recurringTasksEnriched, scheduleExceptions, completions, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   // What is on a day with no time and still unticked. scheduledOn only holds
   // timed things; goodnight needs these too before it says the whole plan is done.
   const openUntimedOn = useCallback((date) => {
@@ -3273,7 +3308,7 @@ export default function App() {
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
     persistEffects: persistWlEffects, persistEmotionPrefs: persistWlEmotions, game: wlGame, persistGame: persistWlGame,
-    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, doneUnlistedOn,
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, doneUnlistedOn, nightDoneOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),

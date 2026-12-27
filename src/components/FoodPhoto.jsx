@@ -215,12 +215,13 @@ export function PhotoCard({ image, title, goes = false, onEdit, onClose, childre
     return () => { watch.disconnect(); root.style.removeProperty('--food-card-h') }
   }, [])
   return <section ref={box} className="food-card" onPointerDown={() => setHeld(true)} onFocus={() => setHeld(true)} role="status" {...rest}>
-    <SheetHead title={title} onClose={onClose} />
+    {onClose && <button type="button" className="rail-sheet-close" aria-label="Close" onClick={onClose}>×</button>}
     <div className="food-card-top">
       {image !== undefined && (image ? <img src={image} alt="" /> : <span className="food-thumb" aria-hidden="true" />)}
-      <div className="food-card-words">{children}</div>
+      <div className="food-card-words"><h2>{title}</h2>{children}
+        {!picks && onEdit && <button type="button" className="rail-log" data-testid="photo-edit" onClick={onEdit}>Edit</button>}</div>
     </div>
-    {picks ? <div className="sheet-picks">{picks}</div> : onEdit && <button type="button" className="rail-log" data-testid="photo-edit" onClick={onEdit}>Edit</button>}
+    {picks && <div className="sheet-picks">{picks}</div>}
   </section>
 }
 
