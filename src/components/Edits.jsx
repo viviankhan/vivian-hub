@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Breakfast shows what you had, and better label guesses',
+    changes: [
+      'What you log as food shows on that meal’s task on Today, with its photo. It doesn’t matter which you logged first, or that the photo came before the task. Tap it to open it in the food log.',
+      'Bloom guessed Meeting for Breakfast because of the September conference (“Check-In, Breakfast, and T-Shirt Pickup”). Now it goes by what you labeled that same title, and by your other meals, so Breakfast gets Health.',
+      'When your past labels don’t agree, it leaves the label empty instead of guessing.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Today’s tasks first in Saved tasks',
     changes: [
       'In +, Saved tasks starts with what’s on today with no time yet, above everything saved. When you search, today’s matches come first too.',

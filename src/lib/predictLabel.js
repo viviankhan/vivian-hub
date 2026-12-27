@@ -1,14 +1,20 @@
 // src/lib/predictLabel.js
 // ─────────────────────────────────────────────────────────────
-// Predict which label (category) a new task should get from what you've
-// labeled before — so a task only gets a default label when there's real
-// evidence for it, and otherwise stays unlabeled.
+// Which label a new task should start with, worked out from what you've labeled
+// before. With no real evidence it stays unlabeled.
 //
-// It learns from your own history: past commitments and recurring tasks that
-// carry a category. For a new title we look at the words in it, and see which
-// category those words have historically gone with. The strongest match wins,
-// but only if it clears a small confidence bar; below that we return null and
-// the task is left without a label.
+// Vivian (2026-12-27): "blooms suggested labels are pretty off bc tell me why I
+// labeled breakfast a meeting and didn't add the health label". One conference
+// had "Check-In, Breakfast, and T-Shirt Pickup" as a meeting, "break" was taken
+// for the same word as "breakfast", and a label used less often counted for more.
+// So now:
+//   the same title, labeled before, settles it; the last few times count most;
+//   else its words do. A word says as much as its share of the title it was in,
+//     and only by where it usually goes: one that has gone with everything says little;
+//   a plain meal (Breakfast, Lunch, Eat dinner) is learned from the other plain meals;
+//   when labels are close, nothing is guessed.
+//
+// Pure: tests/predictLabel.test.mjs.
 // ─────────────────────────────────────────────────────────────
 
 // Filler words that shouldn't drive a prediction (mirrors the glyph stopwords).
@@ -39,96 +45,88 @@ function stripTimePrefix(label) {
   return String(label || '').replace(/^~?\s*\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
 }
 
-// Build a model from history. `history` is a list of { title, cat } pairs
-// (commitments + recurring templates the user has made). Returns:
-//   words  — Map(word -> Map(catId -> count))
-//   catDocs — Map(catId -> how many items carry that label)
-//   total  — number of labeled items
-// catDocs/total let us down-weight a label that's on nearly everything (e.g.
-// tasks that were auto-tagged "Lab" before), so it doesn't drown real signal.
-export function buildLabelModel(history = []) {
-  const words = new Map()
-  const catDocs = new Map()
-  let total = 0
-  for (const item of history) {
-    if (!item || !item.cat) continue
-    total++
-    catDocs.set(item.cat, (catDocs.get(item.cat) || 0) + 1)
-    for (const w of tokens(item.title)) {
-      let counts = words.get(w)
-      if (!counts) { counts = new Map(); words.set(w, counts) }
-      counts.set(item.cat, (counts.get(item.cat) || 0) + 1)
-    }
-  }
-  return { words, catDocs, total }
+// A title that is only a meal: "Lunch", "Eat dinner". Not "Lunch with Ann", which
+// is about her, or "Check-in, breakfast and pickup".
+const MEAL = /^(?:(?:eat|have|make|get|quick|late|early|my)\s+)*(?:breakfast|brunch|lunch|dinner|supper|snacks?)$/
+const plain = (title) => String(title || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+const isPlainMeal = (title) => MEAL.test(plain(title))
+
+const addTo = (map, key, cat, n) => {
+  let counts = map.get(key)
+  if (!counts) { counts = new Map(); map.set(key, counts) }
+  counts.set(cat, (counts.get(cat) || 0) + n)
 }
 
-// Turn the app's raw data into the { title, cat } history the model wants.
+// history: [{ title, cat, at }], at being when it was made (ms), if that's known.
+//   titles  Map(title -> [{ cat, at }]), the newest first
+//   words   Map(word -> Map(label -> how much it was about that word))
+//   meals   Map(label -> how many plain meals had it)
+export function buildLabelModel(history = []) {
+  const titles = new Map(), words = new Map(), meals = new Map()
+  for (const item of history) {
+    if (!item || !item.cat) continue
+    const key = plain(item.title), ws = tokens(item.title)
+    if (key) titles.set(key, [...(titles.get(key) || []), { cat: item.cat, at: item.at || 0 }])
+    for (const w of ws) addTo(words, w, item.cat, 1 / ws.length)
+    if (isPlainMeal(item.title)) meals.set(item.cat, (meals.get(item.cat) || 0) + 1)
+  }
+  for (const list of titles.values()) list.sort((a, b) => b.at - a.at)
+  return { titles, words, meals }
+}
+
+// Turn the app's raw data into the history the model wants.
 export function historyFromData({ commitments = [], recurring = [] } = {}) {
   const out = []
   for (const c of commitments) {
-    if (c && c.cat && (c.text || '').trim()) out.push({ title: c.text, cat: c.cat })
+    if (c && c.cat && (c.text || '').trim()) out.push({ title: c.text, cat: c.cat, at: Date.parse(c.createdAt) || 0 })
   }
   for (const r of recurring) {
     const cat = r && (r.cat || r.tag)
     const label = r && (r.label != null ? r.label : r.text)
-    if (cat && label) out.push({ title: stripTimePrefix(label), cat })
+    if (cat && label) out.push({ title: stripTimePrefix(label), cat, at: Date.parse(r.createdAt) || 0 })
   }
   return out
 }
 
-// Two words count as related if one is a prefix of the other (min length 4), so
-// "work" lines up with "workout"/"working" and "meet" with "meeting".
-function related(a, b) {
-  if (a === b) return true
-  if (a.length < 4 || b.length < 4) return false
-  return a.startsWith(b) || b.startsWith(a)
+const LAST = 5            // how many of the same title are looked at
+const ENOUGH = 0.5        // this much evidence, about one task half about that word
+const LEAD = 0.6          // the best label's share of all of it
+
+// The label with a clear lead, or null.
+function clearest(counts, valid, enough = ENOUGH) {
+  let best = null, top = 0, all = 0
+  for (const [cat, n] of counts) {
+    if (!valid(cat)) continue
+    all += n
+    if (n > top) { top = n; best = cat }
+  }
+  return top >= enough && top / all >= LEAD ? best : null
 }
 
-// Predict a category id for a title, or null when there isn't enough signal.
-// `validIds` (when given) restricts predictions to categories that still exist.
+// A label id for a title, or null when there isn't enough to go on.
+// `validIds` (when given) keeps it to labels that still exist.
 export function predictLabel(title, model, validIds = null) {
-  if (!model || !model.words || !model.words.size) return null
-  const words = tokens(title)
-  if (!words.length) return null
+  if (!model?.words) return null
+  const valid = (cat) => !validIds || validIds.has(cat)
 
-  // Inverse-frequency weight per category: a label that's on almost every task
-  // (like a stale blanket "Lab") carries little signal; a selective one carries
-  // a lot. log(1 + total/catDocs) → ~0.7 for an everything-label, larger for
-  // rare ones.
-  const idf = (cat) => {
-    const dc = model.catDocs.get(cat) || 1
-    return Math.log(1 + (model.total || 1) / dc)
-  }
+  // The same title before: each one back counts a bit less than the one after it.
+  const same = (model.titles.get(plain(title)) || []).filter(x => valid(x.cat)).slice(0, LAST)
+  const before = new Map()
+  same.forEach((x, i) => before.set(x.cat, (before.get(x.cat) || 0) + 0.75 ** i))
 
-  const score = new Map()   // catId -> summed evidence
-  let anyEvidence = false
-  const addFrom = (counts, weight) => {
-    for (const [cat, n] of counts) {
-      if (validIds && !validIds.has(cat)) continue
-      score.set(cat, (score.get(cat) || 0) + n * weight * idf(cat))
-      anyEvidence = true
-    }
+  if (isPlainMeal(title)) {
+    // Your meals together, with this one's own label counted on top.
+    for (const [cat, n] of model.meals) before.set(cat, (before.get(cat) || 0) + n / 2)
+    return clearest(before, valid)
   }
-  for (const w of words) {
-    const exact = model.words.get(w)
-    if (exact) addFrom(exact, 2)   // an exact word match is the strongest signal
-    // Also credit related words (prefix match) at a lower weight, so a close
-    // variant of a word you've labeled before still contributes.
-    for (const [key, counts] of model.words) {
-      if (key !== w && related(w, key)) addFrom(counts, 0.5)
-    }
-  }
-  if (!anyEvidence) return null
+  if (same.length) return clearest(before, valid, 0)
 
-  // Highest-scoring category, requiring a clear lead over the runner-up so a
-  // word that's gone with several labels equally doesn't force a guess.
-  let bestCat = null, best = 0, second = 0
-  for (const [cat, s] of score) {
-    if (s > best) { second = best; best = s; bestCat = cat }
-    else if (s > second) { second = s }
+  const score = new Map()
+  for (const w of tokens(title)) {
+    const counts = [...(model.words.get(w) || [])].filter(([cat]) => valid(cat))
+    const all = counts.reduce((n, [, c]) => n + c, 0)
+    // n × its share: a word split between labels counts for less than one that isn't.
+    for (const [cat, n] of counts) score.set(cat, (score.get(cat) || 0) + Math.min(n, 3) * (n / all))
   }
-  // A single confident, unambiguous past match is enough to predict.
-  if (best >= 1 && best > second + 0.01) return bestCat
-  return null
+  return clearest(score, valid)
 }

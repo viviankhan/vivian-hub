@@ -96,3 +96,19 @@ const hungry = { '2026-12-08': ['Hungry'], '2026-12-09': ['Hungry', 'Sleepy'] }
   assert.deepEqual(r.map(x => [x.title, x.had, x.days]), [['Breakfast', 1, 6], ['Lunch', 0, 6]])
 }
 console.log('meals: all cases pass')
+
+// ── What you ate, on the meal it belongs to ──
+{
+  const { foodOnTasks } = await import('../src/lib/meals.js')
+  const from = new Date(2026, 11, 27).getTime(), to = new Date(2026, 11, 28).getTime(), at = (h, m = 0) => from + (h * 60 + m) * 60000
+  const day = [{ id: 'b', title: 'Breakfast', start: 507, end: 526 }, { id: 'h', title: 'Get the horse trailer', start: 526, end: 616 }, { id: 'l', title: 'Lunch', start: 720, end: 750 }]
+  const on = (...foods) => Object.fromEntries([...foodOnTasks(day, Object.fromEntries(foods.map((f, i) => [i, { id: i, ...f }])), from, to)].map(([id, fs]) => [id, fs.map(f => f.id)]))
+  assert.deepEqual(on({ slot: 'breakfast', eatenAt: at(8, 30) }), { b: [0] })
+  assert.deepEqual(on({ slot: 'breakfast', eatenAt: at(10, 18) }), { b: [0] })          // logged late, same meal
+  assert.deepEqual(on({ slot: 'meal', eatenAt: at(8, 40) }, { slot: 'snack', eatenAt: at(12, 10) }), { b: [0], l: [1] })
+  assert.deepEqual(on({ slot: 'snack', eatenAt: at(10) }, { slot: 'dinner', eatenAt: at(12, 30) }, { slot: 'breakfast', eatenAt: null }), {})
+  assert.deepEqual(on({ slot: 'lunch', eatenAt: at(8, 35) }), {})                       // lunch isn't breakfast
+  assert.deepEqual(on({ slot: 'breakfast', eatenAt: at(8, 30) - 86400000 }), {})        // another day
+  assert.equal(foodOnTasks(day, null, from, to).size, 0)
+}
+console.log('foodOnTasks: ok')

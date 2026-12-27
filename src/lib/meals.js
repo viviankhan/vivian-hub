@@ -39,6 +39,35 @@ const EATING = /\b(breakfast|brunch|lunch|dinner|supper|snack|meal|eating out|at
 const NOT_EATING = /\b(reading|quiz|study|studying|walk|seminar|meeting|session|talk|lecture|class|q&a|call)\b/i
 export const isMealTitle = (title) => EATING.test(String(title || '')) && !NOT_EATING.test(String(title || ''))
 
+// Which meal on the day each thing you ate belongs to, so Breakfast shows what
+// breakfast was. Vivian (2026-12-27), of a photo logged before the task was made:
+// they "should like be associated somehow even tho I logged the pic first and
+// breakfast after". Nothing is saved: it's worked out from the two as they are
+// now, so the order never matters, and changing either one's time is enough.
+//   tasks: [{ id, title, start, end }] in minutes of the day
+//   foods: the food log; from: the day's midnight, to: the next one (ms)
+// → Map(task id → its entries, earliest first)
+const SAME_NAME = 150, ANY_NAME = 30   // how far off it may be, in minutes
+const NAMES = { breakfast: /\b(breakfast|brunch)\b/i, lunch: /\b(lunch|brunch)\b/i, dinner: /\b(dinner|supper)\b/i, snack: /\bsnacks?\b/i }
+export function foodOnTasks(tasks, foods, from, to) {
+  const out = new Map(), meals = (tasks || []).filter(t => Number.isFinite(t?.start) && isMealTitle(t.title))
+  const eaten = Object.values(foods || {}).filter(f => f && f.eatenAt >= from && f.eatenAt < to).sort((a, b) => a.eatenAt - b.eatenAt)
+  for (const f of eaten) {
+    const at = (f.eatenAt - from) / 60000
+    let best = null
+    for (const t of meals) {
+      const off = at < t.start ? t.start - at : Math.max(0, at - Math.max(t.end || 0, t.start))
+      const named = Object.keys(NAMES).filter(k => NAMES[k].test(t.title)), same = named.includes(f.slot)
+      // Lunch isn't part of Breakfast, however close. "Meal" and "Snack" can be part of any.
+      if (!same && named.length && NAMES[f.slot] && f.slot !== 'snack') continue
+      if (off > (same ? SAME_NAME : ANY_NAME)) continue
+      if (!best || (same && !best.same) || (same === best.same && off < best.off)) best = { t, off, same }
+    }
+    if (best) out.set(best.t.id, [...(out.get(best.t.id) || []), f])
+  }
+  return out
+}
+
 const pad = (n) => String(n).padStart(2, '0')
 const keyOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
 const minsInDay = (ms) => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes() }
