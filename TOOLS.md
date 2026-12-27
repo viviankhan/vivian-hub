@@ -84,7 +84,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 - **Time and date:** `TimeField.jsx`, `DateField.jsx`, `MiniCalendar.jsx`; both together `TaskSchedule.jsx`; a range of days `Timeframe.jsx` (`timeframe.js`). Lengths: `durations.js`. Clock math: `clockSpan.js`, `wheelStart.js`. A reminder time: `AlertPicker.jsx`.
 - **Icon:** draw any with `Icon` or `InlineIcon` (`IconPicker.jsx`). Pick with a color: `ColorIconPicker.jsx`. Without: `IconSearchSheet.jsx`. The done icon: `DoneIconPick.jsx`, `doneIcon.js`. An app's or site's own: `AppIcon.jsx`, `appIcons.js`. The sets: `iconset.js`, `glyphs.jsx`, `glyphsExtra.jsx`, `emojiGlyph.js`.
-- **A text box that grows, and carries on “- ” and “1. ” lists after Enter:** `GrowField.jsx` with `lists` (`listTyping.js`).
+- **A text box with bullets, numbers, bold, italic, underline and strike:** `RichField.jsx`, and `RichText` in it to show the words (`noteText.js`; the words stay plain). Plain, one line that grows: `GrowField.jsx`.
 - **Color:** her saved ones `ColorSwatchRow.jsx`; for feelings and conditions `ColorPickRow.jsx`; a shade for a name `themeShade` (`usage.js`); Focus `focusColor.js`.
 - **Photos:** `PhotoPicker`, `PhotoAttacher`, `PhotoStrip` and `PhotoLightbox`, all in `PhotoAttach.jsx` (`photos.js`). Round, and movable: `PhotoFace.jsx` (`photoFace.js`).
 - **Mood clouds and sliders:** `MoodPick.jsx`; as words `ratingWords.js`. **Tabs in a page:** `Segmented.jsx`.
