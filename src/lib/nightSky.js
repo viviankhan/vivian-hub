@@ -147,6 +147,6 @@ export function skyWords(sky, clock) {
 
 // On a night with something special in it, what the picture is and isn't.
 export function skyNote(sky) {
-  if (!sky.eclipse && !sky.meteors && !sky.bluemoon) return sky.cloud >= 40 ? 'Clouds are from the weather forecast.' : ''
-  return `Illustrated night sky, based on the date${sky.placed ? ' and location' : ''}. ${sky.cloud == null ? `${sky.bluemoon ? 'Blue-moon color is artistic; clouds' : 'Clouds'} aren’t included.` : `${sky.bluemoon ? 'Blue-moon color is artistic; clouds' : 'Clouds'} are from the weather forecast.`}`
+  if (!sky.eclipse && !sky.meteors && !sky.bluemoon) return ''
+  return `Illustrated night sky, based on the date${sky.placed ? ' and location' : ''}. ${sky.bluemoon ? 'Blue-moon color is artistic; clouds' : 'Clouds'} aren’t included.`
 }

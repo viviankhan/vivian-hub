@@ -25,7 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } fr
 import { createPortal } from 'react-dom'
 import { coverFailed } from '../lib/coverLookup.js'
 import AppIcon, { useAppIcons } from './AppIcon.jsx'
-import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, meltRun, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown, clearStretches, fadeMask, MELT } from '../lib/dayLanes.js'
+import { LAYERS, appMarks, songMarks, placeMarks, moodStops, ribbonPieces, moodRuns, meltRun, swellPath, sleepSpans, laneLayout, coverColor, songTimeline, appBreakdown, clearStretches, awakeOnly, fadeMask, MELT } from '../lib/dayLanes.js'
 import { themeShade } from '../lib/usage.js'
 import { skyFor, skyWords, skyNote } from '../lib/nightSky.js'
 import { dayPath } from '../lib/dayPath.js'
@@ -37,8 +37,6 @@ import { feelFor } from '../lib/songFeel.js'
 import { Cover, FeelSheet, feelLine, useSongCovers, useSongPrefs } from './NowPlaying.jsx'
 import { Icon } from './IconPicker.jsx'
 import NightSky from './NightSky.jsx'
-import { useWeather } from '../lib/weatherStore.js'
-import { cloudOver } from '../lib/weather.js'
 import SpotMap, { SPOT_MAP_H } from './SpotMap.jsx'
 
 // A lane mark is a Bloom icon ("glyph:walk") or a short text mark like ♪.
@@ -246,7 +244,6 @@ function whereAt(stops, ms) {
 
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
 export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], feels = [], onRate = null, nights = [] }) {
-  const { fc } = useWeather()
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
   const [appSheet, setAppSheet] = useState(null)     // a stretch on the phone opened as a popup
@@ -269,7 +266,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const places = useMemo(() => (on.places
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
-  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }, nights).map(z => ({ ...z, sky: { ...skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)), cloud: cloudOver(fc, z.fullS, z.fullE) } })) : []), [layers.open, sessions, nights, stops, fc, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }, nights).map(z => ({ ...z, sky: skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)) })) : []), [layers.open, sessions, nights, stops, from])   // eslint-disable-line react-hooks/exhaustive-deps
   const moods = useMemo(() => (layers.open ? moodRuns(ribbonPieces(moodStops(checkins, { from, to }), sleeps, until)) : []), [layers.open, checkins, sleeps, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), tip.note ? 10000 : 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
@@ -295,17 +292,18 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // The sidebar starts where the day does. Above that are Look back, the
   // calendars and Bloom's line, and it must never show behind those.
   const dayTop = px(from), down = (t) => px(t) - dayTop, tall = high - dayTop
-  // All of the time asleep is night. It comes in before you fell asleep and goes
-  // out after you woke, as far as there's room, never inside the sleep itself.
+  // All of the time asleep is night. It comes in before you fell asleep and melts
+  // away after you woke. Where the day itself starts or ends mid-sleep there is no
+  // such room, so it fades to see-through there: never a straight edge.
   const nightOf = (z) => {
     const top = px(z.s), end = Math.max(px(z.e), top + 26)
-    const before = z.fullS < from ? 0 : Math.max(0, Math.min(16, top - dayTop)), after = z.fullE > to ? 0 : Math.max(0, Math.min(20, high - end))
-    return { top: top - before, high: end - top + before + after, before, after }
+    const before = z.fullS < from ? 0 : Math.max(0, Math.min(72, top - dayTop)), after = z.fullE > to ? 0 : Math.max(0, Math.min(84, high - end))
+    return { top: top - before, high: end - top + before + after, in: before < 32 ? Math.min(64, (end - top) / 3) : before, out: after < 32 ? Math.min(64, (end - top) / 3) : after }
   }
-  const clear = clearStretches([
+  const clear = clearStretches(awakeOnly([
     ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [down(m.s), Math.max(down(m.e), down(m.s) + 24)]),
     ...moods.map(run => [down(run[0].at) - MELT / 2, down(run[run.length - 1].at) + MELT / 2]),
-  ], tall)
+  ], sleeps.map(z => [down(z.s), down(z.e)])), tall)
   const mask = clear.length ? fadeMask(clear) : null
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (
@@ -346,7 +344,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         const n = nightOf(z), mins = Math.round((z.fullE - z.fullS) / 60000)
         return (
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
-            style={{ top: n.top, height: n.high, width: panelW, borderRadius: n.top - dayTop < 18 ? '18px 0 0 0' : 0, '--in': `${n.before}px`, '--out': `${n.after}px` }}
+            style={{ top: n.top, height: n.high, width: panelW, '--in': `${n.in}px`, '--out': `${n.out}px` }}
             onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, skyNote(z.sky) ? 110 : 60), right: panelW + 6, text: [`Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m`, ...skyWords(z.sky, clock)].join('\n'), note: skyNote(z.sky) }) }}>
             <NightSky sky={z.sky} />
           </button>

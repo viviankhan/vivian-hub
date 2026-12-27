@@ -178,12 +178,6 @@ export function whatToWear(day, { lean = '', never = [], f = true } = {}) {
   return out.filter(x => !never.includes(x.id)).slice(0, 7)
 }
 
-// How much of a night was behind cloud, in %, or null when it isn't known.
-export function cloudOver(fc, s, e) {
-  const rows = (fc?.hours || []).filter(h => h.ms >= s && h.ms <= e && h.cloud != null)
-  return rows.length >= 2 ? rows.reduce((n, h) => n + h.cloud, 0) / rows.length : null
-}
-
 // The one line under the clothes. ahead: it is about tomorrow.
 export function wearLine(day, { lean = '', ahead = false } = {}) {
   if (!day) return ''
