@@ -73,3 +73,55 @@ export function bloomBurst(anchorEl) {
   // Longest animation is ~950ms; remove a touch after it finishes.
   setTimeout(() => layer.remove(), 1100)
 }
+
+// A finished task shines once when you come back to Today from Focus. Vivian
+// (2026-12-26): "like an anime character", "something sharp", in the upper right,
+// "where the twinkle stays in the checked off circle for moment and fades to
+// the check mark icon that's been selected". So a light runs up the row to its
+// circle, a pointed star flashes there, stays inside it, and fades into the icon.
+// `folds`: what stands for the task when it is folded away, nearest first; the
+// star is then in that row's upper right. It waits for the row to be there and
+// in view. Returns how to call it off.
+export function shineOnce(taskId, folds = []) {
+  if (typeof document === 'undefined') return () => {}
+  let timer = 0, tries = 0, last = null, el = null
+  const by = (attr, id) => id && [...document.querySelectorAll(`[${attr}]`)].find(n => n.getAttribute(attr) === String(id) && n.offsetHeight)
+  const look = () => {
+    if (!el?.isConnected) {
+      const row = by('data-task-row', taskId)
+      el = row ? row.querySelector('[data-task-body]') || row : folds.map(id => by('data-folds', id)).find(Boolean)
+      last = null
+    }
+    if (el) {
+      const { top, height } = el.getBoundingClientRect(), mid = top + Math.min(height, 120) / 2
+      // Its circle can also be under the side tab or a corner button.
+      const c = el.querySelector('.task-check')?.getBoundingClientRect(), over = c && document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)
+      if (last === null && (mid < 90 || mid > window.innerHeight - 130 || (over && !el.contains(over)))) el.scrollIntoView({ behavior: 'smooth', block: height > window.innerHeight / 2 ? 'start' : 'center' })
+      if (last !== null && Math.abs(top - last) < 1) return shine(el)
+      last = top
+    }
+    if (++tries < 30) timer = setTimeout(look, 110)
+  }
+  timer = setTimeout(look, 60)
+  return () => clearTimeout(timer)
+}
+
+// A ray from the middle: length, half its width at the middle, and which way.
+const ray = (len, half, deg) => `<path transform="rotate(${deg})" d="M0 ${-len}Q${half * .35} ${-half * 2.2} ${half} 0L0 ${half}L${-half} 0Q${-half * .35} ${-half * 2.2} 0 ${-len}Z"/>`
+// Long one up to the right, its tail opposite, and shorter ones between.
+const STAR = [[50, 3.6, 45], [38, 3.4, 225], [28, 3.4, 135], [28, 3.4, 315], [15, 2.4, 0], [15, 2.4, 90], [15, 2.4, 180], [15, 2.4, 270]].map(r => ray(...r)).join('')
+
+const SHINE = 2000
+function shine(row) {
+  if (row.classList.contains('task-shine')) return
+  const check = row.querySelector('.task-check[data-state="done"]')
+  const star = document.createElement('span')
+  star.className = 'glint'
+  star.setAttribute('aria-hidden', 'true')
+  star.innerHTML = `<svg viewBox="-50 -50 100 100"><g class="glint-glow">${STAR}</g><g class="glint-core">${STAR}</g></svg>`
+  if (!check) star.classList.add('glint-corner')
+  row.classList.add('task-shine')
+  check?.classList.add('has-glint')
+  ;(check || row).appendChild(star)
+  setTimeout(() => { star.remove(); check?.classList.remove('has-glint'); row.classList.remove('task-shine') }, SHINE)
+}

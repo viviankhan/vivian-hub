@@ -363,6 +363,40 @@ body {
   .bloom-petal { display: none; }
 }
 
+/* Finished in Focus: back on Today a light runs up the task to its circle, a
+   sharp star flashes there, stays in the circle a moment, and fades into the
+   done icon (lib/bloom.js shineOnce). */
+.task-shine { position: relative; animation: task-shine 2s ease-out; }
+.task-shine::after {
+  content: ''; position: absolute; inset: 0; z-index: 3; border-radius: 18px; pointer-events: none;
+  background: linear-gradient(60deg, transparent 47%, color-mix(in srgb, var(--teal) 30%, transparent) 49%, rgba(255,255,255,.9) 50%, color-mix(in srgb, var(--teal) 30%, transparent) 51%, transparent 53%) 100% 0 / 300% 100% no-repeat;
+  -webkit-mask: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask: linear-gradient(transparent, #000 35%, #000 65%, transparent);
+  animation: task-shine-pass .6s ease-in both;
+}
+@keyframes task-shine { 0%, 85% { opacity: 1; } }
+@keyframes task-shine-pass { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.has-glint { position: relative; z-index: 6; overflow: visible; }
+.has-glint > :not(.glint) { animation: glint-mark 2s linear; }
+@keyframes glint-mark { 0%, 66% { opacity: 0; } 86%, 100% { opacity: 1; } }
+.glint { position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px; z-index: 6; pointer-events: none; animation: glint 2s linear both; }
+.glint-corner { left: auto; top: 14px; right: 18px; }
+.glint svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.glint-core { fill: #fff; }
+.glint-glow { fill: var(--teal); stroke: var(--teal); stroke-width: 2.6; stroke-linejoin: round; filter: blur(1.3px); }
+@keyframes glint {
+  0%, 24% { transform: scale(0) rotate(-70deg); opacity: 0; animation-timing-function: cubic-bezier(.1,.9,.2,1); }
+  27%     { opacity: 1; }
+  38%     { transform: scale(1) rotate(0deg); opacity: 1; animation-timing-function: cubic-bezier(.6,0,.3,1); }
+  52%     { transform: scale(.42) rotate(0deg); opacity: 1; }
+  66%     { transform: scale(.44) rotate(8deg); opacity: 1; }
+  86%, 100% { transform: scale(.26) rotate(16deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-shine::after { display: none; }
+  .glint { animation: glint-still 2s linear both; }
+  @keyframes glint-still { 0%, 60% { transform: scale(.34); opacity: 1; } 86%, 100% { transform: scale(.34); opacity: 0; } }
+}
+
 /* ── INBOX CHEER (a task that waited in the Inbox, now done) ── */
 .inbox-cheer {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px);
