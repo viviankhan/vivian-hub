@@ -69,6 +69,8 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 - Then (2026-12-27), of those buttons as flat dark bars across the sheet, under heavy titles: "I HATE IT WHY ARENT YOU BEING CONSCIOUS OF THE STYLE". Bloom's style, as Claude reads it from what she's kept: titles in Cormorant
   Garamond, rounded pills, the header's colors running softly into each other, glass, and the picture itself (a cloud, her clothes as drawn) before words about it. So the main button is a soft pill, `--go`; no dark
   slab, square corners or plain white box on a sheet. Put a new one beside the mood sheet and look before showing her.
+- Vivian (2026-12-27): "Swiping down should cancel it", "for all interfaces", and what was closed "should appear for a period of time in the lower left hand corner kind of like the way screenshots does so I can tap on it if I
+  swiped away too quickly". That is `swipeSheets` in `src/lib/swipeClose.js`, one place for every pop-up, by swipe, × or a tap outside. So no "are you sure?" on closing one. A swipe on a question leaves it for later.
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 

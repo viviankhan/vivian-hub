@@ -21,6 +21,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Swipe any pop-up down to close it, and tap to get it back',
+    changes: [
+      'Swiping down closes any pop-up, the task sheet too, and good morning and goodnight. A slow swipe works as well as a fast one.',
+      'What you closed shrinks to a small picture in the lower left for about 8 seconds, the way a screenshot does. Tap it and it’s back as it was, with what you’d typed. Flick it left to be rid of it.',
+      'It’s there when you close with × or by tapping outside, too. Checking off a task leaves it there. Tapping anything else lets it go.',
+      'Swiping down on one of the blob’s questions leaves it for later. × still means don’t ask that one again.',
+      'The task sheet no longer asks “Close without adding this task?”, since you can get it back.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Conditions are bubbles, and you can put them in folders',
     changes: [
       'In the mood sheet, conditions are bubbles like the ones on Insights. The bigger one is, the more of the last 28 days you logged it on.',

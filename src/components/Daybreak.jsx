@@ -10,7 +10,6 @@
 // Neither opens by itself.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SleepSheetClose } from './PromptCheckIn.jsx'
-import { useSwipeClose } from '../lib/swipeClose.js'
 import { Scene } from './InsightPictures.jsx'
 import { Moon } from './NightSky.jsx'
 import LiveSky from './LiveSky.jsx'
@@ -88,13 +87,12 @@ const Chevron = ({ back }) => <svg viewBox="0 0 24 24" width="22" height="22" ar
 // motion is reduced. A `late` page can't be gone back from and has no dot.
 //   pages: [{ id, node, auto, late, tap, next: { label, testId, onClick }, left }]
 function Flow({ label, testId, screenTestId, closeLabel, pages, sky, cls = () => '', onClose, onEdit }) {
-  const screen = useRef(null), sheet = useRef(null), [at, setAt] = useState(pages[0].id), [was, setWas] = useState(null), touch = useRef(null)
+  const sheet = useRef(null), [at, setAt] = useState(pages[0].id), [was, setWas] = useState(null), touch = useRef(null)
   const i = Math.max(0, pages.findIndex(p => p.id === at)), page = pages[i], dots = pages.filter(p => !p.late)
   const to = (n) => { const p = pages[n]; if (!p || p.id === page.id) return; setWas(page.id); setAt(p.id) }
   const next = () => { page.next?.onClick?.(); if (!page.late) to(i + 1) }, back = () => { if (i > 0 && !page.late) to(i - 1) }
   const go = useRef({}); go.current = { next, back, on: () => to(i + 1), can: !page.next?.onClick && i < pages.length - 1 }
   useSheet(sheet, onClose, at)
-  useSwipeClose(screen, { onClose, easy: true })
   useEffect(() => { if (!was) return; const t = setTimeout(() => setWas(null), 800); return () => clearTimeout(t) }, [was, at])
   useEffect(() => { if (!page.auto || still()) return; const t = setTimeout(() => go.current.on(), page.auto); return () => clearTimeout(t) }, [at])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -109,7 +107,7 @@ function Flow({ label, testId, screenTestId, closeLabel, pages, sky, cls = () =>
     if (dx < 0 && go.current.can) next(); else if (dx > 0) back()
   }
   const n = page.next || { testId: 'flow-next' }
-  return <div ref={screen} className="db-screen" data-testid={screenTestId}>
+  return <div className="db-screen" data-testid={screenTestId}>
     {sky?.(page.id)}
     <div ref={sheet} className={`db ${cls(page.id)}`} role="dialog" aria-modal="true" aria-label={label(page.id)} data-testid={testId} data-page={page.id}
       onTouchStart={e => { touch.current = e.touches.length === 1 && !e.target.closest('input') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null }} onTouchEnd={lift}>
