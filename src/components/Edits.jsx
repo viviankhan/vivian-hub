@@ -20,6 +20,20 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Today: the scroll button goes by where now is',
+    changes: [
+      'Scroll toward now, from above or below, and the small button takes you to now. Scroll away from it and the button takes you to that end of the day: the top when you’re above now, the bottom when you’re below it.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Thoughts: the tape tilts less',
+    changes: [
+      'The tape on each notecard still leans left or right, but only a little, and some sit flat.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: tap the tape to delete a note',
     changes: [
       'Tap a card’s tape to delete it. The tape peels off, the card fades, and the others move up. Undo puts it back. Notes have no × now; folders still do, when you hold one.',

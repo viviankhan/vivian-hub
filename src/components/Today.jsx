@@ -1560,14 +1560,16 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     setViewDate(today)
     setNowJump(n => n + 1)
   }
+  // Where the page is when now is in the middle of the screen.
+  const nowSpot = () => {
+    const at = timelineRoot.current?.querySelector('[data-now-nodule]')?.getBoundingClientRect()
+    return at ? window.scrollY + at.top + at.height / 2 - window.innerHeight / 2 : null
+  }
   // Opening Bloom starts at now, in the middle of the screen (PagePlace.jsx). A
   // day with nothing on it has no now to go to, so it stays at the top.
   usePagePlace({ view: viewDate, home: {
     go: () => setViewDate(todayKey()),
-    spot: () => {
-      const at = timelineRoot.current?.querySelector('[data-now-nodule]')?.getBoundingClientRect()
-      return at ? window.scrollY + at.top + at.height / 2 - window.innerHeight / 2 : null
-    },
+    spot: nowSpot,
   } })
   // Set when we arrive here from another view (holding a task on the Calendar):
   // the id of the task to reveal on the timeline, plus a nonce so landing on the
@@ -6557,7 +6559,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
             style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><InlineIcon id="sparkles" size={18} />Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
         </>)}
         {/* Last, so it is on top of whatever the stack holds. */}
-        <ScrollJump menuOpen={fabOpen} toNow={jumpToNow} />
+        <ScrollJump menuOpen={fabOpen} toNow={jumpToNow} nowSpot={nowSpot} away={viewDate !== today} />
       </div>
       {componentMode === 'create' && composeHost && <AddItemModal openTime componentOnly title="New component"
         presetDate={dateKey} lockDate presetText={componentPreset?.template.text || ''}
