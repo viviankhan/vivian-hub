@@ -1394,7 +1394,7 @@ export default function App() {
       const items = []
       for (const { id, part, start } of laid) {
         if (completions[`${key}_${id}`]) continue
-        items.push({ id: `rec:${id}@${key}`, leadId: id, date: key, time: `${String(Math.floor(start / 60) % 24).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`, text: part.text || 'Task', medCheck: false, arrive: null })
+        items.push({ id: `rec:${id}@${key}`, leadId: id, date: key, time: `${String(Math.floor(start / 60) % 24).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`, text: part.text || 'Task', durationMins: part.dur ?? part.durationMins, medCheck: false, arrive: null })
       }
       if (hidden.size || items.length) out[key] = { hidden, items }
     }
@@ -1435,11 +1435,11 @@ export default function App() {
         const answer = isMedSync(o.id) ? doseAnswer({ done: completions[`${key}_${o.id}`], note: lifelogSnapshot().dayNotes[noteKey(key, o.id)] }) : null
         if (answer === 'unavailable') continue
         const medCheck = !arrive && isMedSync(o.id) && !answer
-        out.push({ id: `rec:${o.id}@${key}`, leadId: o.id, date: key, time, text: o.title || o.text || 'Task', medCheck, arrive })
+        out.push({ id: `rec:${o.id}@${key}`, leadId: o.id, date: key, time, text: o.title || o.text || 'Task', durationMins: containerDayFor(key).where[o.id]?.dur ?? o._dur, medCheck, arrive })
       }
     }
     return out
-  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, dayEditsVer, lifelogVer, partDays])
+  }, [recurringTaskRows, recurringMeta, scheduleExceptions, completions, dayEditsVer, lifelogVer, partDays, containerDayFor])
 
   // ── "Did you take your meds?" ────────────────────────────────
   // Yesterday's and today's doses with no answer yet, once their time (plus a

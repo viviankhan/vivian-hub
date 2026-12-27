@@ -65,7 +65,7 @@ import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes,
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
-import { driftReminders, driftWords, notYet, laterReminder, LATER_MINS } from '../lib/drift.js'
+import { driftReminders, driftWords, notYet, lateNow, laterReminder, LATER_MINS } from '../lib/drift.js'
 import { PromptSheet } from './PromptCheckIn.jsx'
 import { savedYou } from '../lib/callYou.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -3618,15 +3618,18 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const close = () => { setDoing(null); setNotNow(false) }
     if (notNow) {
       const start = t._mins == null ? 0 : dayStartMs + t._mins * 60000
-      const r = notYet({ sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [] })
+      const r = notYet({ sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [],
+        late: lateNow({ now: Date.now(), bedAt: sleepPlan?.bedAt, firstStart: sleepPlan?.firstStart, night: !!campfire }) })
       const picks = {
         start: ['Start it', () => { close(); openFocus(t) }],
         later: [`${LATER_MINS} more minutes`, () => { const later = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(later); try { localStorage.setItem('bloom_ask_later', JSON.stringify(later)) } catch {} }],
         missed: [NOT_DONE_LABEL, () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }],
       }
-      const rest = ['start', 'later', 'missed'].filter(k => k !== r.first)
+      if (bedtime?.start) picks.bed = ['Goodnight', () => { close(); bedtime.start({ ask: false }) }]
+      const first = picks[r.first] ? r.first : 'missed'
+      const rest = ['start', 'later', 'missed'].filter(k => k !== first && !(k === 'later' && r.first === 'bed'))
       return <PromptSheet key="not-yet" title={r.say} sub={r.seen.join(' ')} testId="doing-next" onClose={close}>
-        <button type="button" className="rail-log" data-testid={`next-${r.first}`} onClick={picks[r.first][1]}>{picks[r.first][0]}</button>
+        <button type="button" className="rail-log" data-testid={`next-${first}`} onClick={picks[first][1]}>{picks[first][0]}</button>
         <div className="mind-links">{rest.map(k => <button key={k} type="button" className="mind-link" data-testid={`next-${k}`} onClick={picks[k][1]}>{picks[k][0]}</button>)}</div>
       </PromptSheet>
     }
