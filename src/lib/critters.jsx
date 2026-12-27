@@ -285,8 +285,8 @@ const BLOBS = {
   1: { seed: 7,  sq: 1.08, fill: '#BFDDF3', pool: '#A4CBEA', cheek: '#A9CFEE', cheekO: 0.0, eyes: 'sad',     mouth: 'deepfrown' },
   2: { seed: 23, sq: 0.94, fill: '#CBB9EC', pool: '#B29BE1', cheek: '#B29BE1', cheekO: 0.5, eyes: 'dots',    mouth: 'downturn' },
   3: { seed: 41, sq: 1.00, fill: '#F5D9A6', pool: '#EECB8B', cheek: '#EFC98A', cheekO: 0.0, eyes: 'dots',    mouth: 'flat'  },
-  4: { seed: 5,  sq: 0.98, fill: '#F6BAD0', pool: '#EFA3BD', cheek: '#EE97B6', cheekO: 0.85, eyes: 'happy',  mouth: 'smile' },
-  5: { seed: 63, sq: 0.95, fill: '#BEE0A2', pool: '#A6D188', cheek: '#A6D188', cheekO: 0.3, eyes: 'squish',  mouth: 'grin'  },
+  4: { seed: 5,  sq: 0.98, fill: '#BEE0A2', pool: '#A6D188', cheek: '#A6D188', cheekO: 0.3, eyes: 'happy',  mouth: 'smile' },
+  5: { seed: 63, sq: 0.95, fill: '#F6BAD0', pool: '#EFA3BD', cheek: '#EE97B6', cheekO: 0.85, eyes: 'squish',  mouth: 'grin'  },
 }
 
 function Eyes({ kind }) {

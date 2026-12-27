@@ -12,6 +12,11 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Good is green and Great is pink',
+    changes: ['The two moods swapped colors everywhere: the clouds, the slider, the calendar, the charts, Insights and the campfire. Days you already logged show the new colors too. Their faces and shapes are the same.'],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Insights says less, and what it says holds up',
     changes: [
       'Patterns: Bloom compares hundreds of things, and a few always look linked by luck. It used to show those. Now it only shows ones that stand out from luck, and calls one checked only when new days back it up. Weaker ones are under More.',

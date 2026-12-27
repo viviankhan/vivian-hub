@@ -75,8 +75,8 @@ export const MOODS = [
   { v: 1, label: 'Rough', color: '#A9CFEE' },   // blue
   { v: 2, label: 'Low',   color: '#B9A6E2' },   // purple
   { v: 3, label: 'Okay',  color: '#EFCB8C' },   // cream
-  { v: 4, label: 'Good',  color: '#F2A7C1' },   // pink
-  { v: 5, label: 'Great', color: '#A9D68C' },   // green
+  { v: 4, label: 'Good',  color: '#A9D68C' },   // green
+  { v: 5, label: 'Great', color: '#F2A7C1' },   // pink
 ]
 export const ENERGY = [
   { v: 1, label: 'Drained' },
