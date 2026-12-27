@@ -19,6 +19,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Inbox tasks open all the way, and clouds stay at the top',
+    changes: [
+      'A task opened from Inbox tasks on Thoughts was stuck inside the Inbox card, with its top cut off. It opens over the whole screen now, like it does everywhere else.',
+      'Scrolling back up in any pop-up doesn’t close it any more. Swiping down still does, once you’re at the top and have stopped scrolling.',
+      'The clouds stay just under the header, not down over the page.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: deleting, folders and the corkboard',
     changes: [
       'Hold a note or a folder, on the Board or the Grid, and a × shows on each one. Tap × and it’s gone, with Undo. No more “Delete the folder?” box. A photo note comes back with its photos.',
