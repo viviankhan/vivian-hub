@@ -296,9 +296,16 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // calendars and Bloom's line, and it must never show behind those.
   const dayTop = px(from), down = (t) => px(t) - dayTop, tall = high - dayTop
   const nowY = nowMs <= from ? 0 : nowMs >= to ? tall : down(nowMs)
+  // All of the time asleep is night. It comes in before you fell asleep and goes
+  // out after you woke, as far as there's room, never inside the sleep itself.
+  const nightOf = (z) => {
+    const top = px(z.s), end = Math.max(px(z.e), top + 26)
+    const before = z.fullS < from ? 0 : Math.max(0, Math.min(48, top - dayTop)), after = z.fullE > to ? 0 : Math.max(0, Math.min(64, high - end))
+    return { top: top - before, high: end - top + before + after, before, after }
+  }
   const clear = clearStretches([
     ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [down(m.s), Math.max(down(m.e), down(m.s) + 24)]),
-    ...sleeps.map(z => [down(z.s), Math.max(down(z.e), down(z.s) + 26)]),
+    ...sleeps.map((z) => { const n = nightOf(z); return [n.top - dayTop, n.top - dayTop + n.high] }),
     ...moods.map(run => [down(run[0].at) - MELT / 2, down(run[run.length - 1].at) + MELT / 2]),
   ], nowY, tall)
   const mask = clear.length ? fadeMask(clear) : null
@@ -335,13 +342,13 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         </svg>
       )}
       {/* Asleep: the night sky behind the lanes, from when the phone went down
-          to when it was picked up, coming in and going out softly. The moon and any meteors are that
+          to when it was picked up, coming in and going out softly on either side. The moon and any meteors are that
           night's own. Tap it for the times and what was up there. */}
       {sleeps.map((z, i) => {
-        const a = frac(z.s), b = frac(z.e), tall = Math.max(26, (b - a) * high), soft = (cut, most) => (cut ? '0px' : `${Math.round(Math.min(most, tall * .38))}px`), mins = Math.round((z.fullE - z.fullS) / 60000)
+        const n = nightOf(z), mins = Math.round((z.fullE - z.fullS) / 60000)
         return (
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
-            style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW, borderRadius: down(z.s) < 18 ? '18px 0 0 0' : 0, '--in': soft(z.fullS < from, 120), '--out': soft(z.fullE > to, 220) }}
+            style={{ top: n.top, height: n.high, width: panelW, borderRadius: n.top - dayTop < 18 ? '18px 0 0 0' : 0, '--in': `${n.before}px`, '--out': `${n.after}px` }}
             onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, skyNote(z.sky) ? 110 : 60), right: panelW + 6, text: [`Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m`, ...skyWords(z.sky, clock)].join('\n'), note: skyNote(z.sky) }) }}>
             <NightSky sky={z.sky} />
           </button>
