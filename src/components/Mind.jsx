@@ -1246,7 +1246,7 @@ export function useMindWatch({
   // `due` is when the thought shows. It is never a button in the blob's menu; sooner than that, goodnight opens from Settings.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
-    ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null
+    ? { date: bedDate, due: !!nightDue, start: (o) => { setNightBegun(bedDate); setNightAsk(o?.ask !== false) } } : null
   // For Settings → Connections (components/Connections.jsx).
   const connect = mind ? {
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,

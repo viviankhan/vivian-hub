@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { drifting } from '../src/lib/usage.js'
-import { LOOK_AT, driftReminders, driftWords, offPhone, notYet } from '../src/lib/drift.js'
+import { LOOK_AT, driftReminders, driftWords, offPhone, notYet, lateNow } from '../src/lib/drift.js'
 const T = Date.parse('2026-12-26T21:58:00'), MIN = 60000
 const rows = (...xs) => xs.map(([task_id, m]) => ({ task_id, at: new Date(T + m * MIN).toISOString() }))
 const on = (mins, ...xs) => drifting(rows(...xs), T, T + mins * MIN)
@@ -57,6 +57,18 @@ const ep = (h, end = null) => ({ episodes: [{ effectId: 'fx-nausea', start: new 
 assert.deepEqual(say([], ep(3)).seen, ['Still going: Nauseous.'])
 assert.equal(say([], ep(3, 'x')).seen.length + say([], ep(40)).seen.length, 0, 'ended, or long forgotten')
 assert.equal(say([], { checkins: [{ ts: new Date(T).toISOString(), energy: 3 }] }).seen.length, 0)
+
+// Late: only about bed, never that she's tired.
+assert.deepEqual([say(use(['Netflix', 1, 15]), { ...tired, late: true })].map(r => [r.seen.length, r.first, /Bed first\.$/.test(r.say)]), [[0, 'bed', true]])
+const h = (n, m = 0) => new Date(2026, 5, 2, n, m).getTime()
+assert.equal(lateNow({ now: h(4, 10) }), true, 'no bedtime known')
+assert.equal(lateNow({ now: h(21), bedAt: h(23), firstStart: h(31) }), false)
+assert.equal(lateNow({ now: h(22, 51), bedAt: h(23), firstStart: h(31) }), true, 'ten more minutes would be bedtime')
+assert.equal(lateNow({ now: h(28), bedAt: h(23), firstStart: h(31) }), true)
+assert.equal(lateNow({ now: h(4, 10), bedAt: h(23), firstStart: h(31) }), true, 'the bedtime known is tonight’s')
+assert.equal(lateNow({ now: h(28, 10), bedAt: h(23), firstStart: h(28, 8) }), true, 'a wind down after midnight isn’t the morning')
+assert.equal(lateNow({ now: h(30, 30), bedAt: h(23), firstStart: h(31) }), false, 'up for the day')
+assert.equal(driftReminders({ items: [{ ...it, startMs: h(1), since: h(1), endMs: h(2) }], now: h(1) }).length, 0, 'never asked in the small hours')
 
 const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const cut = (f) => { const t = src(f); return t.slice(t.indexOf('// <drifting>'), t.indexOf('// </drifting>')).replace(/: (any\[\]|any|number)(?=[,)\s])/g, '').replace('export ', '').replace(/\s+/g, ' ') }
