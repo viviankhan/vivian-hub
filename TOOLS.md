@@ -41,7 +41,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Settle something about the day (it moved, are you off) | One line above the timeline, `QuietOffers.jsx` | Which one goes first: `oneLine.js`. The day-off lines: `WorkOff.jsx`. An easier version or time: `MomentNote.jsx` |
 | Say something just happened | The Undo message, `pushUndo` | |
 | Say something in the morning or at night | A page in `Daybreak.jsx` | What's in each: `daybreak.js`, and Settings → Morning & night (`DaybreakSettings.jsx`) |
-| Remind her when Bloom is closed | `notifications.js`, `push.js`, and the `send-reminders` function | At night: `goodnight.js` |
+| Remind her when Bloom is closed | `notifications.js`, `push.js`, and the `send-reminders` function | At night: `goodnight.js`. On your phone when it's time for a shower: `drift.js`, with `drifting` (`usage.js`) |
 
 ## Logging something
 

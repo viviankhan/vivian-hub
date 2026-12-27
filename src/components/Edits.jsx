@@ -11,6 +11,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-26',
+    summary: 'Bloom asks when you’re on your phone and it’s time to shower',
+    changes: [
+      'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, you get one notification: “Are you showering right now?”, with your nickname.',
+      'Tap it to answer. Yes leaves you to it, Already did checks it off, and Not yet asks how you are. Nothing gets marked as missed.',
+      'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
+      'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'A task you finish in Focus shines',
     changes: [
