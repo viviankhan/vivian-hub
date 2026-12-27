@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: the tape tilts less',
+    changes: [
+      'The tape on each notecard still leans left or right, but only a little.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: tap the tape to delete a note',
     changes: [
       'Tap a card’s tape to delete it. The tape peels off, the card fades, and the others move up. Undo puts it back. Notes have no × now; folders still do, when you hold one.',
