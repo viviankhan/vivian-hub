@@ -23,7 +23,7 @@ import { computeTopics } from './topics.js'
 import { dayKey } from './study.js'
 import { matchGoal } from './compass.js'
 
-export const THINGS = { days: 5, tasks: 5, said: 6, meds: 2, people: 3, places: 3, goals: 3, gap: 3, stay: 20 }
+export const THINGS = { days: 5, tasks: 60, said: 40, meds: 12, people: 30, places: 30, goals: 12, gap: 3, stay: 20 }
 const ORDER = ['goal', 'with', 'at', 'task', 'said', 'med']
 const SOCIAL = /\b(friends?|family|mom|mother|dad|father|sister|brother|boyfriend|girlfriend|partner|roommates?|coworkers?|colleagues?|hang(?:ing)? ?out|hung out|party|together with)\b/i
 const has = (text, name) => new RegExp(`(^|[^\\p{L}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu').test(text)

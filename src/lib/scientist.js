@@ -59,14 +59,14 @@ const MIN = 60000, HOUR = 3600000, DAY = 86400000
 export const RULES = {
   days: 365,          // how far back it reads
   minSide: 5,         // days needed on each side of a comparison
-  shuffles: 1500,     // how many times the days are shuffled
+  shuffles: 10000,    // how many times the days are shuffled, at most: enough to tell a rare one among hundreds tried
   fdr: 0.1,           // share of flukes allowed among the stronger theories
   hunchP: 0.03,       // a weaker one is kept only as a first guess
   testSide: 6,        // new days needed on each side before the verdict
-  testP: 0.1,         // how often shuffled days may do as well, for it to hold up
+  testP: 0.05,        // how often shuffled days may do as well, for it to hold up
   recent: 4,          // days on each side for the last 28 to say anything
   changeP: 0.05,      // how often a plain mix of the two stretches differs as much
-  maxOpen: 16,        // theories under test at once
+  maxOpen: 40,        // theories under test at once
   lately: 28,         // days a pattern has to be true in to be said as true now
 }
 const has = (v) => v != null && Number.isFinite(v)
@@ -117,13 +117,13 @@ export function dayTable(input) {
   const topOf = (counts, n) => [...counts].filter(([, c]) => c >= RULES.minSide).sort((a, b) => b[1] - a[1]).slice(0, n).map(([id]) => id)
   const count = (m, each) => { const c = new Map(); for (const v of m.values()) for (const id of new Set(each(v))) c.set(id, (c.get(id) || 0) + 1); return c }
   const kept = (prefix) => (keep || []).filter(k => String(k).startsWith(prefix)).map(k => k.slice(prefix.length))
-  const topFeelings = [...new Set([...topOf(count(moods, v => v.flatMap(c => c.emotions || [])), 4), ...kept('feel:')])]
+  const topFeelings = [...new Set([...topOf(count(moods, v => v.flatMap(c => c.emotions || [])), 99), ...kept('feel:')])]
   // Genres that were there on enough days and absent on enough others to compare.
   const split = [...new Set(Object.values(genres || {}).flatMap(d => Object.keys(d?.by || {})))].map(g => {
     const on = Object.values(genres).map(d => genreOn(d, g))
     return [g, Math.min(on.filter(x => x === 1).length, on.filter(x => x === 0).length)]
   })
-  const topGenres = [...new Set([...split.filter(([, n]) => n >= RULES.minSide).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([g]) => g), ...kept('genre:')])]
+  const topGenres = [...new Set([...split.filter(([, n]) => n >= RULES.minSide).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([g]) => g), ...kept('genre:')])]
   const ate = new Map((meals || []).map(m => ['meal:' + m.slot, { had: new Set(m.hadDates), not: new Set(m.missedDates) }]))
 
   const things = dayThings({ entries, texts: input.texts, meds: input.medDays, keep, from: shift(today, 1 - days), skip: null, places: placeStops, workName, goals: input.goals, results: resultsFrom(input.data?.dayNotes), today })
@@ -131,6 +131,7 @@ export function dayTable(input) {
   // The rest of what Bloom keeps (lib/dayInputs.js).
   const states = conditionDays({ episodes: input.episodes, effects: input.effects, checkins, now }), away = awayMinutes(placeStops, homeSpot(placeStops, { dayStartMs: new Date(today + 'T00:00:00').getTime(), days: 60 }), { now })
   const booked = bookedMinutes(input.data?.commitments), songs = playCounts(input.plays)
+  const syms = Object.keys(states.each).filter(id => keep.includes('sym:' + id) || Object.keys(states.each[id]).length >= RULES.minSide)
   const out = []
   for (let i = days - 1; i >= 0; i--) {
     const date = shift(today, -i), r = base.get(date), ms = moods.get(date) || [], es = done.get(date) || []
@@ -149,7 +150,7 @@ export function dayTable(input) {
     for (const t of THEMES) row['did:' + t.id] = yes(e => t.re.test(`${e.title} ${e.desc || ''}`) || (t.id === 'people' && (e.people || []).length > 0))
     row.wrote = date >= wroteFrom && (r || es.length) ? (wrote.has(date) ? 1 : 0) : null
     row.dose = skippedDoses?.known?.has(date) ? (skippedDoses.skipped.has(date) ? 1 : 0) : null
-    row.sore = states.sore[date] ?? null; row.well = states.well[date] ?? null; row.away = away[date] ?? null; row.songs = date < today ? songs[date] ?? null : null
+    row.sore = states.sore[date] ?? null; row.well = states.well[date] ?? null; for (const id of syms) row['sym:' + id] = states.sore[date] == null ? null : states.each[id][date] ? 1 : 0; row.away = away[date] ?? null; row.songs = date < today ? songs[date] ?? null : null
     row.planned = r || es.length || ms.length ? booked[date] ?? 0 : null
     // Skipped, moved, taken off or deleted (lib/slipped.js): how many, and whether it's the 3rd day in a row or more.
     row.slip = slips[date]?.n ?? null
@@ -171,8 +172,10 @@ export function dayTable(input) {
   const same = (a, b) => { const l = out.filter(r => r[a] === 1 || r[b] === 1); return l.length > 0 && l.filter(r => r[a] === r[b]).length / l.length >= .9 }
   const covered = THEMES.map(t => 'did:' + t.id).concat('moved').filter(k => !keep.includes(k) && things.keys.some(x => /^(task|goal):/.test(x) && same(k, x)))
   if (!keep.includes('people') && things.keys.some(x => x.startsWith('with:') && same('people', x))) covered.push('people')
+  // When one condition is nearly all of the hard or good ones, only that one is said.
+  const only = ['sore', 'well'].filter(k => syms.some(id => same(k, 'sym:' + id))); covered.push(...only.filter(k => !keep.includes(k)))
   const named = things.keys.filter(x => keep.includes(x) || !x.startsWith('task:') || !keep.some(k => /^(did:|moved$)/.test(k) && same(k, x)))
-  return Object.assign(out, { things: named, covered, names: Object.fromEntries(topFeelings.map(id => ['feel:' + id, emotionMeta(id)?.name || id])), genres: topGenres })
+  return Object.assign(out, { things: named, covered, names: Object.fromEntries([...topFeelings.map(id => ['feel:' + id, emotionMeta(id)?.name || id]), ...syms.map(id => ['sym:' + id, states.names[id]])]), looks: Object.fromEntries(syms.map(id => ['sym:' + id, states.looks[id]])), syms, genres: topGenres })
 }
 
 // Minutes at work on a day, from location stops: (date) → minutes | 0 | null.
@@ -239,7 +242,7 @@ const DRIVERS = [
   { key: 'ai', cut: true, lags: [1], fmt: dur, did: 'you had more than {t} with Claude or ChatGPT on your phone', do: 'you have more than {t} with Claude or ChatGPT on your phone', other: 'days with less' },
   { key: 'slip', cut: true, logs: true, lags: [0, 1], fmt: v => `${Math.floor(v) + 1}`, did: '{t} or more tasks were skipped, moved or taken off', do: '{t} or more tasks are skipped, moved or taken off', other: 'other days' },
   { key: 'sliprow', logs: true, lags: [0, 1], did: 'tasks had been skipped, moved or taken off 3 days or more in a row', do: 'tasks have been skipped, moved or taken off 3 days or more in a row', other: 'other days' },
-  { key: 'sore', logs: true, lags: [0, 1], did: 'you logged a hard body condition', do: 'you log a hard body condition', other: 'other days you logged' },
+  { key: 'sore', logs: true, lags: [0, 1], did: 'you logged a physical symptom', do: 'you log a physical symptom', other: 'other days you logged' },
   { key: 'well', logs: true, lags: [0, 1], did: 'you logged a good condition, like Well-rested', do: 'you log a good condition, like Well-rested', other: 'other days you logged' },
   { key: 'away', cut: true, lags: [0, 1], fmt: dur, did: 'you were away from home more than {t} between 8 AM and 10 PM', do: 'you’re away from home more than {t} between 8 AM and 10 PM', other: 'days nearer home' },
   { key: 'planned', cut: true, logs: true, lags: [0, 1], fmt: v => (v < 1 ? 'something' : `more than ${dur(v)}`), did: '{t} was booked besides what repeats', do: '{t} is booked besides what repeats', other: 'lighter days' },
@@ -252,7 +255,7 @@ const DRIVERS = [
   { key: 'work', cut: true, lags: [0, 1], fmt: dur, did: 'your phone was recorded at work for more than {t}', do: 'your phone is recorded at work for more than {t}', other: 'days it was there less' },
   { key: 'done', cut: true, lags: [0, 1], fmt: v => `${Math.floor(v)}`, did: 'you finished or logged more than {t} things', do: 'you finish or log more than {t} things', other: 'days with {t} or fewer' },
   ...['mood', 'energy'].map(key => ({ key, cut: true, lags: [1], fmt: v => under(v, key), did: `you rated your ${key} above {t}`, do: `you rate your ${key} above {t}`, other: 'days you rated it {t} or lower' })),
-  ...['breakfast', 'lunch'].map(m => ({ key: 'meal:' + m, logs: true, lags: [0, 1], did: `you recorded ${m}`, do: `you record ${m}`, other: `days you used Bloom and didn’t record ${m}` })),
+  ...['breakfast', 'lunch', 'dinner'].map(m => ({ key: 'meal:' + m, logs: true, lags: [0, 1], did: `you recorded ${m}`, do: `you record ${m}`, other: `days you used Bloom and didn’t record ${m}` })),
   { key: 'moved', logs: true, lags: [0, 1], did: 'you logged exercise', do: 'you log exercise', other: 'other days you logged something' },
   { key: 'people', logs: true, lags: [0, 1], did: 'someone came up in what you logged or wrote', do: 'someone comes up in what you log or write', other: 'days no one did' },
   { key: 'wrote', logs: true, lags: [0, 1], did: 'you wrote in your thought journal', do: 'you write in your thought journal', other: 'days with no entry' },
@@ -269,23 +272,28 @@ const thingDriver = (key) => { const i = key.indexOf(':'), kind = key.slice(0, i
 const isThing = (key) => /^(task|said|med|with|at|goal|since|before|wait|after):/.test(String(key))
 // That you wrote, or did a lot, says nothing about what: what it was is compared instead (Vivian, 2026-12-26).
 const BARE = ['wrote', 'done']
-export const driversOf = (table) => [...DRIVERS.filter(d => !BARE.includes(d.key) && !(table.covered || []).includes(d.key)), ...(table.things || []).map(thingDriver), ...(table.genres || []).map(g => genreDriver('genre:' + g))]
-// A symptom, as something a day held. Only lib/around.js looks at these: they aren't written down as patterns.
+export const driversOf = (table) => [...DRIVERS.filter(d => !BARE.includes(d.key) && !(table.covered || []).includes(d.key)), ...(table.things || []).map(thingDriver), ...(table.genres || []).map(g => genreDriver('genre:' + g)), ...(table.syms || []).map(id => ({ ...symptomDriver('sym:' + id, table.names['sym:' + id]), name: table.names['sym:' + id] }))]
+// A condition, as something a day held.
 export const symptomDriver = (key, name) => ({ key, logs: true, lags: [0, 1], did: `you logged ${String(name || 'that').toLowerCase()}`, do: `you log ${String(name || 'that').toLowerCase()}`, other: 'other days you logged something' })
-export const driverOf = (key) => isThing(key) ? thingDriver(key) : (String(key).startsWith('genre:') ? genreDriver(key) : DRIVERS.find(d => d.key === key))
+export const driverOf = (key) => String(key).startsWith('sym:') ? symptomDriver(key) : isThing(key) ? thingDriver(key) : (String(key).startsWith('genre:') ? genreDriver(key) : DRIVERS.find(d => d.key === key))
 // Does the day come first, and then the music? A genre is also looked at as
 // something a day leads to, but only from these.
 const BEFORE_MUSIC = ['mood', 'energy', 'work', 'done', 'quiet']
 // A sore day and how your body felt are the same thing said twice.
 const SAME = ['sore', 'well', 'body']
-const compared = (d, o) => d.key !== o.key && !(SAME.includes(d.key) && SAME.includes(o.key)) && !(d.logs && (['done', 'slip'].includes(o.key) || /^(goal|task):/.test(o.key))) && !(o.key.startsWith('genre:') && !BEFORE_MUSIC.includes(d.key))
+// Read from the same phone record, so one is partly the other by how it's measured.
+const PHONE = ['bed', 'quiet', 'wake', 'phone', 'video', 'ai']
+const twice = (d, o) => (PHONE.includes(d.key) && ['quiet', 'bed', 'video', 'ai'].includes(o.key)) || (o.key === 'away' && (['work', 'planned'].includes(d.key) || d.key.startsWith('at:'))) || (o.key === 'songs' && d.key.startsWith('genre:'))
+const compared = (d, o) => d.key !== o.key && !twice(d, o) && !(SAME.some(k => k === d.key || d.key.startsWith('sym:')) && (SAME.includes(o.key) || o.key.startsWith('sym:'))) && !(d.logs && (['done', 'slip', 'moved'].includes(o.key) || /^(goal|task):/.test(o.key))) && !(o.key.startsWith('genre:') && !BEFORE_MUSIC.includes(d.key))
 // How a day can go, with the smallest gap worth a word.
 const outcomesOf = (table) => [
-  { key: 'mood', min: 0.4 }, { key: 'energy', min: 0.4 }, { key: 'body', min: 0.4 }, { key: 'phone', min: 40 }, { key: 'done', min: 1.5 }, { key: 'slip', min: 0.5 }, { key: 'sore', min: 0.25 }, { key: 'well', min: 0.25 },
+  { key: 'mood', min: 0.4 }, { key: 'energy', min: 0.4 }, { key: 'body', min: 0.4 }, { key: 'phone', min: 40 }, { key: 'done', min: 1.5 }, { key: 'slip', min: 0.5 }, ...['sore', 'well'].filter(k => !(table.covered || []).includes(k)).map(key => ({ key, min: 0.25 })),
+  // Your nights and how a day was spent can be what follows, not only what comes first.
+  { key: 'quiet', min: 30 }, { key: 'bed', min: 30 }, ...((table.covered || []).includes('moved') ? [] : [{ key: 'moved', min: 0.25 }]), { key: 'away', min: 60 }, { key: 'video', min: 30 }, { key: 'ai', min: 20 }, { key: 'songs', min: 5 },
   ...[...Object.keys(table.names || {}), ...(table.genres || []).map(g => 'genre:' + g)].map(key => ({ key, min: 0.25 })),
-  ...(table.things || []).filter(k => k.startsWith('goal:')).slice(0, 2).map(key => ({ key, min: 0.25 })),
+  ...(table.things || []).filter(k => k.startsWith('goal:')).map(key => ({ key, min: 0.25 })),
   // What you do counts as much as how you feel (Vivian, 2026-12-26: "Behavior matters a lot").
-  ...(table.things || []).filter(k => k.startsWith('task:')).slice(0, 3).map(key => ({ key, min: 0.25 })),
+  ...(table.things || []).filter(k => k.startsWith('task:')).map(key => ({ key, min: 0.25 })),
 ]
 
 // A shuffle that gives the same answer every time for the same days.
@@ -299,15 +307,26 @@ export function pairsFor(table, { driver, outcome, lag, cut }, { after = '', bef
     const d = lag ? rows.get(shift(r.date, -lag)) : r
     // A theory's test may only use days whose cause also came after it.
     if (!d || !has(d[driver]) || !has(r[outcome]) || (after && d.date <= after)) continue
-    out.push({ x: cut == null ? d[driver] : (d[driver] > cut ? 1 : 0), y: r[outcome], date: r.date, weekend: r.weekend, ...(isSpell(driver) ? { spell: true } : {}) })
+    out.push({ x: cut == null ? d[driver] : (d[driver] > cut ? 1 : 0), y: r[outcome], date: r.date, weekend: r.weekend, ...(cut == null ? {} : { v: d[driver] }), prev: rows.get(shift(r.date, -1))?.[outcome], ...(isSpell(driver) ? { spell: true } : {}) })
   }
   return out
 }
 export const gapOf = (ps) => { const a = ps.filter(p => p.x === 1).map(p => p.y), b = ps.filter(p => p.x === 0).map(p => p.y); return a.length && b.length ? { with: mean(a), without: mean(b), nWith: a.length, nWithout: b.length, gap: mean(a) - mean(b) } : null }
 
-// How often shuffled days give a gap this big. Days are only shuffled among
-// their own kind (weekday or weekend, earlier or later half), so neither a
-// weekend nor a slow change over the months can pass for a cause.
+// How often shuffled days go together as closely as the real ones.
+//   - Every value counts: 2 hours and 9 hours on the phone are not both just "more".
+//   - What was already so the day before is taken out first, since a low day tends to
+//     follow a low day whatever else happened. That is what can make two things look
+//     joined when neither has to do with the other.
+//   - Days are only shuffled among their own kind (weekday or weekend, earlier or later
+//     half), so neither a weekend nor a slow change over the months can pass for a cause.
+const ranks = (v) => { const o = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]), r = Array(v.length); for (let i = 0; i < o.length;) { let k = i; while (k + 1 < o.length && o[k + 1][0] === o[i][0]) k++; for (let m = i; m <= k; m++) r[o[m][1]] = (i + k) / 2; i = k + 1 } return r }
+function lessYesterday(ps) {
+  const both = ps.filter(p => has(p.prev)); if (both.length < 10) return ps.map(p => p.y)
+  const my = mean(both.map(p => p.y)), mp = mean(both.map(p => p.prev)), sp = both.reduce((n, p) => n + (p.prev - mp) ** 2, 0)
+  const carry = sp ? Math.max(0, Math.min(.95, both.reduce((n, p) => n + (p.prev - mp) * (p.y - my), 0) / sp)) : 0
+  return ps.map(p => (has(p.prev) ? p.y - carry * (p.prev - mp) : p.y))
+}
 export function shuffleP(ps, times = RULES.shuffles, seed = 7) {
   const real = Math.abs(gapOf(ps)?.gap ?? 0), rand = rng(seed + ps.length)
   const sorted = [...ps].sort((a, b) => a.date.localeCompare(b.date))
@@ -319,28 +338,34 @@ export function shuffleP(ps, times = RULES.shuffles, seed = 7) {
     return as / N }
   const groups = new Map()
   sorted.forEach((p, i) => { const g = `${p.weekend}|${i < sorted.length / 2}`; groups.set(g, [...(groups.get(g) || []), i]) })
-  const ys = sorted.map(p => p.y), n1 = sorted.filter(p => p.x === 1).length, n0 = sorted.length - n1
-  if (!n1 || !n0) return 1
+  if (!sorted.some(p => p.x === 1) || !sorted.some(p => p.x === 0)) return 1
+  const xs = ranks(sorted.map(p => p.v ?? p.x)), ys = ranks(lessYesterday(sorted))
+  // Each value beside the others of its own kind of day.
+  for (const g of groups.values()) for (const a of [xs, ys]) { const m = mean(g.map(i => a[i])); for (const i of g) a[i] -= m }
+  const together = () => { let n = 0; for (let i = 0; i < xs.length; i++) n += xs[i] * ys[i]; return n }
+  const seen = together()
+  // The closer look has to go the same way as the two averages that would be shown.
+  if (Math.sign(seen) !== Math.sign(gapOf(ps).gap)) return 1
   // Once this many shuffles match it, more can't make it rare: stop early.
   let hits = 0
-  const enough = Math.ceil(times * 0.1)
+  const enough = Math.min(50, Math.ceil(times * 0.1)), bar = Math.abs(seen) - 1e-9
   for (let t = 0; t < times; t++) {
     for (const g of groups.values()) for (let i = g.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)), a = g[i], b = g[j], v = ys[a]; ys[a] = ys[b]; ys[b] = v }
-    let s1 = 0, s0 = 0
-    for (let i = 0; i < sorted.length; i++) if (sorted[i].x === 1) s1 += ys[i]; else s0 += ys[i]
-    if (Math.abs(s1 / n1 - s0 / n0) >= real - 1e-9 && ++hits >= enough) return hits / (t + 1)
+    if (Math.abs(together()) >= bar && ++hits >= enough) return hits / (t + 1)
   }
   return (hits + 1) / (times + 1)
 }
 
+const FELT = (k) => ['mood', 'energy', 'body', 'sore', 'well'].includes(k) || /^(feel|sym):/.test(k)
 export function findTheories(table, { today, skip = {} } = {}) {
   const tried = []
   for (const d of driversOf(table)) for (const o of outcomesOf(table)) for (const lag of d.lags) {
-    if (!compared(d, o)) continue
+    // A night is the one before its day, so only the day before it can lead to it.
+    if (!compared(d, o) || (o.key === 'quiet' && !lag)) continue
     const values = table.filter(r => r.date < today).map(r => r[d.key]).filter(has)
     if (values.length < RULES.minSide * 2) continue
     const cut = d.cut ? cutOf(values) : null
-    const t = { id: `t:${d.key}>${o.key}:${lag}${d.key === 'work' ? ':v2' : ''}`, driver: d.key, outcome: o.key, lag, cut }
+    const t = { id: `t:${d.key}>${o.key}:${lag}${d.key === 'work' ? ':v2' : ''}`, driver: d.key, ...(d.name ? { driverName: d.name } : {}), outcome: o.key, lag, cut }
     const ps = pairsFor(table, t, { before: today }), g = gapOf(ps)
     if (!g || g.nWith < RULES.minSide || g.nWithout < RULES.minSide) continue
     // Every pair looked at counts toward the bar, even one with a small gap.
@@ -352,9 +377,12 @@ export function findTheories(table, { today, skip = {} } = {}) {
   // The days around a result you told Bloom about are their own question, so
   // they're judged by themselves and not among everything else it looks through.
   const spells = tried.filter(t => isSpell(t.driver)), byP = tried.filter(t => !isSpell(t.driver)).sort((a, b) => a.p - b.p)
-  let bar = -1
-  byP.forEach((t, i) => { if (t.p <= RULES.fdr * (i + 1) / byP.length) bar = i })
-  const kept = [...spells.filter(t => t.big && t.p <= RULES.hunchP && !(t.id in skip)).map(t => ({ ...t, strength: 'first guess' })), ...byP.map((t, i) => ({ ...t, strength: i <= bar ? 'early pattern' : 'first guess' }))
+  // How you feel and what you do are two questions, each held to the same bar: a
+  // hundred looks at tasks don't make a finding about mood harder to believe.
+  const clear = new Set()
+  for (const felt of [true, false]) { const own = byP.filter(t => FELT(t.outcome) === felt); let bar = -1
+    own.forEach((t, i) => { if (t.p <= RULES.fdr * (i + 1) / own.length) bar = i }); own.slice(0, bar + 1).forEach(t => clear.add(t.id)) }
+  const kept = [...spells.filter(t => t.big && t.p <= RULES.hunchP && !(t.id in skip)).map(t => ({ ...t, strength: 'first guess' })), ...byP.map(t => ({ ...t, strength: clear.has(t.id) ? 'early pattern' : 'first guess' }))
     .filter(t => t.big && t.steady && (t.strength === 'early pattern' || t.p <= RULES.hunchP) && !(t.id in skip))]
   // One theory for each pair: the same day or the next, whichever is clearer.
   const seen = new Set()
@@ -371,9 +399,16 @@ function outcomeWords(key, name) {
   if (key === 'body') return { up: 'your body tends to feel better', down: 'your body tends to feel worse', say: (a) => `you rated how your body felt as ${rated(a, 'body')} on average`, vs: (b, a) => beside(b, a, 'body') }
   if (key === 'phone') return { up: 'your phone time tends to be longer', down: 'your phone time tends to be shorter', say: (a) => `your recorded phone time averaged ${dur(a)}`, vs: (b) => dur(b) }
   if (key === 'done') return { up: 'you tend to finish or log more', down: 'you tend to finish or log less', say: (a) => `you finished or logged ${short(a)} things on average`, vs: (b) => short(b) }
-  if (key === 'sore') return { up: 'hard body conditions tend to come up more', down: 'hard body conditions tend to come up less', say: (a) => `you logged a hard body condition on ${pct0(a)} of days`, vs: pct0 }
+  if (key === 'sore') return { up: 'physical symptoms tend to come up more', down: 'physical symptoms tend to come up less', say: (a) => `you logged a physical symptom on ${pct0(a)} of days`, vs: pct0 }
   if (key === 'well') return { up: 'good conditions tend to come up more', down: 'good conditions tend to come up less', say: (a) => `you logged a good condition on ${pct0(a)} of days`, vs: pct0 }
   if (key === 'slip') return { up: 'more tasks tend to be skipped, moved or taken off', down: 'fewer tasks tend to be skipped, moved or taken off', say: (a) => `${short(a)} tasks were skipped, moved or taken off on average`, vs: (b) => short(b) }
+  if (key === 'quiet') return { up: 'your phone tends to be quiet for longer', down: 'your phone tends to be quiet for less time', say: (a) => `your phone was quiet for ${dur(a)} on average`, vs: (b) => dur(b) }
+  if (key === 'bed') return { up: 'your phone tends to stay in use later', down: 'your phone tends to go quiet earlier', say: (a) => `your phone was in use until ${clock(a)} on average`, vs: (b) => clock(b) }
+  if (key === 'moved') return { up: 'you tend to log exercise more often', down: 'you tend to log exercise less often', say: (a) => `you logged exercise on ${pct0(a)} of days`, vs: pct0 }
+  if (key === 'away') return { up: 'you tend to be away from home longer', down: 'you tend to be away from home less', say: (a) => `you were away from home for ${dur(a)} on average`, vs: (b) => dur(b) }
+  if (key === 'video') return { up: 'your recorded video time tends to be longer', down: 'your recorded video time tends to be shorter', say: (a) => `your recorded video time averaged ${dur(a)}`, vs: (b) => dur(b) }
+  if (key === 'ai') return { up: 'your time with Claude or ChatGPT tends to be longer', down: 'your time with Claude or ChatGPT tends to be shorter', say: (a) => `your time with Claude or ChatGPT on your phone averaged ${dur(a)}`, vs: (b) => dur(b) }
+  if (key === 'songs') return { up: 'you tend to play more music', down: 'you tend to play less music', say: (a) => `you played ${Math.round(a)} songs on average`, vs: (b) => String(Math.round(b)) }
   if (key.startsWith('genre:')) { const g = key.slice(6); return { up: `${g} tends to show up more in your music`, down: `${g} tends to show up less in your music`, say: (a) => `${g} showed up on ${pct0(a)} of days with enough music recorded`, vs: pct0 } }
   if (key.startsWith('goal:')) { const n = key.slice(5); return { up: `you tend to make progress on ${n} more often`, down: `you tend to make progress on ${n} less often`, say: (a) => `you logged progress on ${n} on ${pct0(a)} of days`, vs: pct0 } }
   if (key.startsWith('task:')) { const n = key.slice(5); return { up: `you tend to do ${n} more often`, down: `you tend to do ${n} less often`, say: (a) => `you did ${n} on ${pct0(a)} of days`, vs: pct0 } }
@@ -382,6 +417,8 @@ function outcomeWords(key, name) {
   return { up: `you tend to tag ${n} more often`, down: `you tend to tag ${n} less often`, say: (a) => `you tagged ${n} on ${pct0(a)} of days with a check-in`, vs: pct0 }
 }
 export const words = (t) => { const d = String(t.driver).startsWith('sym:') ? symptomDriver(t.driver, t.driverName) : driverOf(t.driver), at = (x) => x.replace('{t}', d.fmt ? d.fmt(t.cut) : ''); return { did: at(d.did), do: at(d.do), other: at(d.other), o: outcomeWords(t.outcome, t.outcomeName) } }
+// What follows a day and is a night is that same night.
+const night = (t, s) => (t.outcome === 'quiet' ? s.replace(/\b([Tt])he day after\b/g, '$1he night after') : s)
 export const cap = (x) => x[0].toUpperCase() + x.slice(1)
 // What was noticed, in one short line (ChatGPT's patterns, 2026-12-25). The
 // exact cut-off and the numbers are in the line under it, never here.
@@ -389,7 +426,7 @@ const WHEN = {
   bed: ['', 'after late nights on your phone'],
   phone: ['', 'the day after longer stretches on your phone'],
   video: ['', 'the day after more video'],
-  sore: ['on days you log a hard body condition', 'the day after you log a hard body condition'],
+  sore: ['on days you log a physical symptom', 'the day after you log a physical symptom'],
   well: ['on days you log a good condition', 'the day after you log a good condition'],
   away: ['on days you’re away from home longer', 'the day after you’re away from home longer'],
   planned: ['on days with more booked besides your usual', 'the day after more was booked besides your usual'],
@@ -408,7 +445,8 @@ const WHEN = {
   energy: ['', 'the day after you rate your energy higher'],
 }
 // `past` is for one that isn't so on the newer days, or can't be told from them.
-export function theoryHead(t, g = t, past = false) {
+export const theoryHead = (...a) => night(a[0], headOf(...a))
+function headOf(t, g = t, past = false) {
   const w = words(t), was = (x) => (past ? x.replace(/\btends? to\b/, 'tended to') : x), out = was(g.with >= g.without ? w.o.up : w.o.down)
   // Music is said the other way round: it shows up on those days, it isn't
   // something you chose for them.
@@ -417,7 +455,8 @@ export function theoryHead(t, g = t, past = false) {
   return `${cap(out)} ${WHEN[t.driver]?.[t.lag ? 1 : 0] || `${t.lag ? 'the day after' : 'on days'} ${past ? w.did : w.do}`}.`
 }
 // And what it rests on, both sides.
-export function theoryText(t, g = t) {
+export const theoryText = (...a) => night(a[0], textOf(...a))
+function textOf(t, g = t) {
   const w = words(t)
   if (isSpell(t.driver)) return `${cap(w.did)}, ${w.o.say(g.with)}, compared with ${w.o.vs(g.without, g.with)} in ${w.other}. That was one stretch of days, so anything else going on then could be behind it.`
   return `${t.lag ? 'The day after' : 'On days'} ${w.did}, ${w.o.say(g.with)}, compared with ${w.o.vs(g.without, g.with)} ${t.lag ? 'after' : 'on'} ${w.other}.`
@@ -426,7 +465,8 @@ export function theoryText(t, g = t) {
 // The same, short enough for the top of the page: how many days each side has,
 // and how many of them went the other way. `g` is the check when there is one,
 // so later days and the first ones are never added together.
-export function theoryLine(t, g = t.verdict && t.check ? t.check : t, days = t.verdict && t.check ? t.check.days : t.days) {
+export const theoryLine = (...a) => night(a[0], lineOf(...a))
+function lineOf(t, g = t.verdict && t.check ? t.check : t, days = t.verdict && t.check ? t.check.days : t.days) {
   const w = words(t)
   const odd = days ? (days.against?.length || 0) + (days.againstWithout?.length || 0) : 0
   const start = isSpell(t.driver) ? cap(w.did) : t.driver === 'bed' && t.lag ? `After nights ${w.did.replace('your phone was in use', 'with recorded phone use')}` : `${t.lag ? 'The day after' : 'On days'} ${w.did}`
@@ -503,8 +543,8 @@ export function progress(t, table, today) {
 // Where each kind of record comes from, so a pattern can say what it rests on.
 const OBSERVED = 'observed by your phone', TOLD = 'logged by you', GUESSED = 'matched from words in what you logged', TAGGED = 'plays recorded by ListenBrainz, with genres listeners tagged on MusicBrainz'
 const sourceOf = (key) => (key.startsWith('task:') ? 'tasks you finished or logged' : key.startsWith('with:') || key === 'people' ? 'names found in what you logged and wrote' : key.startsWith('at:') ? 'places your phone was' : /^(goal|since):/.test(key) ? 'things you logged that match a goal’s words' : key.startsWith('said:') ? 'phrases found in what you wrote' : key.startsWith('genre:') ? TAGGED : ['sun', 'warm', 'wet'].includes(key) ? 'weather from Open-Meteo.com' : ['bed', 'phone', 'video', 'ai', 'away', 'wake', 'quiet', 'work'].includes(key) ? OBSERVED : ['moved', 'people'].includes(key) || /^(did|meal):/.test(key) ? GUESSED : TOLD)
-const DRIVER_NAMES = { bed: 'late phone activity', phone: 'more phone time', video: 'more video', ai: 'more time with Claude or ChatGPT', sore: 'a hard body condition', well: 'a good condition', away: 'more time away from home', planned: 'more booked besides the usual', songs: 'more music', slip: 'more tasks skipped or moved', sliprow: 'tasks skipped or moved 3 days in a row', sun: 'more sun', warm: 'a warmer day', wet: 'rain or snow', wake: 'later first phone use', quiet: 'a longer quiet stretch overnight', done: 'more logged or ticked off', mood: 'a higher logged mood', energy: 'higher logged energy', 'meal:breakfast': 'breakfast recorded', 'meal:lunch': 'lunch recorded', work: 'more time at work', moved: 'exercise logged', people: 'someone named', wrote: 'a thought-journal entry', dose: 'a skipped dose' }
-export const driverName = (key) => isSpell(key) ? driverOf(key).did : isThing(key) ? (key.startsWith('said:') ? `writing about “${key.slice(5)}”` : key.startsWith('med:') ? `${key.slice(4)} taken` : key.startsWith('with:') ? key.slice(5) : key.startsWith('at:') ? `time at ${key.slice(3)}` : key.startsWith('goal:') ? `progress on ${key.slice(5)}` : key.startsWith('since:') ? `3 days or more without progress on ${key.slice(6)}` : `“${key.slice(5)}” done`) : DRIVER_NAMES[key] || (key.startsWith('genre:') && `music tagged “${key.slice(6)}”`) || `“${(THEMES.find(t => 'did:' + t.id === key)?.name || key).toLowerCase()}” logged`
+const DRIVER_NAMES = { bed: 'late phone activity', phone: 'more phone time', video: 'more video', ai: 'more time with Claude or ChatGPT', sore: 'a physical symptom', well: 'a good condition', away: 'more time away from home', planned: 'more booked besides the usual', songs: 'more music', slip: 'more tasks skipped or moved', sliprow: 'tasks skipped or moved 3 days in a row', sun: 'more sun', warm: 'a warmer day', wet: 'rain or snow', wake: 'later first phone use', quiet: 'a longer quiet stretch overnight', done: 'more logged or ticked off', mood: 'a higher logged mood', energy: 'higher logged energy', 'meal:breakfast': 'breakfast recorded', 'meal:lunch': 'lunch recorded', 'meal:dinner': 'dinner recorded', work: 'more time at work', moved: 'exercise logged', people: 'someone named', wrote: 'a thought-journal entry', dose: 'a skipped dose' }
+export const driverName = (key, name = '') => String(key).startsWith('sym:') ? String(name || 'a condition').toLowerCase() : isSpell(key) ? driverOf(key).did : isThing(key) ? (key.startsWith('said:') ? `writing about “${key.slice(5)}”` : key.startsWith('med:') ? `${key.slice(4)} taken` : key.startsWith('with:') ? key.slice(5) : key.startsWith('at:') ? `time at ${key.slice(3)}` : key.startsWith('goal:') ? `progress on ${key.slice(5)}` : key.startsWith('since:') ? `3 days or more without progress on ${key.slice(6)}` : `“${key.slice(5)}” done`) : DRIVER_NAMES[key] || (key.startsWith('genre:') && `music tagged “${key.slice(6)}”`) || `“${(THEMES.find(t => 'did:' + t.id === key)?.name || key).toLowerCase()}” logged`
 // The exact days in one comparison: each side, the days on each that went
 // against the pattern, and how many days there were to choose from.
 export function daysBehind(t, table, { after = '', before }) {
@@ -529,7 +569,7 @@ export function evidenceFor(t, table) {
     const c = d.cut ? cutOf(vals) : 0
     const share = (list) => { const v = list.map(k => rows.get(t.lag ? shift(k, -t.lag) : k)?.[d.key]).filter(has); return v.length >= RULES.minSide ? v.filter(x => x > c).length / v.length : null }
     const x = share(days.withDates), y = share(days.withoutDates)
-    if (x != null && y != null && Math.abs(x - y) >= 0.3) also.push({ name: driverName(d.key), with: x, without: y })
+    if (x != null && y != null && Math.abs(x - y) >= 0.3) also.push({ name: driverName(d.key, d.name), with: x, without: y })
   }
   return { ...days, also: also.sort((p, q) => Math.abs(q.with - q.without) - Math.abs(p.with - p.without)).slice(0, 3), sources: [...new Set([sourceOf(t.driver), sourceOf(t.outcome)])] }
 }
@@ -736,7 +776,7 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
   try { health = healthProfile({ ...data, effects: input.effects }, { from, to: today, now }) } catch { /* a record it can't read leaves the body part out */ }
   // Days each dose was answered, and the ones marked skipped.
   const skipped = new Set((health?.meds || []).flatMap(m => m.skipped.map(s => s.date))), known = new Set([...skipped, ...(health?.meds || []).flatMap(m => m.takenDates)])
-  const keep = Object.values(ledger || {}).filter(t => t?.verdict !== 'dropped').flatMap(t => [t?.driver, t?.outcome]).filter(Boolean)
+  const keep = Object.values(ledger || {}).filter(t => t?.verdict !== 'dropped').flatMap(t => [t?.driver, t?.outcome === 'moved' ? '' : t?.outcome]).filter(Boolean)
   // Your words from everywhere you can write them.
   const texts = [...writings({ journal: input.journal, checkins: input.checkins, episodes: input.episodes, dayNotes: data.dayNotes, thoughts }), ...notesFrom({ entries, timeLogs: input.timeLogs, songFeels: input.songFeels, remembered: input.remembered, records: input.records, folders: input.folders, answers: told?.answers })].sort((a, b) => b.at - a.at)
   const table = dayTable({ ...input, texts, medDays: health?.meds, skippedDoses: { known, skipped }, meals: health?.meals, keep })
@@ -764,15 +804,17 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
     return { ...t, force, matched: matched(t), lately, past, span, head: theoryHead(t, t.verdict === 'held' && t.check ? t.check : t, past || (!!lately && lately.state !== 'holds')), did: words(t).did, line: newer ? theoryLine(t, lately, lately.days) : theoryLine(t), text: theoryText(t), checkText: t.check ? theoryText(t, t.check) : '', soFar: progress(t, table, today), evidence: t.days || { ...evidenceFor(t, table), recomputed: true } }
   })
   // Each over the past year, a month at a time, and in the days around it.
-  const long = theories.length ? dayTable({ ...input, texts, medDays: health?.meds, skippedDoses: { known, skipped }, meals: health?.meals, keep: Object.values(review.ledger).flatMap(t => [t.driver, t.outcome]), days: THREADS.month * THREADS.months }) : []
+  const long = theories.length ? dayTable({ ...input, texts, medDays: health?.meds, skippedDoses: { known, skipped }, meals: health?.meals, keep: Object.values(review.ledger).flatMap(t => [t.driver, t.outcome === 'moved' ? '' : t.outcome]), days: THREADS.month * THREADS.months }) : []
   for (const t of theories) { t.months = monthsOf(t, long, today); t.timing = timingOf(t, table, today); t.salience = salience(t.force, t.months) }
-  const chains = chainsOf(theories, table, today), others = [...kept.filter(t => !said(t) && !t.verdict), ...review.others].filter(t => !String(t.driver).startsWith('meal:')).sort((a, b) => (a.p ?? 1) - (b.p ?? 1)).slice(0, 6).map(t => ({ ...t, outcomeName: table.names?.[t.outcome] || null })).map(t => ({ ...t, head: theoryHead(t), text: theoryText(t) }))
+  // A condition is shown as itself, by its own icon.
+  const looked = (l) => l.map(t => (table.looks?.[t.driver] || table.looks?.[t.outcome] ? { ...t, look: table.looks[t.driver], outLook: table.looks[t.outcome] } : t)), theoriesSeen = looked(theories)
+  const chains = chainsOf(theoriesSeen, table, today), others = looked([...kept.filter(t => !said(t) && !t.verdict), ...review.others].filter(t => !String(t.driver).startsWith('meal:')).sort((a, b) => (a.p ?? 1) - (b.p ?? 1)).slice(0, 6).map(t => ({ ...t, outcomeName: table.names?.[t.outcome] || null })).map(t => ({ ...t, head: theoryHead(t), text: theoryText(t) })))
   const values = valuesPortrait(texts, entries, { from, to: today })
   const changed = changes(table, { today })
   const body = health ? [...health.physical, ...health.mental].sort((a, b) => b.days - a.days).slice(0, 8).map(c => ({ id: c.id, name: c.name, text: `Logged ${plural(c.times, 'time')} on ${plural(c.days, 'day')}${c.usual ? `, mostly in the ${c.usual}` : ''}.`, with: c.with.map(w => w.line) })) : []
   return {
     texts, who: youProfile({ ...input, table, texts, health, answers: told?.answers || {}, picks: told?.picks || {} }),
-    table, ledger: review.ledger, ledgerChanged: review.changed, tried: review.tried, theories, chains, others,
+    table, ledger: review.ledger, ledgerChanged: review.changed, tried: review.tried, theories: theoriesSeen, chains, others,
     lead: leadOf({ changed, theories, values, feedback }), changes: changed, values,
     said: selfStatements(texts, { hidden: feedback }), saidHidden: selfStatements(texts, { hidden: feedback, onlyHidden: true }).flatMap(g => g.lines), helped: whatHelped(input),
     mood: health?.mood || null, body, waves: waves(input.checkins, { today }), strata: strata(input.episodes, input.effects, { today, now }), hasPlays: (input.plays || []).length > 0,

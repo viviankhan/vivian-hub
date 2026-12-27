@@ -179,12 +179,12 @@ export function Guesses({ rows }) {
 const DRIVE = { bed: 'moon', quiet: 'bed', wake: 'alarm', phone: 'phone', video: 'tv', ai: 'robot', sore: 'thermometer', well: 'heart', away: 'pin', planned: 'calendar', songs: 'headphones', slip: 'swap', sliprow: 'calendar', sun: 'sun', warm: 'thermometer', wet: 'umbrella', work: 'briefcase', done: 'check', moved: 'run', people: 'chat', wrote: 'pencil', dose: 'capsule', 'did:learning': 'book', 'did:making': 'palette', 'did:achieve': 'trophy', 'did:helping': 'heart' }
 const iconOf = (k) => DRIVE[k] || (String(k).startsWith('meal:') ? 'utensils' : String(k).startsWith('genre:') ? 'headphones' : String(k).startsWith('task:') ? 'check' : String(k).startsWith('said:') ? 'pencil' : String(k).startsWith('med:') ? 'capsule' : 'sparkle')
 // What a pattern starts from, as a picture: a task has the icon it has everywhere.
-const causeOf = (k) => k === 'mood' ? { kind: 'mood', v: 4 } : k === 'energy' ? { kind: 'energy', v: 4.5 } : /^(task|goal|since|before|wait|after):/.test(k) ? { kind: 'goal', name: k.replace(/^\w+:/, '') } : k.startsWith('with:') || k === 'people' ? { icon: 'chat', color: '#6a5fa0' } : k.startsWith('at:') ? { icon: 'map-pin', color: '#6a5fa0' } : { icon: iconOf(k), color: '#6a5fa0' }
-const HIGH = { mood: ['Better mood', 'Lower mood'], energy: ['More energy', 'Less energy'], body: ['Felt physically better', 'Felt physically worse'], phone: ['More time on phone', 'Less time on phone'], done: ['More finished or logged', 'Less finished or logged'], slip: ['More skipped or moved', 'Fewer skipped or moved'], sore: ['More hard body conditions', 'Fewer hard body conditions'], well: ['More good conditions', 'Fewer good conditions'] }
-const LIKE = { mood: 'mind', phone: 'mind', energy: 'body', body: 'body', done: 'goals', slip: 'goals', sore: 'body', well: 'body' }
-const outOf = (t) => { const g = t.check && t.verdict ? t.check : t, up = g.with >= g.without, k = String(t.outcome), name = k.startsWith('feel:') ? (emotionMeta(k.slice(5))?.name || t.outcomeName || 'that').toLowerCase() : k.replace('genre:', '')
-  return { up, area: LIKE[k] || (/^(goal|task):/.test(k) ? 'goals' : 'mind'), label: k.startsWith('task:') ? `${k.slice(5)} ${up ? 'more' : 'less'} often` : k.startsWith('goal:') ? `${up ? 'More' : 'Less'} progress on ${k.slice(5)}` : HIGH[k]?.[up ? 0 : 1] || `${up ? 'More' : 'Less'} ${name}`,
-    it: k === 'mood' ? { kind: 'mood', v: step(g.with) } : k === 'energy' ? { kind: 'energy', v: g.with } : k === 'body' ? { kind: 'health', v: g.with } : k.startsWith('feel:') && emotionMeta(k.slice(5)) ? { kind: 'feeling', id: k.slice(5), v: 3 } : /^(goal|task):/.test(k) ? { kind: 'goal', name: k.slice(5) } : { icon: iconOf(k), color: '#6a5fa0' } } }
+const causeOf = (k, look) => look ? look : k === 'mood' ? { kind: 'mood', v: 4 } : k === 'energy' ? { kind: 'energy', v: 4.5 } : /^(task|goal|since|before|wait|after):/.test(k) ? { kind: 'goal', name: k.replace(/^\w+:/, '') } : k.startsWith('with:') || k === 'people' ? { icon: 'chat', color: '#6a5fa0' } : k.startsWith('at:') ? { icon: 'map-pin', color: '#6a5fa0' } : { icon: iconOf(k), color: '#6a5fa0' }
+const HIGH = { mood: ['Better mood', 'Lower mood'], energy: ['More energy', 'Less energy'], body: ['Felt physically better', 'Felt physically worse'], phone: ['More time on phone', 'Less time on phone'], done: ['More finished or logged', 'Less finished or logged'], slip: ['More skipped or moved', 'Fewer skipped or moved'], sore: ['More physical symptoms', 'Fewer physical symptoms'], well: ['More good conditions', 'Fewer good conditions'], quiet: ['Phone quiet for longer', 'Phone quiet for less time'], bed: ['On your phone later', 'Off your phone earlier'], moved: ['More exercise', 'Less exercise'], away: ['Out for longer', 'Home more'], video: ['More video', 'Less video'], ai: ['More Claude or ChatGPT', 'Less Claude or ChatGPT'], songs: ['More music', 'Less music'] }
+const LIKE = { mood: 'mind', phone: 'mind', energy: 'body', body: 'body', done: 'goals', slip: 'goals', sore: 'body', well: 'body', quiet: 'body', bed: 'body', moved: 'body' }
+const outOf = (t) => { const g = t.check && t.verdict ? t.check : t, up = g.with >= g.without, k = String(t.outcome), name = /^(feel|sym):/.test(k) ? (emotionMeta(k.slice(5))?.name || t.outcomeName || 'that').toLowerCase() : k.replace('genre:', '')
+  return { up, area: LIKE[k] || (k.startsWith('sym:') ? 'body' : /^(goal|task):/.test(k) ? 'goals' : 'mind'), label: k.startsWith('task:') ? `${k.slice(5)} ${up ? 'more' : 'less'} often` : k.startsWith('goal:') ? `${up ? 'More' : 'Less'} progress on ${k.slice(5)}` : HIGH[k]?.[up ? 0 : 1] || `${up ? 'More' : 'Less'} ${name}`,
+    it: t.outLook ? t.outLook : k === 'mood' ? { kind: 'mood', v: step(g.with) } : k === 'energy' ? { kind: 'energy', v: g.with } : k === 'body' ? { kind: 'health', v: g.with } : k.startsWith('feel:') && emotionMeta(k.slice(5)) ? { kind: 'feeling', id: k.slice(5), v: 3 } : /^(goal|task):/.test(k) ? { kind: 'goal', name: k.slice(5) } : { icon: iconOf(k), color: '#6a5fa0' } } }
 // What might explain it: the likeliest first, or that nothing recorded does.
 export function Why({ t, table, today, texts }) {
   const said = useMemo(() => wroteOn(t, texts), [t, texts])
@@ -194,7 +194,7 @@ export function Why({ t, table, today, texts }) {
 // The same on the card itself, as a picture: what else may be behind it.
 function Maybe({ t, table, today }) {
   const x = useMemo(() => whyOf(t, table, { today }).find(y => y.kind !== 'still'), [t, table, today]); if (!x) return null
-  return <span className="pattern-maybe" data-testid="pattern-maybe" aria-hidden="true">{x.kind === 'first' ? <>Maybe already so {t.lag ? 'that day' : 'the day before'}</> : <>Maybe <Pic it={causeOf(x.driver)} size={26} /> {nameOf({ key: x.driver })}</>}</span>
+  return <span className="pattern-maybe" data-testid="pattern-maybe" aria-hidden="true">{x.kind === 'first' ? <>Maybe already so {t.lag ? 'that day' : 'the day before'}</> : <>Maybe <Pic it={causeOf(x.driver, table.looks?.[x.driver])} size={26} /> {nameOf({ key: x.driver, name: table.names?.[x.driver] })}</>}</span>
 }
 // The patterns, one card for each thing they start from, with everything that
 // tends to come with it side by side: its picture as it is then, and an arrow
@@ -217,32 +217,32 @@ export function Over({ t }) {
 }
 // Links joined end to end: the thing, what tends to follow, and what follows that.
 export function Chains({ list, open, onOpen, body }) {
-  return list.map(({ id, steps: [a, b], way }) => { const x = outOf(a), y = outOf({ ...b, check: null, with: way > 0 ? Math.max(b.with, b.without) : Math.min(b.with, b.without), without: way > 0 ? Math.min(b.with, b.without) : Math.max(b.with, b.without) }), from = titleOf(a.driver)
+  return list.map(({ id, steps: [a, b], way }) => { const x = outOf(a), y = outOf({ ...b, check: null, with: way > 0 ? Math.max(b.with, b.without) : Math.min(b.with, b.without), without: way > 0 ? Math.min(b.with, b.without) : Math.max(b.with, b.without) }), from = titleOf(a.driver, a.driverName)
     const cell = (it, name, over, t) => { const in_ = <><Pic it={it} size={46} />{over && <small>{over}</small>}<b>{name}</b></>; return t ? <button type="button" className={`chain-one ${open === t.id ? 'on' : ''}`} data-testid="chain-pic" aria-expanded={open === t.id} aria-label={t.head} onClick={() => onOpen(t.id)}>{in_}</button> : <span className="chain-one">{in_}</span> }, shown = [a, b].find(t => t.id === open && list.find(c => c.steps.some(s => s.id === open)).id === id), go = (lag) => <span className="chain-go" aria-label={lag ? 'then, the next day' : 'and the same day'}><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><path d="M2 11c5-7 10 4 20-3M17 4l6 4-5 6" fill="none" stroke="#57507f" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg><small>{lag ? 'next day' : 'same day'}</small></span>
     return <Fragment key={id}><div className="chain" data-testid="chain" data-ids={`${a.id} ${b.id}`}><Living stretch className="cell pattern-body" w={300} h={120} d={hugPath([{ x: 46, y: 62, r: 44 }, { x: 150, y: 56, r: 40 }, { x: 254, y: 62, r: 44 }], { w: 300, h: 120, pad: 8, seed: 2 })} spots={[{ x: 40, y: 60, r: 120, color: fromColor(a.driver) }, { x: 150, y: 60, r: 110, color: colorOf(x.it) }, { x: 262, y: 60, r: 120, color: colorOf(y.it) }]} />
-      {cell(causeOf(a.driver), from.name, from.over)}{go(a.lag)}{cell(x.it, x.label, '', a)}{go(b.lag)}{cell(y.it, y.label, '', b)}</div>{shown && <div className="pattern-card chain-open" data-testid="pattern-card" data-driver={shown.driver}>{body(shown)}</div>}</Fragment> })
+      {cell(causeOf(a.driver, a.look), from.name, from.over)}{go(a.lag)}{cell(x.it, x.label, '', a)}{go(b.lag)}{cell(y.it, y.label, '', b)}</div>{shown && <div className="pattern-card chain-open" data-testid="pattern-card" data-driver={shown.driver}>{body(shown)}</div>}</Fragment> })
 }
 // The ones that aren't clear yet: small, faded, and only under More.
 export function Others({ list }) {
   if (!list.length) return null
-  return <div className="others" data-testid="others"><p className="you-quiet">Weaker links. These could still be chance.</p>{list.map(t => { const o = outOf(t), c = titleOf(t.driver); return <span key={t.id} className="other"><Pic it={causeOf(t.driver)} size={28} /><span>{c.over ? `${c.over} ` : ''}{c.name}</span><span aria-hidden="true">→</span><Pic it={o.it} size={28} /><span>{o.label}{t.lag ? ', next day' : ''}</span></span> })}</div>
+  return <div className="others" data-testid="others"><p className="you-quiet">Weaker links. These could still be chance.</p>{list.map(t => { const o = outOf(t), c = titleOf(t.driver, t.driverName); return <span key={t.id} className="other"><Pic it={causeOf(t.driver, t.look)} size={28} /><span>{c.over ? `${c.over} ` : ''}{c.name}</span><span aria-hidden="true">→</span><Pic it={o.it} size={28} /><span>{o.label}{t.lag ? ', next day' : ''}</span></span> })}</div>
 }
 export function Patterns({ list, open, onOpen, body, table, today }) {
   const by = new Map(); for (const t of list) by.set(t.driver, [...(by.get(t.driver) || []), t])
   // The strongest first, with the ones about the same area beside it, in its colour.
   const all = [...by].map(([driver, ts]) => ({ driver, ts: [...ts].sort((a, b) => (b.salience || 0) - (a.salience || 0)), area: outOf(ts[0]).area })), at = [...new Set(all.map(x => x.area))], most = Math.max(.01, ...list.map(t => t.salience || 0))
   all.sort((a, b) => at.indexOf(a.area) - at.indexOf(b.area))
-  return all.map(({ driver, ts, area }) => { const shown = ts.find(t => t.id === open), title = titleOf(driver)
+  return all.map(({ driver, ts, area }) => { const shown = ts.find(t => t.id === open), title = titleOf(driver, ts[0].driverName)
     return <div key={driver} className="pattern-card" data-testid="pattern-card" data-driver={driver}>
       <div className={`pattern-blob ${area}${ts.length > 1 ? ' wide' : ''}`}>
         <Living stretch className="cell pattern-body" w={200} h={200} d={hugPath(ARMS[Math.min(3, ts.length)], { w: 200, h: 200, pad: 4, seed: driver.length })}
           spots={[{ x: 100, y: 24, r: 130, color: fromColor(driver) }, ...ts.map((t, i) => ({ x: ts.length > 1 ? 30 + 140 * i / (ts.length - 1) : 100, y: 175, r: 130, color: colorOf(outOf(t).it) }))]} />
-        <h3 className="pattern-from"><Pic it={causeOf(driver)} size={40} />{title.over && <small>{title.over} </small>}<span>{title.name}</span></h3>
+        <h3 className="pattern-from"><Pic it={causeOf(driver, ts[0].look)} size={40} />{title.over && <small>{title.over} </small>}<span>{title.name}</span></h3>
         <div className="pattern-outs">{ts.map(t => { const o = outOf(t)
           return <button key={t.id} type="button" className={`pattern-out lv-say ${o.area}${t.id === open ? ' on' : ''}`} data-testid="pattern-pic" data-stage={t.verdict || 'open'} aria-expanded={t.id === open} onClick={() => onOpen(t.id)}>
             <span className="sr-only">{t.head}</span>
             <span className="pattern-round" data-force={(t.salience || 0).toFixed(2)} style={{ '--s': `${Math.round(114 + 30 * Math.min(1, (t.salience || 0) / most))}px` }}><Living stretch className="cell" w={200} h={200} d={cellPath(200, 200, t.id.length + (t.lag ? 2 : 0))} spots={[{ x: 70, y: 60, r: 170, color: colorOf(o.it) }, { x: 100, y: 78, r: 0, color: '#fff', halo: 74 }, { x: 180, y: 190, r: 110, color: fromColor(driver) }]} /><span className="pattern-art" aria-hidden="true"><Pic it={o.it} size={54} /><svg className="pattern-way" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#57507f" /><path d={o.up ? 'M12 18V7M7.5 11.5L12 7l4.5 4.5' : 'M12 6v11M7.5 12.5L12 17l4.5-4.5'} fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-              <b aria-hidden="true">{o.label}</b><i aria-hidden="true">{t.lag ? 'next day' : 'same day'}</i></span>
+              <b aria-hidden="true">{o.label}</b><i aria-hidden="true">{t.lag ? (t.outcome === 'quiet' ? 'that night' : 'next day') : 'same day'}</i></span>
             <Maybe t={t} table={table} today={today} /></button> })}</div>
       </div>
       {shown && <div className="pattern-more">{body(shown)}</div>}

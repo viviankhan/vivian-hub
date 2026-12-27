@@ -1,7 +1,7 @@
 // Records Bloom already keeps, as one number for each day, for lib/scientist.js to
 // set beside mood, energy and the rest. Vivian (2026-12-27): "Look at all the information inputs".
 //
-//   conditionDays({ episodes, effects, checkins })      { sore, well }: 1 a day with a hard one / a good one, 0 a day you logged without.
+//   conditionDays({ episodes, effects, checkins })      { sore, well, each, names, looks }: 1 a day with a hard one / a good one, 0 a day you logged without.
 //                                                       "good is as informative as bad" (Vivian, 2026-12-27)
 //   awayMinutes(stops, home)                            minutes away from home, 8 AM to 10 PM
 //   bookedMinutes(commitments)                          minutes booked at a set time, besides what repeats
@@ -16,7 +16,7 @@ const keyOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${Str
 const midnight = (key) => new Date(key + 'T00:00:00').getTime()
 
 export function conditionDays({ episodes = [], effects = [], checkins = [], now = Date.now() } = {}) {
-  const fx = new Map((effects || []).map(f => [f.id, f])), out = { sore: {}, well: {} }, known = (k) => { out.sore[k] ??= 0; out.well[k] ??= 0 }
+  const fx = new Map((effects || []).map(f => [f.id, f])), out = { sore: {}, well: {}, each: {}, names: {}, looks: {} }, ids = new Map(), known = (k) => { out.sore[k] ??= 0; out.well[k] ??= 0 }
   for (const c of checkins || []) { const t = Date.parse(c?.ts); if (Number.isFinite(t)) known(keyOf(t)) }
   for (const e of episodes || []) {
     const f = fx.get(e?.effectId), s = Date.parse(e?.start)
@@ -24,7 +24,12 @@ export function conditionDays({ episodes = [], effects = [], checkins = [], now 
     const kind = isGoodState(f) ? 'well' : f.kind !== 'mental' ? 'sore' : null
     // Past 16 hours it was most likely left on, as in strata (lib/scientist.js).
     const end = Math.max(s, Math.min(e.end ? Date.parse(e.end) || s : now, s + 16 * HOUR))
-    for (const k of [keyOf(s), keyOf(end)]) { known(k); if (kind) out[kind][k] = 1 }
+    for (const k of [keyOf(s), keyOf(end)]) {
+      known(k); if (kind) out[kind][k] = 1
+      // Each by itself too. Two with the same name are one.
+      const name = String(f.name || '').trim().toLowerCase(), id = ids.get(name) || ids.set(name, f.id).get(name)
+      ;(out.each[id] ??= {})[k] = 1; out.names[id] = f.name; out.looks[id] = { kind: 'symptom', icon: f.icon || 'pulse', color: f.color || '#B5838D' }
+    }
   }
   return out
 }

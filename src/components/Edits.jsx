@@ -12,8 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
-    summary: 'Good conditions count in Insights as much as hard ones',
-    changes: ['Healthy, Well-rested and any other good condition are now in the Body page, the last 28 days, what Bloom says about you, and the patterns. Good and hard ones are looked at separately, so you can see what goes with each.'],
+    summary: 'Insights tests everything you record, more strictly',
+    changes: [
+      'Every task, person, place, medicine, topic, feeling and condition with at least 5 days is now tested by itself. Before, only the few most common were. Your nights, exercise, time out, video, music and time with Claude or ChatGPT are also looked at as things that can follow from something else.',
+      'The test uses the exact amounts, not just “more” or “less”, and takes out how the day before was going, since a low day often follows a low day whatever else happened. So fewer things will look linked when they aren’t.',
+      'A link still can’t prove a cause by itself, and Insights won’t say it does.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Good conditions count in Insights as much as symptoms',
+    changes: ['Healthy, Well-rested and any other good condition are now in the Body page, the last 28 days, what Bloom says about you, and the patterns. Good ones and symptoms are looked at separately, so you can see what goes with each.'],
   },
   {
     date: '2026-12-27',
