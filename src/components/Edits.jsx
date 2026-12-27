@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: every notecard hangs its own way, and the tape peels',
+    changes: [
+      'Each card has its own lean, left or right, and its tape sits in a different spot at a different angle. A card always keeps the same one.',
+      'Hold a card and the end of every tape lifts up. Tap × and the tape peels off and the card drops. Undo puts it back.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: the notecards sort',
     changes: [
       'Newest, Oldest and My layout are right above the corkboard. They replace Board and Grid, where sorting only showed up once you were in Grid.',
