@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: tap the tape to delete a note',
+    changes: [
+      'Tap a card’s tape to delete it. The tape peels off, the card fades, and the others move up. Undo puts it back. Notes have no × now; folders still do, when you hold one.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: bullets, numbers, bold and the rest',
     changes: [
       'Tap the box on Thoughts, or open a note, and there’s a row of buttons: bullets, numbers, bold, italic, underline and strikethrough. Select words first, or tap one and keep typing.',
@@ -40,7 +47,7 @@ const EDIT_LOG = [
     summary: 'Thoughts: every notecard hangs its own way, and the tape peels',
     changes: [
       'Each card has its own lean, left or right, and its tape, in the middle, is at its own angle. A card always keeps the same one. When they’re sorted there’s cork between them, so tape is never stuck to another card.',
-      'Hold a card and the end of every tape lifts up. Tap × and the tape peels off and the card drops. Undo puts it back.',
+      'Hold a card and the end of every tape lifts up.',
     ],
   },
   {
