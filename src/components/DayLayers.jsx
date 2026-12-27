@@ -245,7 +245,7 @@ function whereAt(stops, ms) {
 }
 
 // frac(ms) → 0..1 down the rail (DayRail's railFrac). width: the timeline's px width.
-export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], feels = [], onRate = null }) {
+export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, sessions = [], plays = [], stops = [], checkins = [], feels = [], onRate = null, nights = [] }) {
   const { fc } = useWeather()
   const [tip, setTip] = useState(null)
   const [songSheet, setSongSheet] = useState(null)   // the listening stretch opened as a popup
@@ -269,7 +269,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const places = useMemo(() => (on.places
     ? placeMarks(dayPath(stops, { from, to: until, now: nowMs, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode, modeLabel: (m) => modeMeta(m).label }))
     : []), [on.places, stops, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
-  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }).map(z => ({ ...z, sky: { ...skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)), cloud: cloudOver(fc, z.fullS, z.fullE) } })) : []), [layers.open, sessions, stops, fc, from])   // eslint-disable-line react-hooks/exhaustive-deps
+  const sleeps = useMemo(() => (layers.open ? sleepSpans(sessions, { from, to }, nights).map(z => ({ ...z, sky: { ...skyFor(z.fullS, z.fullE, whereAt(stops, (z.fullS + z.fullE) / 2)), cloud: cloudOver(fc, z.fullS, z.fullE) } })) : []), [layers.open, sessions, nights, stops, fc, from])   // eslint-disable-line react-hooks/exhaustive-deps
   const moods = useMemo(() => (layers.open ? moodRuns(ribbonPieces(moodStops(checkins, { from, to }), sleeps, until)) : []), [layers.open, checkins, sleeps, from, until])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(null), tip.note ? 10000 : 5000); return () => clearTimeout(t) }, [tip])
   const active = LAYERS.filter(l => on[l.id])
@@ -289,8 +289,8 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const BTN_STRIP = 78
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
   // Where the past has nothing in it, the panel fades away and the day shows
-  // (and can be tapped) through it. Asleep counts as something; what's still to
-  // come stays as it was.
+  // (and can be tapped) through it. Asleep is drawn by the night sky alone, with
+  // nothing of the panel behind it. What's still to come stays as it was.
   const px = (t) => frac(t) * high
   // The sidebar starts where the day does. Above that are Look back, the
   // calendars and Bloom's line, and it must never show behind those.
@@ -300,12 +300,11 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // out after you woke, as far as there's room, never inside the sleep itself.
   const nightOf = (z) => {
     const top = px(z.s), end = Math.max(px(z.e), top + 26)
-    const before = z.fullS < from ? 0 : Math.max(0, Math.min(48, top - dayTop)), after = z.fullE > to ? 0 : Math.max(0, Math.min(64, high - end))
+    const before = z.fullS < from ? 0 : Math.max(0, Math.min(16, top - dayTop)), after = z.fullE > to ? 0 : Math.max(0, Math.min(20, high - end))
     return { top: top - before, high: end - top + before + after, before, after }
   }
   const clear = clearStretches([
     ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [down(m.s), Math.max(down(m.e), down(m.s) + 24)]),
-    ...sleeps.map((z) => { const n = nightOf(z); return [n.top - dayTop, n.top - dayTop + n.high] }),
     ...moods.map(run => [down(run[0].at) - MELT / 2, down(run[run.length - 1].at) + MELT / 2]),
   ], nowY, tall)
   const mask = clear.length ? fadeMask(clear) : null

@@ -90,6 +90,7 @@ what about the corkboard background", and of the cork it already had, "Only the 
 a tap opens one (`NoteSheet` in `ThoughtsBoard.jsx`), and nothing on a card is a button. Enter is always a new line there. Of the phone's own "Delete the folder?" box: "LOOK AT BLOOM AND HOW IT HANDLES DELETING". So deleting, anywhere, is a hold that shows ×s (`PickerRemove.jsx`)
 and an Undo, never `window.confirm` or `window.prompt`. The way out of a folder is always in sight.
 Of the board (2026-12-27): "No sorting of the notecards wtf". So it opens sorted, with Newest, Oldest and My layout in sight above it; sorting never changes where she put them.
+Then: "The tape is in the same place on every card", "Same with the sticky note tilt", and deleting "should look like the tape is able to be peeled out". So each card hangs its own way (`hangOf` in `src/lib/boardSpot.js`), and the tape lifts on a hold and peels off on delete (`peelOff` in `ThoughtsBoard.jsx`).
 
 ## How Bloom should think
 
@@ -255,6 +256,12 @@ never a tile or a repeated shape. Look at the finished picture before showing it
 Of the clothes (2026-12-27): "I should be able to pick clothes based on categories and sort them during the nightly stuff", and "click on the clothes to pick what I want to wear if I want
 instead of a whole screen dedicated to that in the next slide". So the outfit on the weather page is what you tap (`WearPage` in `Daybreak.jsx`), its category opens under it (`Rack` in
 `Wardrobe.jsx`, also in Settings → Wardrobe), and there is no outfit page. Left alone, it's what suits the weather.
+
+## The layers sidebar
+
+Vivian (2026-12-26): "When nothings been recorded and it's in the past (not the sleep period ofc), the blank parts of this box can be a gradient to transparent." Then (2026-12-27), of the night in it: "the night
+should not be getting cut off with blue if I wasn't awake at that time", and "it's supposed to line up with my sleep, fade to transparent when there's nothing log". So the night sky and the Sleep block are one set of hours
+(`sleepSpans` in `src/lib/dayLanes.js`, used by both), all of it is night, and an empty past stretch of any length is see-through. Nothing of the sidebar shows above where the day starts.
 
 ## The coin jar
 

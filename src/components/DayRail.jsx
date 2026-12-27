@@ -811,7 +811,7 @@ export default function DayRail({
           (components/DayLayers.jsx), and the bar that switches them. */}
       <LayerLanes layers={dayLayers} frac={railFrac} width={hostW} dayStartMs={dayStartMs} nowMs={nowMs} isToday={isToday}
         sessions={media?.sessions || []} plays={media?.plays || []} stops={media?.stops || []} checkins={todayMoments}
-        feels={media?.feels || []} onRate={media?.onRate || null} />
+        feels={media?.feels || []} onRate={media?.onRate || null} nights={media?.nights} />
       <LayerBar layers={dayLayers} edge={hostEdge} />
 
       {/* Markers — mood clouds + status icons, fanned when they crowd. */}
