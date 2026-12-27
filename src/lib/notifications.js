@@ -326,7 +326,7 @@ async function doRegisterServiceWorker() {
       reloadingForUpdate = true
       const typing = () => {
         const el = document.activeElement
-        return !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/i.test(el.type || '')) || el.isContentEditable)
+        return !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/i.test(el.type || '')) || el.isContentEditable)
       }
       const go = () => window.location.reload()
       if (!typing()) { go(); return }

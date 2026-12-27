@@ -2185,7 +2185,6 @@ button.fx-new-pic { cursor: pointer; } div.fx-new-pic { width: 90px; height: 90p
 .night-falling { opacity: 0; animation: night-falling 13s linear infinite; }
 @keyframes night-falling { 0% { opacity: 0; transform: translateX(-50px); } 2% { opacity: 1; } 7% { opacity: 0; transform: translateX(90px); } 100% { opacity: 0; transform: translateX(90px); } }
 @media (prefers-reduced-motion: reduce) { .night-falling { animation: none; } }
-.night-clouds { position: absolute; inset: 0; pointer-events: none; }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
 /* Below where the night fades in, so the moon is never faded with it. */
 .layer-night-moon { position: absolute; margin-top: calc(var(--in, 0px) * .8); }
@@ -3415,7 +3414,20 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 /* Room to bring the box up from behind the keyboard, however little is under it (lib/aboveKeys.js). */
 @media (pointer: coarse) { .th-page[data-writing], .th-page:has(.th-tools input:focus) { padding-bottom: 70vh; } }
 .th-new { border-radius: 24px; padding: 6px 8px; margin-bottom: 14px; }
-.th-new > textarea { display: block; width: 100%; border: 0; background: none; padding: 10px 12px; font: 400 16px/1.45 'DM Sans', sans-serif; color: var(--text); }
+.th-new .rich-box { min-height: calc(1.45em + 20px); padding: 10px 12px; font: 400 16px/1.45 'DM Sans', sans-serif; color: var(--text); }
+.th-new:not([data-open]) .rich-bar { display: none; }
+/* Words with bullets, numbers and bold, and the row that sets them (components/RichField.jsx). The row stays in sight however long the note is. */
+.rich-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rich-words :is(ul, ol) { margin: 0; padding: 0 0 0 1.45em; list-style: disc; } .rich-words ol { list-style: decimal; }
+.rich-words li { margin: 0; padding: 0; } .rich-words li:is([style*="center"], [style*="right"]) { list-style-position: inside; } .rich-words li::marker { color: var(--forest); }
+.rich-words b, .rich-words strong { font-weight: 600; -webkit-text-stroke: .4px currentColor; }
+.rich-box { position: relative; min-height: 1.45em; outline: none; cursor: text; -webkit-user-select: text; user-select: text; }
+.rich-box[data-hint]::before { content: attr(data-hint); position: absolute; color: var(--muted); pointer-events: none; }
+.rich-bar { position: sticky; top: var(--bar-top, 34px); z-index: 2; display: flex; justify-content: space-between; gap: 2px; padding: 3px; border: 1px solid var(--glass-edge); border-radius: 999px; background: color-mix(in srgb, var(--cream) 90%, var(--teal)); }
+.rich-bar button { flex: 1; -webkit-tap-highlight-color: transparent; max-width: 54px; min-width: 0; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--forest); font: 500 17px/1 'DM Sans', sans-serif; cursor: pointer; }
+.rich-bar button[aria-pressed="true"] { background: color-mix(in srgb, var(--teal) 34%, var(--cream)); }
+.rich-bar button:focus-visible { outline: 2px solid var(--forest); }
+.th-open .rich-bar { margin: -6px -8px 12px; }
 .th-new-more { display: none; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 4px 6px; }
 .th-new[data-open] .th-new-more { display: flex; }
 .th-new .photo-add { width: auto; height: 40px; flex-direction: row; gap: 6px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); }
@@ -3460,16 +3472,18 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 /* A paper card, taped up. */
 .th-note { position: relative; border: 0 !important; border-radius: 3px; padding: 19px 14px 10px; box-shadow: 0 1px 1px color-mix(in srgb, var(--forest) 22%, transparent), 0 8px 14px color-mix(in srgb, var(--forest) 26%, transparent); }
 /* Each card's tape is centered and leans its own way (hangOf in lib/boardSpot.js). --stuck is how much of it is still down: the
-   rest is folded back over itself. An end lifts while the ×s show, and deleting peels it off (peelOff in ThoughtsBoard.jsx). */
+   rest is folded back over itself. Tapping it deletes the card: it peels off (peelOff in ThoughtsBoard.jsx).
+   An end lifts after a hold. .th-peel is the part you can tap, bigger than the tape. */
+.th-peel { position: absolute; z-index: 2; top: -21px; left: calc(50% - 36px); width: 72px; height: 42px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
 @property --stuck { syntax: '<number>'; inherits: true; initial-value: 1; }
-.th-tape { --stuck: 1; position: absolute; z-index: 1; top: -9px; left: calc(50% - 27px); width: 54px; height: 17px; pointer-events: none; transition: --stuck .3s ease-out; }
+.th-tape { --stuck: 1; position: absolute; top: 12px; left: 9px; width: 54px; height: 17px; pointer-events: none; transition: --stuck .3s ease-out; }
 .th-tape::before { content: ''; position: absolute; inset: 0; right: calc((1 - var(--stuck)) * 100%); background: color-mix(in srgb, var(--cream) 62%, transparent); box-shadow: 0 1px 2px color-mix(in srgb, var(--forest) 16%, transparent); }
 .th-tape::after { content: ''; position: absolute; top: -2px; bottom: 2px; left: calc((2 * var(--stuck) - 1) * 100%); width: calc((1 - var(--stuck)) * 100%); transform-origin: 100% 50%; transform: rotate(9deg);
   background: linear-gradient(to left, color-mix(in srgb, var(--forest) 26%, var(--cream)), var(--cream) 45%); box-shadow: -2px 4px 5px color-mix(in srgb, var(--forest) 30%, transparent); }
-.th-note:has(.picker-remove-action[data-revealed=true]) .th-tape { --stuck: .7; }
+.th-note.lifting .th-tape { --stuck: .7; }
 .th-note.peeling { position: fixed; z-index: 1050; margin: 0; pointer-events: none; box-sizing: border-box; }
 .th-note.peeling .th-tape { animation: th-peel .5s ease-in both; }
-@keyframes th-peel { from { --stuck: .7; } 70% { --stuck: 0; opacity: 1; translate: 0 0; } to { --stuck: 0; opacity: 0; translate: -14px -34px; } }
+@keyframes th-peel { 70% { --stuck: 0; opacity: 1; translate: 0 0; } to { --stuck: 0; opacity: 0; translate: -14px -34px; } }
 .th-note.settled { opacity: .62; }
 /* A long note shows its start; opening it shows the rest. */
 .th-text { display: -webkit-box; -webkit-line-clamp: 11; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.42; font-weight: 500; }
@@ -3477,6 +3491,6 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-when { margin-top: 8px; font-size: 10.5px; color: color-mix(in srgb, var(--text) 72%, transparent); }
 .th-in { margin-bottom: 4px; font-size: 11px; font-weight: 700; }
 :is(.th-note, .th-folder) { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-:is(.th-note, .th-folder) .picker-remove-action[data-revealed=true] { position: absolute; z-index: 2; top: -17px; right: -15px; margin: 0; }
+.th-folder .picker-remove-action[data-revealed=true] { position: absolute; z-index: 2; top: -17px; right: -15px; margin: 0; }
 .th-open { display: block; width: 100%; margin-bottom: 12px; border-radius: 4px; padding: 16px 18px; font: 500 16px/1.5 'DM Sans', sans-serif; }
 .th-new .photo-picker { margin: 0; } .th-new .photo-row { gap: 8px; }

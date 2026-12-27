@@ -20,6 +20,36 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Thoughts: tap the tape to delete a note',
+    changes: [
+      'Tap a card’s tape to delete it. The tape peels off, the card fades, and the others move up. Undo puts it back. Notes have no × now; folders still do, when you hold one.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Thoughts: left, center and right',
+    changes: [
+      'There’s one more button at the end of the formatting row. It shows how the line sits, and each tap goes left, center, right. Select a few lines to move them together.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'No clouds in the sidebar’s night, and no hard edge',
+    changes: [
+      'The clouds are out of the night sky in the layers sidebar. It’s stars, the moon and the dawn.',
+      'The top of the night fades in from see-through instead of starting at a straight line, and the dawn melts away slowly after you wake.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Thoughts: bullets, numbers, bold and the rest',
+    changes: [
+      'Tap the box on Thoughts, or open a note, and there’s a row of buttons: bullets, numbers, bold, italic, underline and strikethrough. Select words first, or tap one and keep typing.',
+      'Lists are real bullets and numbers now, while you write and on the notecards. Typing “- ” or “1. ” still starts one. Enter carries it on, and Enter on an empty one ends it.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The rest of the day is see-through in the sidebar too',
     changes: [
       'In the layers sidebar, the hours after now were still a solid strip. With nothing logged in them they’re see-through now, like empty hours in the past, and you can tap your day through them.',
@@ -40,7 +70,7 @@ const EDIT_LOG = [
     summary: 'Thoughts: every notecard hangs its own way, and the tape peels',
     changes: [
       'Each card has its own lean, left or right, and its tape, in the middle, is at its own angle. A card always keeps the same one. When they’re sorted there’s cork between them, so tape is never stuck to another card.',
-      'Hold a card and the end of every tape lifts up. Tap × and the tape peels off and the card drops. Undo puts it back.',
+      'Hold a card and the end of every tape lifts up.',
     ],
   },
   {

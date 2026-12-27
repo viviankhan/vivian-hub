@@ -42,5 +42,4 @@ ok('an old stop doesn’t', W.weatherSpot({ stops: [{ ...here, end: T(26, 8) }],
 ok('nothing known, nothing guessed', W.weatherSpot({ now: 1 }) === null)
 ok('°F in the US, °C elsewhere, or as you chose', W.usesF('', 'America/Chicago') && !W.usesF('', 'Europe/London') && !W.usesF('', 'America/Toronto') && !W.usesF('C', 'America/Chicago'))
 ok('no minus zero', W.degrees(-.3, false) === '0°')
-ok('how cloudy a night was', Math.round(W.cloudOver(snow, T(27, 1), T(27, 6))) === 90 && W.cloudOver(snow, T(20, 1), T(20, 6)) === null)
 if (fail) { console.log(`\n${fail} failed`); process.exit(1) } else console.log('\nall passed')

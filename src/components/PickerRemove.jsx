@@ -181,10 +181,10 @@ export function PickerRemoveButton({ control, label, verb = 'Remove', onRemove, 
 }
 
 // Above a list while its ×s show.
-export function PickerRemoveBar({ mode }) {
+export function PickerRemoveBar({ mode, words = 'Tap × to delete.' }) {
   if (!mode?.shown) return null
   return <div className="picker-remove-bar" data-testid="picker-remove-bar"><div>
-    <span>Tap × to delete.</span>
+    <span>{words}</span>
     <button type="button" className="picker-remove-done" data-testid="picker-remove-done"
       onClick={e => { e.stopPropagation(); mode.done() }}>Done</button>
   </div></div>

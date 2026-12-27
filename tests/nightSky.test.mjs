@@ -47,7 +47,7 @@ ok('a blue moon says its color is made up', /^Illustrated night sky, based on th
 // Checked against the astronomy-engine package: within half a degree over 4,000 times and three places.
 ok('the moon is where it is', Math.abs(moonHeight(T('2026-12-24T04:56Z'), 44, -92.5) - 66) < 1 && moonHeight(T('2026-12-10T04:56Z'), 44, -92.5) < -55)
 ok('day, twilight, night', ['2026-12-09T18:00Z', '2026-12-09T23:00Z', '2026-12-10T04:56Z'].map(t => skyNow(T(t), { lat: 44, lng: -92.5 }).phase).join() === 'day,twilight,night')
-ok('a clear night has no note, a cloudy one says where that’s from', skyNote({ ...night('2026-02-21'), cloud: 10 }) === '' && skyNote({ ...night('2026-02-21'), cloud: 80 }) === 'Clouds are from the weather forecast.')
+ok('an ordinary night has no note', skyNote(night('2026-02-21')) === '')
 ok('no place known, none claimed', !/location/.test(skyNote(skyFor(T('2026-12-14T05:00Z'), T('2026-12-14T12:00Z')))))
 ok('never 100% lit unless it is full', [...Array(60)].every((_, i) => { const t = Date.parse('2026-05-01T09:00Z') + i * 24 * H; return !/ (0|100)%/.test(skyWords(skyFor(t - 4 * H, t + 4 * H, CHICAGO), clock)[0]) }))
 console.log(`nightSky: ${n} passed`)

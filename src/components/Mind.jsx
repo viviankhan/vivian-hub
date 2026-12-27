@@ -1193,7 +1193,7 @@ export function useMindWatch({
   // After a night at the campfire, the fire decides when it's morning (morningReady above).
   const greet = ready && morningDue && !morningOpen && !overlay && !mind.answered[`asleep:${shiftDay(today, -1)}`]
   useEffect(() => {
-    if (!greet || document.visibilityState !== 'visible' || Date.now() - cameUp.current > 90000 || document.activeElement?.matches?.('input, textarea')) return
+    if (!greet || document.visibilityState !== 'visible' || Date.now() - cameUp.current > 90000 || document.activeElement?.matches?.('input, textarea, [contenteditable="true"]')) return
     setMorningOpen(true); morningSaid()
   }, [greet, now, morningSaid])
   const card = mind ? (<>

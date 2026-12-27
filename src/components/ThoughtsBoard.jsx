@@ -6,7 +6,8 @@
 // A note can carry photos, and notes can be filed into folders: a folder is a
 // tile pinned to the board that opens onto a board of its own, holding the
 // notes placed inside it.
-import GrowField from './GrowField.jsx'
+import RichField, { RichText } from './RichField.jsx'
+import { NOTHING, lookFor, putAbove, richOf, trimmed } from '../lib/noteText.js'
 import SheetHead from './SheetHead.jsx'
 import { aboveKeys } from '../lib/aboveKeys.js'
 import { freeSpot, hangOf, twoColumns } from '../lib/boardSpot.js'
@@ -39,50 +40,55 @@ const spotIn = (fid, notes, folders, exceptId = null) => freeSpot([...(notes || 
 // A task made from a note is named by its first line; the whole note goes in its notes.
 const titleOf = (text) => (text || '').trim().split('\n')[0].trim()
 
-// ── One note, as a card ── a tap opens it (NoteSheet); nothing on it is a button but a photo.
+// ── One note, as a card ── a tap opens it (NoteSheet); nothing on it is a button but a photo and its tape, which peels it off (deletes it).
 function Sticky({ t, control = null, onDelete, folderName, compact = false }) {
   const settled = t.scheduled || t.completedAt, hang = hangOf(t, compact)
   return (
-    <div data-note={t.id} className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: `rotate(${hang.lean}deg)` }}>
-      <i className="th-tape" aria-hidden="true" style={{ transform: `rotate(${hang.tape}deg)` }} />
+    <div data-note={t.id} className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}${control?.shown ? ' lifting' : ''}`} style={{ transform: `rotate(${hang.lean}deg)` }}>
+      <button type="button" className="th-peel" aria-label={`Delete ${t.text || 'photo note'}`} onClick={e => { e.stopPropagation(); onDelete(t.id) }}>
+        <i className="th-tape" aria-hidden="true" style={{ transform: `rotate(${hang.tape}deg)` }} /></button>
       {folderName && <div className="th-in"><InlineIcon id="folder" /> {folderName}</div>}
-      {t.text && <div className="th-text">{t.text}</div>}
+      {t.text && <div className="th-text"><RichText value={richOf(t)} /></div>}
       <PhotoStrip ids={photoIds(t)} className="thought-photos" />
       <div className="th-when">{settled ? `✓ ${t.completedAt ? 'Completed' : 'Scheduled'}` : fmtStamp(t.createdAt)}</div>
-      {control?.shown && <PickerRemoveButton control={control} label={t.text || 'photo note'} onRemove={() => onDelete(t.id)} />}
     </div>
   )
 }
 
-// Deleting one: the tape peels off and the card drops. The note is already gone by then; this is only
-// a picture of it, laid over where it was, so nothing waits for it.
+// Deleting one: its tape peels off and the card fades where it was, then the others move up. The note is
+// already gone by then; this is only a picture of it, so nothing waits for it.
 function peelOff(id) {
-  const card = [...document.querySelectorAll('.th-note')].find(el => el.dataset.note === id)
+  const cards = [...document.querySelectorAll('.th-note[data-note]')], card = cards.find(el => el.dataset.note === id)
   if (!card?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
   const r = card.getBoundingClientRect()
   if (r.bottom < 0 || r.top > window.innerHeight) return
-  const ghost = card.cloneNode(true), w = card.offsetWidth, h = card.offsetHeight, lean = card.style.transform
-  ghost.querySelectorAll('button.picker-remove-action').forEach(b => b.remove())
+  const ghost = card.cloneNode(true), w = card.offsetWidth, h = card.offsetHeight
   ghost.removeAttribute('data-note'); ghost.setAttribute('aria-hidden', 'true'); ghost.classList.add('peeling')
   Object.assign(ghost.style, { left: `${r.left + (r.width - w) / 2}px`, top: `${r.top + (r.height - h) / 2}px`, width: `${w}px`, height: `${h}px` })
   document.body.append(ghost)
-  ghost.animate([{ transform: lean }, { transform: `${lean} rotate(5deg)`, offset: .25 }, { transform: `translateY(${Math.round(window.innerHeight * .55)}px) ${lean} rotate(16deg)`, opacity: 0 }],
-    { duration: 620, delay: 420, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'both' })
-  setTimeout(() => ghost.remove(), 1080)
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, delay: 380, easing: 'ease-in-out', fill: 'both' })
+  setTimeout(() => ghost.remove(), 820)
+  // The rest stay put until it has faded, then slide to their new places.
+  const was = new Map(cards.map(el => [el.dataset.note, el.parentElement.getBoundingClientRect()]))
+  requestAnimationFrame(() => document.querySelectorAll('.th-note[data-note]').forEach(el => {
+    const row = el.parentElement, from = was.get(el.dataset.note), to = row.getBoundingClientRect()
+    const dx = from ? from.left - to.left : 0, dy = from ? from.top - to.top : 0
+    if (Math.abs(dx) + Math.abs(dy) > 1) row.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { duration: 320, delay: 640, easing: 'ease-out', fill: 'backwards' })
+  }))
 }
 
 // ── A note opened ── its words, its photos, Save, and what else can be done with it.
 function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFile, onDelete }) {
-  const [draft, setDraft] = useState(t.text || '')
+  const [draft, setDraft] = useState(() => richOf(t))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const words = draft.trim(), ids = photoIds(t)
+  const said = trimmed(draft), words = said.text, ids = photoIds(t)
   // Whatever is tapped, what was typed is saved first.
   const then = (next, sorry) => async e => {
     const button = e.currentTarget
     setBusy(true); setError('')
     try {
-      await onEdit(t.id, words)
+      await onEdit(t.id, said)
       await next?.({ ...t, text: words }, button)
       onClose()
     } catch { setError(sorry || 'Could not save this thought. Try again.'); setBusy(false) }
@@ -92,7 +98,7 @@ function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFil
     <div className="mind-scrim" onClick={onClose} style={{ zIndex:1100 }}>
       <div className="mind-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Thought">
         <SheetHead title={fmtStamp(t.createdAt)} onClose={onClose} />
-        <GrowField lists className={`th-open ${toneOf(t)}`} aria-label="Thought text" value={draft} disabled={busy} onChange={e => setDraft(e.target.value)} />
+        <RichField className={`th-open ${toneOf(t)}`} label="Thought text" value={draft} disabled={busy} onChange={setDraft} />
         <PhotoAttacher ids={ids} onChange={next => onPhotos(t, next)} />
         {error && <small role="alert">{error}</small>}
         <button type="button" className="rail-log" disabled={busy || empty} onClick={then()}>Save</button>
@@ -164,7 +170,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const [thoughts, setThoughtsState] = useState([])
   const [folders, setFoldersState] = useState([])
   const [loaded, setLoaded] = useState(false)
-  const [text, setText]   = useState('')
+  const [draft, setDraft] = useState(NOTHING)   // { text, marks }, see lib/noteText.js
   const [draftFolder, setDraftFolder] = useState(null)
   const [pinMessage, setPinMessage] = useState('')
   const editVersions = useRef(new Map())
@@ -258,7 +264,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     e.preventDefault()
     const rect = board.getBoundingClientRect()
     clearTimeout(dragRef.current?.hold)
-    // Held still, it shows a × on everything, like any list in Bloom.
+    // Held still, the tapes lift and folders show a ×.
     const hold = setTimeout(() => {
       const d = dragRef.current
       if (!d || d.moved) return
@@ -313,14 +319,15 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     })
   }
 
-  const canPin = !!text.trim() || draftPhotos.length > 0
+  const canPin = !!trimmed(draft).text || draftPhotos.length > 0
   const addThought = (e) => {
     if (e?.currentTarget) bloomBurst(e.currentTarget)
-    const body = text.trim()
+    const said = trimmed(draft), body = said.text
     if (!body && !draftPhotos.length) return
     const note = {
       id: 'th-' + Date.now(),
       text: body,
+      ...(said.marks.length ? { look: lookFor(said) } : {}),
       createdAt: new Date().toISOString(),
       ...spotIn(draftFolder ?? openFolder?.id, thoughtsRef.current, foldersRef.current),   // % from left / top (clamped in style)
       rot: -7 + Math.random() * 14,   // slight tilt
@@ -334,7 +341,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     if (destination) note.folderId = destination.id
     persist([note, ...thoughtsRef.current])
     setPinMessage(destination ? `Pinned to ${destination.name || 'folder'}.` : 'Pinned to the board.')
-    setText(''); changeDraftPhotos([]); setDraftFolder(null); setWriting(false)
+    setDraft(NOTHING); changeDraftPhotos([]); setDraftFolder(null); setWriting(false)
   }
 
   // Change the lists from an Undo, which can be tapped from any page.
@@ -470,14 +477,15 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     setScheduling(null)
   }
 
-  const editThought = async (id, body) => {
+  const editThought = async (id, said) => {
+    const body = said.text, look = lookFor(said)
     const current = thoughtsRef.current
     const note = current.find(t => t.id === id)
     if (!note || (!body && !photoIds(note).length)) throw new Error('Thought unavailable')
-    if ((note.text || '') === body) return
+    if ((note.text || '') === body && JSON.stringify(richOf(note).marks) === JSON.stringify(said.marks)) return
     const ticket = Symbol()
     editVersions.current.set(id, ticket)
-    const next = current.map(t => t.id === id ? { ...t, text:body } : t)
+    const next = current.map(t => t.id === id ? { ...t, text:body, look } : t)
     // Queue future pins/edits from the freshest list while keeping this editor
     // visible until its write settles (search may no longer match the new text).
     thoughtsRef.current = next
@@ -486,7 +494,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       if (editVersions.current.get(id) === ticket) setThoughtsState(thoughtsRef.current)
     } catch (error) {
       if (editVersions.current.get(id) === ticket) {
-        const restored = thoughtsRef.current.map(t => t.id === id && t.text === body ? { ...t, text:note.text } : t)
+        const restored = thoughtsRef.current.map(t => t.id === id && t.text === body ? { ...t, text:note.text, look:note.look } : t)
         thoughtsRef.current = restored
         setThoughtsState(restored)
       }
@@ -516,8 +524,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
       {/* Add a thought: one line until it's used, then its photo, folder and Pin it */}
       <div className="th-new" data-open={composing || undefined}
-        ref={newRef} onFocus={() => setWriting(true)}>
-        <GrowField lists value={text} onFocus={() => aboveKeys(newRef.current, '.th-inside')} onChange={e => setText(e.target.value)} aria-label="New thought"
+        ref={newRef} onFocus={() => setWriting(true)} style={{ '--bar-top': `${topBar + (openFolder ? 66 : 6)}px` }}>
+        <RichField value={draft} onFocus={() => aboveKeys(newRef.current, '.th-inside')} onChange={setDraft} label="New thought"
           placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"} />
         <div className="th-new-more">
         <PhotoPicker photos={draftPhotos} onChange={changeDraftPhotos} label="Photo" />
@@ -535,7 +543,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
             <small>Check the subject and details before adding them to your draft.</small>
             <div style={{ display:'flex', gap:8 }}>
               <button type="button" disabled={!photoText.trim()} onClick={() => {
-                setText(now => [photoText.trim(), now.trim()].filter(Boolean).join('\n\n'))
+                setDraft(now => putAbove(photoText, now))
                 setPhotoText(null)
               }}>Use draft</button>
               <button type="button" onClick={() => setPhotoText(null)}>Discard</button>
@@ -566,7 +574,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         </div>
       ) : !asList ? (
         // ── Scattered board ──
-        <><PickerRemoveBar mode={removing} /><div ref={boardRef} className="th-board" style={{ minHeight:`max(64vh, ${Math.max(tallest + 40, roomFor)}px)` }}>
+        <><PickerRemoveBar mode={removing} words={!sorted.length ? undefined : shownFolders.length ? 'Tap a tape or × to delete.' : 'Tap a tape to delete.'} /><div ref={boardRef} className="th-board" style={{ minHeight:`max(64vh, ${Math.max(tallest + 40, roomFor)}px)` }}>
           {shownFolders.map(f => {
             const dragging = dragId === f.id
             return (
@@ -596,8 +604,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
           })}
         </div></>
       ) : (
-        // ── Sorted list ── (hold a note and each shows a ×; on the board a hold picks it up)
-        <><PickerRemoveBar mode={removing} />
+        // ── Sorted list ── (hold one and the tapes lift, and folders show a ×)
+        <><PickerRemoveBar mode={removing} words={!sorted.length ? undefined : shownFolders.length ? 'Tap a tape or × to delete.' : 'Tap a tape to delete.'} />
           <div className="th-board flat">
           {shownFolders.length > 0 && <div className="th-folders">{shownFolders.map(f => (
             <HoldRow key={f.id} role="button" aria-label={`Open folder ${f.name}`} mode={removing} onClick={() => lookIn(f.id)} style={{ cursor:'pointer' }}>{control =>
