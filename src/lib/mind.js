@@ -24,9 +24,9 @@ import { normalizeFeels, normalizeChoices, normalizeArt } from './songFeel.js'
 import { normalizeParts, normalizeOutfits } from './daybreak.js'
 import { normalizeYou } from './callYou.js'
 import { normalizeWardrobe } from './wardrobe.js'
+import { isVideoApp } from './usage.js'
 
 export const DEFAULT_MIND_RULES = {
-  askLateNights: true,
   lateAfter: '01:30',        // a bedtime past this is "super late"
   askMissed: true,
   askCheckins: true,
@@ -35,8 +35,6 @@ export const DEFAULT_MIND_RULES = {
   care: true,                // look after you from what you log: "Have you eaten?", an easier day after a rough stretch (lib/care.js)
   sleepNeedHours: 8,        // how much sleep you need before the first thing tomorrow        // offer a mood check-in when the day's behaviour gives a reason to
   missGraceMins: 30,         // how long past its end before Bloom may ask about a task
-  askLate: true,
-  lateGraceMins: 10,         // minutes past the start before an arrival is "late"
   studyWords: ['mcat'],      // a task with one of these is study
   morning: true,             // good morning is offered when you're up (components/Daybreak.jsx)
   parts: {},                 // what you added to or took out of good morning and goodnight (lib/daybreak.js PARTS)
@@ -59,7 +57,6 @@ export function normalizeMind(blob) {
   const b = obj(blob), r = { ...DEFAULT_MIND_RULES, ...obj(b.rules) }
   return {
     rules: {
-      askLateNights: r.askLateNights !== false,
       lateAfter: hhmm(r.lateAfter, DEFAULT_MIND_RULES.lateAfter),
       askMissed: r.askMissed !== false,
       askCheckins: r.askCheckins !== false,
@@ -68,8 +65,6 @@ export function normalizeMind(blob) {
       askApps: r.askApps !== false,
       sleepNeedHours: num(r.sleepNeedHours, 4, 12, 8),
       missGraceMins: num(r.missGraceMins, 5, 240, 30),
-      askLate: r.askLate !== false,
-      lateGraceMins: num(r.lateGraceMins, 1, 120, 10),
       studyWords: (Array.isArray(r.studyWords) ? r.studyWords : DEFAULT_MIND_RULES.studyWords).map(w => String(w || '').trim().toLowerCase()).filter(Boolean).slice(0, 12),
       morning: r.morning !== false,
       parts: normalizeParts(r.parts),
@@ -153,40 +148,15 @@ export function isStudy(t, studyWords = []) {
   return (studyWords || []).some(w => w && hay.includes(w))
 }
 
-// ── Late arrivals ──────────────────────────────────────────────
-//   items: [{ key, title, startMs, endMs, place: { name, lat, lng, radius } }]
-//   stops: check-in stops [{ lat, lng, start, end }]  (end null = still there)
-//   near(pt, place) → boolean
-// → [{ ...item, arrivedMs, lateMins }] for the ones you reached after the
-//   start (plus grace). On time, already there, or never seen there: not listed.
-export function lateArrivals(items, stops, { now = Date.now(), graceMins = 10, near } = {}) {
-  const out = []
-  for (const it of items || []) {
-    if (!it || !it.place || !Number.isFinite(it.startMs)) continue
-    const end = Number.isFinite(it.endMs) ? it.endMs : it.startMs + 60 * 60000
-    if (it.startMs > now || now - it.startMs > 36 * 3600000) continue
-    const there = (stops || []).filter(s => near(s, it.place)).map(s => ({ a: s.start, b: s.end ?? now }))
-    // There when it started (or within the grace): on time.
-    if (there.some(s => s.a <= it.startMs + graceMins * 60000 && s.b >= it.startMs)) continue
-    const first = there.filter(s => s.a > it.startMs && s.a < end).sort((x, y) => x.a - y.a)[0]
-    if (!first) continue
-    out.push({ ...it, endMs: end, arrivedMs: first.a, lateMins: Math.round((first.a - it.startMs) / 60000) })
-  }
-  return out.sort((a, b) => a.startMs - b.startMs)
-}
-
 // ── The queue ──────────────────────────────────────────────────
-// One prompt at a time, in this order: last night, a late arrival, what you
-// missed (all of it in one question, never one sheet per task).
-//   → { kind: 'night'|'late'|'miss', key, keys: [..], ... } | null
-export function nextPrompt({ night = null, lates = [], misses = [], answered = {}, snoozedUntil = 0, now = Date.now(), rules = DEFAULT_MIND_RULES } = {}) {
+// One prompt at a time, and it's what you missed (all of it in one
+// question, never one sheet per task). A late night and a late arrival are never
+// asked about: Bloom already has them. Vivian (2026-12-27): "ITS HELLA REDUNDANT
+// THEN AND ALREAYD KNOWS".
+//   → { kind: 'miss', key, keys: [..], ... } | null
+export function nextPrompt({ misses = [], answered = {}, snoozedUntil = 0, now = Date.now(), rules = DEFAULT_MIND_RULES } = {}) {
   if (snoozedUntil > now) return null
   const open = (k) => !(k in (answered || {}))
-  if (rules.askLateNights && night && open(`night:${night.date}`)) return { kind: 'night', key: `night:${night.date}`, keys: [`night:${night.date}`], night }
-  if (rules.askLate) {
-    const l = (lates || []).find(x => open(`late:${x.key}`))
-    if (l) return { kind: 'late', key: `late:${l.key}`, keys: [`late:${l.key}`], item: l }
-  }
   if (rules.askMissed) {
     const m = (misses || []).filter(x => open(`miss:${x.key}`))
     if (m.length) return { kind: 'miss', key: `miss:${m[0].key}`, keys: m.map(x => `miss:${x.key}`), items: m }
@@ -195,12 +165,12 @@ export function nextPrompt({ night = null, lates = [], misses = [], answered = {
 }
 
 // ── A check-in Bloom asks for, because of what the day looks like ──────
-// You forget to log a mood; your behaviour doesn't forget to happen. When the
-// day gives a reason — up on the phone after midnight, a long stretch of
-// video, back from the gym, or simply nothing logged by mid-afternoon — Bloom
-// asks once, with the reason, and a mood is one tap.
-//   phone:    lib/usage.js daySummary for today (or null)
-//   activity: { title, endMs } the latest finished activity stay today (or null)
+// Vivian (2026-12-27): "It has a ton of info on me and doesn't need to check in
+// unless it thinks I want to be checked in on", "Or that it is curious abojt and
+// needs info about me". So nothing Bloom recorded (a late night, a long video, a
+// trip to the gym) is by itself a reason to ask how you are. What it can't know is
+// your mood, so it asks when it has had none for MOOD_GAP_DAYS. Rough days and low
+// moods are bodyAskFor and lib/care.js.
 //   checkins: wellness check-ins [{ ts, date }]
 // → { kind: 'nudge', key, keys, reason } | null
 
@@ -216,7 +186,6 @@ export function sleepPlan({ tasks = [], date = '', needHours = 8, fmt = (ms) => 
   if (!first) return null
   return { date, firstStart: first.startMs, bedBy: first.startMs - needHours * 3600000, title: first.title || 'your first thing', firstLabel: fmt(first.startMs) }
 }
-export const NUDGES_A_DAY = 3
 // "How are you?" is not asked again this soon after you answered one. Bedtime
 // asked less than a minute after the up-late question did (Dec 16, 12:29 and
 // 12:31 AM); the second ask is skipped and goodnight goes straight to the day.
@@ -240,29 +209,15 @@ export function automaticMoodAllowed({ today, now, answered = {}, showing = fals
   return !offered || (later >= offered && now >= later + 2 * 3600000)
 }
 
-const NUDGE_QUIET_MS = 3 * 3600 * 1000     // not within this long of your last check-in
+export const MOOD_GAP_DAYS = 3
 const hmText = (mins) => (mins < 60 ? `${mins} minutes` : mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${Math.floor(mins / 60)} hour${mins >= 120 ? 's' : ''}`)
-export function nudgeFor({ today, now = Date.now(), checkins = [], phone = null, activity = null, plan = null, answered = {}, rules = DEFAULT_MIND_RULES, hour = new Date(now).getHours() } = {}) {
-  if (!rules.askCheckins || !today) return null
-  // Up past when you'd need to be asleep for tomorrow's start: this one is
-  // asked whatever else was asked today, once a night.
-  if (plan && now > (plan.bedAt ?? plan.bedBy) && now < plan.firstStart && !(`nudge:${plan.date}:bed` in (answered || {})) && !justCheckedIn(checkins, now)) {
-    const left = Math.max(0, Math.round((plan.firstStart - now) / 60000))
-    return { kind: 'nudge', key: `nudge:${plan.date}:bed`, keys: [`nudge:${plan.date}:bed`], talk: true,
-      reason: `${plan.title} is at ${plan.firstLabel}. If you slept right now you’d get ${hmText(left)}.` }
-  }
-  const mine = (checkins || []).map(c => Date.parse(c.ts)).filter(Number.isFinite)
-  const last = mine.length ? Math.max(...mine) : 0
-  if (now - last < NUDGE_QUIET_MS) return null
-  const used = Object.keys(answered || {}).filter(k => k.startsWith(`nudge:${today}:`))
-  if (used.includes(`nudge:${today}:off`) || used.length >= NUDGES_A_DAY) return null
-  const mk = (type, reason, aboutAt) => (used.includes(`nudge:${today}:${type}`) ? null : { kind: 'nudge', key: `nudge:${today}:${type}`, keys: [`nudge:${today}:${type}`], reason, ...(aboutAt ? { aboutAt } : {}) })
-  const today0 = (checkins || []).some(c => c.date === today)
-  return (phone && phone.nightMins >= 10 && hour < 12 && mk('late', `You were on your phone for ${hmText(phone.nightMins)} after midnight.`))
-    || (phone && phone.videoMins >= 90 && mk('video', `${hmText(phone.videoMins)} of video today.`))
-    || (activity && now - activity.endMs < 3 * 3600 * 1000 && now >= activity.endMs && mk('activity', `${activity.title}.`, activity.endMs))
-    || (!today0 && hour >= 15 && mk('quiet', 'Nothing logged yet today.'))
-    || null
+export function nudgeFor({ today, now = Date.now(), checkins = [], answered = {}, rules = DEFAULT_MIND_RULES, hour = new Date(now).getHours() } = {}) {
+  if (!rules.askCheckins || !today || hour < 15) return null
+  const key = `nudge:${today}:quiet`
+  if (key in (answered || {}) || `nudge:${today}:off` in (answered || {})) return null
+  const last = Math.max(0, ...(checkins || []).map(c => Date.parse(c.ts)).filter(Number.isFinite))
+  if (now - last < MOOD_GAP_DAYS * 86400000) return null
+  return { kind: 'nudge', key, keys: [key], reason: '' }
 }
 
 // "How is your body feeling?" Asked when a mood you logged was low, or when
@@ -294,9 +249,11 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
   // pattern may still merit a current check-in.
   if (low && !lowHasBodyReading) return { kind: 'low', key, keys: [key], reason: 'You logged a low mood a little while ago.', aboutAt: low.at }
   const signs = []
-  if (phone && phone.nightMins >= 30) signs.push(`${hmText(phone.nightMins)} on your phone after midnight`)
+  // The phone after midnight and the short sleep are the same late night, so it counts once.
+  const short = night && (night.noSleep || (Number.isFinite(night.sleepMins) && night.sleepMins < 5 * 60))
+  if (!short && phone && phone.nightMins >= 30) signs.push(`${hmText(phone.nightMins)} on your phone after midnight`)
   if (phone && phone.videoMins >= 120) signs.push(`${hmText(phone.videoMins)} of video`)
-  if (night && (night.noSleep || (Number.isFinite(night.sleepMins) && night.sleepMins < 5 * 60))) signs.push(night.noSleep ? 'no sleep last night' : `about ${hmText(Math.round(night.sleepMins))} of sleep`)
+  if (short) signs.push(night.noSleep ? 'no sleep last night' : `about ${hmText(Math.round(night.sleepMins))} of sleep`)
   if (missed >= 2) signs.push(`${missed} things you didn’t get to`)
   if (signs.length >= 2) return { kind: 'pattern', key, keys: [key], reason: `Today so far: ${signs.join(', ')}.` }
   return null
@@ -321,14 +278,22 @@ export function appAskLabels(labels = {}, hidden = []) {
     .filter(([what, n]) => n >= 2 && !off.has(what) && what.length <= 24 && what.trim().split(/\s+/).length <= 3)
     .sort((a, b) => b[1] - a[1]).map(([what]) => what).slice(0, 6)
 }
+// Watching and scrolling are what those apps are for. And three answers that
+// mostly agree are what you use an app for, so there's nothing left to ask.
+const SCROLL_APP = /instagram|facebook|reddit|snapchat|pinterest|threads|twitter|tumblr|^x$/i
+export const appKnown = (app, used = {}) => {
+  if (isVideoApp(app) || SCROLL_APP.test(app)) return true
+  const ns = Object.values(used || {}).map(Number).filter(n => n > 0), top = Math.max(0, ...ns)
+  return top >= 3 && top >= 0.6 * ns.reduce((a, b) => a + b, 0)
+}
 const focusedApp = app => /^(?:claude|chatgpt|whatsapp)(?:\s|$)/i.test(app)
-export function appAskFor({ today, now = Date.now(), sessions = [], answered = {}, rules = DEFAULT_MIND_RULES, minMins = 15 } = {}) {
+export function appAskFor({ today, now = Date.now(), sessions = [], answered = {}, labels = {}, rules = DEFAULT_MIND_RULES, minMins = 15 } = {}) {
   if (rules.askApps === false || !today) return null
   const asked = Object.keys(answered || {}).filter(k => k.startsWith(`app:${today}:`))
-  if (asked.includes(`app:${today}:off`) || asked.length >= 5) return null
+  if (asked.includes(`app:${today}:off`) || asked.length >= 2) return null
   // Merge nearby uses of the same app only, without counting overlapped minutes twice.
   const runs = [], lastByApp = new Map()
-  for (const x of [...(sessions || [])].filter(x => x.app && Number.isFinite(x.s) && Number.isFinite(x.e) && x.s < x.e && x.e > now - 6 * 3600000).sort((a, b) => a.s - b.s)) {
+  for (const x of [...(sessions || [])].filter(x => x.app && !appKnown(x.app, labels?.[x.app]) && Number.isFinite(x.s) && Number.isFinite(x.e) && x.s < x.e && x.e > now - 6 * 3600000).sort((a, b) => a.s - b.s)) {
     const last = lastByApp.get(x.app)
     if (last && x.s - last.e <= 5 * 60000) {
       last.ms += Math.max(0, x.e - Math.max(last.e, x.s))
@@ -354,8 +319,6 @@ export function appAskFor({ today, now = Date.now(), sessions = [], answered = {
 // The line a prompt's check-in carries, so the rail can say what it was about.
 export function promptAbout(p) {
   if (!p) return ''
-  if (p.kind === 'late') return `${p.item.lateMins} min late to ${p.item.title}`
-  if (p.kind === 'night') return p.night.noSleep ? 'Up all night' : 'Up late'
   if (p.kind === 'nudge') return p.reason || 'Bloom asked'
   if (p.kind === 'bedtime') return 'Bedtime'
   if (p.kind === 'pattern' && p.slot) return `${p.title}: none recorded ${p.misses.length} of the last ${p.of} days`

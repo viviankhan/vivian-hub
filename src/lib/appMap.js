@@ -67,7 +67,7 @@ export const APP_MAP = [
   set('Location & phone signals', 'Settings → Connections → Location & phone signals', 'location phone signals owntracks own tracks shortcuts automation automations check-in checkin link gps where i am app use opened closed screen time battery charging bedtime wake alarm sleep hey bloom siri dictate regions remember where i spend time visits how long was i at work', { settings: 'connections', focus: 'place' }),
 
   // ── How you're running → Settings ──
-  set('Check-ins Bloom asks for', 'Insights → How you’re running → Settings → Check-ins', 'check-ins checkins mood ask me missed plan arrive late body check rough day name long app sessions late nights questions prompts nudges', { mind: 'ask' }),
-  set('Sleep & evenings', 'Insights → How you’re running → Settings → Sleep & evenings', 'sleep hours i need evening bedtime alarm shortcut up by goodnight wording', { mind: 'night' }),
+  set('Check-ins Bloom asks for', 'Insights → How you’re running → Settings → Check-ins', 'check-ins checkins mood ask me missed plan body check rough day name long app sessions questions prompts nudges', { mind: 'ask' }),
+  set('Sleep & evenings', 'Insights → How you’re running → Settings → Sleep & evenings', 'sleep hours i need late nights evening bedtime alarm shortcut up by goodnight wording', { mind: 'night' }),
   set('Places & study words', 'Insights → How you’re running → Settings → Places & study', 'log time at places gym restaurant activity study words skipped study', { mind: 'places' }),
 ]

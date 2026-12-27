@@ -14,7 +14,6 @@
 //       <PromptCheckIn>                   a shared mood and condition check-in
 //       <DidItHappen>                     something is still unchecked — did it happen?
 //       <HowItFelt>                       it did — how did it feel? Only if you want to say
-//       <LateSheet>                       you got in late — how do you feel?
 //       <MindCard>                        Bloom's read (manic · depressive · mixed · stable), with its reasons
 //
 // One question at a time, each asked once, every one skippable. An answer
@@ -50,7 +49,6 @@ import { getJournal } from '../lib/lifelog.js'
 import { useMissing } from '../lib/useCoverage.js'
 import { linksFrom, breakAsk as findBreakAsk } from '../lib/moodLinks.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
-import { atPlace } from '../lib/locationCheck.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
 import { kindOfStop } from '../lib/placeLog.js'
@@ -67,10 +65,10 @@ import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTag
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
 import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, patchEpisode, makeEffect, makeEmotion, checkInRecords } from '../lib/wellness.js'
 import {
-  buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
+  buildMarks, findNight, recentNights, isLateNight, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
-import { normalizeMind, pruneMind, missedTasks, moodLogged, isStudy, lateArrivals, nextPrompt, promptAbout, appAskLabels } from '../lib/mind.js'
+import { normalizeMind, pruneMind, missedTasks, moodLogged, isStudy, nextPrompt, promptAbout, appAskLabels } from '../lib/mind.js'
 import { patternSnoozeKey } from '../lib/patterns.js'
 import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
@@ -414,28 +412,13 @@ export function useMindWatch({
     return missedTasks(recentTasks, { now, graceMins: rules.missGraceMins, studyWords: rules.studyWords })
       .filter(t => t.endMs > mind.since && !askedElsewhere?.includes(t.key))
   }, [recentTasks, now, mind, rules, askedElsewhere])
-  const lates = useMemo(() => {
-    if (!mind) return []
-    return lateArrivals(recentTasks.filter(t => t.place), placeStops, { now, graceMins: rules.lateGraceMins, near: atPlace })
-      // Only on its own day: by the next one it's history, not a question.
-      .filter(t => t.startMs > mind.since && dayKeyOf(t.startMs) === today)
-  }, [recentTasks, placeStops, now, mind, rules, today])
-
-  // The late night worth asking about: last night, once you're up again.
-  const askNight = useMemo(() => {
-    if (!mind || !lastNight || !isLateNight(lastNight, rules.lateAfter)) return null
-    const upAt = lastNight.noSleep ? atHour(lastNight.date, 30) : lastNight.wakeMs
-    if (!Number.isFinite(upAt) || now < upAt || upAt < mind.since) return null
-    return { ...lastNight, streak: lateStreak(nights, rules.lateAfter) }
-  }, [mind, lastNight, nights, rules, now])
-
   // "Later" holds even if Bloom is closed and opened again before then.
   const [snoozedUntil, setSnoozed_] = useState(() => { try { return Number(localStorage.getItem('bloom_ask_later')) || 0 } catch { return 0 } })
   const setSnoozedUntil = (at) => { setSnoozed_(at); try { localStorage.setItem('bloom_ask_later', String(at)) } catch {} }
   const prompt = useMemo(() => {
     if (!mind) return null
-    return nextPrompt({ night: askNight, lates, misses, answered: mind.answered, snoozedUntil, now, rules })
-  }, [mind, askNight, lates, misses, snoozedUntil, now, rules])
+    return nextPrompt({ misses, answered: mind.answered, snoozedUntil, now, rules })
+  }, [mind, misses, snoozedUntil, now, rules])
 
   const markAnswered = useCallback((keys) => saveMind(m => ({ ...m, answered: { ...m.answered, ...Object.fromEntries(keys.map(k => [k, Date.now()])) } })), [saveMind])
   // ── Something that keeps not happening ───────────────────────
@@ -700,9 +683,8 @@ export function useMindWatch({
     if (askedIn && rules.askCheckins && !justCheckedIn(checkins, now) && !mind.answered?.[`nudge:${today}:off`]) return { kind: 'nudge', key: `nudge:${today}:push`, keys: [`nudge:${today}:push`], reason: '' }
     // Not in the first hour Bloom has been watching: it has nothing to go on yet.
     if (now - (mind.since || now) < 3600000) return null
-    const acts = (timeLogs || []).filter(t => t.via === 'place' && t.date === today && t.createdAt).map(t => ({ title: t.title, endMs: Date.parse(t.createdAt) })).filter(a => Number.isFinite(a.endMs)).sort((a, b) => b.endMs - a.endMs)
-    return nudgeFor({ today, now, checkins, phone: daySummary(sessions, today), activity: acts[0] || null, plan, answered: mind.answered, rules })
-  }, [mind, askedIn, snoozedUntil, now, today, checkins, sessions, timeLogs, rules, plan])
+    return nudgeFor({ today, now, checkins, answered: mind.answered, rules })
+  }, [mind, askedIn, snoozedUntil, now, today, checkins, rules])
 
   // "How is your body feeling?" after a low mood or a rough pattern (lib/mind.js bodyAskFor).
   const bodyAsk = useMemo(() => {
@@ -715,7 +697,7 @@ export function useMindWatch({
   const appAsk = useMemo(() => {
     if (!mind || snoozedUntil > now || !addTimeLog) return null
     if (now - (mind.since || now) < 3600000) return null
-    return appAskFor({ today, now, sessions, answered: mind.answered, rules })
+    return appAskFor({ today, now, sessions, answered: mind.answered, labels: mind.appLabels, rules })
   }, [mind, snoozedUntil, now, today, sessions, rules, addTimeLog])
 
   // ── Goodnight (lib/goodnight.js) ─────────────────────────────
@@ -911,14 +893,12 @@ export function useMindWatch({
   // The message says what was saved, with Undo. Undo brings the question back too (`marks` are its answers).
   const saveCheckIn = (moments, ask, { marks = [], undo } = {}) => {
     const stamp = new Date()
-    const eventPrompt = ask.kind === 'late'
     let nextEpisodes = episodes, nextCheckins = checkins, nextGame = game
     for (const moment of moments) {
       const out = checkInRecords({
         ...moment, now: stamp, episodes: nextEpisodes, checkins: nextCheckins, game: nextGame, savePhotos,
-        // An explicitly chosen current mood is a separate record, not an answer about the event.
-        via: eventPrompt && !Number.isFinite(moment.aboutAt) ? 'check-in' : ask.key?.startsWith('body:') ? 'body' : ask.kind,
-        about: (eventPrompt && !Number.isFinite(moment.aboutAt)) || ask.key?.startsWith('body:') ? undefined : (ask.about ?? promptAbout(ask)),
+        via: ask.key?.startsWith('body:') ? 'body' : ask.kind,
+        about: ask.key?.startsWith('body:') ? undefined : (ask.about ?? promptAbout(ask)),
         eventKey: ask.eventKey,
       })
       nextEpisodes = out.episodes ?? nextEpisodes
@@ -961,15 +941,6 @@ export function useMindWatch({
     if (nightBegun && nightAsk && prompt) snooze()
   }
   const promptSheet = (ask, onClose) => {
-    const onSave = (moments, how) => saveCheckIn(moments, ask, how)
-    const onNever = () => markAnswered(ask.keys)
-    if (ask.kind === 'night') {
-      const at = ask.night.bedMs || ask.night.lastSeenMs
-      const reason = at ? `${ask.night.bedSrc === 'you' ? 'You logged bedtime at' : 'Last sign of activity:'} ${fmtClock(at)}.` : 'Activity was recorded overnight.'
-      return <PromptCheckIn key={ask.key} title="How was last night?" reason={reason} pastAt={at || undefined}
-        testId="night-sheet" saveId="night-save" checkInProps={checkInProps}
-        onSave={onSave} onLater={snooze} onNever={onNever} onClose={onClose} neverId="night-never" neverLabel="Don’t ask about last night" />
-    }
     if (ask.kind === 'miss') {
       // The tick or the mark is the answer, so Undo takes the answer back too.
       // Answering one of several keeps the sheet open for the rest.
@@ -984,8 +955,7 @@ export function useMindWatch({
         onDid={item => { try { markDone?.(item) } catch {} ; if (!moodLogged(item, checkins)) setFelt(item); stay() }}
         onMissed={async item => { stay(); try { await markDidnt?.(item) } catch {} }} />
     }
-    return <LateSheet key={ask.key} item={ask.item} checkInProps={checkInProps} onSave={onSave}
-      onLater={snooze} onNever={onNever} onClose={onClose} />
+    return null
   }
 
   // Nothing opens over the day by itself. A question waits with the blob (`asks`)
@@ -1197,13 +1167,12 @@ export function useMindWatch({
         onNever={() => markAnswered([...careAsk.keys, `care:${today}:break-off`])} /> })
     }
   }
-  // Something that happened, or didn't, or last night.
+  // Something that happened, or didn't. Never last night: a late one is already recorded.
   if (prompt) {
     const items = prompt.kind === 'miss' ? prompt.items : [prompt.item].filter(Boolean)
     ask({ key: prompt.key, kind: prompt.kind, about: items.map(t => t?.key).filter(Boolean), dismiss: () => markAnswered(prompt.keys), sheet: promptSheet(prompt),
-      text: prompt.kind === 'night' ? (prompt.night?.bedSrc === 'phone' ? 'Your phone was active for part of last night. Want to add a note?' : 'It looks like you were awake for part of last night. Want to add a note?')
-        : prompt.kind === 'miss' ? (items.length === 1 ? `${items[0].title} is still unchecked.` : items.length === 2 ? 'Two things from earlier are still unchecked.' : `${items.length} things from earlier are still unchecked.`)
-        : `You got to ${items[0]?.title} ${items[0]?.lateMins} min late. Want to note anything about it?` })
+      text: prompt.kind === 'miss' ? (items.length === 1 ? `${items[0].title} is still unchecked.` : items.length === 2 ? 'Two things from earlier are still unchecked.' : `${items.length} things from earlier are still unchecked.`)
+        : '' })
   }
   // A reminder you tapped on your phone opens what it was about.
   const tappedKey = askedIn && nudge?.key.endsWith(':push') ? nudge.key : askedCare && careAsk?.kind === 'eat' ? careAsk.key : null
@@ -1513,15 +1482,6 @@ function HowItFelt({ item, checkInProps, onSave }) {
       <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} />
       {mood && <div className="rail-save"><button type="button" className="rail-log" data-testid="felt-save" onClick={() => onSave({ mood })}>Save</button></div>}
     </PromptSheet>
-  )
-}
-
-// ── "You got there late" ───────────────────────────────────────
-function LateSheet({ item, checkInProps, onSave, onLater, onNever, onClose }) {
-  return (
-    <PromptCheckIn title={`You got to ${item.title} ${item.lateMins} min late.`} reason={`Planned for ${fmtClock(item.startMs)}. Arrived at ${fmtClock(item.arrivedMs)}.`}
-      eventFirst pastAt={item.arrivedMs} testId="late-sheet" saveId="feeling-save" laterId="feeling-later" neverId="feeling-never"
-      checkInProps={checkInProps} onSave={onSave} onLater={onLater} onNever={onNever} onClose={onClose} neverLabel="Don’t ask about this" />
   )
 }
 
@@ -1954,25 +1914,22 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
     return () => clearTimeout(t)
   }, [focus])
   const [words, setWords] = useState(rules.studyWords.join(', '))
-  const asks = ['askCheckins', 'askMissed', 'askLate', 'askBody', 'askApps', 'askLateNights', 'care'].filter(k => rules[k]).length
+  const asks = ['askCheckins', 'askMissed', 'askBody', 'askApps', 'care'].filter(k => rules[k]).length
   const webSum = webStatus(webSource).word
   const musicSum = lastfm?.lb ? `ListenBrainz · ${lastfm.lb}` : 'Not connected'
   const go = (id) => setOpen(id)
   return (
     <div className="mind-settings" data-testid="mind-settings-panel" ref={panel}>
-      <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} of 7 on`}>
+      <Section id="ask" open={open} onOpen={go} testid="ms-ask" title="Check-ins" summary={`${asks} on`}>
         <Toggle on={rules.askCheckins} onChange={v => onRules({ askCheckins: v })}
-          more="When the day gives a reason: late phone use, long video, back from the gym, nothing logged, or up too late for tomorrow.">Mood check-ins</Toggle>
+          more="Only when Bloom has gone three days without hearing how you are.">Mood check-ins</Toggle>
         <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>After a plan left empty</Toggle>
-        <Toggle on={rules.askLate} onChange={v => onRules({ askLate: v })}>When I arrive late</Toggle>
         <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}
-          more="Asks how your body feels after a low mood, or when the day shows a rough pattern: late-night phone, hours of video, little sleep, plans you didn’t get to.">Body check after a rough day</Toggle>
+          more="Asks how your body feels after a low mood, or when the day shows a rough pattern: a late night, hours of video, plans you didn’t get to. One of those by itself isn’t a reason.">Body check after a rough day</Toggle>
         <Toggle on={rules.care} onChange={v => onRules({ care: v })}
           more="“Have you eaten?” when you log hungry, or when no meal is recorded by the afternoon or evening; an easier day after a rough stretch, with plans you can move to the inbox; and This week. At most twice a day, 8 AM to 10 PM, never after goodnight.">Look after me</Toggle>
         <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}
-          more="After 15 minutes or more in one app, Bloom asks what it was for and logs the time under that name.">Name long app sessions</Toggle>
-        <Toggle on={rules.askLateNights} onChange={v => onRules({ askLateNights: v })}
-          extra={<input type="time" className="mind-time" value={rules.lateAfter} aria-label="Late after" onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />}>Late nights past</Toggle>
+          more="After 15 minutes or more in an app that could be for anything, like Claude, Bloom asks what it was for and logs the time under that name. Not for videos or scrolling, and not once it knows what you use an app for.">Name long app sessions</Toggle>
       </Section>
 
       <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · goodnight ${!rules.goodnight ? 'off' : rules.wakeTime ? `up by ${fmtOffset(clockOffsetMins(rules.wakeTime))}` : 'from your schedule'}`}>
@@ -1981,6 +1938,10 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
           <input type="time" className="mind-time" value={rules.wakeTime} data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />
         </label>
         <p className="mind-note">Goodnight is ready when tonight’s sleep starts on your schedule, or eight and a half hours before tomorrow’s wake time. The time here is for mornings with nothing scheduled, or when you’re up before your first thing. What’s in goodnight, and turning it off, is in Settings → Morning & night.</p>
+        <label className="mind-field">
+          <span>A night counts as late past</span>
+          <input type="time" className="mind-time" value={rules.lateAfter} onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />
+        </label>
         <label className="mind-field">
           <span>Shortcut to run after Done</span>
           <input type="text" value={rules.sleepShortcut} placeholder="Bloom Sleep" maxLength={60} autoCapitalize="off" autoCorrect="off" spellCheck={false} data-testid="ms-shortcut" onChange={e => onRules({ sleepShortcut: e.target.value })} />
