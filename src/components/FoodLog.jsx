@@ -10,7 +10,7 @@
 //
 // Dec 27, of a meal she tapped on the timeline: "I already logged it but it feels
 // like it's asking me to relog it". So one that's logged opens as what you had:
-// no box until you tap the food, and no Save until something is changed.
+// no box, its words changed right where they are, and no Save until something is changed.
 //
 // Closing it saves nothing and loses nothing: what you'd started is there the
 // next time it's opened. Only Save writes, and Save has an Undo.
@@ -59,7 +59,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const [phase, setPhase] = useState('')   // 'photo' | 'save'
   const [moving, setMoving] = useState(false)   // the photo, in its circle on the timeline
   const [picking, setPicking] = useState(false)   // choosing its icon
-  const [editing, setEditing] = useState(false)   // the food of a logged one was tapped, to change it
+  const [editing, setEditing] = useState(false)   // the words of a logged one were tapped; the camera is there then
   const [problem, setProblem] = useState('')
   const [note, setNote] = useState('')
   const [many, setMany] = useState(0)   // how many earlier foods are showing
@@ -99,7 +99,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
       if (picking) { if (e.key === 'Escape') { e.preventDefault(); setPicking(false) } return }
       if (e.key === 'Escape') { e.preventDefault(); if (!busy.current) onClose(); return }
       if (e.key !== 'Tab') return
-      const all = [...box.current.querySelectorAll('button, input, select')].filter(x => !x.disabled && x.tabIndex >= 0 && x.offsetParent)
+      const all = [...box.current.querySelectorAll('button, input, select, textarea')].filter(x => !x.disabled && x.tabIndex >= 0 && x.offsetParent)
       const end = e.shiftKey ? all[0] : all[all.length - 1]
       if (document.activeElement === end || !box.current.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? all[all.length - 1] : all[0])?.focus() }
     }
@@ -186,6 +186,8 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const at = draftTime(d), counts = willCount(d)
   // Already in the log as eaten: shown as it is, not asked for again.
   const logged = !!d.updatedAt && !d.bare && entries[d.id]?.eatenAt != null, changed = isStarted(d)
+  // Its words are changed right where they are, so it looks the same while you do.
+  const plain = logged && !entries[d.id].foodNameMissing
   const title = logged ? SLOT_WORD[d.slot] : 'Log food'
   const line = [logged && !changed ? 'Logged' : SLOT_WORD[d.slot], at != null ? whenWords(at) : 'add the time'].join(' · ')
   const facts = nutritionWords(d), label = d.updatedAt ? calorieEstimate(entries[d.id]) : null
@@ -199,11 +201,12 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         </span></button>
         <div className="mind-title">{title}</div><button type="button" className="food-x" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
       <div className="food-body" ref={body}><fieldset disabled={phase === 'save'}>
-        <div className="food-what" data-plain={logged && !editing && d.food ? '' : undefined}>
-          {logged && !editing && d.food ? <button type="button" className="food-had" data-testid="food-had" aria-label={`${d.food}. Change`} onClick={() => setEditing(true)}>{d.food}</button>
-          : <input ref={name} autoFocus={editing} aria-label="Food" value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done"
+        <div className="food-what" data-plain={plain ? '' : undefined}>
+          {plain ? <label className="food-had" data-pencil={editing ? undefined : ''} data-words={d.food}><textarea ref={name} data-testid="food-had" aria-label="Food" rows={1} value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done" onFocus={() => setEditing(true)}
+            onChange={e => set('food', e.target.value.replace(/\n/g, ' '))} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />{!editing && <InlineIcon id="pencil" size={18} />}</label>
+          : <input ref={name} aria-label="Food" value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done"
             onChange={e => set('food', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />}
-          {logged && !editing && d.food && !d.image && !d.face ? null : d.savedPhoto ? d.image ? <button type="button" className="food-shoot" aria-label="Move photo" onClick={() => setMoving(true)}><img src={d.image} alt="Food photo" /></button> : d.face && <PhotoFace value={photoIcon(d.face)} size={36} style={{ width: 36, borderRadius: 8 }} />
+          {plain && !editing && !d.image && !d.face ? null : d.savedPhoto ? d.image ? <button type="button" className="food-shoot" aria-label="Move photo" onClick={() => setMoving(true)}><img src={d.image} alt="Food photo" /></button> : d.face && <PhotoFace value={photoIcon(d.face)} size={36} style={{ width: 36, borderRadius: 8 }} />
             : <button type="button" className="food-shoot" aria-label={d.image ? 'Change photo' : 'Add a photo'} aria-busy={phase === 'photo'} disabled={phase === 'photo'} onClick={addPhoto}>
               {d.image ? <img src={d.image} alt="" /> : <InlineIcon id="camera" size={20} />}</button>}
         </div>

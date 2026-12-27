@@ -50,7 +50,7 @@ const EDIT_LOG = [
     summary: 'A meal you logged opens as logged',
     changes: [
       'Tapping a meal on your timeline used to open Log food again, with the box and a Save button, as if it wasn’t in yet. Now it says Lunch, shows everything you wrote, and says it’s logged and for when.',
-      'Tap the food or the time to change it. Save changes only shows up once you’ve changed something.',
+      'Any meal can still be changed, however long ago it was. Tap the words, or the pencil next to them, and type right there. Tap the time to change that. Save changes only shows up once you’ve changed something.',
     ],
   },
   {
