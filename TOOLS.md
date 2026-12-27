@@ -47,7 +47,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 | To… | Use | How to reach it from somewhere else |
 |---|---|---|
-| Log mood, feelings, energy, health or conditions, for now or an earlier time | The mood sheet, `MomentSheet` in `DayRail.jsx` | It takes `title`, `begin`, `initialStart`, `retrospective` and `moodOnly`. Inside another sheet: `inSheet`. A condition that's going on, with its slider and ✕ end: `RunningCondition` there, also used in `BloomWellness.jsx`. Changing one already saved: `MomentDetails` |
+| Log mood, feelings, energy, health or conditions, for now or an earlier time | The mood sheet, `MomentSheet` in `DayRail.jsx` | It takes `title`, `begin`, `initialStart`, `retrospective` and `moodOnly`. Inside another sheet: `inSheet`. A condition that's going on, with its slider and ✕ end: `RunningCondition` there, also used in `BloomWellness.jsx`. Changing one already saved: `MomentDetails`. Its conditions are bubbles in folders she fills: `ConditionBubbles.jsx`, rules in `fxFolders.js` |
 | Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
 | Log a photo of anything | The blob's Photo (in the bubble it shares with food), `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
 | Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |
@@ -91,9 +91,9 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **Sheets, how they look:** always `var(--sheet)` for the sheet, `var(--film)` over the page behind it, and `var(--glass)` for what's on it. The class `mind-sheet` in `mind-scrim` has all three. `tests/sheetLook.test.mjs` fails on any other color.
 - **Buttons on a sheet, always these:** `SheetHead.jsx` (its name, and × to leave), one main button `.rail-log` (Save, or Edit; a soft pill in `--go`), a question's answers or a list to pick from in `.sheet-picks`, and anything lesser as a `.mind-link` in `.mind-links` under it. No Close, Cancel or Undo. A new kind of button row fails `tests/sheetLook.test.mjs`.
 - **What was just logged from a photo:** `PhotoCard` in `FoodPhoto.jsx` (Edit and ×), for food and for `PhotoLog.jsx`.
-- **Sheets:** closing with a flick `swipeClose.js`; staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
+- **Sheets:** swiping down to close, and the small picture that brings it back, are automatic for every one (`swipeSheets` in `swipeClose.js`, by class name; a sheet that a tap outside must not close has `data-stay`); staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
 - **Finishing something:** `bloom.js` (the flower, and `shineOnce` for a task finished in Focus), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
-- **Clothes:** `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
+- **Clothes:** by category and sorted, for picking or looking through: `Rack` in `Wardrobe.jsx`. Drawn: `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
 
 ## Pages, and what's on them
 

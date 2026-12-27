@@ -10,8 +10,6 @@
 // Neither opens by itself.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SleepSheetClose } from './PromptCheckIn.jsx'
-import { useSwipeClose } from '../lib/swipeClose.js'
-import { Scene } from './InsightPictures.jsx'
 import { Moon } from './NightSky.jsx'
 import LiveSky from './LiveSky.jsx'
 import Campfire from './Campfire.jsx'
@@ -29,7 +27,7 @@ import { startFirstUp, useFirstUp } from '../lib/firstUp.js'
 import { skyHeight, skyLook } from '../lib/skyLook.js'
 import { shownIconFor } from '../lib/glyphs.jsx'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
-import { goodnightCoin, shortcutLink, shortcutRunLink } from '../lib/goodnight.js'
+import { shortcutLink, shortcutRunLink } from '../lib/goodnight.js'
 import { skyFor, skyNow, skyWords } from '../lib/nightSky.js'
 import { CREDIT, clock, dayHours, dayWeather, dayWords, degrees, nowWeather, wearLine, whatToWear } from '../lib/weather.js'
 import { hasOutfit, lastLike, neverPicked } from '../lib/daybreak.js'
@@ -88,13 +86,12 @@ const Chevron = ({ back }) => <svg viewBox="0 0 24 24" width="22" height="22" ar
 // motion is reduced. A `late` page can't be gone back from and has no dot.
 //   pages: [{ id, node, auto, late, tap, next: { label, testId, onClick }, left }]
 function Flow({ label, testId, screenTestId, closeLabel, pages, sky, cls = () => '', onClose, onEdit }) {
-  const screen = useRef(null), sheet = useRef(null), [at, setAt] = useState(pages[0].id), [was, setWas] = useState(null), touch = useRef(null)
+  const sheet = useRef(null), [at, setAt] = useState(pages[0].id), [was, setWas] = useState(null), touch = useRef(null)
   const i = Math.max(0, pages.findIndex(p => p.id === at)), page = pages[i], dots = pages.filter(p => !p.late)
   const to = (n) => { const p = pages[n]; if (!p || p.id === page.id) return; setWas(page.id); setAt(p.id) }
   const next = () => { page.next?.onClick?.(); if (!page.late) to(i + 1) }, back = () => { if (i > 0 && !page.late) to(i - 1) }
   const go = useRef({}); go.current = { next, back, on: () => to(i + 1), can: !page.next?.onClick && i < pages.length - 1 }
   useSheet(sheet, onClose, at)
-  useSwipeClose(screen, { onClose, easy: true })
   useEffect(() => { if (!was) return; const t = setTimeout(() => setWas(null), 800); return () => clearTimeout(t) }, [was, at])
   useEffect(() => { if (!page.auto || still()) return; const t = setTimeout(() => go.current.on(), page.auto); return () => clearTimeout(t) }, [at])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -109,7 +106,7 @@ function Flow({ label, testId, screenTestId, closeLabel, pages, sky, cls = () =>
     if (dx < 0 && go.current.can) next(); else if (dx > 0) back()
   }
   const n = page.next || { testId: 'flow-next' }
-  return <div ref={screen} className="db-screen" data-testid={screenTestId}>
+  return <div className="db-screen" data-testid={screenTestId}>
     {sky?.(page.id)}
     <div ref={sheet} className={`db ${cls(page.id)}`} role="dialog" aria-modal="true" aria-label={label(page.id)} data-testid={testId} data-page={page.id}
       onTouchStart={e => { touch.current = e.touches.length === 1 && !e.target.closest('input') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null }} onTouchEnd={lift}>
@@ -179,6 +176,7 @@ function WearPage({ wx, date, now, prefs, outfits, ahead = false, plain = false,
         onFound={(wear, isNew, all) => { setFresh(isNew); save({ items: wear.reduce((l, id) => (l.includes(id) ? l : putOn(l, id, all)), ids) }) }} />
       {like && <button type="button" className="mind-link" data-testid="outfit-like" onClick={() => save({ items: like.items, note: like.note })}>Same as {new Date(like.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>}
       <input className="rail-emo-input outfit-note" value={typed ?? mine?.note ?? ''} maxLength={140} data-testid="outfit-note" aria-label="Outfit, in words" placeholder="Or type it" onChange={e => setTyped(e.target.value)} onBlur={() => { if (typed != null && typed.trim() !== (mine?.note || '')) save({ note: typed.trim() }); setTyped(null) }} />
+      <button type="button" className="rail-log" data-testid="outfit-save" onClick={() => { save({ note: (typed ?? mine?.note ?? '').trim() }); setTyped(null); setRack(null); setMore(true) }}>Save</button>
       {edit && wardrobe[edit] && <PieceEditor key={edit} id={edit} piece={wardrobe[edit]} onClose={() => setEdit(null)} />}
     </div> : <>
       {line && <p className="db-line" data-testid="wx-line">{line}</p>}
@@ -259,82 +257,59 @@ export function WeatherSheet({ date, today, now, prefs, outfits, onOutfit, onSpo
     sky={() => <Outside outside={outside} look={look} />} />
 }
 
-// ── The day, in the pictures Insights uses ────────────────────
-function DayPictures({ items }) {
-  const box = useRef(null), [w, setW] = useState(0)
-  useLayoutEffect(() => { const see = () => setW(Math.round(box.current?.clientWidth || 0)); see(); const o = new ResizeObserver(see); o.observe(box.current); return () => o.disconnect() }, [])
-  if (!items.length) return <span ref={box} hidden />
-  const h = items.length > 8 ? 430 : items.length > 4 ? 380 : items.length > 1 ? 290 : 190
-  return <div ref={box} className="living gn-pics" data-testid="goodnight-pictures" data-count={items.length} role="img" aria-label={`Today: ${items.map(x => (x.sub ? `${x.label} ${x.sub}` : x.label)).join(', ')}`} style={{ minHeight: h }}>
-    {w > 0 && <Scene items={items} w={w} h={h} most={210} animate />}
-  </div>
-}
-
 // ── Goodnight (lib/goodnight.js) ──────────────────────────────
-export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null, shortcut = '', alarm = null, prefs, nick, outfits, onOutfit, onSpot, onGoodnight, onPick, onSkip, onDone, onClose, onEdit }) {
-  const wx = useWeather(), has = (id) => parts.includes(id), now = Date.now(), outside = useSky(wx, now), { out, sky } = outside
-  // A coin already saved keeps its symbol, and its finished-day look as a
-  // memento; "Everything you planned is done" is only said while it is true
-  // now (lib/goodnight.js goodnightCoin).
-  const [badge, setBadge] = useState(() => goodnightCoin(saved, recap).badge)
+// Vivian (2026-12-27): the last button "should say, campfire with an arrow. Then, when you get there, it shows
+// you your medal, recaps your day, and says goodnight". So the pages are only what's ahead, and how the day
+// went is told at the fire (Closing, below).
+export function GoodnightSheet({ recap, parts, next = null, prefs, outfits, onOutfit, onSpot, onFire, onSkip, onClose, onEdit }) {
+  const wx = useWeather(), has = (id) => parts.includes(id), now = Date.now(), outside = useSky(wx, now)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
   const [quote] = useState(() => (has('quote') && recap.signals ? nextQuote(daySignals({ ...recap.signals, hour: new Date().getHours() })) : null))
-  const [picking, setPicking] = useState(false)
-  const [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none'))
-  const pick = (c) => { const n = { ...badge, ...c }; setBadge(n); onPick(n) }
-  // Done goes on to sleep mode and, when a Shortcut is named in settings, opens it.
-  // An alarm Shortcut comes first: it is handed the wake time ('7:30 AM') and
-  // sets the iPhone alarm (it can end by running the sleep Shortcut too).
-  const done = () => {
-    onDone()
-    const link = alarm ? shortcutRunLink(alarm.name, alarm.label) : shortcut ? shortcutLink(shortcut) : ''
-    if (link) { try { window.location.href = link } catch {} }
-  }
   const day = next ? dayWeather(wx.fc, ...dayHours(next.date, now)) : null, sees = has('sunset')
-  const cur = nowWeather(wx.fc, now), after = (id) => id === 'night' || id === 'coin', look = (id) => lookOf(outside, id === 'tomorrow' ? day || cur : cur), light = sees && look('night').ink === 'dark', shows = (id) => sees || id === 'tomorrow'
-  // Only a sky with something rare in it says so.
-  const rare = outside.moon != null && (sky.eclipse || sky.supermoon || sky.bluemoon || sky.meteors) ? skyWords(sky, clock).at(-1) : ''
-  const word = <Big text="Sleep tight" nick={nick} outside={sees ? outside : {}} testId="goodnight-word">{sees && rare && <p data-testid="goodnight-over">{rare}</p>}</Big>
-  const alone = sees && has('coin') && !still()      // "Sleep tight" has the sky to itself, then fades to the coin
-  const shut = { label: 'Done', testId: 'goodnight-close', onClick: done, data: { 'data-shortcut': (alarm ? alarm.name : shortcut) || undefined, 'data-alarm': alarm ? alarm.label : undefined } }
-  const coin = has('coin') && <>
-    <div className="gn-coin" data-testid="goodnight-coin"><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} stuff={badge.stuff} date={recap.date} full={badge.full === true} size={132} live /></div>
-    {goodnightCoin(saved, recap).saysDone && <p className="gn-full" data-testid="goodnight-full">Everything you planned is done.</p>}
-    <p className="vh" data-testid="goodnight-saved">Saved to your calendar.</p>
-    {picking && <div className="gn-picks" role="group" aria-label="Symbol">
-      {recap.choices.map(c => (
-        <button key={c.glyph} type="button" className={`gn-pick ${c.glyph === badge.glyph ? 'on' : ''}`} aria-pressed={c.glyph === badge.glyph} onClick={() => pick(c)}>
-          <Icon value={c.glyph} size={22} /><span>{c.why}</span>
-        </button>
-      ))}
-    </div>}
-    <div className="gn-tools">
-      {!picking && <button type="button" className="fl-round" aria-label="Change symbol" data-testid="goodnight-change" onClick={() => setPicking(true)}><Icon value="glyph:sparkle" size={20} /></button>}
-      {tilt === 'ask' && <button type="button" className="fl-round wide" data-testid="goodnight-tilt" onClick={async () => setTilt((await askTilt()) ? 'on' : 'no')}>Tilt</button>}
-    </div>
-  </>
+  const cur = nowWeather(wx.fc, now), look = (id) => lookOf(outside, id === 'tomorrow' ? day || cur : cur), shows = (id) => sees || id === 'tomorrow'
   const says = has('quote') && (recap.lift ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p> : quote && <Quote quote={quote} testId="goodnight-quote" />)
   const pages = [
-    has('day') && { id: 'day', node: <>
-      <DayPictures items={pictures} />
-      {recap.lines.length > 0 && <ul className="vh" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
-      <p className="db-line">{pictures.length || recap.lines.length ? weekday(recap.date) : 'Nothing logged today.'}</p>
-    </> },
     next && has('tomorrow') && { id: 'tomorrow', node: <WearPage wx={wx} date={next.date} now={now} prefs={prefs} outfits={outfits} ahead onOutfit={onOutfit} first={next.first ? next.first.text.replace(' is first, at ', ', ').replace(/\.$/, '') : ''} onSpot={onSpot} /> },
     says && { id: 'quote', node: says },
   ].filter(Boolean)
-  if (!pages.length) pages.push({ id: 'day', node: null })
-  const end = pages.at(-1)
+  if (!pages.length) pages.push({ id: 'quote', node: null })
   pages[0].left = <button type="button" className="mind-link" data-testid="goodnight-skip" onClick={onSkip}>Not tonight</button>
-  end.next = { label: 'Goodnight', testId: 'goodnight-go', onClick: () => onGoodnight(has('coin') ? badge : null) }
-  if (alone || !has('coin')) pages.push({ id: 'night', late: true, auto: alone ? 5600 : 0, next: shut, node: word })
-  if (has('coin')) pages.push({ id: 'coin', late: true, next: shut, node: <>{!alone && word}{coin}</> })
-  return <Flow label={(id) => (after(id) ? 'Goodnight' : 'Your day')} testId="goodnight" screenTestId="goodnight-scrim" pages={pages} onClose={onClose} onEdit={onEdit}
-    cls={(id) => `gn-sheet ${after(id) ? 'late' : ''} ${(shows(id) ? look(id).ink === 'light' : after(id)) || id === 'coin' ? 'dark' : ''}`}
-    sky={(id) => <>
-      {shows(id) && <Outside outside={outside} look={look(id)} clear={id === 'night'} />}
-      <i className="fl-dark" style={{ opacity: (id === 'coin' && light) || (after(id) && !sees) ? 1 : 0 }} />
-    </>} />
+  pages.at(-1).next = { label: <>Campfire <Chevron /></>, testId: 'goodnight-go', onClick: onFire }
+  return <Flow label={() => 'Goodnight'} testId="goodnight" screenTestId="goodnight-scrim" pages={pages} onClose={onClose} onEdit={onEdit}
+    cls={(id) => `gn-sheet ${shows(id) && look(id).ink === 'light' ? 'dark' : ''}`}
+    sky={(id) => shows(id) && <Outside outside={outside} look={look(id)} />} />
+}
+
+// ── The day's end, at the fire ────────────────────────────────
+// Your medal, held up, then it goes to its stick; the day, a line at a time; and
+// "Sleep tight". It goes on by itself, and a tap goes on sooner. A tap on the
+// medal changes its symbol, and holds it there until you've picked.
+//   told: { date, badge, lines, finished, choices, medal, shortcut, alarm }
+function Closing({ told, nick, rare, onStep, onPick, onEnd }) {
+  const steps = useMemo(() => [told.medal && 'medal', (told.lines.length > 0 || told.finished) && 'day', 'night'].filter(Boolean), [told]), [i, setI] = useState(0), step = steps[i]
+  const [picking, setPicking] = useState(false), [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none')), coin = useRef(null), [to, setTo] = useState(null), badge = told.badge
+  const link = told.alarm ? shortcutRunLink(told.alarm.name, told.alarm.label) : told.shortcut ? shortcutLink(told.shortcut) : ''
+  const lines = [...told.lines, ...(told.finished ? ['Everything you planned is done.'] : [])]
+  const on = () => {
+    // To the stick beside the fire, wherever that is on this screen.
+    if (step === 'medal') { const a = coin.current?.getBoundingClientRect(), b = document.querySelector('.slp [data-testid="camp-medal"] .coin')?.getBoundingClientRect(); setTo(a && b ? { x: b.x + b.width / 2 - a.x - a.width / 2, y: b.y + b.height / 2 - a.y - a.height / 2, s: b.width / a.width } : { x: 0, y: 0, s: .6 }) }
+    if (i < steps.length - 1) setI(i + 1); else if (!link) onEnd()
+  }
+  const go = useRef(null); go.current = on
+  useLayoutEffect(() => { onStep(step) }, [step])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (picking || (step === 'night' && link)) return; const t = setTimeout(() => go.current(), step === 'medal' ? 6500 : step === 'day' ? 3200 + lines.length * 2300 : 7000); return () => clearTimeout(t) }, [step, picking])   // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="cz" data-testid="goodnight-close-scene" data-step={step} onClick={e => { e.stopPropagation(); if (picking) setPicking(false); else on() }}>
+    {told.medal && (step === 'medal' || to) && <div className={`cz-medal${step === 'medal' ? '' : ' off'}`} data-testid="goodnight-coin" inert={step === 'medal' ? undefined : ''}>
+      <button ref={coin} type="button" aria-label="Your medal for today. Change its symbol" data-testid="goodnight-change" style={to ? { transform: `translate(${to.x}px, ${to.y}px) scale(${to.s})` } : undefined} onClick={e => { e.stopPropagation(); setPicking(!picking) }}><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} stuff={badge.stuff} date={told.date} full={badge.full === true} size={148} live /></button>
+      {picking && <div className="cz-picks" role="group" aria-label="Symbol" onClick={e => e.stopPropagation()}>
+        {told.choices.map(c => <button key={c.glyph} type="button" aria-label={c.why} aria-pressed={c.glyph === badge.glyph} onClick={() => { onPick(c); setPicking(false) }}><Icon value={c.glyph} size={28} color="currentColor" /></button>)}
+        {tilt === 'ask' && <button type="button" className="fl-word" data-testid="goodnight-tilt" onClick={async () => setTilt((await askTilt()) ? 'on' : 'no')}>Tilt</button>}
+      </div>}
+    </div>}
+    {step === 'day' && <div className="cz-day" data-testid="goodnight-lines">{lines.map((l, n) => <p key={n} style={{ '--n': n }}>{l}</p>)}</div>}
+    {step === 'night' && <div className="cz-night"><h1 data-testid="goodnight-word">Sleep tight{nick && <>,<br />{nick}</>}</h1>{rare && <p data-testid="goodnight-over">{rare}</p>}
+      {link && <button type="button" className="fl-word" data-testid="goodnight-close" data-shortcut={(told.alarm ? told.alarm.name : told.shortcut) || undefined} data-alarm={told.alarm ? told.alarm.label : undefined} onClick={e => { e.stopPropagation(); onEnd(); try { window.location.href = link } catch {} }}>Done</button>}</div>}
+  </div>
 }
 
 // ── Sleep mode (lib/goodnight.js asleepNow) ───────────────────
@@ -345,10 +320,11 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
 // Around the fire is the day it was (CampLife.jsx): its clothes, medal and moods.
 // `ask`: opened before the waking time, it asks "Good morning?". Yes starts the morning, No, or a tap anywhere
 // else, leaves you by the fire. The other buttons wait until it's answered.
-export function SleepMode({ ask = false, onYes, onNo, leaving = false, now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
+export function SleepMode({ told = null, nick, onPick, onTold, ask = false, onYes, onNo, leaving = false, now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
   const box = useRef(null), wx = useWeather(), outside = useSky(wx, now), weather = nowWeather(wx.fc, now), look = lookOf(outside, weather)
   const camp = campNow({ now, lat: wx.spot?.lat, weather, ground: groundNow(wx.fc, now, wx.spot?.lat), phase: outside.out.phase })
   const real = useRealSky({ box, now, spot: wx.spot, lit: outside.sky.lit }), moonY = real?.map?.moon ? real.map.moon[1] / real.h : 0
+  const [step, setStep] = useState(null), { out, sky } = outside, rare = told && out.moon != null && (sky.eclipse || sky.supermoon || sky.bluemoon || sky.meteors) ? skyWords(sky, clock).at(-1) : ''
   const [stir, setStir] = useState(1), wake = () => setStir(n => Math.abs(n) + 1)
   useSheet(box, onWake, 'sleep')
   // The fire's sound, off until you turn it on. Rain keeps it low, like the fire.
@@ -364,14 +340,15 @@ export function SleepMode({ ask = false, onYes, onNo, leaving = false, now, date
     return () => { el.removeEventListener('click', again); document.removeEventListener('visibilitychange', again); sound.current?.stop(); sound.current = null }
   }, [heard])
   useEffect(() => { sound.current?.level(camp.fire) }, [camp.fire])
-  useEffect(() => { if (stir < 0) return; const t = setTimeout(() => setStir(-stir), 6000); return () => clearTimeout(t) }, [stir])
-  return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}${leaving ? ' bye' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={() => { wake(); if (ask) onNo() }} onKeyDown={wake}>
+  useEffect(() => { if (stir < 0 || told) return; const t = setTimeout(() => setStir(-stir), 6000); return () => clearTimeout(t) }, [stir, !!told])
+  return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}${told ? ` told at-${step || 'medal'}` : ''}${leaving ? ' bye' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={() => { wake(); if (ask) onNo() }} onKeyDown={wake}>
     <Outside outside={outside} look={look} clear real={real} />
-    <SkyLines real={outside.sun == null && real} on={stir > 0 && !ask} />
+    <SkyLines real={outside.sun == null && real} on={stir > 0 && !ask && !told} />
     <Campfire camp={camp} />
-    <SkyLines names real={outside.sun == null && real} on={stir > 0 && !ask} />
+    <SkyLines names real={outside.sun == null && real} on={stir > 0 && !ask && !told} />
     <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} late={now - since > 1800000} />
     <i className="slp-dim" tabIndex={-1} data-autofocus />
+    {told && <Closing told={told} nick={nick} rare={rare} onStep={setStep} onPick={onPick} onEnd={onTold} />}
     <div className={`slp-ask${ask ? ' on' : ''}`} style={moonY > .19 && moonY < .46 ? { top: '7.5%' } : undefined} role="group" aria-label="Good morning?" data-testid="sleep-ask" inert={ask ? undefined : ''} onClick={e => e.stopPropagation()}>
       <p>Good morning?</p><span><button type="button" data-testid="sleep-yes" onClick={onYes}>Yes</button><button type="button" className="no" data-testid="sleep-no" onClick={onNo}>No</button></span>
     </div>

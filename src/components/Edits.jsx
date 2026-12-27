@@ -12,12 +12,53 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Goodnight ends at the campfire',
+    changes: [
+      'The page with your day in floating pictures is gone. Goodnight starts with tomorrow and your clothes, and its last button is “Campfire” with an arrow.',
+      'At the fire you get your medal first, then your day a line at a time, then “Sleep tight”. The medal goes to its stick by the fire. It moves along by itself, or tap to go on.',
+      'Tap the medal while it’s up to change its symbol.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Tap the clothes to change them',
     changes: [
       'On tomorrow’s page at goodnight, tap any piece of the outfit and that category opens right under it. Tap something there to swap it in, or tap it again to take it off. The rest of the outfit stays. If you don’t touch it, you get what suits the weather, like before.',
+      'Save tells you what the day will be like and what you’re wearing.',
       'Clothes are in categories: Tops, Bottoms, Dresses, Coats, Shoes and Extras. You can sort them by the weather, what you wore last, or color. Tap the pencil on one of your own pieces to say it’s something else, and it moves to that category.',
       'It works the same in the morning and on the day’s weather. Settings → Wardrobe has the categories and sorting too.',
       'The separate outfit page is gone, and so is the question about adding it. For more about the weather, tap the temperature.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: '“Not yet” gets you a nudge, not another question',
+    changes: [
+      'Bloom used to answer Not yet with “Want to keep it quick?”. Now it tells you what to do, like “Time to put the phone down and shower.”, with the apps you’ve been in and since when.',
+      '10 more minutes works once. After that it reminds you when you said it, and the choices are to start or say Didn’t get to it.',
+      'Putting off a shower no longer mixes up with Later on Bloom’s other questions.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Swipe any pop-up down to close it, and tap to get it back',
+    changes: [
+      'Swiping down closes any pop-up, the task sheet too, and good morning and goodnight. A slow swipe works as well as a fast one.',
+      'What you closed shrinks to a small picture in the lower left for about 8 seconds, the way a screenshot does. Tap it and it’s back as it was, with what you’d typed. Flick it left to be rid of it.',
+      'It’s there when you close with × or by tapping outside, too. Checking off a task leaves it there. Tapping anything else lets it go.',
+      'Swiping down on one of the blob’s questions leaves it for later. × still means don’t ask that one again.',
+      'The task sheet no longer asks “Close without adding this task?”, since you can get it back.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Conditions are bubbles, and you can put them in folders',
+    changes: [
+      'In the mood sheet, conditions are bubbles like the ones on Insights. The bigger one is, the more of the last 28 days you logged it on.',
+      'Tap + and pick Folder to make one and name it. Bloom ticks the ones it thinks belong, from their names and the colors you gave them. Change any of them. Nothing moves until you tap Done.',
+      'Tap a folder to open it. Tap outside its blob, or ‹, to go back. What you picked stays picked, and its folder gets a ring.',
+      'In Edit list, drag one onto another to make a folder, onto a folder to add it, or off an open folder’s blob to take it out. You can rename the folder there too. ✕ on a folder lets out what’s in it.',
+      'A new condition you add from inside a folder goes in that folder, in its color. Everything you already logged is the same.',
     ],
   },
   {
@@ -106,7 +147,7 @@ const EDIT_LOG = [
     changes: [
       'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, you get one notification: “Are you showering right now?”, with your nickname.',
       'Tap it to answer. Yes leaves you to it, and Already did checks it off.',
-      'Not yet gets an answer from what’s already logged: the apps you’ve been in, your energy, and any condition still going. So it might offer to keep it quick with Netflix on, or to let you finish up in the app you’re in. You can start it, take 10 more minutes and be asked again, or say Didn’t get to it.',
+      'Not yet gets you a nudge.',
       'Late at night it doesn’t point out that you’re tired or offer a quick version. It says “Bed first”, with Goodnight right there.',
       'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
       'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',

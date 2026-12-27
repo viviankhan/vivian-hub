@@ -390,8 +390,9 @@ export const EFFECT_COLORS = ['#B5838D', '#C97A6D', '#D0956B', '#89B0AE', '#6F9F
 // full searchable icon set (see IconSearchSheet) and store "glyph:<id>" values.
 export const EFFECT_ICONS = ['brain', 'droplet', 'battery', 'flame', 'cloud', 'rain', 'storm', 'sun', 'moon', 'heart', 'pulse', 'meditation', 'yoga', 'target', 'sparkle', 'bed', 'coffee', 'bulb', 'star', 'shield', 'flower', 'leaf']
 
-export function makeEffect({ name, icon, color, kind, good }) {
+export function makeEffect({ name, icon, color, kind, good, folder }) {
   return {
+    ...(folder ? { folder } : {}),   // the bubble it's kept in (lib/fxFolders.js)
     // Whether it is a good thing to have (Healthy, Calm) or a bad one (Migraine):
     // you say so when you make it. Decides how its 1–10 reads.
     ...(typeof good === 'boolean' ? { good } : {}),

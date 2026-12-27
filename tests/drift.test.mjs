@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { drifting } from '../src/lib/usage.js'
-import { LOOK_AT, driftReminders, driftWords, offPhone, notYet, lateNow } from '../src/lib/drift.js'
+import { LOOK_AT, driftReminders, driftWords, offPhone, notYet, nudgeWords, laterReminder, lateNow } from '../src/lib/drift.js'
 const T = Date.parse('2026-12-26T21:58:00'), MIN = 60000
 const rows = (...xs) => xs.map(([task_id, m]) => ({ task_id, at: new Date(T + m * MIN).toISOString() }))
 const on = (mins, ...xs) => drifting(rows(...xs), T, T + mins * MIN)
@@ -42,24 +42,27 @@ assert.equal(q({ title: 'Shower', step: 'Shampoo' })[0].id.endsWith(':d/wd'), tr
 
 // "Not yet", answered from what was logged.
 const use = (...xs) => xs.map(([app, a, b]) => ({ app, s: T + a * MIN, e: T + b * MIN }))
-const say = (sessions, o = {}) => notYet({ sessions, since: T, now: T + 16 * MIN, ...o })
+const say = (sessions, o = {}) => notYet({ text: 'Shower', sessions, since: T, now: T + 16 * MIN, ...o })
 const tired = { checkins: [{ ts: new Date(T - 30 * MIN).toISOString(), energy: 2, energyPicked: true }] }
 const night = say(use(['Crunchyroll', 0, 2], ['Netflix', 2, 5], ['Firefox', 5, 9], ['Gmail', 9, 10], ['Bloom', 15, 16]), tired)
-assert.equal(night.say, 'Want to keep it quick?')
-assert.match(night.seen[0], /^You logged low energy at /)
-assert.match(night.seen[1], /^Crunchyroll, Netflix, Firefox and Gmail since /)
-assert.equal(say(use(['Netflix', 1, 15]), tired).say, 'Want to keep it quick, with Netflix on?')
-assert.equal(say(use(['Firefox', 1, 3], ['Netflix', 3, 15])).say, 'Want to do it with Netflix on?')
-assert.deepEqual([say(use(['Claude', 1, 15])).say, say(use(['Claude', 1, 15])).first], ['Want to finish up in Claude first?', 'later'])
-assert.equal(say(use(['Firefox', 1, 3], ['Gmail', 3, 15])).say, 'Want me to start it for you?')
-assert.deepEqual(say(use(['Spotify', 1, 15], ['Firefox', -9, -1])), { seen: [], say: 'Want to start it now?', first: 'start' }, 'claims nothing it has no record of')
+assert.equal(night.say, 'Time to put the phone down and shower.')
+assert.match(night.seen[0], /^Crunchyroll, Netflix, Firefox and Gmail since /)
+assert.match(night.seen[1], /^You logged low energy at /)
+assert.equal(night.seen[2], 'Keep it quick.')
+assert.equal(say(use(['Netflix', 1, 15])).say, 'Time to shower. Netflix can come with you.')
+assert.equal(say(use(['Claude', 1, 15])).say, 'Time to exit Claude and shower.')
+assert.deepEqual(say(use(['Spotify', 1, 15], ['Firefox', -9, -1])), { seen: [], say: 'Time to shower.', more: true }, 'claims nothing it has no record of')
+const again = say(use(['Netflix', 1, 15]), { putOff: T + 2 * MIN })
+assert.deepEqual([again.say, again.more, /^You said 10 more minutes at /.test(again.seen[0])], ['Time to exit Netflix and shower.', false, true], 'ten more minutes is offered once')
+assert.deepEqual([nudgeWords('Wash face'), nudgeWords('Dental'), nudgeWords('Dental', 'exit TikTok')], ['Time to wash your face.', 'Time for Dental.', 'Time to exit TikTok. Dental is next.'])
+assert.equal(laterReminder({ key: 'k', at: T }, { text: 'Shower' }).body, 'That’s 10 minutes. Time to shower.')
 const ep = (h, end = null) => ({ episodes: [{ effectId: 'fx-nausea', start: new Date(T - h * 60 * MIN).toISOString(), end }], effects: [{ id: 'fx-nausea', name: 'Nauseous' }] })
-assert.deepEqual(say([], ep(3)).seen, ['Still going: Nauseous.'])
+assert.deepEqual(say([], ep(3)).seen, ['Still going: Nauseous.', 'Keep it quick.'])
 assert.equal(say([], ep(3, 'x')).seen.length + say([], ep(40)).seen.length, 0, 'ended, or long forgotten')
 assert.equal(say([], { checkins: [{ ts: new Date(T).toISOString(), energy: 3 }] }).seen.length, 0)
 
 // Late: only about bed, never that she's tired.
-assert.deepEqual([say(use(['Netflix', 1, 15]), { ...tired, late: true })].map(r => [r.seen.length, r.first, /Bed first\.$/.test(r.say)]), [[0, 'bed', true]])
+assert.deepEqual([say(use(['Netflix', 1, 15]), { ...tired, late: true })].map(r => [r.seen.length, r.bed, r.more, /Bed first\.$/.test(r.say)]), [[0, true, false, true]])
 const h = (n, m = 0) => new Date(2026, 5, 2, n, m).getTime()
 assert.equal(lateNow({ now: h(4, 10) }), true, 'no bedtime known')
 assert.equal(lateNow({ now: h(21), bedAt: h(23), firstStart: h(31) }), false)

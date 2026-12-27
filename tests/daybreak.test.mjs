@@ -7,7 +7,7 @@ const T = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
 const row = (title, h, mins = 30, more = {}) => ({ id: title, key: title, title, startMs: T(27, 0) + h * 3600000, endMs: T(27, 0) + h * 3600000 + mins * 60000, ...more })
 
 ok('the morning starts with a sunrise, a quote, the weather and what’s ahead', D.partsOf({}, 'morning').join() === 'sunrise,quote,weather,ahead')
-ok('the night has everything', D.partsOf({}, 'night').join() === 'checkin,day,tomorrow,quote,sunset,coin,sleep')
+ok('the night has everything', D.partsOf({}, 'night').join() === 'checkin,tomorrow,quote,sunset,coin,day,sleep')
 const added = D.togglePart({}, 'morning', 'sleep', true)
 ok('add one and it’s in its place', D.partsOf(added, 'morning').join() === 'sunrise,quote,weather,ahead,sleep')
 ok('take one out, then put it back, and nothing is left behind', JSON.stringify(D.togglePart(D.togglePart({}, 'morning', 'quote', false), 'morning', 'quote', true)) === '{"morning":{},"night":{}}')
@@ -23,11 +23,6 @@ ok('nothing done, removed or about sleep is named', !/Old|Gone|Wake/.test(text.j
 ok('an empty day has nothing', D.aheadFor({ rows: [], now: 0 }).length === 0)
 ok('tomorrow’s first thing', D.firstTomorrow(rows).text === 'Clinic is first, at 9 AM.' && D.firstTomorrow([]) === null)
 
-const pics = D.dayPictures({ date: '2026-12-27', checkins: [{ date: '2026-12-27', ts: '2026-12-27T15:00:00Z', mood: 4, energy: 3, emotions: [] }, { date: '2026-12-27', ts: '2026-12-27T18:00:00Z', mood: 4 }, { date: '2026-12-26', ts: '2026-12-26T18:00:00Z', mood: 1 }], symptoms: [{ id: 'mig', name: 'Migraine' }], done: [{ id: 'a', title: 'MCAT practice', mins: 90 }], meals: 2, phoneMins: 95, songs: 1 })
-ok('only that day’s mood, the biggest', pics[0].kind === 'mood' && pics[0].v === 4 && pics[0].size === 1 && pics.filter(p => p.kind === 'mood').length === 1, pics.map(p => p.id))
-ok('with the rest of what was logged, in words', ['Migraine', 'MCAT practice', '2 meals', 'Phone', '1 song'].every(l => pics.some(p => p.label === l)), pics.map(p => p.label))
-ok('no score out of 5 anywhere', !pics.some(p => /\/ ?5|out of/.test(`${p.label} ${p.sub || ''}`)))
-ok('nothing logged, no pictures', D.dayPictures({ date: '2026-12-27' }).length === 0)
 
 const warm = { feelsLo: 8, feelsHi: 12, wet: [] }, cold = { feelsLo: -4, feelsHi: 1, wet: [] }, party = row('Holiday party', 18)
 const nights = (n, o) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`2026-12-${String(10 + i)}`, { items: [], note: '', ...o }]))

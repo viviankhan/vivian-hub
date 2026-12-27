@@ -44,7 +44,7 @@ const task = (title, h, mins, done, extra = {}) => ({ title, startMs: ms(`2026-1
 const PEACE = 'I hope the rest of your evening is peaceful.'
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, true, { icon: 'glyph:book' }), task('Gym', '17', 45, true)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 4 }], activities: ['Dinner out'] })
-  eq('what was finished, logged and checked in, and nothing read into it', r.lines, ['You finished MCAT practice and Gym.', 'You logged Dinner out.', 'You checked in once.'])
+  eq('what was finished, and logged, and nothing read into it', r.lines, ['You finished MCAT practice and Gym.', 'You logged Dinner out.'])
   eq('a quote to end on, not a made-up line', [r.kind, r.lift, !!r.signals], ['allDone', '', true])
   eq('the coin: the task’s own icon, in silver, called what it is', [r.badge.glyph, r.badge.metal, r.badge.why], ['glyph:book', 'silver', 'Book'])
   eq('other symbols, each named literally', r.choices.map(c => c.why), ['Book', 'Dumbbell', 'Moon', 'Star', 'Heart', 'Sun'])
@@ -57,7 +57,7 @@ const PEACE = 'I hope the rest of your evening is peaceful.'
 {
   const low = [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 2 }, { date: '2026-12-09', ts: '2026-12-09T20:00', mood: 1 }, { date: '2026-12-08', ts: '2026-12-08T15:00', mood: 5 }]
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, false)], checkins: low })
-  eq('a low day: the same plain count of check-ins, the same coin', [r.lines, r.kind, r.lift, r.badge.metal, r.badge.glyph], [['You checked in twice.'], 'heavy', '', 'silver', 'glyph:moon'])
+  eq('a low day: nothing said about it, the same coin', [r.lines, r.kind, r.lift, r.badge.metal, r.badge.glyph], [[], 'heavy', '', 'silver', 'glyph:moon'])
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf })

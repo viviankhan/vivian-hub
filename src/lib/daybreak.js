@@ -7,14 +7,10 @@
 //                tomorrow, then a quote, then the sun goes down.
 //   normalizeParts, togglePart   your own choice of them
 //   aheadFor     what today holds, from what's planned: read off, not judged
-//   dayPictures  what was recorded today, for the Insights pictures
 //
 // Pure: tests/daybreak.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { normalizeLooks } from './looks.js'
-import { moodScene, bodyScene } from './scene.js'
-import { moodMeta, emotionMeta, ENERGY } from './wellness.js'
-import { rated } from './ratingWords.js'
 import { clock, wetAt, KIND_WORD } from './weather.js'
 
 export const PARTS = {
@@ -27,11 +23,11 @@ export const PARTS = {
   ],
   night: [
     { id: 'checkin', name: 'A check-in', hint: 'How you are, before the day is read back.', on: true },
-    { id: 'day', name: 'Your day', hint: 'What you logged today, in pictures like Insights.', on: true },
     { id: 'tomorrow', name: 'Tomorrow', hint: 'The forecast, the first thing on, and what to wear. Tap the clothes to change them.', on: true },
     { id: 'quote', name: 'A quote', hint: 'One that fits the day.', on: true },
-    { id: 'sunset', name: 'Tonight’s sky', hint: 'Behind “Sleep tight”: the moon where it really is, or the sun if it’s still up.', on: true },
-    { id: 'coin', name: 'The day’s coin', hint: 'Saved to your calendar.', on: true },
+    { id: 'sunset', name: 'Tonight’s sky', hint: 'Behind the pages: the moon where it really is, or the sun if it’s still up.', on: true },
+    { id: 'coin', name: 'Your medal', hint: 'Given to you at the fire, and saved to your calendar.', on: true },
+    { id: 'day', name: 'Your day', hint: 'Said back to you at the fire.', on: true },
     { id: 'sleep', name: 'Sleep mode', hint: 'After “Sleep tight”, only the sky and a campfire until you wake. Tap it to come back.', on: true },
   ],
 }
@@ -101,28 +97,6 @@ export function dayBeads(rows = [], now = 0) {
   const left = rows.filter(live).filter(t => !SLEEP.test(t.title) && !t.done && t.startMs > now).sort((a, b) => a.startMs - b.startMs)
   const big = (t) => BIG.test(t.title), keep = new Set([...left.filter(big), ...left.filter(t => t.stays && !big(t)), ...left].slice(0, 7))
   return left.filter(t => keep.has(t)).map(t => ({ id: t.key || t.id, title: t.title, icon: t.icon || '', at: t.startMs, big: big(t), text: `${t.title}, ${clock(t.startMs)}` }))
-}
-
-// ── The day in pictures ───────────────────────────────────────
-// The same pictures Insights uses, for one day: moods and feelings, energy,
-// how your body felt, symptoms, what you finished, meals, phone and songs.
-// Size is how much was logged, never how well it went.
-const hm = (m) => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h}h${r ? ` ${r}m` : ''}` : `${r}m` }
-const cap = (s) => s[0].toUpperCase() + s.slice(1), short = (s) => (s.length > 18 ? s.slice(0, 17).trim() + '…' : s)
-const step = (v) => Math.max(1, Math.min(5, Math.round(v)))
-export function dayPictures({ date, checkins = [], symptoms = [], effects = [], done = [], meals = 0, phoneMins = 0, songs = 0 } = {}) {
-  const mine = checkins.filter(c => c?.date === date), mood = moodScene(mine, date), body = bodyScene({ checkins: mine, episodeDays: symptoms.map(s => ({ ...s, dates: [date] })), effects, today: date })
-  const most = Math.max(1, ...mood.moods.map(m => m.n)), long = Math.max(1, ...done.map(d => d.mins || 0)), out = []
-  for (const [i, m] of mood.moods.slice(0, 3).entries()) out.push({ ...m, size: i ? .42 + .4 * m.n / most : 1, wide: .8, tall: .66, label: moodMeta(m.v).label })
-  for (const f of mood.feelings.slice(0, 3)) out.push({ ...f, size: .4, wide: 1.12, tall: .74, label: emotionMeta(f.id).name })
-  if (body.energy) out.push({ ...body.energy, usual: null, size: .5, wide: 1.02, tall: .96, label: ENERGY[step(body.energy.v) - 1].label, sub: 'Energy' })
-  if (body.health) out.push({ ...body.health, usual: null, size: .5, wide: 1.02, tall: .96, label: cap(rated(step(body.health.v), 'body')), sub: 'Body' })
-  for (const s of body.symptoms.slice(0, 3)) out.push({ ...s, size: .46, label: s.name })
-  for (const d of [...done].sort((a, b) => (b.mins || 0) - (a.mins || 0)).slice(0, 5)) out.push({ kind: 'goal', id: 'done:' + d.id, name: d.title, icon: d.icon || null, mins: d.mins || 0, size: .4 + .32 * Math.sqrt((d.mins || 0) / long), label: short(d.title), sub: d.mins ? hm(d.mins) : '' })
-  if (meals) out.push({ kind: 'meals', id: 'meals', icon: 'sandwich', color: '#c98a5a', n: meals, size: .44, label: meals === 1 ? '1 meal' : `${meals} meals` })
-  if (phoneMins >= 5) out.push({ kind: 'phone', id: 'phone', icon: 'phone', n: phoneMins, size: .44, label: 'Phone', sub: hm(phoneMins) })
-  if (songs) out.push({ kind: 'songs', id: 'songs', icon: 'headphones', n: songs, size: .44, label: songs === 1 ? '1 song' : `${songs} songs` })
-  return out
 }
 
 // ── Tomorrow's outfit ─────────────────────────────────────────

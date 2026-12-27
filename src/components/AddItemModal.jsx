@@ -39,7 +39,6 @@ import { activeAccent } from '../lib/appearance.js'
 import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, labelMetaFor } from '../lib/labels.js'
 import { reorderLabels, canReorderLabels, addLabel, canAddLabels, canEditLabels, updateLabel, removeLabel, nextSortOrder } from '../lib/labelOrder.js'
 import { useDragReorder } from '../lib/reorder.js'
-import { useSwipeClose } from '../lib/swipeClose.js'
 import SubtaskReorder from './SubtaskReorder.jsx'
 import RepeatFields, { repeatSummary, ordinal, weekdayOf, WEEKDAY_ORDER } from './RepeatFields.jsx'
 import { useEditorNested } from '../lib/useEditorNested.js'
@@ -1253,16 +1252,6 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const canFocus = !!onFocus && !!timeProg && !repeatOn && !block && !!nowProgress(date, time, durationMins, existing?.startedAt)
   const [focusing, setFocusing] = useState(false)
   const typedInside = useRef({})   // a step being typed inside another, by that step's id
-  // Flicking a new task's sheet down closes it with the X's own `onClose`. A
-  // flick is easier to do by accident than a tap on X, so once something has
-  // been filled in it asks first.
-  useSwipeClose(sheet, {
-    enabled: !isEdit && !isRecEdit && !editingTemplate && !hidden && !listOnly,
-    onClose: () => {
-      const filled = edited || !!newLabelText.trim() || Object.values(typedInside.current).some(t => t.trim())
-      if (!filled || window.confirm('Close without adding this task?')) onClose()
-    },
-  })
   // A step typed but not yet added goes in with the rest, so the effect runs
   // once the sheet has it.
   const focusNow = () => {
@@ -2012,15 +2001,15 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const moreSummary = moreRows.map(([id]) => (taskMenuRow(id)?.label || id)).slice(0, 3).join(', ')
 
   return (
-    <div ref={root} onClick={onClose} aria-hidden={hidden || undefined}
+    <div ref={root} className="task-scrim" onClick={onClose} aria-hidden={hidden || undefined}
       style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div ref={sheet} tabIndex={-1} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
+      <div ref={sheet} className="task-sheet" tabIndex={-1} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
         style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
         <div style={{ background:headerColor, backgroundImage:'linear-gradient(158deg, rgba(255,255,255,.14), rgba(0,0,0,.20))', padding:'14px 16px 20px' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14, position:'relative' }}>
-            <button type="button" onClick={onClose} aria-label="Close" style={headBtn}>
+            <button type="button" className="sheet-x" onClick={onClose} aria-label="Close" style={headBtn}>
               <span style={{ ...headDot, fontSize:16 }}>✕</span></button>
             <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600 }}>{(isEdit || isRecEdit) ? 'Edit' : editingTemplate ? (newTemplate ? 'New saved task' : 'Saved task') : title}</span>
             {hasMenu ? (

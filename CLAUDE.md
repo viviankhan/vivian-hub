@@ -69,6 +69,8 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 - Then (2026-12-27), of those buttons as flat dark bars across the sheet, under heavy titles: "I HATE IT WHY ARENT YOU BEING CONSCIOUS OF THE STYLE". Bloom's style, as Claude reads it from what she's kept: titles in Cormorant
   Garamond, rounded pills, the header's colors running softly into each other, glass, and the picture itself (a cloud, her clothes as drawn) before words about it. So the main button is a soft pill, `--go`; no dark
   slab, square corners or plain white box on a sheet. Put a new one beside the mood sheet and look before showing her.
+- Vivian (2026-12-27): "Swiping down should cancel it", "for all interfaces", and what was closed "should appear for a period of time in the lower left hand corner kind of like the way screenshots does so I can tap on it if I
+  swiped away too quickly". That is `swipeSheets` in `src/lib/swipeClose.js`, one place for every pop-up, by swipe, × or a tap outside. So no "are you sure?" on closing one. A swipe on a question leaves it for later.
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 
@@ -154,6 +156,15 @@ meals, moods (`asks` in `Mind.jsx`; the order is in `App.jsx`). None of them is 
 When it asks (2026-12-27), of "How was last night?" after a late one: "ITS HELLA REDUNDANT THEN AND ALREAYD KNOWS"; then "It has a ton of info on me and doesn't need to check in unless it thinks I want to
 be checked in on", "Or that it is curious" and "needs info about me". So what Bloom recorded is never by itself a reason to ask: not a late night, being late, a long video, the gym or being up past bedtime, on Today or as a
 notification. `nudgeFor`, `bodyAskFor`, `appAskFor` and `nextPrompt` in `src/lib/mind.js` hold what's left. A new question has to pass that first.
+
+Nudges are different. Vivian (2026-12-27), of "Want to keep it quick?" after "Not yet" to a shower: "Bloom needs to basically nudge me when I need help coming to my senses". So when she's stuck on her phone,
+Bloom says what to do, by name, and what it saw (`notYet` in `src/lib/drift.js`). It doesn't ask, and it can't be put off again and again.
+
+## Conditions in folders
+
+Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is getting hella cluttered", "DONT TRIM", "modeled like insights with bubbles that operate like folders and whose sizes
+relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
+`src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. No condition is ever left off for room.
 
 ## Components in a block
 
@@ -268,6 +279,10 @@ hasn't taken her meds and "reschedule for when I next open the app". One bedtime
 and "after the last task" of the day (`eveningDone`), near bedtime. The
 reminders are `nightReminders` in `src/lib/goodnight.js`; `send-reminders` and `place-hook` add the app (`frontApp`, copied from
 `src/lib/usage.js`; a change there has to be copied and both functions deployed). At most one after bedtime. The meds part is `src/lib/medCheck.js`.
+
+The end of goodnight (2026-12-27): "the goodnight last button ... should say, campfire with an arrow. Then, when you get there, it shows you your medal, recaps your day, and says goodnight". And of a page of the day
+as floating pictures with labels: "I don't like this very much at all", "That should be at the campfire". So goodnight's pages are only what's ahead (tomorrow with the clothes, a quote), and how the day went is told at the
+fire, a line at a time (`Closing` in `Daybreak.jsx`). No coin page. Saving the clothes shows what the day will be like and what's on.
 
 Vivian (2026-12-26): "After sleep tight, bloom should enter a sleep mode where it's just nature and sleep". That is `SleepMode` in
 `Daybreak.jsx`, from goodnight until the waking time (`asleepNow` in `src/lib/goodnight.js`). Nothing else shows over it.

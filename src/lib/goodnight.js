@@ -445,12 +445,11 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   // The thing most of the done time went on; {it} in a line of your own.
   const top = [...done].sort((a, b) => ((b.endMs ?? b.startMs) - b.startMs) - ((a.endMs ?? a.startMs) - a.startMs))[0]?.title || ''
 
-  // What was recorded, and nothing read into it.
+  // What was recorded, and nothing read into it. The moods are the clouds at the fire, so they aren't said too.
   const lines = []
   if (done.length) lines.push(`You finished ${list(done.map(t => t.title))}.`)
   else if (logged) lines.push(logged === 1 ? 'You checked off one item.' : `You checked off ${logged} items.`)
   if (acts.length) lines.push(`You logged ${list(acts)}.`)
-  if (moods.length) lines.push(moods.length === 1 ? 'You checked in once.' : moods.length === 2 ? 'You checked in twice.' : `You checked in ${moods.length} times.`)
 
   // The closing line, from your own lines for this kind of day if you have
   // given any (liftLines). Otherwise a quote (lib/blobSays.js), not a line
