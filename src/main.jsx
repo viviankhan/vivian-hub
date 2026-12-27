@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './styles/index.css'
 import { applySavedAppearance } from './lib/appearance.js'
 import { authEnabled, initAuth, onAuth } from './lib/auth.js'
+import { swipeSheets } from './lib/swipeClose.js'
 import { registerServiceWorker } from './lib/notifications.js'
 
 // Apply the saved font + accent theme before the first paint, so the app never
@@ -82,6 +83,8 @@ function Root() {
   if (authEnabled && !uid) return <Auth />
   return <App key={uid || 'local'} />
 }
+
+swipeSheets()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

@@ -987,7 +987,8 @@ export function useMindWatch({
   }
   let overlay = null
   if (naming && mind) overlay = (
-    <div className="mind-scrim"><div className="mind-sheet" role="dialog" aria-label="Your name" data-testid="name-ask">
+    <div className="mind-scrim" data-stay=""><div className="mind-sheet" role="dialog" aria-label="Your name" data-testid="name-ask">
+      <button type="button" className="rail-sheet-close meds-close" aria-label="Close" onClick={() => setNaming(false)}>×</button>
       <CallYou you={mind.you} onYou={(you) => saveMind(m => ({ ...m, you }))} />
       <button type="button" className="rail-log" data-testid="name-done" onClick={() => { markAnswered(['name:off']); setNaming(false) }}>{mind.you?.nick || mind.you?.pronouns ? 'Done' : 'Skip'}</button>
     </div></div>)

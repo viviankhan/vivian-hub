@@ -3170,7 +3170,7 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .saved-footer:empty { display: none; }
 
 /* While a check-in sheet is open, Undo waits at the top of the screen, clear of its buttons. */
-body:has(.mind-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
+body:has(:is(.mind-sheet, .rail-overlay > .rail-sheet):not([data-put-by])) .bloom-feedback-stack { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
 /* "Did it happen?": the question, its two answers, and Later (components/Mind.jsx). */
 .did-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .did-list li { padding: 10px 0; }
@@ -3372,3 +3372,17 @@ body:has(.mind-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { top: 
 .rail-sheet-title { overflow-wrap: anywhere; min-width: 0; }
 /* Nothing on a sheet is a plain white box. */
 :is(.mind-sheet, .rail-sheet) :is([style*="background: white"], .np-note, .wl-input, .wl-iconpick, .wl-seg-btn:not(.on), .saved-list:not([aria-pressed="true"]), .saved-search-open, .saved-alt, .icon-words) { background: var(--glass) !important; border-color: var(--glass-edge) !important; }
+
+/* ── What you just closed ───────────────────────────────────────
+   Small in the lower left for a few seconds, like a screenshot. A tap brings it back (lib/swipeClose.js). */
+[data-put-by]:not(.put-by *), [data-put-by]:not(.put-by *) * { visibility: hidden !important; pointer-events: none !important; }
+.put-by { position: fixed; left: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9500; width: 84px; padding: 0; overflow: hidden; cursor: pointer;
+  border: 2px solid var(--cream); border-radius: 16px; background: var(--sheet); box-shadow: 0 8px 26px color-mix(in srgb, var(--forest) 34%, transparent); animation: put-by .34s cubic-bezier(.2,.9,.3,1.1); transition: translate .15s; }
+.put-by > * { position: absolute !important; inset: 0 auto auto 0 !important; translate: none !important; transform: none !important; transform-origin: 0 0 !important; max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: hidden !important; text-align: left; pointer-events: none; }
+.put-by > *, .put-by > * * { animation: none !important; transition: none !important; }
+.put-by:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
+@keyframes put-by { from { opacity: 0; transform: translate(60px, -140px) scale(2.4); } }
+@media (prefers-reduced-motion: reduce) { .put-by { animation: none; } }
+/* Undo sits above it. */
+body:has(.put-by) .bloom-feedback-stack { bottom: calc(236px + env(safe-area-inset-bottom)); }
+@media (min-width: 769px) { .put-by { bottom: 24px; } body:has(.put-by) .bloom-feedback-stack { bottom: 168px; } }
