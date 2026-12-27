@@ -1,4 +1,5 @@
 // A photo shown as a round icon, and the sheet that moves it (lib/photoFace.js).
+import SheetHead from './SheetHead.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { loadPhoto, peekPhoto } from '../lib/photos.js'
@@ -84,13 +85,13 @@ export function MovePhoto({ src, crop = null, onDone, onClose }) {
   const up = e => fingers.current.delete(e.pointerId)
   return createPortal(<div className="face-scrim" onClick={e => { e.stopPropagation(); if (e.target === e.currentTarget) onClose() }} onPointerDown={e => e.stopPropagation()}>
     <div ref={box} className="face-sheet" role="dialog" aria-modal="true" aria-label="Move photo">
-      <div className="face-head"><b>Move photo</b><button type="button" aria-label="Close" onClick={onClose}>×</button></div>
+      <SheetHead title="Move photo" onClose={onClose} />
       <div className="face-view" data-testid="face-view" style={{ width: VIEW, height: VIEW }} onPointerDown={down} onPointerMove={drag} onPointerUp={up} onPointerCancel={up}>
         {img && at && <img src={src} alt="" draggable={false} style={{ width: img.width * px, height: img.height * px, left: VIEW / 2 - at.x * img.width * px, top: VIEW / 2 - at.y * img.height * px }} />}
       </div>
       <p>{bad ? 'That photo didn’t open.' : 'Drag to move. Pinch to zoom.'}</p>
       <input ref={slider} type="range" aria-label="Zoom" min="0" max="1" step="0.01" disabled={!img} value={at ? (1 - at.z) / (1 - CLOSEST) : 0} onChange={e => { const n = +e.target.value; move(v => ({ ...v, z: 1 - n * (1 - CLOSEST) })) }} />
-      <button type="button" className="face-done" disabled={!img} onClick={() => onDone(at)}>Done</button>
+      <button type="button" className="rail-log" disabled={!img} onClick={() => onDone(at)}>Save</button>
     </div>
   </div>, document.body)
 }

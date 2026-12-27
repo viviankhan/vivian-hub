@@ -3,6 +3,7 @@
 // sheet. A food you typed comes here too, once it's saved, to have its calories
 // and nutrients filled in. When it can be read, and you've said yes, Bloom logs what it can tell
 // and shows it on a small card with Change and Undo. Nothing here opens by itself.
+import SheetHead from './SheetHead.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { currentStorageUser } from '../lib/storage.js'
 import { knownNutrition, nutritionWords, photoRecord, photoState } from '../lib/foodIntake.js'
@@ -51,8 +52,9 @@ export function pickPhoto(onFile) {
 }
 
 // foods: the log's entries. save(id, record | null, updatedAt it replaces).
-// known(): { nights, stops } as they are now. onChange(record, image): open it in Log food.
-export function useFoodPhoto({ foods, save, known, onChange }) {
+// known(): { nights, stops } as they are now. onEdit(record, image): open it in Log food.
+// onFilled(record, before, also): a food you typed has been saved, with its nutrition if that could be worked out.
+export function useFoodPhoto({ foods, save, known, onEdit, onFilled }) {
   const [view, setView] = useState(null)   // { step: 'consent' | 'opening' | 'reading' | 'card' | 'problem', image, record, ... }
   const run = useRef(0), foodsNow = useRef(foods), logged = useRef(null)
   foodsNow.current = foods
@@ -83,6 +85,7 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
     try {
       // Its time is kept first, so closing Bloom now loses nothing.
       const first = await settle(job, null)
+      job.onKept?.()
       job = { ...job, saved: first.record }
       if (mine !== run.current) return
       setView({ step: 'reading', image: job.image, record: first.record })
@@ -99,12 +102,13 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
   //   → null: Bloom is reading it, or asking whether it may, and the sheet closes
   // typed: you've said what it was, so there is nothing to read.
   // wait: finish this one first; more photos are coming.
-  const take = async (file, { typed = false, wait = false, onLogged = null, onLocal = null } = {}) => {
+  const take = async (file, { typed = false, wait = false, at = null, onKept = null, onLogged = null, onLocal = null } = {}) => {
     const mine = ++run.current, owner = currentStorageUser(), addedAt = Date.now()
     const opened = await openFoodPhoto(file)
     const same = Object.values(foodsNow.current || {}).find(r => r.id === opened.id || r.guess?.photo === opened.id)
     if (same) return { same }
-    const job = { ...opened, owner, addedAt }
+    // at: when it was of, when the file itself doesn't say. onKept: it's in the food log.
+    const job = { ...opened, ...(at && !opened.facts?.takenAt ? { facts: { ...opened.facts, takenAt: at } } : {}), owner, addedAt, onKept }
     const plain = () => ({ image: job.image, photo: guessFood({ id: job.id, facts: job.facts, source: job.source, addedAt, entries: foodsNow.current, ...context() }) })
     if (typed || !(await foodAiReady()) || mine !== run.current) return plain()
     logged.current = onLogged
@@ -119,7 +123,7 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
     return nutrition ? { ...record, nutrition } : record
   }
   // A typed food that has just been saved: one usual portion of it is worked out
-  // and added. → true when the card has it, with its own Undo.
+  // and added. → true when it's being worked out; onFilled says it when that's done.
   // before: the entry it replaced; also: puts back what saving it had answered.
   const fill = (record, { before = null, also = null } = {}) => {
     const owner = currentStorageUser()
@@ -130,12 +134,13 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
       const read = await readFoodWords(record.food, owner)
       if (mine !== run.current || owner !== currentStorageUser()) return
       const nutrition = nutritionFrom(read)
-      if (!nutrition) { setView({ ...was, step: 'card' }); return }
+      if (!nutrition) { setView(null); onFilled(record, before, also); return }
       const next = { ...record, nutrition, updatedAt: Math.max(Date.now(), record.updatedAt + 1) }
       try {
         if ((await save(next.id, next, record.updatedAt)) === false) throw new Error('Write failed')
-        if (mine === run.current) setView({ ...was, step: 'card', record: next })
-      } catch { if (mine === run.current) setView({ ...was, step: 'card', problem: 'The estimate didn’t save.' }) }
+        if (mine === run.current) setView(null)
+        onFilled(next, before, also)
+      } catch { if (mine === run.current) setView(null); onFilled(record, before, also) }
     }
     if (foodAiOn(owner)) { work(); return true }
     if (foodAiAsked(owner)) return false
@@ -172,52 +177,35 @@ export function useFoodPhoto({ foods, save, known, onChange }) {
     const c = context()
     return { slot: guessSlot({ at, nights: c.nights, entries: foods || {}, skipId }).slot, place: placeAt({ at, stops: c.stops }) }
   }
-  const undo = async () => {
-    const { record, before, also } = view
-    run.current++
-    try {
-      if ((await save(record.id, before ? { ...before, updatedAt: Math.max(Date.now(), record.updatedAt + 1) } : null, record.updatedAt)) === false) throw new Error('Write failed')
-      const owner = currentStorageUser()
-      if (!before) removeFoodPhoto(owner, record.id, allowed(owner)).catch(() => {})
-      also?.()
-      setView(null)
-    } catch { setView(v => ({ ...v, step: 'card', problem: 'That didn’t undo. Try again.' })) }
-  }
-
   let ui = null
   if (view?.step === 'consent') ui = <Consent onAi={() => { setFoodAi(view.job.owner, true); if (view.onYes) view.onYes(); else go(view.job) }} onLocal={view.onLocal} onClose={close} />
-  else if (view) ui = <FoodCard view={view} onChange={() => { close(); onChange(view.record, view.image) }} onUndo={undo} onClose={close}
+  else if (view) ui = <FoodCard view={view} onEdit={() => { close(); onEdit(view.record, view.image) }} onClose={close}
     ate={view.record?.maybe ? foods?.[view.record.maybe] : null} onJoin={join} onApart={() => change(view.record, { eatenAt: view.record.photoAt, answer: 'yes' }, true)}
-    onNow={() => {
-      const at = Date.now(), r = view.record, g = infer(at, r.id)
-      change(r, { eatenAt: at, timeFrom: 'you', answer: 'yes', checked: [...new Set([...r.checked, 'when'])], ...(r.checked.includes('slot') ? {} : { slot: g.slot }), ...(r.checked.includes('place') ? {} : { place: g.place?.name || '', placeNear: !!g.place?.near }) })
-    }}
     onAnswer={a => change(view.record, a === 'yes' ? { answer: 'yes', eatenAt: view.record.timeFrom === 'added' ? null : view.record.photoAt } : { answer: a })} />
   return { ui, take, infer, ateNear, recall, fill, askSame: (record, image) => setView({ step: 'card', record, image }) }
 }
 
 function Consent({ onAi, onLocal, onClose, local = 'Log without AI' }) {
   return <div className="mind-scrim"><div className="mind-sheet food-consent" role="dialog" aria-label="Fill in food">
-    <button type="button" className="food-x" aria-label="Close" onClick={onClose}>×</button>
+    <SheetHead title="Fill in food" onClose={onClose} />
     <p>Bloom can fill in the food, calories and nutrients using Gemma, an open AI model run by a company called Cloudflare, from a photo or from what you type. Only a copy of the photo, or the food you typed, is sent through Bloom’s server. Your meal history, sleep and location aren’t sent.</p>
     <p>Cloudflare says it doesn’t train AI on what’s sent. <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noreferrer">How Cloudflare handles data</a></p>
-    <button type="button" className="food-btn" data-main="" onClick={onAi}>Fill it in for me</button>
-    <button type="button" className="food-btn" onClick={onLocal}>{local}</button>
+    <button type="button" className="rail-log" onClick={onAi}>Fill it in for me</button>
+    <div className="mind-links"><button type="button" className="mind-link" onClick={onLocal}>{local}</button></div>
   </div></div>
 }
 
-function FoodCard({ view, ate, onChange, onUndo, onAnswer, onNow, onJoin, onApart, onClose }) {
-  const { step, record: r, image, problem, typed } = view
-  const busy = step === 'opening' || step === 'reading', state = r && !busy ? photoState(r) : ''
-  // Only a finished card goes by itself, after 45 seconds, and not once you've
-  // touched it or moved into it. One with a question stays. Either way the
-  // entry is in Log food.
-  const [held, setHeld] = useState(false)
+// What a photo was just logged as (this file and PhotoLog.jsx). Vivian (2026-12-27): "Everything can
+// just have edit, save, exit as the fundamental functions". So it has Edit and ×, and Save is on what
+// Edit opens. It goes by itself after 45 seconds (`goes`), unless you've touched it.
+export function PhotoCard({ image, title, goes = false, onEdit, onClose, children, picks = null, ...rest }) {
+  const [held, setHeld] = useState(false), shut = useRef(onClose)
+  shut.current = onClose
   useEffect(() => {
-    if (state !== 'eaten' || problem || held) return
-    const t = setTimeout(onClose, 45000)
+    if (!goes || held) return
+    const t = setTimeout(() => shut.current(), 45000)
     return () => clearTimeout(t)
-  }, [state, r?.updatedAt, problem, held, onClose])
+  }, [goes, held])
   // How tall it is, so Bloom's Undo note can sit just above it.
   const box = useRef(null)
   useEffect(() => {
@@ -226,41 +214,42 @@ function FoodCard({ view, ate, onChange, onUndo, onAnswer, onNow, onJoin, onApar
     size(); watch.observe(box.current)
     return () => { watch.disconnect(); root.style.removeProperty('--food-card-h') }
   }, [])
+  return <section ref={box} className="food-card" onPointerDown={() => setHeld(true)} onFocus={() => setHeld(true)} role="status" {...rest}>
+    <SheetHead title={title} onClose={onClose} />
+    <div className="food-card-top">
+      {image !== undefined && (image ? <img src={image} alt="" /> : <span className="food-thumb" aria-hidden="true" />)}
+      <div className="food-card-words">{children}</div>
+    </div>
+    {picks ? <div className="sheet-picks">{picks}</div> : onEdit && <button type="button" className="rail-log" data-testid="photo-edit" onClick={onEdit}>Edit</button>}
+  </section>
+}
+
+function FoodCard({ view, ate, onEdit, onAnswer, onJoin, onApart, onClose }) {
+  const { step, record: r, image, problem, typed } = view
+  const busy = step === 'opening' || step === 'reading', state = r && !busy ? photoState(r) : ''
   const added = r && `Photo ${r.timeFrom === 'added' ? 'added' : 'taken'} ${sameDay(r.photoAt, Date.now()) ? 'at ' : ''}${whenWords(r.photoAt)}`
-  let name = 'Food photo', line = '', note = '', ask = false, first = 'Change'
+  let name = 'Food photo', line = '', note = '', picks = null
   const facts = state === 'eaten' ? nutritionWords(r) : null
   if (busy && typed) { name = r.food; line = 'Filling in calories and nutrients…'; note = FOOD_AI_LINE }
   else if (busy) { name = step === 'reading' ? 'Looking at your photo…' : 'Opening your photo…'; note = step === 'reading' ? FOOD_AI_LINE : '' }
   else if (step === 'problem') { name = 'That photo couldn’t be saved'; line = 'Try again, or type it in Log food.' }
   else {
     name = r.foodNameMissing ? 'Food photo' : r.food
-    if (state === 'eaten') { line = [SLOT_WORD[r.slot], whenWords(r.eatenAt), whereWords(r)].filter(Boolean).map((w, i) => <span key={i}>{i ? ' · ' : ''}<span className={w.length < 22 ? 'food-part' : ''}>{w}</span></span>); note = facts ? `Estimated${facts.portion ? ` for ${facts.portion}` : ''}` : typed ? 'Saved. Bloom couldn’t estimate this one.' : r.inferred && !r.checked?.length ? 'Logged from your photo' : 'Saved' }
-    else if (state === 'unread') { name = 'Food photo saved'; line = 'Bloom couldn’t identify the food yet.'; first = 'Add a name' }
-    else if (state === 'when') { line = added; note = 'Not counted until you set when you had it'; first = 'Set time' }
-    else if (state === 'same') line = ate ? `Is this the meal you logged at ${whenWords(ate.eatenAt)}?` : 'Did you eat or drink this?'
-    else if (state === 'ask') { line = 'Did you eat or drink this?'; ask = true }
-    else { line = added; note = state === 'no' ? 'Just a photo. Not counted.' : 'Not counted yet' }
+    if (state === 'eaten') { line = [SLOT_WORD[r.slot], whenWords(r.eatenAt), whereWords(r)].filter(Boolean).map((w, i) => <span key={i}>{i ? ' · ' : ''}<span className={w.length < 22 ? 'food-part' : ''}>{w}</span></span>); note = facts ? `Estimated${facts.portion ? ` for ${facts.portion}` : ''}` : '' }
+    else if (state === 'unread') { name = 'Food photo saved'; line = 'Bloom couldn’t identify the food yet.' }
+    else if (state === 'when') { line = added; note = 'Not counted until you set when you had it' }
+    else if (state === 'same') {
+      line = ate ? `Is this the meal you logged at ${whenWords(ate.eatenAt)}?` : 'Did you eat or drink this?'
+      picks = <><button type="button" onClick={onJoin}>Same meal</button><button type="button" onClick={onApart}>Separate meal</button></>
+    } else if (state === 'ask') {
+      line = 'Did you eat or drink this?'
+      picks = <><button type="button" className="yes" onClick={() => onAnswer('yes')}>Yes</button><button type="button" onClick={() => onAnswer('notyet')}>Not yet</button><button type="button" onClick={() => onAnswer('no')}>Just a photo</button></>
+    } else { line = added; note = state === 'no' ? 'Just a photo. Not counted.' : 'Not counted yet' }
   }
-  return <section ref={box} className="food-card" onPointerDown={() => setHeld(true)} onFocus={() => setHeld(true)} role="status" aria-label={typed ? 'Food' : 'Food photo'} data-testid="food-card" data-state={state || step}>
-    <div className="food-card-top">
-      {image ? <img src={image} alt="" /> : !typed && <span className="food-thumb" aria-hidden="true" />}
-      <div className="food-card-words"><b>{name}</b>{line && <span>{line}</span>}{facts && <span className="food-facts" data-testid="food-facts">{facts.main}</span>}{note && <small>{note}</small>}{problem && <small role="alert">{problem}</small>}</div>
-      {!busy && <button type="button" className="food-x" aria-label="Close" onClick={onClose}>×</button>}
-    </div>
-    {ask ? <div className="food-btns" data-three="">
-      <button type="button" className="food-btn" onClick={() => onAnswer('yes')}>Yes</button>
-      <button type="button" className="food-btn" onClick={() => onAnswer('notyet')}>Not yet</button>
-      <button type="button" className="food-btn" onClick={() => onAnswer('no')}>No, just a photo</button>
-    </div> : state === 'same' ? <div className="food-btns">
-      <button type="button" className="food-btn" onClick={onJoin}>Same meal</button>
-      <button type="button" className="food-btn" onClick={onApart}>Separate meal</button>
-    </div> : step !== 'problem' && step !== 'opening' && <div className="food-btns" data-three={state === 'when' ? '' : undefined}>
-      {state === 'when' && <button type="button" className="food-btn" onClick={onNow}>Just now</button>}
-      {!busy && <button type="button" className="food-btn" onClick={onChange}>{first}</button>}
-      <button type="button" className="food-btn" onClick={onUndo}>Undo</button>
-    </div>}
-    {(ask || state === 'same') && <button type="button" className="food-quiet" onClick={onUndo}>Remove photo</button>}
-  </section>
+  return <PhotoCard image={typed && !image ? undefined : image || ''} title={name} goes={state === 'eaten' && !problem} picks={picks} onEdit={busy || step === 'problem' ? null : onEdit} onClose={busy ? undefined : onClose}
+    aria-label={typed ? 'Food' : 'Food photo'} data-testid="food-card" data-state={state || step}>
+    {line && <span>{line}</span>}{facts && <span className="food-facts" data-testid="food-facts">{facts.main}</span>}{note && <small>{note}</small>}{problem && <small role="alert">{problem}</small>}
+  </PhotoCard>
 }
 
 // Settings → Food. Turning it on goes through the same choice.

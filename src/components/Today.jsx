@@ -1,3 +1,4 @@
+import SheetHead from './SheetHead.jsx'
 import RoutineComponents from './RoutineComponents.jsx'
 import { shineOnce } from '../lib/bloom.js'
 import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
@@ -451,11 +452,10 @@ function BandActionsHost() {
   if (!sheet) return null
   const close = () => { setSheet(null); setArmed(null) }
   return createPortal(
-    <div onClick={close} style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:650, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div role="menu" data-testid="band-actions" onClick={e=>e.stopPropagation()}
-        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, padding:'16px 14px calc(16px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
-        {sheet.name && <div style={{ fontSize:11, letterSpacing:1.3, textTransform:'uppercase', color:'var(--muted)', fontWeight:700, margin:'2px 4px 10px' }}>{sheet.name}</div>}
-        <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
+    <div className="mind-scrim" onClick={close} style={{ zIndex:650 }}>
+      <div role="menu" data-testid="band-actions" onClick={e=>e.stopPropagation()} className="mind-sheet">
+        <SheetHead title={sheet.name} onClose={close} />
+        <div className="sheet-picks list">
           {sheet.items.map((it, i) => {
             const isArmed = armed === i
             return (
@@ -463,9 +463,7 @@ function BandActionsHost() {
                 onClick={()=>{
                   if (it.confirm && !isArmed) { setArmed(i); return }
                   close(); it.onClick()
-                }}
-                style={{ width:'100%', textAlign:'left', padding:'13px 14px', borderRadius:14, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:14.5, fontWeight:600, lineHeight:1.35,
-                  border: isArmed ? '1px solid #F5C2C2' : '1px solid var(--border)', background: isArmed ? '#FEF2F2' : 'white', color: it.danger ? '#B91C1C' : 'var(--text)' }}>
+                }} className={isArmed ? 'sure' : undefined} data-danger={it.danger ? '' : undefined}>
                 {/* Armed, the row says what it is about to do — the point of the
                     second tap is reading the consequence before committing. */}
                 {isArmed ? `${it.confirm} — tap again` : it.label}
@@ -473,8 +471,6 @@ function BandActionsHost() {
             )
           })}
         </div>
-        <button type="button" onClick={close}
-          style={{ display:'block', margin:'10px auto 0', border:'none', background:'none', color:'var(--muted)', fontSize:14, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif', padding:'6px 12px' }}>Cancel</button>
       </div>
     </div>, document.body)
 }
@@ -823,10 +819,10 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
     onClose()
   }
   return (
-    <div onClick={onClose} style={{position:'fixed',inset:0,background:'var(--film)',zIndex:610,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:'var(--sheet)',borderRadius:18,width:'100%',maxWidth:380,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
-        <div className="serif" style={{fontSize:18,fontWeight:600,color:'var(--text)',marginBottom:3}}>Edit routine</div>
-        <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:14}}>Its name, and the film it washes behind its tasks — everywhere this routine appears.</div>
+    <div className="mind-scrim" onClick={onClose} style={{zIndex:610}}>
+      <div className="mind-sheet" role="dialog" aria-label="Edit routine" onClick={e=>e.stopPropagation()}>
+        <SheetHead title="Edit routine" onClose={onClose} />
+        <div className="mind-sub" style={{marginBottom:12}}>Its name, and the film it washes behind its tasks — everywhere this routine appears.</div>
         <input value={name} onChange={e=>setName(e.target.value)} placeholder="Routine name" aria-label="Routine name"
           style={{width:'100%',fontSize:14,padding:'10px 12px',borderRadius:10,border:'1px solid var(--border)',fontFamily:'DM Sans,sans-serif',outline:'none',boxSizing:'border-box',marginBottom:8}} />
         <ColorSwatchRow value={tint} onChange={setTint} size={26} />
@@ -838,27 +834,19 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
             <div style={{fontSize:11.5,color:'var(--muted)',marginTop:5}}>Everything in it today moves along, keeping its spacing. Sleep keeps its own time.</div>
           </div>
         )}
-        <div style={{display:'flex',gap:8,marginTop:12}}>
-          <button onClick={save}
-            style={{flex:1,padding:'12px',borderRadius:12,border:'none',background:'var(--forest)',color:'var(--green-light)',fontWeight:700,fontSize:14,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>Save changes</button>
-          <button onClick={onClose}
-            style={{padding:'12px 16px',borderRadius:12,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontSize:13,fontFamily:'DM Sans,sans-serif'}}>Cancel</button>
-        </div>
+        <button type="button" className="rail-log" onClick={save}>Save</button>
         {onDelete && (
-          <div style={{marginTop:14,paddingTop:12,borderTop:'1px solid #F1EDF2'}}>
+          <div>
             {confirm ? (
               <>
-                <div style={{fontSize:12,color:'#991B1B',marginBottom:8}}>Delete “{routine?.name}”? Its {taskCount} task{taskCount===1?'':'s'} stay — they just lose this routine.</div>
-                <div style={{display:'flex',gap:8}}>
-                  <button onClick={()=>{ onDelete(); onClose() }}
-                    style={{fontSize:12,padding:'8px 14px',borderRadius:9,border:'none',background:'#EF4444',color:'white',cursor:'pointer',fontFamily:'DM Sans,sans-serif',fontWeight:600}}>Delete routine</button>
-                  <button onClick={()=>setConfirm(false)}
-                    style={{fontSize:12,padding:'8px 14px',borderRadius:9,border:'1px solid var(--border)',background:'white',color:'var(--muted)',cursor:'pointer',fontFamily:'DM Sans,sans-serif'}}>Keep it</button>
+                <div className="mind-sub" style={{marginTop:14}}>Delete “{routine?.name}”? Its {taskCount} task{taskCount===1?'':'s'} stay — they just lose this routine.</div>
+                <div className="sheet-picks">
+                  <button type="button" className="yes" onClick={()=>{ onDelete(); onClose() }}>Delete routine</button>
+                  <button type="button" onClick={()=>setConfirm(false)}>Keep it</button>
                 </div>
               </>
             ) : (
-              <button onClick={()=>setConfirm(true)}
-                style={{fontSize:12.5,border:'none',background:'none',color:'#B91C1C',cursor:'pointer',fontFamily:'DM Sans,sans-serif',fontWeight:600,padding:0}}>Delete routine</button>
+              <div className="mind-links"><button type="button" className="mind-link" onClick={()=>setConfirm(true)}>Delete routine</button></div>
             )}
           </div>
         )}

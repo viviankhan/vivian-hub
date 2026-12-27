@@ -1,3 +1,4 @@
+import SheetHead from './SheetHead.jsx'
 import { useState, useEffect, useRef } from 'react'
 import { splitTimePrefix } from '../lib/occurrences.js'
 const titleOf = label => splitTimePrefix(label || '').title
@@ -33,7 +34,6 @@ export default function ShiftChooser({ plan, routines = [], onApply, onCancel })
     ? `Start “${pivotTitle}” now. Choose what to do with the other flexible items.`
     : `The change to “${pivotTitle}” won’t move other items unless you choose to shift them.`
   const none = plan.startsNow ? 'Leave times as they are' : 'Shift none'
-  const optionStyle = {minHeight:44,padding:'10px 13px',borderRadius:12,border:'1px solid var(--border)',background:'white',color:'var(--text)',fontWeight:700,cursor:'pointer',fontFamily:'DM Sans,sans-serif'}
 
   // Bucket the tasks by routine, preserving each group's earliest time so the
   // groups read top-to-bottom in day order. Tasks with no routine fall into a
@@ -49,17 +49,17 @@ export default function ShiftChooser({ plan, routines = [], onApply, onCancel })
   }
 
   return (
-    <div onClick={onCancel} style={{position:'fixed',inset:0,background:'var(--film)',zIndex:950,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
+    <div className="mind-scrim" onClick={onCancel} style={{zIndex:950}}>
+      <div ref={box} className="mind-sheet" tabIndex={-1} role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
         onKeyDown={e=>{ if (e.key === 'Escape') onCancel() }}
-        style={{outline:'none',background:'var(--sheet)',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
-        <div className="serif" style={{fontSize:18,fontWeight:600,color:'var(--text)',marginBottom:3}}>{heading}</div>
-        <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:14}}>{subhead}</div>
+        style={{outline:'none'}}>
+        <SheetHead title={heading} onClose={onCancel} />
+        <div className="mind-sub">{subhead}</div>
         {!chooseSome ? (
-          <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-            <button type="button" style={optionStyle} onClick={()=>onApply(ids)}>Shift all</button>
-            <button type="button" style={optionStyle} onClick={()=>setChooseSome(true)}>Shift some</button>
-            <button type="button" style={optionStyle} onClick={()=>onApply([])}>{none}</button>
+          <div className="sheet-picks">
+            <button type="button" onClick={()=>onApply(ids)}>Shift all</button>
+            <button type="button" onClick={()=>setChooseSome(true)}>Shift some</button>
+            <button type="button" onClick={()=>onApply([])}>{none}</button>
           </div>
         ) : <>
         <div style={{fontSize:12,color:'var(--muted)',marginBottom:8}}>
@@ -102,10 +102,8 @@ export default function ShiftChooser({ plan, routines = [], onApply, onCancel })
             )
           })}
         </div>
-        <div style={{display:'flex',gap:8}}>
-          <button type="button" style={optionStyle} onClick={()=>onApply([...sel])}>{sel.size ? `Shift selected (${sel.size})` : none}</button>
-          <button type="button" style={optionStyle} onClick={()=>setChooseSome(false)}>Back</button>
-        </div>
+        <button type="button" className="rail-log" onClick={()=>onApply([...sel])}>{sel.size ? `Shift selected (${sel.size})` : none}</button>
+        <div className="mind-links"><button type="button" className="mind-link" onClick={()=>setChooseSome(false)}>Back</button></div>
         </>}
       </div>
     </div>

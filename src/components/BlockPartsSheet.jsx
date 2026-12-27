@@ -3,6 +3,7 @@
 // a part's minutes, take one out), and below it what can be added — tasks on
 // the day and Saved tasks. Parts sit back to back from the block's start, so
 // the times shown here are the times on the timeline. See lib/blockParts.js.
+import SheetHead from './SheetHead.jsx'
 import { useState } from 'react'
 import { InboxTaskRow } from './InboxTasksSheet.jsx'
 import { PickerRemoveBar, usePickerRemoveMode } from './PickerRemove.jsx'
@@ -35,14 +36,9 @@ export default function BlockPartsSheet({ blockName = 'Block', laid = [], dayTas
   // Hold a Saved task below to show a × on each; × deletes it from Saved tasks.
   const removing = usePickerRemoveMode(onDeleteTemplate ? templates.length : 0)
   return (
-    <div onClick={onClose}
-      style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:1300, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} role="dialog" aria-label={`Parts of ${blockName}`} data-testid="block-parts-sheet"
-        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'85vh', overflowY:'auto', padding:'16px 16px calc(18px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)', fontFamily:'DM Sans,sans-serif' }}>
-        <div style={{ display:'flex', alignItems:'center', gap:8 }}>
-          <span style={{ flex:1, fontSize:16, fontWeight:700, color:'var(--text)' }}>{blockName}</span>
-          <button type="button" onClick={onClose} style={{ ...btn, padding:'0 12px' }}>Done</button>
-        </div>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex:1300 }}>
+      <div onClick={e => e.stopPropagation()} role="dialog" aria-label={`Parts of ${blockName}`} data-testid="block-parts-sheet" className="mind-sheet">
+        <SheetHead title={blockName} onClose={onClose} />
         <div style={{ fontSize:12, color:'var(--muted)', margin:'4px 0 8px', lineHeight:1.45 }}>
           {laid.length
             ? `${laid.length} part${laid.length > 1 ? 's' : ''}, ${fmt(laid[0].start)} to ${fmt(laid[last].start + laid[last].dur)}.`

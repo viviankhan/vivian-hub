@@ -6,6 +6,7 @@
 // for recording money in and out, your time, contractors, mileage and bills.
 // Exports to PDF and editable CSV. Self-contained per-user data.
 // ─────────────────────────────────────────────────────────────
+import SheetHead from './SheetHead.jsx'
 import { useMemo, useState } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
 import { InlineIcon } from './IconPicker.jsx'
@@ -237,9 +238,9 @@ function NewFolderModal({ onCreate, onClose, takenColors = [] }) {
     onCreate({ name: name.trim(), icon, color, categories: tpl.categories() })
   }
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: 20, width: '100%', maxWidth: 440, maxHeight: '92vh', overflowY: 'auto', padding: '22px 22px 24px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
-        <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>New tracker</div>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex: 640 }}>
+      <div className="mind-sheet" role="dialog" aria-label="New tracker" onClick={e => e.stopPropagation()}>
+        <SheetHead title="New tracker" onClose={onClose} />
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 16 }}>Pick a template — it comes with categories you can change anytime in Setup.</div>
         <Field label="Name"><input value={name} onChange={e => setName(e.target.value)} autoFocus placeholder="e.g. Bed & Breakfast" style={inputStyle} onKeyDown={e => e.key === 'Enter' && create()} /></Field>
         <label style={labelStyle}>Template</label>
@@ -269,10 +270,7 @@ function NewFolderModal({ onCreate, onClose, takenColors = [] }) {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
           {ACCENT_COLORS.map(c => <button key={c} onClick={() => setColor(c)} aria-label={c} style={{ width: 28, height: 28, borderRadius: '50%', background: c, cursor: 'pointer', border: color === c ? '3px solid var(--forest)' : '2px solid white', boxShadow: '0 0 0 1px var(--border)' }} />)}
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 11, border: '1px solid var(--border)', background: 'white', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600 }}>Cancel</button>
-          <button onClick={create} disabled={!name.trim()} style={{ ...primaryBtn(!!name.trim()), flex: 2 }}>Create tracker</button>
-        </div>
+        <button type="button" className="rail-log" onClick={create} disabled={!name.trim()}>Create tracker</button>
       </div>
     </div>
   )
@@ -305,9 +303,9 @@ function MergeFolderModal({ folders, entries, onMerge, onClose }) {
     </div>
   )
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: 20, width: '100%', maxWidth: 440, maxHeight: '92vh', overflowY: 'auto', padding: '22px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
-        <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>Merge two folders</div>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex: 640 }}>
+      <div className="mind-sheet" role="dialog" aria-label="Merge two folders" onClick={e => e.stopPropagation()}>
+        <SheetHead title="Merge two folders" onClose={onClose} />
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>
           Everything in the first folder moves into the second — categories, people, entries and the labels that file into it. The first folder is then gone.
         </div>
@@ -326,10 +324,7 @@ function MergeFolderModal({ folders, entries, onMerge, onClose }) {
             </div>
           </div>
         )}
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: '12px', borderRadius: 11, border: '1px solid var(--border)', background: 'white', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600 }}>Cancel</button>
-          <button onClick={() => valid && onMerge(sourceId, targetId)} disabled={!valid} style={{ ...primaryBtn(valid), flex: 2 }}>Merge folders</button>
-        </div>
+        <button type="button" className="rail-log" onClick={() => valid && onMerge(sourceId, targetId)} disabled={!valid}>Merge folders</button>
       </div>
     </div>
   )
@@ -373,15 +368,13 @@ function OverviewExport({ perFolder, people, agg, rangeText, onClose }) {
   ]
   const downloadPdf = () => printReport(buildTableHtml({ title: 'All trackers — Record', rangeText, cards, columns, rows }))
   const downloadCsv = () => downloadFile('all-trackers.csv', buildCsv(csvCols, rows))
-  const btn = { padding: '13px 14px', borderRadius: 11, border: '1px solid var(--border)', background: 'white', color: 'var(--teal)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 13.5, flex: 1 }
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: 20, width: '100%', maxWidth: 420, padding: '22px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
-        <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>Export all trackers</div>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex: 640 }}>
+      <div className="mind-sheet" role="dialog" aria-label="Export all trackers" onClick={e => e.stopPropagation()}>
+        <SheetHead title="Export all trackers" onClose={onClose} />
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 18 }}>Everything for <b>{rangeText}</b>, across every tracker, with a Tracker column. The CSV opens in Excel or Sheets and is fully editable.</div>
-        <button onClick={downloadPdf} style={{ ...primaryBtn(), width: '100%', padding: '14px', marginBottom: 10 }}><InlineIcon id="download" /> Combined PDF</button>
-        <button onClick={downloadCsv} style={{ ...btn, width: '100%', marginBottom: 16 }}><InlineIcon id="download" /> Combined CSV</button>
-        <button onClick={onClose} style={{ width: '100%', padding: '11px', borderRadius: 11, border: 'none', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600 }}>Close</button>
+        <div className="sheet-picks"><button type="button" className="yes" onClick={downloadPdf}><InlineIcon id="download" /> Combined PDF</button>
+          <button type="button" onClick={downloadCsv}><InlineIcon id="download" /> Combined CSV</button></div>
       </div>
     </div>
   )

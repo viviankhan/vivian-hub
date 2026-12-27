@@ -199,7 +199,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         <button type="button" className="food-icon" data-testid="food-icon" aria-label="Change icon" disabled={phase === 'save'} onClick={() => setPicking(true)}><span>
           {!icon && d.image && !d.savedPhoto ? <img src={d.image} alt="" /> : !icon && d.face ? <PhotoFace value={photoIcon(d.face)} size={34} fallback={<Icon value={foodGlyph(d.food)} size={19} />} /> : <Icon value={icon || foodGlyph(d.food)} size={19} />}
         </span></button>
-        <div className="mind-title">{title}</div><button type="button" className="food-x" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
+        <div className="mind-title">{title}</div><button type="button" className="rail-sheet-close" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
       <div className="food-body" ref={body}><fieldset disabled={phase === 'save'}>
         <div className="food-what" data-plain={plain ? '' : undefined}>
           {plain ? <label className="food-had" data-pencil={editing ? undefined : ''} data-words={d.food}><textarea ref={name} data-testid="food-had" aria-label="Food" rows={1} value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done" onFocus={() => setEditing(true)}
@@ -233,18 +233,18 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         </div>}
         {many > 0 && <div className="food-rows" data-testid="food-earlier-list">
           {others.slice(0, many).map(r => <button key={r.id} type="button" className="food-past" onClick={() => select(r)}><b>{r.food}</b> <span>{SLOT_WORD[r.slot]} · {savedWhen(r)}</span></button>)}
-          {others.length > many && <button type="button" className="food-quiet" onClick={() => setMany(n => n + 20)}>Show more</button>}
-        </div>}
-        {when && d.image && (!d.savedPhoto || !d.guess) && <button type="button" className="food-quiet" onClick={removePhoto}>{d.savedPhoto ? 'Remove photo from this device' : 'Remove photo'}</button>}
-        {entries[d.id] && !d.bare && <button type="button" className="food-quiet" onClick={() => run(() => onRemove(entries[d.id], d.image), 'That didn’t delete. Try again.')}>Delete this entry</button>}
-        {ask && <div className="mind-links">
-          {ask.onNo && <button type="button" className="mind-link" data-testid="eat-later" onClick={() => { ask.onNo('not yet'); onClose() }}>Not yet</button>}
-          {ask.onNever && <button type="button" className="mind-link" data-testid="eat-never" onClick={() => { ask.onNever(); onClose() }}>No more today</button>}
+          {others.length > many && <button type="button" className="food-past" onClick={() => setMany(n => n + 20)}>Show more</button>}
         </div>}
       </fieldset></div>
       <div className="food-foot">
         {problem && <p role="alert" className="food-problem">{problem}</p>}
-        {(!logged || changed) && <button type="button" className="food-btn" data-main="" disabled={!!phase} onClick={save}>{d.photoAt && counts && entries[d.id]?.eatenAt == null ? 'Save as eaten' : logged ? 'Save changes' : 'Save'}</button>}
+        {(!logged || changed) && <button type="button" className="rail-log" disabled={!!phase} onClick={save}>Save</button>}
+        <div className="mind-links">
+          {when && d.image && (!d.savedPhoto || !d.guess) && <button type="button" className="mind-link" disabled={phase === 'save'} onClick={removePhoto}>{d.savedPhoto ? 'Remove photo from this device' : 'Remove photo'}</button>}
+          {entries[d.id] && !d.bare && <button type="button" className="mind-link" disabled={phase === 'save'} onClick={() => run(() => onRemove(entries[d.id], d.image), 'That didn’t delete. Try again.')}>Delete</button>}
+          {ask?.onNo && <button type="button" className="mind-link" data-testid="eat-later" onClick={() => { ask.onNo('not yet'); onClose() }}>Not yet</button>}
+          {ask?.onNever && <button type="button" className="mind-link" data-testid="eat-never" onClick={() => { ask.onNever(); onClose() }}>No more today</button>}
+        </div>
       </div>
     </div>
     {picking && <IconSearchSheet icon={icon || foodGlyph(d.food)} tint={getComputedStyle(document.documentElement).getPropertyValue('--teal').trim()} first="Food & Drink" upload={false}

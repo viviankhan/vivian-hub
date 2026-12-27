@@ -32,6 +32,7 @@
 // opens the sheet for that stretch: one mood, written across every day it
 // covered, and any condition you had as the one long span it was.
 // ─────────────────────────────────────────────────────────────
+import SheetHead from './SheetHead.jsx'
 import { energyToSave } from '../lib/energy.js'
 import { applyDetails, draftFrom } from '../lib/quickLog.js'
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
@@ -1169,8 +1170,7 @@ export function AskFrame({ title, sub, testId, onClose, onNo = onClose, children
   return (
     <div className="rail-overlay"><div className="rail-film" data-testid="ask-film" onClick={onClose} />
       <div className="rail-sheet" ref={ref} style={aboveKeys} role="dialog" aria-modal="true" aria-label={title} data-testid={testId} tabIndex={-1}>
-        <div className="rail-sheet-head"><div className="rail-sheet-title">{title}</div>
-          {onNo && <button type="button" className="rail-sheet-close" aria-label="Close" data-testid="moment-close" onClick={onNo}>×</button>}</div>
+        <SheetHead title={title} onClose={onNo} testId="moment-close" />
         {sub && <div className="mind-sub">{sub}</div>}
         {children}
       </div>
@@ -1811,29 +1811,26 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
       <div className="rail-note-block" data-testid="note-editor">
         <textarea className="rail-note" autoFocus rows={3} value={noteDraft} onChange={e => setNoteDraft(e.target.value)}
           placeholder="Anything about it? As much or as little as you like" />
-        <div className="rail-note-btns">
-          <button className="rail-note-del" data-testid="note-save" onClick={() => { onSaveNote?.(noteDraft.trim()); setNoteDraft(null) }}>Save</button>
-          <button className="rail-note-del" onClick={() => setNoteDraft(null)}>Cancel</button>
-        </div>
+        <button type="button" className="rail-log" data-testid="note-save" onClick={() => { onSaveNote?.(noteDraft.trim()); setNoteDraft(null) }}>Save</button>
       </div>
     )
     : item.note
     ? (
       <div className="rail-note-block">
         <p className="rail-detail-note">{item.note}</p>
-        <div className="rail-note-btns">
-          <button className="rail-note-del" data-testid="note-edit" onClick={() => { setArmed(false); setNoteDraft(item.note) }}>Edit note</button>
-          <button className={`rail-note-del ${armed ? 'armed' : ''}`}
+        <div className="mind-links">
+          <button type="button" className="mind-link" data-testid="note-edit" onClick={() => { setArmed(false); setNoteDraft(item.note) }}>Edit</button>
+          <button type="button" className={`mind-link ${armed ? 'armed' : ''}`}
             onClick={() => { if (armed) { onDeleteNote?.(); setArmed(false) } else setArmed(true) }}
             onBlur={() => setArmed(false)}>
-            {armed ? 'Tap again to delete' : 'Delete note'}
+            {armed ? 'Tap again to delete' : 'Delete'}
           </button>
         </div>
       </div>
     )
     : (
       <div className="rail-note-block">
-        <button className="rail-note-del" data-testid="note-edit" onClick={() => setNoteDraft('')}>＋ Add a note</button>
+        <div className="mind-links"><button type="button" className="mind-link" data-testid="note-edit" onClick={() => setNoteDraft('')}>Add a note</button></div>
       </div>
     )
 
@@ -1863,10 +1860,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
               placeholder={isFx ? 'still going' : 'no end'} />
           </div>
           {!ok && <div className="rail-when-warn">{sVal ? 'The end needs to come after the start.' : 'A start time is needed.'}</div>}
-          <div className="rail-span-btns">
-            <button className="rail-span-cancel" onClick={() => setEditing(false)}>Cancel</button>
-            <button className="rail-span-save" disabled={!ok} onClick={save}>Save times</button>
-          </div>
+          <button type="button" className="rail-log" disabled={!ok} onClick={save}>Save</button>
         </div>
       )}
     </div>
@@ -1884,6 +1878,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
           ? <span className="rail-detail-ico" style={{ background: tint, color: iconColorOn(tint) }}><EffectIcon icon={item.fx.icon} size={20} /></span>
           : <span className="rail-detail-ico cloud"><MoodCloud v={item.mood} size={32} emotions={item.emotions} health={item.health ?? null} energy={item.energy ?? null} /></span>}
         <b>{isFx ? item.fx.name : moodMeta(item.mood).label}</b>
+        <button type="button" className="rail-sheet-close" aria-label="Close" onClick={onClose}>×</button>
       </div>
       {times}
       {isFx
@@ -1891,7 +1886,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
           ? (
             <div className="rail-span-edit-box rail-int-read">
               <IntensityScale value={v || null} onChange={(n) => onSaveIntensity?.(n)} label="How strong was it?" good={isGoodState(item.fx)} />
-              <button className="rail-span-cancel" onClick={() => setRating(false)}>Done</button>
+              <button type="button" className="rail-log" onClick={() => setRating(false)}>Done</button>
             </div>
           )
           : (
@@ -1911,7 +1906,6 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
       {noteBlock}
       <PhotoStrip ids={pics} onRemove={onRemovePhoto} className="rail-detail-photos" />
       {onEndNow && <button className="rail-endnow" onClick={onEndNow}>End this now</button>}
-      <button className="rail-log" onClick={onClose}>Close</button>
     </div>
   )
 }

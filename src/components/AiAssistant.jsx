@@ -344,12 +344,8 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
         </div>
       )}
 
-      <div style={{ display:'flex', gap:8, marginTop:12, justifyContent:'flex-end' }}>
-        <button type="button" onClick={onCancel}
-          style={{ padding:'8px 14px', borderRadius:10, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, fontSize:13 }}>Cancel</button>
-        <button type="button" onClick={save} disabled={!canSave}
-          style={{ padding:'8px 16px', borderRadius:10, border:'none', background: canSave ? 'var(--forest)' : '#E1E1E6', color: canSave ? 'var(--green-light)' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:13 }}>Done</button>
-      </div>
+      <button type="button" className="rail-log" onClick={save} disabled={!canSave}>Save</button>
+      <div className="mind-links"><button type="button" className="mind-link" onClick={onCancel}>Back</button></div>
     </div>
   )
 }
@@ -805,16 +801,13 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
     background: on ? 'white' : 'transparent', color: on ? 'var(--text)' : 'var(--muted)', boxShadow: on ? '0 1px 4px rgba(20,40,60,.12)' : 'none' })
 
   return (
-    <div onClick={onClose}
-      style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:640, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()}
-        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'92vh', overflowY:'auto', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex:640 }}>
+      <div className="mind-sheet" onClick={e => e.stopPropagation()} style={{ padding:0 }}>
         {/* Header */}
         <div style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)', padding:'16px 18px 20px' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
             <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:'rgba(0,0,0,.55)', fontWeight:700 }}>AI assistant</span>
-            <button onClick={onClose} aria-label="Close"
-              style={{ width:32, height:32, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.4)', color:'#17313f', fontSize:15, cursor:'pointer' }}>✕</button>
+            <button onClick={onClose} aria-label="Close" className="rail-sheet-close">×</button>
           </div>
           <div style={{ fontSize:20, fontWeight:800, color:'#17313f', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="sparkles" /> Assistant</div>
           <div style={{ fontSize:12.5, color:'rgba(0,0,0,.62)', marginTop:4, lineHeight:1.5 }}>

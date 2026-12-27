@@ -175,6 +175,7 @@ export function FeelSheet({ play, feel = null, live = false, onSave, onClose }) 
             {mine && prefs?.setSongArt && <button type="button" className="np-coverreset" data-testid="feel-cover-reset"
               onClick={() => { deletePhoto(mine); prefs.setSongArt(play, null) }}>Use the song's own cover</button>}
           </div>
+          <button type="button" className="rail-sheet-close np-close" aria-label="Close" onClick={onClose}>×</button>
         </div>
         <div className="mind-ask">Your rating</div>
         <div className="np-stars" role="group" aria-label="Stars">
@@ -202,8 +203,8 @@ export function FeelSheet({ play, feel = null, live = false, onSave, onClose }) 
             <button key={o.label} type="button" className="mind-chip sm on np-once" data-testid="feel-once" aria-pressed="true"
               aria-label={`${o.label}, just this time. Tap to take it off`} onClick={() => setOwn(cur => cur.filter(x => x !== o))}>{o.label}</button>
           ))}
-          {!adding && !editing && prefs && (
-            <button type="button" className="mind-chip sm add" data-testid="feel-add" onClick={() => setAdding(true)}>＋ Your own</button>
+          {!editing && prefs && (
+            <button type="button" className="mind-chip sm add" data-testid="feel-add" aria-expanded={adding} onClick={() => (adding ? closeAdd() : setAdding(true))}>＋ Your own</button>
           )}
         </div>
         {editing && (
@@ -220,10 +221,9 @@ export function FeelSheet({ play, feel = null, live = false, onSave, onClose }) 
                   aria-pressed={tone === t.id} onClick={() => setTone(t.id)}>{t.label}</button>
               ))}
             </div>
-            <div className="np-adder-go">
-              <button type="button" className="rail-log" data-testid="feel-own-keep" disabled={!name} onClick={keep}>Keep it</button>
-              <button type="button" className="np-once-btn" data-testid="feel-own-once" disabled={!name} onClick={once}>Just this time</button>
-              <button type="button" className="mind-link" onClick={closeAdd}>Cancel</button>
+            <div className="sheet-picks">
+              <button type="button" className="yes" data-testid="feel-own-keep" disabled={!name} onClick={keep}>Keep it</button>
+              <button type="button" data-testid="feel-own-once" disabled={!name} onClick={once}>Just this time</button>
             </div>
           </div>
         )}
@@ -233,7 +233,6 @@ export function FeelSheet({ play, feel = null, live = false, onSave, onClose }) 
         <button type="button" className="rail-log" data-testid="feel-save" disabled={empty && !feel} onClick={save}>
           {empty && feel ? 'Clear what was saved' : 'Save'}
         </button>
-        <div className="mind-links"><button type="button" className="mind-link" onClick={onClose}>Close</button></div>
       </div>
     </div>,
     document.body,

@@ -4,6 +4,7 @@
 // searchable, grouped grid — or upload your own image. The chosen icon is
 // stored on the task ("glyph:<id>") and renders white on the timeline pill,
 // on the detail header, and on the Commitments card.
+import SheetHead from './SheetHead.jsx'
 import { useState, useRef } from 'react'
 import { isImageIcon, fileToTaskIcon, Icon, InlineIcon } from './IconPicker.jsx'
 import { isPhotoIcon, photoIcon, readPhotoIcon } from '../lib/photoFace.js'
@@ -53,18 +54,13 @@ export default function ColorIconPicker({ removable = true, color, icon, onColor
     )
   }
   return (
-    <div onClick={e => { e.stopPropagation(); onClose() }}
-      style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:700, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
+    <div className="mind-scrim" onClick={e => { e.stopPropagation(); onClose() }} style={{ zIndex:700 }}>
       {/* Fixed height so searching (fewer results) doesn't shrink the sheet. */}
-      <div onClick={e => e.stopPropagation()}
-        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, height:'86vh', display:'flex', flexDirection:'column', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+      <div className="mind-sheet" role="dialog" aria-label="Color & icon" onClick={e => e.stopPropagation()}
+        style={{ height:'86dvh', padding:0, overflow:'hidden', display:'flex', flexDirection:'column' }}>
 
         {/* Header */}
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 18px 12px', flexShrink:0 }}>
-          <span className="serif" style={{ fontSize:20, fontWeight:700, color:'var(--text)' }}>Color &amp; Icon</span>
-          <button onClick={onClose} aria-label="Done"
-            style={{ width:34, height:34, borderRadius:'50%', border:'none', background:'#F0EEF3', color:'var(--text)', fontSize:16, cursor:'pointer' }}>✕</button>
-        </div>
+        <div style={{ padding:'18px 18px 0', flexShrink:0 }}><SheetHead title="Color & icon" onClose={onClose} closeLabel="Done" /></div>
 
         {/* Color swatches — your own roster (✕ to delete any) plus the custom
             wheel + "+" to add a new one. No built-in defaults. */}

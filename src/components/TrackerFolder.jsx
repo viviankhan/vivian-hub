@@ -5,6 +5,7 @@
 // start→finish dates (turnaround), miles, a note, and an uploaded bill/receipt
 // (auto-read by AI). Summary rolls it into the financial cascade + charts;
 // Setup manages categories, people, finances, fixed costs and budgets.
+import SheetHead from './SheetHead.jsx'
 import { useMemo, useState, useRef } from 'react'
 import { Glyph } from '../lib/glyphs.jsx'
 import { inputStyle, labelStyle, card, primaryBtn, Field, HmInput, Empty, Stat, RangeBar } from './trackerUi.jsx'
@@ -913,18 +914,12 @@ function ExportModal({ folder, entries, people, rangeText, onClose }) {
   const downloadPdf = () => printReport(buildReportHtml({ title: `${folder.name} — Record`, owner: owner.trim(), rangeText, folder, people, entries: rows, columns: chosen, includeSummary, includeBills }))
   const downloadCsv = () => downloadFile(`${base}.csv`, buildCsv(chosen, rows))
   const Check = ({ v, oc, children }) => <button onClick={oc} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, padding: '6px 12px', borderRadius: 18, cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600, border: `1px solid ${v ? 'var(--teal)' : 'var(--border)'}`, background: v ? '#F0FDFB' : 'white', color: v ? 'var(--teal)' : 'var(--muted)' }}><InlineIcon id={v ? 'checkboxOn' : 'checkboxOff'} />{children}</button>
-  const secondaryBtn = { padding: '13px 14px', borderRadius: 11, border: '1px solid var(--border)', background: 'white', color: 'var(--teal)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 13.5, width: '100%' }
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 -10px 44px rgba(20,40,60,.28)' }}>
-        <div style={{ background: 'var(--forest)', padding: '16px 20px 18px', position: 'sticky', top: 0, zIndex: 1 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div className="serif" style={{ fontSize: 19, fontWeight: 700, color: 'var(--green-light)' }}>Export “{folder.name}”</div>
-            <button onClick={onClose} aria-label="Close" style={{ width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.16)', color: 'var(--green-light)', fontSize: 15, cursor: 'pointer' }}>✕</button>
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--green-light)', opacity: .8, marginTop: 4 }}>Period: {rangeText} · pick the columns.</div>
-        </div>
-        <div style={{ padding: '16px 20px calc(20px + env(safe-area-inset-bottom))' }}>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex: 640 }}>
+      <div className="mind-sheet" role="dialog" aria-label="Export" onClick={e => e.stopPropagation()}>
+        <SheetHead title={`Export “${folder.name}”`} onClose={onClose} />
+        <div className="mind-sub" style={{ marginBottom: 14 }}>Period: {rangeText} · pick the columns.</div>
+        <div>
           <Field label="Business or owner name (optional, on the PDF)"><input value={owner} onChange={e => setOwner(e.target.value)} placeholder="e.g. Rose Cottage B&B — Jane Smith" style={inputStyle} /></Field>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '4px 0 8px' }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>Columns</span>
@@ -935,8 +930,8 @@ function ExportModal({ folder, entries, people, rangeText, onClose }) {
             <Check v={includeSummary} oc={() => setIncludeSummary(v => !v)}>Money summary (PDF)</Check>
             <Check v={includeBills} oc={() => setIncludeBills(v => !v)}>Bill photos (PDF)</Check>
           </div>
-          <button onClick={downloadPdf} style={{ ...primaryBtn(), width: '100%', padding: '14px', marginBottom: 10 }}><InlineIcon id="download" /> Download PDF</button>
-          <button onClick={downloadCsv} style={secondaryBtn}><InlineIcon id="download" /> Download editable CSV</button>
+          <div className="sheet-picks"><button type="button" className="yes" onClick={downloadPdf}><InlineIcon id="download" /> Download PDF</button>
+            <button type="button" onClick={downloadCsv}><InlineIcon id="download" /> Download editable CSV</button></div>
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12, textAlign: 'center', lineHeight: 1.5 }}>The PDF opens a print view (choose “Save as PDF”). The CSV opens in Excel or Google Sheets — fully editable.</div>
         </div>
       </div>

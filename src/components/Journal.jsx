@@ -69,14 +69,12 @@ export default function Journal({ onClose, reading = false }) {
   }
 
   return (
-    <div onClick={onClose} style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:640, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} data-testid="journal-sheet"
-        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'92vh', overflowY:'auto', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex:640 }}>
+      <div className="mind-sheet" onClick={e => e.stopPropagation()} data-testid="journal-sheet" style={{ padding:0 }}>
         <div style={{ background:'linear-gradient(135deg,#F3D9A4,#E9C7D6)', padding:'16px 18px 18px' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
             <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:'rgba(0,0,0,.55)', fontWeight:700 }}>Thought journal</span>
-            <button onClick={onClose} aria-label="Close"
-              style={{ width:32, height:32, borderRadius:'50%', border:'none', background:'rgba(255,255,255,.45)', color:'#3b2a17', fontSize:15, cursor:'pointer' }}>✕</button>
+            <button onClick={onClose} aria-label="Close" className="rail-sheet-close">×</button>
           </div>
           <div style={{ fontSize:20, fontWeight:800, color:'#3b2a17', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="thought" /> What’s on your mind?</div>
           <div style={{ fontSize:12, color:'rgba(0,0,0,.6)', marginTop:4 }}>
@@ -97,11 +95,8 @@ export default function Journal({ onClose, reading = false }) {
           </div>
           <div style={{ marginTop:10 }}><PhotoPicker photos={photos} onChange={setPhotos} /></div>
           {err && <div style={{ fontSize:12, color:'#B42318', marginTop:8 }}>{err}</div>}
-          <button onClick={save} disabled={!canSave || busy} data-testid="journal-save"
-            style={{ width:'100%', marginTop:12, padding:'13px', borderRadius:14, border:'none',
-              background: canSave ? 'var(--forest)' : '#E1E1E6', color: canSave ? 'var(--green-light)' : '#9CA3AF',
-              cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15 }}>
-            {busy ? 'Saving…' : 'Save thought'}
+          <button onClick={save} disabled={!canSave || busy} data-testid="journal-save" className="rail-log">
+            {busy ? 'Saving…' : 'Save'}
           </button>
 
           {entries.length > 0 && (

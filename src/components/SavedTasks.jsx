@@ -160,6 +160,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
               <button type="button" className="saved-search-open" data-testid="saved-search-icon" aria-label={searchName} onClick={openSearch}><SearchGlyph /></button>
               <button type="button" aria-pressed={!onInbox} data-testid="saved-only-chip" className="saved-list" onClick={() => openList('saved')}>Saved tasks</button>
               {!onlySaved && <button type="button" aria-pressed={onInbox} data-testid="saved-inbox-chip" className="saved-list" onClick={() => openList('inbox')}>Inbox tasks</button>}
+              <button type="button" className="rail-sheet-close" aria-label="Close" onClick={onClose}>×</button>
             </div>
           )}
           {!onInbox && !searching && folders.length > 0 && (
@@ -206,7 +207,6 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
           {/* While searching the space goes to the results; Back is up by the field. */}
           {!searching && <div className="mind-links saved-footer">
             {onAdd && !onInbox && <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => setMaking(true)}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}
-            <button type="button" className="mind-link" onClick={onClose}>Close</button>
           </div>}
       </div>
     </div>

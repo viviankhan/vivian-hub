@@ -7,6 +7,7 @@
 //   <AppIcon … pick />   tap it to choose another icon
 //   useAppIcons(names) → (name) => address | null
 // ─────────────────────────────────────────────────────────────
+import SheetHead from './SheetHead.jsx'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { findIcon, knownIcon, searchIcons, chooseIcon, ICON_FOUND_EVENT } from '../lib/appIcons.js'
@@ -36,14 +37,13 @@ function IconChooser({ name, onClose }) {
   return createPortal(
     <div className="mind-scrim" data-testid="icon-chooser" onClick={(e) => { e.stopPropagation(); onClose() }}>
       <div className="mind-sheet song-sheet" role="dialog" aria-label={`Icon for ${name}`} onClick={(e) => e.stopPropagation()}>
-        <div className="mind-ask">Icon for {name}</div>
+        <SheetHead title={`Icon for ${name}`} onClose={onClose} />
         <input className="icon-words" type="search" value={words} onChange={(e) => setWords(e.target.value)} aria-label="Search the App Store" />
         <div className="icon-grid">
           <button type="button" onClick={() => pick('')}><span className="app-badge" style={{ width: 52, height: 52, fontSize: 19, '--c': appColor(name) }}>{appInitials(name)}</span><span>Letters</span></button>
           {(found || []).map(f => <button type="button" key={f.url} data-testid="icon-choice" onClick={() => pick(f.url)}><img src={f.url} alt="" referrerPolicy="no-referrer" /><span>{f.name}</span></button>)}
         </div>
         {(found === undefined || found === null || !found.length) && <div className="mind-sub" role="status">{found === undefined ? 'Looking in the App Store…' : found === null ? 'The App Store didn’t answer. Try again in a minute.' : 'Nothing by that name.'}</div>}
-        <div className="mind-links"><button type="button" className="rail-log" onClick={onClose}>Close</button></div>
       </div>
     </div>, document.body)
 }

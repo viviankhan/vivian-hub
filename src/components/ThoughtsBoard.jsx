@@ -6,6 +6,7 @@
 // A note can carry photos, and notes can be filed into folders: a folder is a
 // tile pinned to the board that opens onto a board of its own, holding the
 // notes placed inside it.
+import SheetHead from './SheetHead.jsx'
 import { freeSpot } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
@@ -75,7 +76,7 @@ function Sticky({ t, control = null, onSchedule, onComplete, onDelete, onAddPhot
           <textarea aria-label="Thought text" value={draft} disabled={editingBusy} onChange={e => setDraft(e.target.value)} rows={3}
             style={{ width:'100%', boxSizing:'border-box', font:'inherit', resize:'vertical' }} />
           <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-            <button type="button" disabled={editingBusy || (!edited && !ids.length)} onClick={saveEdit} style={noteBtn}>Save thought</button>
+            <button type="button" disabled={editingBusy || (!edited && !ids.length)} onClick={saveEdit} style={noteBtn}>Save</button>
             <button type="button" disabled={editingBusy} onClick={() => { setDraft(null); setEditError('') }} style={noteBtn}>Cancel</button>
           </div>
           {editError && <small role="alert">{editError}</small>}
@@ -603,28 +604,23 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
       {/* Move a note: pick a folder, make a new one, or put it back on the board */}
       {filing && (
-        <div onClick={() => { setFiling(null); setNewName('') }}
-          style={{ position:'fixed', inset:0, zIndex:1200, background:'var(--film)', display:'grid', placeItems:'center', padding:16 }}>
-          <div onClick={e => e.stopPropagation()} role="dialog" aria-label="Move to a folder"
-            style={{ background:'var(--sheet)', borderRadius:16, padding:16, width:'min(340px, 100%)', maxHeight:'80vh', overflowY:'auto', display:'flex', flexDirection:'column', gap:8 }}>
-            <div style={{ fontSize:14, fontWeight:700 }}>Move this note to…</div>
+        <div className="mind-scrim" onClick={() => { setFiling(null); setNewName('') }} style={{ zIndex:1200 }}>
+          <div className="mind-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Move to a folder">
+            <SheetHead title="Move this note to…" onClose={() => { setFiling(null); setNewName('') }} />
+            <div className="sheet-picks list">
             {folderOf(filing) && (
-              <button onClick={() => fileNote(filing.id, null)}
-                style={{ textAlign:'left', fontSize:13, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="paperclip" /> The board (out of its folder)</button>
+              <button onClick={() => fileNote(filing.id, null)}><InlineIcon id="paperclip" /> The board (out of its folder)</button>
             )}
             {folders.filter(f => f.id !== folderOf(filing)?.id).map(f => (
-              <button key={f.id} onClick={() => fileNote(filing.id, f.id)}
-                style={{ textAlign:'left', fontSize:13, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', background:'#FBF3DD', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="folder" /> {f.name || 'Folder'}</button>
+              <button key={f.id} onClick={() => fileNote(filing.id, f.id)}><InlineIcon id="folder" /> {f.name || 'Folder'}</button>
             ))}
-            <div style={{ display:'flex', gap:6, marginTop:4 }}>
+            </div>
+            <div style={{ display:'flex', gap:6, marginTop:10 }}>
               <input value={newName} onChange={e => setNewName(e.target.value)} placeholder="New folder name"
                 onKeyDown={e => { if (e.key === 'Enter' && newName.trim()) fileNote(filing.id, makeFolder(newName).id) }}
                 style={{ flex:1, minWidth:0, fontSize:13, padding:'9px 12px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none' }} />
-              <button disabled={!newName.trim()} onClick={() => fileNote(filing.id, makeFolder(newName).id)}
-                style={{ fontSize:12, fontWeight:700, padding:'9px 12px', borderRadius:10, border:'none', background: newName.trim() ? '#EBBE63' : '#E5E7EB', color: newName.trim() ? '#4A3A18' : '#9CA3AF', cursor: newName.trim() ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif' }}>Create</button>
+              <button type="button" className="rail-log sheet-beside" disabled={!newName.trim()} onClick={() => fileNote(filing.id, makeFolder(newName).id)}>Create</button>
             </div>
-            <button onClick={() => { setFiling(null); setNewName('') }}
-              style={{ fontSize:12, padding:'8px', border:'none', background:'none', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Cancel</button>
           </div>
         </div>
       )}

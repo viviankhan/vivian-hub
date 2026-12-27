@@ -98,7 +98,7 @@ function MissedCard({ dose, texts, onAnswer, onDone }) {
     <section className="med-due" data-testid="med-missed" aria-label="Medication reminder">
       <p><InlineIcon id="capsule" size={16} /> <strong>{dose.title || 'Your meds'}</strong>: marked missed.</p>
       {moving ? <DoseMove dose={dose} onBack={() => setMoving(false)} onMove={at => { onAnswer(dose, 'move', at); onDone() }} /> : <>
-        <div className="med-answers" role="group" aria-label="What happened, if you want to say">
+        <div className="sheet-picks" role="group" aria-label="What happened, if you want to say">
           <button type="button" data-testid="med-said-skipped" aria-pressed={!away && !!note.saidSkipped} onClick={() => onAnswer(dose, 'saidSkip')}>Skipped</button>
           <button type="button" data-testid="med-couldnt" aria-pressed={away} onClick={() => onAnswer(dose, 'cant')}>Couldn’t take it</button>
         </div>
@@ -142,7 +142,7 @@ export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [
     return (
       <section className="med-due" data-testid="med-unticked">
         <p>{was.title} isn’t ticked now. Did you miss it?</p>
-        <div className="med-answers">
+        <div className="sheet-picks">
           <button type="button" data-testid="med-unticked-skip" onClick={() => { onAnswer(was, 'skip'); setMissed(was); onUnticked() }}>Missed</button>
           <button type="button" data-testid="med-unticked-not" onClick={onUnticked}>No</button>
         </div>
@@ -162,7 +162,7 @@ export function MedDue({ nick = '', movedTo = () => null, onPutBack, pending = [
       <h2 className="med-ask" data-testid="med-please">{takeNow(dose) ? called('Please take your meds.', nick) : dose.title || 'Your meds'}</h2>
       <p className="med-plan">{takeNow(dose) ? `${dose.title || 'Your meds'}, planned` : 'Planned'} <span className="nb">{due}</span>{moved != null && <>, <span className="nb">moved to {clock12(moved)}</span></>}{pending.length > 1 ? ` (1 of ${pending.length})` : ''}{moved != null && <> <button type="button" className="mind-link inline nb" data-testid="med-put-back" onClick={() => onPutBack(dose)}>Put it back</button></>}</p>
       {picking ? <DoseMove key={key} dose={dose} onBack={() => setMoving('')} onMove={at => { setMoving(''); onAnswer(dose, 'move', at) }} /> : (
-        <div className="med-answers">
+        <div className="sheet-picks">
           <button type="button" className="yes" data-testid="med-took" onClick={() => { setError(''); setWhen(dose); onAnswer(dose, 'took') }}>Taken</button>
           <button type="button" data-testid="med-skip" onClick={() => { onAnswer(dose, 'skip'); setMissed(dose) }}>Missed</button>
           {room && !dose.startedMs && <button type="button" data-testid="med-start" onClick={() => { onAnswer(dose, 'start'); onEmpty?.() }}>Start now</button>}
