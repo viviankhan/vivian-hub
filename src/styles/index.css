@@ -3407,7 +3407,20 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 /* Room to bring the box up from behind the keyboard, however little is under it (lib/aboveKeys.js). */
 @media (pointer: coarse) { .th-page[data-writing], .th-page:has(.th-tools input:focus) { padding-bottom: 70vh; } }
 .th-new { border-radius: 24px; padding: 6px 8px; margin-bottom: 14px; }
-.th-new > textarea { display: block; width: 100%; border: 0; background: none; padding: 10px 12px; font: 400 16px/1.45 'DM Sans', sans-serif; color: var(--text); }
+.th-new .rich-box { min-height: calc(1.45em + 20px); padding: 10px 12px; font: 400 16px/1.45 'DM Sans', sans-serif; color: var(--text); }
+.th-new:not([data-open]) .rich-bar { display: none; }
+/* Words with bullets, numbers and bold, and the row that sets them (components/RichField.jsx). The row stays in sight however long the note is. */
+.rich-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rich-words :is(ul, ol) { margin: 0; padding: 0 0 0 1.45em; list-style: disc; } .rich-words ol { list-style: decimal; }
+.rich-words li { margin: 0; padding: 0; } .rich-words li::marker { color: var(--forest); }
+.rich-words b, .rich-words strong { font-weight: 600; -webkit-text-stroke: .4px currentColor; }
+.rich-box { position: relative; min-height: 1.45em; outline: none; cursor: text; -webkit-user-select: text; user-select: text; }
+.rich-box[data-hint]::before { content: attr(data-hint); position: absolute; color: var(--muted); pointer-events: none; }
+.rich-bar { position: sticky; top: var(--bar-top, 34px); z-index: 2; display: flex; justify-content: space-between; gap: 2px; padding: 3px; border: 1px solid var(--glass-edge); border-radius: 999px; background: color-mix(in srgb, var(--cream) 90%, var(--teal)); }
+.rich-bar button { flex: 1; -webkit-tap-highlight-color: transparent; max-width: 54px; min-width: 0; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--forest); font: 500 17px/1 'DM Sans', sans-serif; cursor: pointer; }
+.rich-bar button[aria-pressed="true"] { background: color-mix(in srgb, var(--teal) 34%, var(--cream)); }
+.rich-bar button:focus-visible { outline: 2px solid var(--forest); }
+.th-open .rich-bar { margin: -6px -8px 12px; }
 .th-new-more { display: none; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 4px 6px; }
 .th-new[data-open] .th-new-more { display: flex; }
 .th-new .photo-add { width: auto; height: 40px; flex-direction: row; gap: 6px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); }

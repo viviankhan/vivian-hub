@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: bullets, numbers, bold and the rest',
+    changes: [
+      'Tap the box on Thoughts, or open a note, and there’s a row of buttons: bullets, numbers, bold, italic, underline and strikethrough. Select words first, or tap one and keep typing.',
+      'Lists are real bullets and numbers now, while you write and on the notecards. Typing “- ” or “1. ” still starts one. Enter carries it on, and Enter on an empty one ends it.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: every notecard hangs its own way, and the tape peels',
     changes: [
       'Each card has its own lean, left or right, and its tape sits in a different spot at a different angle. A card always keeps the same one.',

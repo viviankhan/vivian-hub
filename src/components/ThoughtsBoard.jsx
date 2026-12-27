@@ -6,7 +6,8 @@
 // A note can carry photos, and notes can be filed into folders: a folder is a
 // tile pinned to the board that opens onto a board of its own, holding the
 // notes placed inside it.
-import GrowField from './GrowField.jsx'
+import RichField, { RichText } from './RichField.jsx'
+import { NOTHING, lookFor, putAbove, richOf, trimmed } from '../lib/noteText.js'
 import SheetHead from './SheetHead.jsx'
 import { aboveKeys } from '../lib/aboveKeys.js'
 import { freeSpot, hangOf, twoColumns } from '../lib/boardSpot.js'
@@ -46,7 +47,7 @@ function Sticky({ t, control = null, onDelete, folderName, compact = false }) {
     <div data-note={t.id} className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: `rotate(${hang.lean}deg)` }}>
       <i className="th-tape" aria-hidden="true" style={{ left: `calc(${hang.at}% - 27px)`, transform: `rotate(${hang.tape}deg)` }} />
       {folderName && <div className="th-in"><InlineIcon id="folder" /> {folderName}</div>}
-      {t.text && <div className="th-text">{t.text}</div>}
+      {t.text && <div className="th-text"><RichText value={richOf(t)} /></div>}
       <PhotoStrip ids={photoIds(t)} className="thought-photos" />
       <div className="th-when">{settled ? `✓ ${t.completedAt ? 'Completed' : 'Scheduled'}` : fmtStamp(t.createdAt)}</div>
       {control?.shown && <PickerRemoveButton control={control} label={t.text || 'photo note'} onRemove={() => onDelete(t.id)} />}
@@ -73,16 +74,16 @@ function peelOff(id) {
 
 // ── A note opened ── its words, its photos, Save, and what else can be done with it.
 function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFile, onDelete }) {
-  const [draft, setDraft] = useState(t.text || '')
+  const [draft, setDraft] = useState(() => richOf(t))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const words = draft.trim(), ids = photoIds(t)
+  const said = trimmed(draft), words = said.text, ids = photoIds(t)
   // Whatever is tapped, what was typed is saved first.
   const then = (next, sorry) => async e => {
     const button = e.currentTarget
     setBusy(true); setError('')
     try {
-      await onEdit(t.id, words)
+      await onEdit(t.id, said)
       await next?.({ ...t, text: words }, button)
       onClose()
     } catch { setError(sorry || 'Could not save this thought. Try again.'); setBusy(false) }
@@ -92,7 +93,7 @@ function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFil
     <div className="mind-scrim" onClick={onClose} style={{ zIndex:1100 }}>
       <div className="mind-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Thought">
         <SheetHead title={fmtStamp(t.createdAt)} onClose={onClose} />
-        <GrowField lists className={`th-open ${toneOf(t)}`} aria-label="Thought text" value={draft} disabled={busy} onChange={e => setDraft(e.target.value)} />
+        <RichField className={`th-open ${toneOf(t)}`} label="Thought text" value={draft} disabled={busy} onChange={setDraft} />
         <PhotoAttacher ids={ids} onChange={next => onPhotos(t, next)} />
         {error && <small role="alert">{error}</small>}
         <button type="button" className="rail-log" disabled={busy || empty} onClick={then()}>Save</button>
@@ -164,7 +165,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const [thoughts, setThoughtsState] = useState([])
   const [folders, setFoldersState] = useState([])
   const [loaded, setLoaded] = useState(false)
-  const [text, setText]   = useState('')
+  const [draft, setDraft] = useState(NOTHING)   // { text, marks }, see lib/noteText.js
   const [draftFolder, setDraftFolder] = useState(null)
   const [pinMessage, setPinMessage] = useState('')
   const editVersions = useRef(new Map())
@@ -313,14 +314,15 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     })
   }
 
-  const canPin = !!text.trim() || draftPhotos.length > 0
+  const canPin = !!trimmed(draft).text || draftPhotos.length > 0
   const addThought = (e) => {
     if (e?.currentTarget) bloomBurst(e.currentTarget)
-    const body = text.trim()
+    const said = trimmed(draft), body = said.text
     if (!body && !draftPhotos.length) return
     const note = {
       id: 'th-' + Date.now(),
       text: body,
+      ...(said.marks.length ? { look: lookFor(said) } : {}),
       createdAt: new Date().toISOString(),
       ...spotIn(draftFolder ?? openFolder?.id, thoughtsRef.current, foldersRef.current),   // % from left / top (clamped in style)
       rot: -7 + Math.random() * 14,   // slight tilt
@@ -334,7 +336,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     if (destination) note.folderId = destination.id
     persist([note, ...thoughtsRef.current])
     setPinMessage(destination ? `Pinned to ${destination.name || 'folder'}.` : 'Pinned to the board.')
-    setText(''); changeDraftPhotos([]); setDraftFolder(null); setWriting(false)
+    setDraft(NOTHING); changeDraftPhotos([]); setDraftFolder(null); setWriting(false)
   }
 
   // Change the lists from an Undo, which can be tapped from any page.
@@ -470,14 +472,15 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     setScheduling(null)
   }
 
-  const editThought = async (id, body) => {
+  const editThought = async (id, said) => {
+    const body = said.text, look = lookFor(said)
     const current = thoughtsRef.current
     const note = current.find(t => t.id === id)
     if (!note || (!body && !photoIds(note).length)) throw new Error('Thought unavailable')
-    if ((note.text || '') === body) return
+    if ((note.text || '') === body && JSON.stringify(richOf(note).marks) === JSON.stringify(said.marks)) return
     const ticket = Symbol()
     editVersions.current.set(id, ticket)
-    const next = current.map(t => t.id === id ? { ...t, text:body } : t)
+    const next = current.map(t => t.id === id ? { ...t, text:body, look } : t)
     // Queue future pins/edits from the freshest list while keeping this editor
     // visible until its write settles (search may no longer match the new text).
     thoughtsRef.current = next
@@ -486,7 +489,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       if (editVersions.current.get(id) === ticket) setThoughtsState(thoughtsRef.current)
     } catch (error) {
       if (editVersions.current.get(id) === ticket) {
-        const restored = thoughtsRef.current.map(t => t.id === id && t.text === body ? { ...t, text:note.text } : t)
+        const restored = thoughtsRef.current.map(t => t.id === id && t.text === body ? { ...t, text:note.text, look:note.look } : t)
         thoughtsRef.current = restored
         setThoughtsState(restored)
       }
@@ -516,8 +519,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
       {/* Add a thought: one line until it's used, then its photo, folder and Pin it */}
       <div className="th-new" data-open={composing || undefined}
-        ref={newRef} onFocus={() => setWriting(true)}>
-        <GrowField lists value={text} onFocus={() => aboveKeys(newRef.current, '.th-inside')} onChange={e => setText(e.target.value)} aria-label="New thought"
+        ref={newRef} onFocus={() => setWriting(true)} style={{ '--bar-top': `${topBar + (openFolder ? 66 : 6)}px` }}>
+        <RichField value={draft} onFocus={() => aboveKeys(newRef.current, '.th-inside')} onChange={setDraft} label="New thought"
           placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"} />
         <div className="th-new-more">
         <PhotoPicker photos={draftPhotos} onChange={changeDraftPhotos} label="Photo" />
@@ -535,7 +538,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
             <small>Check the subject and details before adding them to your draft.</small>
             <div style={{ display:'flex', gap:8 }}>
               <button type="button" disabled={!photoText.trim()} onClick={() => {
-                setText(now => [photoText.trim(), now.trim()].filter(Boolean).join('\n\n'))
+                setDraft(now => putAbove(photoText, now))
                 setPhotoText(null)
               }}>Use draft</button>
               <button type="button" onClick={() => setPhotoText(null)}>Discard</button>
