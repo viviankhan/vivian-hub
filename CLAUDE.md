@@ -90,7 +90,7 @@ what about the corkboard background", and of the cork it already had, "Only the 
 a tap opens one (`NoteSheet` in `ThoughtsBoard.jsx`), and nothing on a card is a button. Enter is always a new line there. Of the phone's own "Delete the folder?" box: "LOOK AT BLOOM AND HOW IT HANDLES DELETING". So deleting, anywhere, is a hold that shows ×s (`PickerRemove.jsx`)
 and an Undo, never `window.confirm` or `window.prompt`. The way out of a folder is always in sight.
 Of the board (2026-12-27): "No sorting of the notecards wtf". So it opens sorted, with Newest, Oldest and My layout in sight above it; sorting never changes where she put them.
-Then: "The tape is in the same place on every card", "Same with the sticky note tilt", and deleting "should look like the tape is able to be peeled out". So each card hangs its own way (`hangOf` in `src/lib/boardSpot.js`), and the tape lifts on a hold and peels off on delete (`peelOff` in `ThoughtsBoard.jsx`).
+Then: "The tape is in the same place on every card", "Same with the sticky note tilt", and deleting "should look like the tape is able to be peeled out". So each card hangs its own way (`hangOf` in `src/lib/boardSpot.js`), the tape's angle too, but "The tape should still be centered"; and the tape lifts on a hold and peels off on delete (`peelOff` in `ThoughtsBoard.jsx`).
 
 ## How Bloom should think
 
