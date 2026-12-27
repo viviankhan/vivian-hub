@@ -25,7 +25,7 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
   const removing = usePickerRemoveMode(open ? tasks.filter(t => !t.takenOff).length : 0)
   const setOpen = (v) => { setOpenState(v); try { localStorage.setItem(OPEN_KEY, v ? '1' : '0') } catch {} }
 
-  return (
+  return <>
     <div data-testid="inbox-tasks-panel" className={glass ? 'th-glass' : ''} style={{ ...(glass ? {} : { background:'white', border:'1px solid var(--border)' }), borderRadius:22, marginBottom:14, overflow:'hidden' }}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         style={{ width:'100%', display:'flex', alignItems:'center', gap:9, padding:'12px 14px', border:'none', background:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', textAlign:'left' }}>
@@ -57,11 +57,12 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
           ))}
         </div>
       )}
-      {editing && (
-        <InboxTaskEditor task={editing} categories={categories} routines={routines} labelModel={labelModel}
-          onSaveRecurring={editing.takenOff ? null : addRecurringTask}
-          onClose={() => setEditing(null)} />
-      )}
     </div>
-  )
+    {/* Not inside the card: its frosted glass would hold the sheet to the card's own edges and cut off the top. */}
+    {editing && (
+      <InboxTaskEditor task={editing} categories={categories} routines={routines} labelModel={labelModel}
+        onSaveRecurring={editing.takenOff ? null : addRecurringTask}
+        onClose={() => setEditing(null)} />
+    )}
+  </>
 }

@@ -13,8 +13,10 @@
 // (for a question, not asking again) waits until it really closes. A pull on a
 // question is a tap outside: it's left for later.
 //
-// A pull starts on the header, or anywhere while the sheet is scrolled to its top.
-// Left alone: a scroll, a sideways move, two fingers, and a touch that starts
+// A pull starts anywhere while the sheet is scrolled to its top, or on a header
+// that stays put while the rest scrolls. One that scrolls away with the page is
+// part of the scroll, so pulling on it only scrolls back up.
+// Left alone: a scroll, a pull right after one (flicking back up to the top), a sideways move, two fingers, and a touch that starts
 // in a text box, in something with its own scroll or drag, or inside anything
 // marked data-no-swipe (an open picker). With the keyboard up, a pull only
 // puts the keyboard away.
@@ -22,6 +24,7 @@
 const SLOP = 6          // px before it is clear which way the finger is going
 const FAR = 80          // px down, at least
 const REST_MS = 200     // held still this long first, it's a hold (a step being moved)
+const SETTLE_MS = 400   // after the sheet last scrolled, a pull is still the scroll
 const KEYBOARD = 120    // px a keyboard takes, at the very least
 const STAY_MS = 8000    // how long the picture stays
 const WIDE = 48         // px across the picture
@@ -102,14 +105,17 @@ const taken = (from, sheet) => {
 
 const watch = (el) => {
   let st = null   // { id, x, y, dy, t, on, keys }
+  let scrolled = -Infinity
+  el.addEventListener('scroll', (e) => { scrolled = e.timeStamp }, { capture: true, passive: true })
   const back = () => {
     if (st?.on) { el.style.transition = 'translate .2s ease'; el.style.translate = '' }
     st = null
   }
   el.addEventListener('touchstart', (e) => {
     if (e.touches.length > 1) { back(); return }
-    const p = e.touches[0], onHeader = !!el.firstElementChild?.contains(e.target)
-    st = (!onHeader && el.scrollTop > 0) || taken(e.target, el) ? null : { id: p.identifier, x: p.clientX, y: p.clientY, dy: 0, t: e.timeStamp, on: false, keys: keyboardUp() }
+    const p = e.touches[0], head = el.firstElementChild
+    const onHeader = !!head?.contains(e.target) && getComputedStyle(head).position === 'sticky'
+    st = (!onHeader && el.scrollTop > 0) || e.timeStamp - scrolled < SETTLE_MS || taken(e.target, el) ? null : { id: p.identifier, x: p.clientX, y: p.clientY, dy: 0, t: e.timeStamp, on: false, keys: keyboardUp() }
   }, { passive: true })
   el.addEventListener('touchmove', (e) => {
     if (!st) return
