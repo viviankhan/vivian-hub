@@ -11,6 +11,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-26',
+    summary: 'The Zzz comes on time',
+    changes: [
+      'The blob thinks “Zzz” 8½ hours before you wake, so 10:30 PM for a 7:00 morning. It had been waiting for your Sleep block, which starts at 12:10 AM.',
+      'Your Sleep block and the bedtime reminders haven’t moved. If your bedtime is the earlier of the two, the Zzz comes then.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Bloom stopped asking what it already knows',
     changes: [

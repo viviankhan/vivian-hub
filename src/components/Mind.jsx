@@ -74,7 +74,7 @@ import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
-import { asleepNow, campOpen, morningReady, wakeFor, goodnightDue, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { asleepNow, campOpen, morningReady, wakeFor, goodnightDue, zzzFromMs, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import { coinsFrom, jarOf, totalOf, usualTotal, worthKey } from '../lib/coinJar.js'
@@ -652,11 +652,13 @@ export function useMindWatch({
     return sleepPlan({ tasks: scheduledOn(date).filter(t => !t.block), date, needHours: rules.sleepNeedHours })
   }, [planVer, ready, today, rules.sleepNeedHours, Math.floor(now / 3600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   // When to ask on the night that ends `date`, read from the schedule (lib/goodnight.js sleepAskMs).
-  const askAt = useCallback((date) => {
+  // The blob's "Zzz" can come sooner than that (zzzFromMs).
+  const nightPlan = useCallback((date) => {
     const scheduledOn = scheduledRef.current, next = shiftDay(date, 1)
     const rows = (d) => (scheduledOn && ready ? scheduledOn(d) : [])
-    return sleepAskMs({ date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime, readyMins: rules.readyMins })
+    return { date, tonight: rows(date), morning: rows(next), wake: rules.wakeTime, readyMins: rules.readyMins }
   }, [planVer, ready, rules.wakeTime, rules.readyMins])   // eslint-disable-line react-hooks/exhaustive-deps
+  const askAt = useCallback((date) => sleepAskMs(nightPlan(date)), [nightPlan])
   // `bedAt` is your own bedtime that night, the one goodnight goes by. One time
   // for everything that says it's late, here and in place-hook.
   const plan = useMemo(() => {
@@ -701,7 +703,7 @@ export function useMindWatch({
   }, [mind, snoozedUntil, now, today, sessions, rules, addTimeLog])
 
   // ── Goodnight (lib/goodnight.js) ─────────────────────────────
-  // Eight and a half hours before the time you wake, the blob on Today thinks "Zzz".
+  // Eight and a half hours before the time you wake (or at bedtime, if that's sooner), the blob on Today thinks "Zzz".
   // Nothing opens by itself. Tapping it starts the evening: any question Bloom
   // still has waiting, one check-in, the day said back, then goodnight and the
   // day's coin. `nightOpen` holds the day while its goodnight is on screen, so
@@ -717,7 +719,7 @@ export function useMindWatch({
   const [naming, setNaming] = useState(false)
   const badges = mind?.badges
   const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
-  const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, seen: nightSeen }) : null), [mind, rules.goodnight, askAt, now, nightSeen])
+  const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, fromAt: (date) => zzzFromMs(nightPlan(date)), seen: nightSeen }) : null), [mind, rules.goodnight, askAt, nightPlan, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightOpen || nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
   // The day said back, as it stands now (lib/goodnight.js dayRecap). Time blocks

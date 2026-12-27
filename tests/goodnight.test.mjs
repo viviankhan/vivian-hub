@@ -181,6 +181,13 @@ console.log('\n— kept —')
     eq('said the way a Shortcut reads a time', [G.alarmLabel(ms('2026-12-10T07:30')), G.alarmLabel(ms('2026-12-10T00:05')), G.alarmLabel(ms('2026-12-10T12:00'))], ['7:30 AM', '12:05 AM', '12:00 PM'])
     eq('the run link hands the time over as text', [G.shortcutRunLink('Bloom Alarm', '7:30 AM'), G.shortcutRunLink('Bloom Sleep')], ['shortcuts://run-shortcut?name=Bloom%20Alarm&input=text&text=7%3A30%20AM', 'shortcuts://run-shortcut?name=Bloom%20Sleep'])
     eq('alarm settings: kept, and the minutes kept in range', [M.normalizeMind({ rules: { alarmShortcut: ' Bloom Alarm ', readyMins: 500 } }).rules.alarmShortcut, M.normalizeMind({ rules: { readyMins: 500 } }).rules.readyMins, M.normalizeMind(null).rules.readyMins], ['Bloom Alarm', 180, 60])
+    // A Sleep block at 12:10 AM held the Zzz back until 12:10 on a night before a 7:00 wake-up (Vivian, 2026-12-26).
+    const late = { tonight: [row('Night routine', '2026-12-09T21:30', { block: true })], morning: [row('Sleep', '2026-12-10T00:10', { block: true }), row('Rise and Shine', '2026-12-10T07:00')] }
+    const bedOf = (d) => (d === D ? G.sleepAskMs({ date: d, ...late }) : null), zzzOf = (d) => (d === D ? G.zzzFromMs({ date: d, ...late }) : null)
+    const zzz = (t) => G.goodnightDue({ now: ms(t), askAt: bedOf, fromAt: zzzOf })?.date ?? null
+    eq('the Zzz comes 8½ hours before you wake, and bedtime stays put', [hm2(zzzOf(D)), hm2(bedOf(D))], ['22:30', '00:10'])
+    eq('it stays until three hours after bedtime', ['2026-12-09T22:29', '2026-12-09T22:30', '2026-12-09T23:05', '2026-12-10T03:09', '2026-12-10T03:10'].map(zzz), [null, D, D, D, null])
+    eq('a sooner bedtime still wins, and no plan is no Zzz', [hm2(G.zzzFromMs({ date: D, tonight: [row('Sleep', '2026-12-09T21:30')], morning: late.morning.slice(1) })), G.zzzFromMs({ date: D })], ['21:30', null])
     const askAt = (d) => (d === '2026-12-09' ? ms('2026-12-09T22:30') : null)
     eq('due from then, for that night only', [G.goodnightDue({ now: ms('2026-12-09T22:29'), askAt }), G.goodnightDue({ now: ms('2026-12-10T00:25'), askAt })?.date, G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), askAt }).map(g => g.date)], [null, '2026-12-09', ['2026-12-09']])
   }
