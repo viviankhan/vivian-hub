@@ -3,7 +3,7 @@
 .pl-body > * { min-width: 0; }
 .pl-body p { margin: 0; font: 400 15px/1.5 'DM Sans', sans-serif; color: var(--text); }
 .pl-body a { color: var(--forest); }
-.pl-body :is(.food-rows, .rail-log, .mind-links, .sheet-picks) { margin: 0; }
+.pl-body :is(.food-rows, .rail-log, .mind-links, .sheet-picks) { margin-block: 0; }
 .pl-pics { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .pl-pics button { flex: none; padding: 0; border: 0; background: none; cursor: pointer; }
 .pl-pics img { flex: none; display: block; height: min(34vh, 260px); max-width: 78vw; border-radius: 14px; object-fit: cover; }
@@ -14,3 +14,4 @@
 .pl-look .pl-pics img { width: 100%; height: auto; max-width: none; max-height: 52dvh; border-radius: 18px; }
 .pl-look .pl-pics button { width: 100%; }
 .pl-look .pl-pieces { flex-direction: column; }
+.pl-what { justify-content: center; }

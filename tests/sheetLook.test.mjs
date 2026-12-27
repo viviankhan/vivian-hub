@@ -20,5 +20,8 @@ for (const f of files.filter(f => f.endsWith('.jsx'))) {
   if ((t.match(/background: ?'var\(--film\)'/g) || []).length > (own[f] || 0)) bad.push(`${f} draws a sheet by hand. Use mind-scrim and mind-sheet, with SheetHead on top.`)
   if (/mind-sheet|SheetHead/.test(t) && (/>Close<\/button>/.test(t) || (!pages.test(f) && />(Cancel|Undo)<\/button>/.test(t)))) bad.push(`${f} has a Close, Cancel or Undo button. The × does that (SheetHead.jsx).`)
 }
+// A font Bloom doesn't load is drawn as the phone's own heavy one. 'Fraunces' was named for the titles and never loaded.
+const loaded = readFileSync('index.html', 'utf8').replace(/\+/g, ' ')
+for (const f of [...files, 'src/styles/daybreak.css', 'src/styles/blobs.css', 'src/styles/living.css']) for (const [, font] of readFileSync(f, 'utf8').matchAll(/'([A-Z][\w ]+)', (?:Georgia|serif)/g)) if (!['Iowan Old Style', 'Times New Roman'].includes(font) && !loaded.includes(font)) bad.push(`${f} uses ${font}, which Bloom doesn't load. Titles are 'Cormorant Garamond'.`)
 assert.deepEqual(bad, [], '\n' + bad.join('\n') + '\n')
 console.log('sheetLook: ok')

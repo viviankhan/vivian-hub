@@ -66,6 +66,9 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 - Vivian (2026-12-27), of "Got dressed", with Change, Undo and "It's something else" on it: "WHY ALL THESE FUCKING POP UPS HAVE DIFFERENT BUTTON LAYOUTS", then "Everything can just have edit, save, exit
   as the fundamental functions". So a pop-up has × at the top right to leave, one main button (Save, or Edit where something is only shown), and Delete small underneath. A question has its answers instead. No Close,
   Cancel or Undo on it, and no buttons of its own shape: `SheetHead.jsx` and `.sheet-picks` (`TOOLS.md`). Still different: the task sheet's × is on the left with ⋯ on the right, and the campfire scene has no buttons that look like an app's.
+- Then (2026-12-27), of those buttons as flat dark bars across the sheet, under heavy titles: "I HATE IT WHY ARENT YOU BEING CONSCIOUS OF THE STYLE". Bloom's style, as Claude reads it from what she's kept: titles in Cormorant
+  Garamond, rounded pills, the header's colors running softly into each other, glass, and the picture itself (a cloud, her clothes as drawn) before words about it. So the main button is a soft pill, `--go`; no dark
+  slab, square corners or plain white box on a sheet. Put a new one beside the mood sheet and look before showing her.
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 

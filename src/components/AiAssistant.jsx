@@ -809,7 +809,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
             <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:'rgba(0,0,0,.55)', fontWeight:700 }}>AI assistant</span>
             <button onClick={onClose} aria-label="Close" className="rail-sheet-close">×</button>
           </div>
-          <div style={{ fontSize:20, fontWeight:800, color:'#17313f', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="sparkles" /> Assistant</div>
+          <div style={{ fontSize:26, lineHeight:1.1, fontWeight:600, color:'#17313f', marginTop:6, fontFamily:"'Cormorant Garamond', Georgia, serif" }}><InlineIcon id="sparkles" /> Assistant</div>
           <div style={{ fontSize:12.5, color:'rgba(0,0,0,.62)', marginTop:4, lineHeight:1.5 }}>
             {view === 'ask' ? 'Look up what you recorded without changing your day.' : view === 'queue' ? 'Review suggested changes before adding them to your day.' : 'Add or change tasks and events. Bloom will suggest changes for you to review.'}
           </div>
