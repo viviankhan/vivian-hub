@@ -21,6 +21,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Thoughts: deleting, folders and the corkboard',
+    changes: [
+      'Hold a note or a folder, on the Board or the Grid, and a × shows on each one. Tap × and it’s gone, with Undo. No more “Delete the folder?” box. A photo note comes back with its photos.',
+      'Deleting a folder puts its notes on the board, and Undo puts them back in it.',
+      '“‹ Board” stays at the top of the screen while you’re in a folder, however far you’ve scrolled.',
+      'Search finds folders by name, with the notes in them. When you pick a folder for a note, you can type to find it, or name a new one right there.',
+      'The corkboard is cork again, not blue.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Feelings are bubbles in folders, like your conditions',
     changes: [
       '“What kind?” under a mood works like the conditions below it now. Each feeling is its own cloud, bigger the more days you tagged it in the last 28.',

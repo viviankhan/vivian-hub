@@ -86,8 +86,9 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 ## The Thoughts page
 
 Vivian (2026-12-27): "I want this to behave more like Google keep", and the page was "objectively not bloom-like". Of a draft with rounded notes on a plain wash: "those notecards don't look like notecards any more and
-what about the corkboard background", and of the cork it already had, "Only the pattern is fine and the depth", not its tan. So the weave and shadow stay, in the theme's colors (`.th-board`), notes are square paper cards with tape and a tilt in the theme's colors,
-a tap opens one (`NoteSheet` in `ThoughtsBoard.jsx`), and nothing on a card is a button. Enter is always a new line there.
+what about the corkboard background", and of the cork it already had, "Only the pattern is fine and the depth"; then, of the same board in the theme's blue, "hella depressing. Just a typical corkboard is fine". So it's the weave and shadow in cork brown on every theme (`.th-board`), notes are square paper cards with tape and a tilt in the theme's colors,
+a tap opens one (`NoteSheet` in `ThoughtsBoard.jsx`), and nothing on a card is a button. Enter is always a new line there. Of the phone's own "Delete the folder?" box: "LOOK AT BLOOM AND HOW IT HANDLES DELETING". So deleting, anywhere, is a hold that shows ×s (`PickerRemove.jsx`)
+and an Undo, never `window.confirm` or `window.prompt`. The way out of a folder is always in sight.
 
 ## How Bloom should think
 

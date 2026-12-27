@@ -3403,12 +3403,16 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-tools .seg { flex: 0 0 148px; }
 .th-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); box-shadow: var(--glass-lift); color: var(--forest); }
 .th-search input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 4px; font: 400 15px 'DM Sans', sans-serif; }
-.th-folder-name { flex: 1; min-width: 120px; border: 0; background: none; padding: 4px; font: 600 22px 'Cormorant Garamond', Georgia, serif; color: var(--forest); }
+/* Inside a folder: the way out, its name and Delete. It stays under the title bar however far down you are. */
+.th-inside { position: sticky; z-index: 20; display: flex; align-items: center; gap: 6px; margin: 8px 0 14px; padding: 5px 14px 5px 5px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--sheet); box-shadow: var(--go-lift); }
+.th-back { flex: none; min-height: 42px; padding: 8px 18px 8px 14px; border: 1px solid var(--go-edge); border-radius: 999px; background: var(--go); color: var(--go-ink); font: 600 14px/1 'DM Sans', sans-serif; cursor: pointer; }
+.th-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-folder-name { flex: 1; min-width: 0; text-overflow: ellipsis; border: 0; background: none; padding: 4px; font: 600 22px 'Cormorant Garamond', Georgia, serif; color: var(--forest); }
 .th-empty { border-radius: 24px; padding: 28px; text-align: center; }
-/* The corkboard. Vivian (2026-12-27), of its tan: "Only the pattern is fine and the depth". So the weave and the shadow stay, and its colors are the theme's. */
-.th-board { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--cream)); box-shadow: inset 0 2px 18px color-mix(in srgb, var(--forest) 34%, transparent);
-  background: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--forest) 9%, transparent) 2px 4px),
-    linear-gradient(160deg, color-mix(in srgb, var(--teal) 34%, var(--cream)), color-mix(in srgb, var(--teal) 24%, var(--bloom-header-mid)) 55%, color-mix(in srgb, var(--teal) 28%, var(--bloom-header-rose))); }
+/* The corkboard. Vivian (2026-12-27): "Only the pattern is fine and the depth", then of one in the theme's
+   blue: "hella depressing. Just a typical corkboard is fine". So it's cork brown on every theme. */
+.th-board { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid #C79B66; box-shadow: inset 0 2px 18px rgba(110,72,30,.36);
+  background: repeating-linear-gradient(45deg, transparent 0 2px, rgba(126,80,34,.1) 2px 4px), radial-gradient(circle at 50% 30%, #E6C391, #D8AE76); }
 .th-board.flat { padding: 18px 12px 16px; }
 .th-board.flat > * { position: relative; z-index: 1; }
 .th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
@@ -3420,7 +3424,7 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-folder::before { content: ''; position: absolute; left: 0; bottom: 100%; width: 48%; height: 10px; border-radius: 6px 9px 0 0; background: color-mix(in srgb, var(--paper) 88%, var(--forest)); }
 .th-pin-head { position: absolute; top: -7px; left: calc(50% - 7px); z-index: 1; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--cream), var(--teal) 45%, var(--forest)); box-shadow: 0 3px 3px color-mix(in srgb, var(--forest) 45%, transparent); }
 .th-folder b { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; font: 600 18px/1.05 'Cormorant Garamond', Georgia, serif; }
-.th-folder span { font-size: 10.5px; }
+.th-folder > span { font-size: 10.5px; }
 .tone-0 { --tone: var(--bloom-header-peach); --tone2: var(--bloom-header-rose); }
 .tone-1 { --tone: var(--bloom-header-rose); --tone2: var(--bloom-header-mid); }
 .tone-2 { --tone: var(--bloom-header-start); --tone2: var(--bloom-header-mid); }
@@ -3438,6 +3442,7 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-note .thought-photos { margin-top: 8px; }
 .th-when { margin-top: 8px; font-size: 10.5px; color: color-mix(in srgb, var(--text) 72%, transparent); }
 .th-in { margin-bottom: 4px; font-size: 11px; font-weight: 700; }
-.th-note .picker-remove-action { position: absolute; top: 4px; right: 4px; }
+:is(.th-note, .th-folder) { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+:is(.th-note, .th-folder) .picker-remove-action { position: absolute; z-index: 2; top: -17px; right: -15px; border-radius: 50%; background: radial-gradient(circle, #F9EBEB 13px, #E3BFBF 13.5px 14px, transparent 14.5px); }
 .th-open { display: block; width: 100%; margin-bottom: 12px; border-radius: 4px; padding: 16px 18px; font: 500 16px/1.5 'DM Sans', sans-serif; }
 .th-new .photo-picker { margin: 0; } .th-new .photo-row { gap: 8px; }

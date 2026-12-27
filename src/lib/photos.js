@@ -133,6 +133,29 @@ export function deletePhoto(id) {
 }
 export function deletePhotos(ids) { (ids || []).forEach(deletePhoto) }
 
+// Remove photos in a way Undo can take back: they go after a minute, and are
+// kept in memory after that. One that can't be read isn't removed. Returns the undo.
+export function removePhotosSoftly(ids, wait = 60000) {
+  let back = false
+  const gone = new Map()
+  const timer = setTimeout(async () => {
+    for (const id of ids || []) {
+      const data = await loadPhoto(id)
+      if (back) return
+      if (data) { gone.set(id, data); deletePhoto(id) }
+    }
+  }, wait)
+  return () => {
+    back = true
+    clearTimeout(timer)
+    for (const [id, data] of gone) {
+      cache.set(id, data)
+      Promise.resolve(setWellnessPhoto(id, { v: 1, data, ts: new Date().toISOString() }))
+        .catch(e => console.error('[photos] could not put a photo back:', (e && e.message) || e))
+    }
+  }
+}
+
 // ── Reading ────────────────────────────────────────────────────
 // What we already hold for this id: a data URL, null when the row is known to
 // be gone, or undefined when it hasn't been fetched yet.
