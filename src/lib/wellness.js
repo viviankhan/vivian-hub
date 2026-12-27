@@ -119,21 +119,46 @@ export const COMPLEX_EMOTIONS = [
 //     metadata is kept so clouds already tagged with it still render correctly.
 let CUSTOM_EMOTIONS = []
 let HIDDEN_EMOTIONS = new Set()
+let EMOTION_FOLDERS = {}   // which folder a feeling is kept in, by its id (lib/fxFolders.js)
 // A soft palette a freshly-added emotion borrows its cloud-lining colour from,
 // and the swatch set both pickers offer for choosing one.
 export const EMOTION_PALETTE = [
   '#8E9BC4', '#F4B24C', '#9E8AA6', '#8FB27A', '#DB8A73', '#7FA8C9',
   '#9FD3C2', '#EAD79A', '#B0A0C8', '#97A9B8', '#F2B7CB', '#F0C06A',
 ]
-// Sync the registers from the persisted prefs blob { custom:[{id,name,color}], hidden:[id] }.
+// Sync the registers from the persisted prefs blob { custom:[{id,name,color}], hidden:[id], folders:{id:name} }.
 export function registerEmotionPrefs(prefs) {
   const p = prefs || {}
   CUSTOM_EMOTIONS = Array.isArray(p.custom) ? p.custom.filter(e => e && e.id && e.name) : []
   HIDDEN_EMOTIONS = new Set(Array.isArray(p.hidden) ? p.hidden : [])
+  EMOTION_FOLDERS = p.folders || {}
 }
 // The emotions offered in a picker: built-ins + custom, minus the hidden ones.
 export function selectableEmotions() {
   return [...COMPLEX_EMOTIONS, ...CUSTOM_EMOTIONS].filter(e => !HIDDEN_EMOTIONS.has(e.id))
+    .map(e => (EMOTION_FOLDERS[e.id] ? { ...e, folder: EMOTION_FOLDERS[e.id] } : e))
+}
+// Adding a feeling, taking one off the list, and moving them between folders,
+// for every place that shows the mood sheet. Taking one off only hides it, so
+// clouds already tagged with it still read back. `options` is what's offered now.
+export function emotionEdits(prefs, options, save) {
+  if (!save) return {}
+  const was = { custom: prefs?.custom || [], hidden: prefs?.hidden || [], folders: prefs?.folders || {} }
+  return {
+    onAddEmotion: (name, color, folder) => {
+      const nm = (name || '').trim()
+      if (!nm || options.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
+      const made = makeEmotion(nm, color)
+      save({ ...was, custom: [...was.custom, made], folders: folder ? { ...was.folders, [made.id]: folder } : was.folders })
+    },
+    onDeleteEmotion: (id) => save({ ...was, hidden: [...new Set([...was.hidden, id])] }),
+    // `change` takes the list and gives it back with each one's `folder` as it should be.
+    onEditEmotions: (change) => {
+      const folders = { ...was.folders }
+      for (const e of change(options)) { if (e.folder) folders[e.id] = e.folder; else delete folders[e.id] }
+      save({ ...was, folders })
+    },
+  }
 }
 // Mint a new custom emotion. Colour is optional; otherwise one is borrowed from
 // the palette so its cloud lining reads distinctly.

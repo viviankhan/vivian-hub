@@ -1,4 +1,4 @@
-// Folders for conditions, in the blob's sheet (ConditionBubbles.jsx).
+// Folders for conditions and for feelings, in the blob's sheet (ConditionBubbles.jsx).
 // Vivian (2026-12-27): "modeled like insights with bubbles that operate like
 // folders and whose sizes relate to most commons vs least common", and "I
 // should be able to add them my fucking self". So a folder is made and filled
@@ -6,10 +6,11 @@
 // nothing in it is gone, and what was logged is never touched.
 //
 //   loggedDays   on how many of the last 28 days each was logged, as Insights counts
+//   feelingDays  the same for feelings, from the moods they were tagged on, and the usual mood of each
 //   suggestFor   what's already ticked when you've just named a new folder. Nothing moves until Done.
 //   layOut       where each bubble goes, with none left out
 // Pure: tests/fxFolders.test.mjs.
-import { EFFECT_COLORS, effectOnDay } from './wellness.js'
+import { EFFECT_COLORS, dayKey, effectOnDay } from './wellness.js'
 import { shiftKey } from './timeframe.js'
 import { boxOf, pack, twoLines } from './scene.js'
 
@@ -18,6 +19,17 @@ export const foldersOf = (list) => [...new Set(list.map(f => f.folder).filter(Bo
 export function loggedDays(list, episodes, today) {
   const keys = Array.from({ length: SPAN }, (_, i) => shiftKey(today, -i))
   return new Map(list.map(f => { const own = (episodes || []).filter(e => e.effectId === f.id); return [f.id, new Set(own.length ? keys.filter(k => effectOnDay(own, f.id, k)) : [])] }))
+}
+export function feelingDays(list, checkins, today) {
+  const from = shiftKey(today, 1 - SPAN), days = new Map(list.map(f => [f.id, new Set()])), moods = new Map()
+  for (const c of checkins || []) {
+    const key = c?.date || (c?.ts ? dayKey(new Date(c.ts)) : ''), v = Number(c?.moodFine ?? c?.mood)
+    for (const id of new Set(c?.emotions || [])) {
+      if (key >= from && key <= today) days.get(id)?.add(key)
+      if (v) moods.set(id, [...(moods.get(id) || []), v])
+    }
+  }
+  return { days, moodOf: (id) => { const m = moods.get(id); return m ? Math.max(1, Math.min(5, Math.round(m.reduce((a, b) => a + b, 0) / m.length))) : 3 } }
 }
 const count = (days, f) => days.get(f.id)?.size || 0
 export const topOf = (list, days) => [...list].sort((a, b) => count(days, b) - count(days, a))[0]
@@ -39,20 +51,27 @@ const KINDS = [
   [/\b(head|heads|migraines?|neuro\w*)\b/i, /\b(migraine\w*|headache\w*|dizz\w*|brain fog|foggy|aura)\b/i, 'Head'],
   [/\b(mind|mental|mood|feelings?)\b/i, null],
 ]
-export function suggestFor(name, list) {
-  const free = list.filter(f => !f.folder), kind = KINDS.find(([called]) => called.test(name)); if (!kind) return []
+// The same for feelings.
+export const FEELING_KINDS = [
+  [/\b(good|happy|light|bright|nice|positive|joy\w*|up|highs?)\b/i, /\b(excite\w*|hope\w*|grat\w*|content\w*|pride|proud|happy|happiness|joy\w*|calm|peace\w*|love\w*|determin\w*|relie\w*|confiden\w*)\b/i, 'Good'],
+  [/\b(worr\w*|anxi\w*|fears?|stress\w*|nerv\w*|scared)\b/i, /\b(anxi\w*|dread\w*|overwhelm\w*|fear\w*|worr\w*|nerv\w*|stress\w*|panic\w*|insecur\w*|scared)\b/i, 'Worry'],
+  [/\b(sad\w*|low|lows|down|blue|heavy)\b/i, /\b(sad\w*|lone\w*|regret\w*|disappoint\w*|weltschmerz|apath\w*|grie\w*|numb\w*|empty|emptiness|hopeless\w*|guilt\w*|shame\w*)\b/i, 'Sad'],
+  [/\b(ang\w*|mad|rage)\b/i, /\b(anger|angry|frustrat\w*|disgust\w*|irritat\w*|annoy\w*|rage|resent\w*|jealous\w*)\b/i, 'Anger'],
+]
+export function suggestFor(name, list, kinds = KINDS) {
+  const free = list.filter(f => !f.folder), kind = kinds.find(([called]) => called.test(name)); if (!kind) return []
   const fits = free.filter(f => (kind[1] ? kind[1].test(f.name) : f.kind === 'mental'))
   // The color most of them were given is a clue to the rest, unless it's the one a new
-  // condition starts with, or the name already fits another kind.
-  const elsewhere = f => KINDS.some(k => k !== kind && k[1]?.test(f.name))
+  // condition starts with, or the name already fits another kind. A feeling's color is often picked by chance.
+  const elsewhere = f => kinds.some(k => k !== kind && k[1]?.test(f.name))
   const seen = {}; for (const f of fits) seen[f.color] = (seen[f.color] || 0) + 1
   const [color, n] = Object.entries(seen).sort((a, b) => b[1] - a[1])[0] || []
-  return free.filter(f => fits.includes(f) || (kind[1] && n >= 3 && color !== EFFECT_COLORS[3] && f.color === color && !elsewhere(f))).map(f => f.id)
+  return free.filter(f => fits.includes(f) || (kinds === KINDS && kind[1] && n >= 3 && color !== EFFECT_COLORS[3] && f.color === color && !elsewhere(f))).map(f => f.id)
 }
 
 // What to call a folder made by dropping one on another, until it's changed. Never the name of one that's there.
-export function nameFor(two, taken) {
-  const base = KINDS.find(k => k[1] && two.every(f => k[1].test(f.name)))?.[2] || 'Folder', used = taken.map(n => n.toLowerCase())
+export function nameFor(two, taken, kinds = KINDS) {
+  const base = kinds.find(k => k[1] && two.every(f => k[1].test(f.name)))?.[2] || 'Folder', used = taken.map(n => n.toLowerCase())
   for (let i = 1; ; i++) { const name = i > 1 ? `${base} ${i}` : base; if (!used.includes(name.toLowerCase())) return name }
 }
 

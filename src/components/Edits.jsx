@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Feelings are bubbles in folders, like your conditions',
+    changes: [
+      '“What kind?” under a mood works like the conditions below it now. Each feeling is its own cloud, bigger the more days you tagged it in the last 28.',
+      'Hold a feeling and move it onto another to make a folder, or tap + and pick Folder. Bloom ticks what may fit, and nothing moves until Done.',
+      'Tap a folder to open it, and tap outside it to go back. Edit list is there too.',
+      'It’s the same everywhere you log a mood. You start with no folders, and what you already logged hasn’t changed.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Lists in Thoughts: Enter makes a new line',
     changes: [
       'Enter in the Thoughts box starts a new line now. Only “Pin it” pins the note.',

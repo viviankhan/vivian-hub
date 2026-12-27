@@ -64,7 +64,7 @@ import { webSyncAvailable, getWebSource, fetchWebVisits, webStatus } from '../li
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, patchEpisode, makeEffect, makeEmotion, checkInRecords } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, patchEpisode, makeEffect, emotionEdits, checkInRecords } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
@@ -916,15 +916,7 @@ export function useMindWatch({
     onAddEffect: persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
     onEditEffects: persistEffects ? (change) => persistEffects(change(fxList)) : undefined,
-    onAddEmotion: persistEmotionPrefs ? (name, color) => {
-      const nm = (name || '').trim(), prefs = emotionPrefs || { custom: [], hidden: [] }
-      if (!nm || options.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
-      persistEmotionPrefs({ custom: [...(prefs.custom || []), makeEmotion(nm, color)], hidden: prefs.hidden || [] })
-    } : undefined,
-    onDeleteEmotion: persistEmotionPrefs ? (id) => {
-      const prefs = emotionPrefs || { custom: [], hidden: [] }
-      persistEmotionPrefs({ custom: prefs.custom || [], hidden: [...new Set([...(prefs.hidden || []), id])] })
-    } : undefined,
+    ...emotionEdits(emotionPrefs, options, persistEmotionPrefs), checkins,
   }
   const snooze = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
   const closeBedtime = () => {

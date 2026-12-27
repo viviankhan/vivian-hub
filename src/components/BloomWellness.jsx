@@ -34,7 +34,7 @@ import {
 import { MoodGradient } from './MoodPick.jsx'
 import {
   dayKey, keyToDate, moodMeta,
-  selectableEmotions, emotionMeta, makeEmotion, checkinsForDay, daySegments, emotionWeights, effectOnDay,
+  selectableEmotions, emotionMeta, emotionEdits, checkinsForDay, daySegments, emotionWeights, effectOnDay,
   stageForLevel, nextStage, levelFromXp, liveStreak, checkInRecords, awardPetals, REWARDS,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
   activeEpisode, isActive, startEpisode, endEpisode, patchEpisode, episodeMinutes, fmtDuration,
@@ -574,17 +574,7 @@ export default function BloomWellness({
 
   // ── Emotions palette (add / delete / recolour) ───────────────
   const emotionOptions = useMemo(() => selectableEmotions(), [emotionPrefs])
-  const addEmotion = (name, color) => {
-    const nm = (name || '').trim()
-    if (!nm) return
-    const prefs = emotionPrefs || { custom: [], hidden: [] }
-    if (emotionOptions.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
-    persistEmotionPrefs?.({ custom: [...(prefs.custom || []), makeEmotion(nm, color)], hidden: prefs.hidden || [] })
-  }
-  const deleteEmotion = (id) => {
-    const prefs = emotionPrefs || { custom: [], hidden: [] }
-    persistEmotionPrefs?.({ custom: prefs.custom || [], hidden: [...new Set([...(prefs.hidden || []), id])] })
-  }
+  const editEmotions = emotionEdits(emotionPrefs, emotionOptions, persistEmotionPrefs)
 
   const activeNow = effectList.filter(fx => isActive(episodes, fx.id))
     .map(fx => ({ fx, ep: activeEpisode(episodes, fx.id), since: episodeMinutes(activeEpisode(episodes, fx.id)) }))
@@ -743,7 +733,7 @@ export default function BloomWellness({
 
             {editing ? (
               <MomentSheet inSheet isToday onLog={submitCheckIn} effects={effectList} episodes={episodes} byId={byId}
-                emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
+                emotions={emotionOptions} {...editEmotions} checkins={checkins}
                 onEndEffect={endEffect} onRateEffect={rateEffect}
                 onAddEffect={draft => persistEffects([...effectList, makeEffect(draft)])}
                 onDeleteEffect={id => persistEffects(effectList.map(fx => fx.id === id ? { ...fx, hidden: true } : fx))}

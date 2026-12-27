@@ -42,8 +42,8 @@ import { cloudFill, GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import DateField from './DateField.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
-import ConditionBubbles from './ConditionBubbles.jsx'
-import { fillFolder, foldersOf, loggedDays, nameFor, putIn, renameFolder, suggestFor, topOf } from '../lib/fxFolders.js'
+import BubbleFolders from './ConditionBubbles.jsx'
+import { FEELING_KINDS, feelingDays, loggedDays, topOf } from '../lib/fxFolders.js'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
@@ -62,7 +62,7 @@ import useVisibleViewport from './useVisibleViewport.js'
 import { MoodGradient, HealthSlider, EnergySlider, cloudOf, cloudSize } from './MoodPick.jsx'
 import { LayerBar, LayerLanes, useDayLayers } from './DayLayers.jsx'
 import {
-  checkInRecords, dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, makeEmotion, emotionMeta, EMOTION_PALETTE, checkinsForDay,
+  checkInRecords, dayKey, keyToDate, MOODS, emotionsForMood, moodMeta, selectableEmotions, emotionEdits, emotionMeta, EMOTION_PALETTE, checkinsForDay,
   DEFAULT_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
@@ -703,24 +703,7 @@ export default function DayRail({
     persistEpisodes(endEpisode(episodes, effectId))
   }
 
-  // Add a user-defined emotion to the palette (available to tag going forward),
-  // with an optional chosen colour for its cloud lining.
-  const addEmotion = (name, color) => {
-    const nm = (name || '').trim()
-    if (!nm) return
-    const prefs = emotionPrefs || { custom: [], hidden: [] }
-    // Reuse an existing option if the name already exists (case-insensitive).
-    if (emotionOptions.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
-    const next = { custom: [...(prefs.custom || []), makeEmotion(nm, color)], hidden: prefs.hidden || [] }
-    persistEmotionPrefs?.(next)
-  }
-  // "Delete" an emotion = hide it from the picker. Its metadata is kept so any
-  // cloud already tagged with it still renders its lining and reads back by name.
-  const deleteEmotion = (id) => {
-    const prefs = emotionPrefs || { custom: [], hidden: [] }
-    const next = { custom: prefs.custom || [], hidden: [...new Set([...(prefs.hidden || []), id])] }
-    persistEmotionPrefs?.(next)
-  }
+  const editEmotions = emotionEdits(emotionPrefs, emotionOptions, persistEmotionPrefs)
 
   // Add a custom status condition (physical/mental) to the palette.
   const addEffect = (draft) => {
@@ -944,7 +927,7 @@ export default function DayRail({
       {heard && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
         {heard.clouds
           ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} pics={heard.photos} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly={!heard.full} retrospective={!!heard.full} begin={heard.begin} timed={false} isToday saveLabel="Save"
-              emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} onEndEffect={endStatus} onRateEffect={rateStatus} />
+              emotions={emotionOptions} {...editEmotions} checkins={checkins} effects={effectList} episodes={episodes} byId={byId} onEndEffect={endStatus} onRateEffect={rateStatus} />
           : <WordsSheet key={heard.key} ask={heard} onClose={() => { said.onClose(); hush() }} onSave={(v) => { said.onSave(v); hush() }} />}</div>}
 
       {/* One fixed overlay holds the accent film AND everything that must sit on
@@ -967,7 +950,7 @@ export default function DayRail({
           {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
             timed={!!preset} isToday={isToday} dayName={dayLabel(dateKey)}
             initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
-            emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
+            emotions={emotionOptions} {...editEmotions} checkins={checkins}
             effects={effectList} episodes={episodes} byId={byId}
             onEndEffect={(id) => endStatus(id)} onRateEffect={rateStatus} onAddEffect={addEffect} onDeleteEffect={deleteEffect}
             onEditEffects={persistEffects && (change => persistEffects(change(effects?.length ? effects : DEFAULT_EFFECTS)))} />}
@@ -1151,6 +1134,7 @@ const whenOk = (timed, start, end) => !timed || !end || hhmmMins(end) > hhmmMins
 // gives no `onLog`.
 // `inSheet` is for when another sheet holds it (the body check in Mind.jsx):
 // it then has no frame or title of its own, and the outer sheet gives those.
+const MOST_FEELINGS = 4
 const emptyMoment = { mood: null, fine: null, health: null, energy: null, emotions: [], note: '', photos: [], conditions: [] }
 
 // The tile round a cloud, in the cloud's colour, growing and shrinking with it.
@@ -1213,7 +1197,7 @@ function WordsSheet({ ask, onSave, onClose }) {
   )
 }
 
-export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
+export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], checkins, onAddEmotion, onDeleteEmotion, onEditEmotions,
   effects = [], episodes = [], byId, onEndEffect, onRateEffect, onAddEffect, onDeleteEffect, onEditEffects, inSheet = false,
   initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
   const sheetRef = useRef(null)
@@ -1228,36 +1212,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
   const { mood, fine, health, energy, emotions, note, photos, conditions } = { ...emptyMoment, ...values }
   const picked = conditions.length, things = picked + (mood != null ? 1 : 0)
   const clash = !retrospective && !end && conditions.some(c => isActive(episodes, c.effectId))
-  const toggleEmo = (id) => change({ emotions: emotions.includes(id) ? emotions.filter(x => x !== id) : (emotions.length < 4 ? [...emotions, id] : emotions) })
-
-  // Long-press arms an emotion chip for deletion (shows a faint ✕); the "＋"
-  // chip reveals a small inline input for adding a unique emotion.
-  const [armed, setArmed] = useState(null)   // emotion id showing its delete ✕
-  const [adding, setAdding] = useState(false)
-  const [draft, setDraft] = useState('')
-  const [draftColor, setDraftColor] = useState(EMOTION_PALETTE[0])
-  const holdRef = useRef(null)
-  const longFired = useRef(false)
-  const startHold = (id) => {
-    longFired.current = false
-    clearTimeout(holdRef.current)
-    holdRef.current = setTimeout(() => { longFired.current = true; setArmed(null); setEditingEmos(true) }, 450)
-  }
-  const endHold = () => clearTimeout(holdRef.current)
-  // Hold a feeling and the whole set wiggles with a ✕ each, until Done.
-  const [editingEmos, setEditingEmos] = useState(false)
-  const chipClick = (id) => {
-    if (longFired.current) { longFired.current = false; return }  // the press was a long-press
-    if (editingEmos) return
-    if (armed) { setArmed(null); return }                        // a tap elsewhere disarms
-    toggleEmo(id)
-  }
-  const openAdd = () => { setArmed(null); setDraftColor(EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)]); setAdding(true) }
-  const commitAdd = () => {
-    const nm = draft.trim()
-    if (nm) onAddEmotion?.(nm, draftColor)
-    setDraft(''); setAdding(false)
-  }
+  const toggleEmo = (id) => change({ emotions: emotions.includes(id) ? emotions.filter(x => x !== id) : (emotions.length < MOST_FEELINGS ? [...emotions, id] : emotions) })
 
   const title = asked || (initialStart
     ? `How were you ${isToday ? '' : `${onDay(dayName)} `}${end && hhmmMins(end) > hhmmMins(start) ? `from ${fmt12(start)} to ${fmt12(end)}` : `at ${fmt12(start)}`}?`
@@ -1272,7 +1227,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
   )
 
   return (
-    <div {...frame} onClick={(e) => { setArmed(null); e.stopPropagation() }}>
+    <div {...frame} onClick={e => e.stopPropagation()}>
       {head}
       {pics.length > 0 && <PhotoStrip ids={pics} className={pics.length > 1 ? 'ask-pics' : 'ask-pics one'} />}
       {sub && <div className="mind-sub">{sub}</div>}
@@ -1292,43 +1247,9 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
           {/* Picking a cloud opens every feeling at once — they are what say
               which kind of low or high this is — with the ones that fit the
               cloud first. The why is one more tap, and never required. */}
-          <div className="rail-emos-ask">What kind? <span>optional · up to 4</span></div>
-                <div className={`rail-emos ${editingEmos ? 'editing' : ''}`} data-testid="sub-moods" onClick={e => e.stopPropagation()}>
-                  {emotionsForMood(options, mood).map(e => (
-                    <span key={e.id} className="rail-emo-wrap">
-                      <button
-                        className={`rail-emo ${emotions.includes(e.id) ? 'on' : ''} ${armed === e.id ? 'armed' : ''}`}
-                        style={{ '--fx': e.color }} aria-pressed={emotions.includes(e.id)}
-                        onClick={() => chipClick(e.id)}
-                        onPointerDown={() => startHold(e.id)}
-                        onPointerUp={endHold} onPointerLeave={endHold}
-                        onContextMenu={ev => ev.preventDefault()}>
-                        <span className="rail-emo-dot" style={{ background: e.color }} />{e.name}
-                      </button>
-                      {(armed === e.id || editingEmos) && (
-                        <button className="rail-emo-del" title="Remove this emotion" aria-label={`Remove ${e.name}`} data-testid="emo-del"
-                          onClick={ev => { ev.stopPropagation(); onDeleteEmotion?.(e.id); setArmed(null); if (emotions.includes(e.id)) toggleEmo(e.id) }}>✕</button>
-                      )}
-                    </span>
-                  ))}
-                  {!adding && !editingEmos && <button className="rail-emo-add" title="Add a unique emotion" onClick={openAdd}>＋</button>}
-                </div>
-                {editingEmos && (
-                  <button type="button" className="rail-log" data-testid="emo-done" style={{ marginTop: 10 }}
-                    onClick={(ev) => { ev.stopPropagation(); setEditingEmos(false) }}>Done</button>
-                )}
-                {adding && (
-                  <div className="rail-emo-adder" onClick={e => e.stopPropagation()}>
-                    <div className="rail-emo-adder-row">
-                      <span className="rail-emo-dot lg" style={{ background: draftColor }} />
-                      <input className="rail-emo-input" autoFocus value={draft} maxLength={24}
-                        placeholder="name a feeling…" onChange={ev => setDraft(ev.target.value)}
-                        onKeyDown={ev => { if (ev.key === 'Enter') commitAdd(); if (ev.key === 'Escape') { setDraft(''); setAdding(false) } }} />
-                      <button className="rail-emo-ok" disabled={!draft.trim()} onClick={commitAdd}>Add</button>
-                    </div>
-                    <ColorPickRow colors={EMOTION_PALETTE} value={draftColor} onChange={setDraftColor} />
-                  </div>
-                )}
+          <div className="rail-emos-ask">What kind? <span>optional · up to {MOST_FEELINGS}</span></div>
+          <FeelingPart options={emotionsForMood(options, mood)} checkins={checkins} picked={emotions} onToggle={toggleEmo}
+            onAdd={onAddEmotion} onDelete={onDeleteEmotion} onEdit={onEditEmotions} />
           {!noting
             ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
             : <>
@@ -1390,7 +1311,7 @@ export function MomentDetails({ checkinId, checkins = [], episodes = [], onSave,
     <div className="rail-overlay" data-testid="details-sheet">
       <div className="rail-film" onClick={onClose} />
       <MomentSheet {...props} onClose={onClose} byId={byId} episodes={episodes} timed={oneDay} isToday={date === dayKey()} dayName={dayLabel(date)}
-        initialStart={timeOf(start)} initialEnd={end ? timeOf(end) : ''} draft={draft} onDraftChange={setDraft} saveLabel="Save details"
+        checkins={checkins} initialStart={timeOf(start)} initialEnd={end ? timeOf(end) : ''} draft={draft} onDraftChange={setDraft} saveLabel="Save details"
         onLog={({ mood, conditions, times }) => onSave(applyDetails({ checkins, episodes, checkinId, mood, conditions, times, date, savePhotos }))} />
     </div>
   )
@@ -1615,6 +1536,32 @@ function shortDay(key) {
   return d.toLocaleDateString('en-US', { weekday: 'short' })
 }
 
+// ── What kind — the feelings under a mood ───────────────────────
+// The same bubbles and folders as the conditions. Vivian (2026-12-27), of the
+// feelings as a page of pills: they "should be similar to the physical", in how
+// they're organized. Each is its own cloud, as on Insights, in a circle like a condition’s.
+const feelingArt = (f) => ({ kind: 'feeling', id: f.id, v: f.v })
+function FeelingPart({ options, checkins, picked, onToggle, onAdd, onDelete, onEdit }) {
+  const { days, moodOf } = useMemo(() => feelingDays(options, checkins, dayKey()), [options.map(f => f.id).sort().join(), checkins])   // eslint-disable-line react-hooks/exhaustive-deps
+  const full = picked.length >= MOST_FEELINGS
+  return (
+    <BubbleFolders className="rail-feel-part" label="What kind of feeling" testId="feel-part" word="feeling" art={feelingArt} kinds={FEELING_KINDS}
+      list={options.map(f => ({ ...f, v: moodOf(f.id) }))} days={days}
+      stateOf={f => ({ picked: picked.includes(f.id), lock: full && !picked.includes(f.id) })} onTap={f => onToggle(f.id)}
+      onEdit={onEdit} onAdd={onAdd && (d => onAdd(d.name, d.color, d.folder))} onDelete={id => { onDelete?.(id); if (picked.includes(id)) onToggle(id) }}
+      blank={() => ({ color: EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)] })}
+      form={({ draft, setDraft, add, cancel }) => <>
+        <div className="rail-emo-adder-row">
+          <span className="rail-emo-dot lg" style={{ background: draft.color }} />
+          <input className="rail-emo-input" autoFocus value={draft.name} maxLength={24} placeholder="name a feeling…" onChange={ev => setDraft({ ...draft, name: ev.target.value })}
+            onKeyDown={ev => { if (ev.key === 'Enter') add(); if (ev.key === 'Escape') cancel() }} />
+          <button type="button" className="rail-emo-ok" disabled={!draft.name.trim()} onClick={add}>Add</button>
+        </div>
+        <ColorPickRow colors={EMOTION_PALETTE} value={draft.color} onChange={color => setDraft({ ...draft, color })} />
+      </>} />
+  )
+}
+
 // ── Body and mind — the condition half of the cloud's sheet ─────
 // Pick as many conditions as you have, and rate or say something about each;
 // or end one that is running. The sheet around it (MomentSheet) holds the state, the "when" row
@@ -1628,113 +1575,26 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
   const [rating, setRating] = useState(null)   // the running condition whose slider is open
   const options = effects.filter(f => !f.hidden)   // deleted conditions drop out of the picker
 
-  // Bubbles, as on Insights, and folders of them (lib/fxFolders.js). Hold one to
-  // move it: they wiggle with a ✕ each, and one dropped on another makes a folder,
-  // open, with its name there to change. Edit list starts the wiggle too.
-  const [editing, setEditing] = useState(false)
-  const [open, setOpen] = useState(null)       // the folder you're in
-  const [gather, setGather] = useState(null)   // choosing what goes in one: { name, ids, fresh }
-  const [title, setTitle] = useState(null)     // its name while you change it
-  const partRef = useRef(null)
-  const [draft, setDraft] = useState(null)   // { name, kind, color, icon } while adding a condition, or { makes: 'folder', name }
   const [pickIcon, setPickIcon] = useState(false)   // icon-search sheet open
   const days = useMemo(() => loggedDays(effects, episodes, dayKey()), [effects, episodes])
-  const inside = options.filter(f => f.folder === open), names = foldersOf(options)
-  // The last one left it: back to all of them.
-  useEffect(() => { if (open && !inside.length && !gather) setOpen(null) }, [open, inside.length, gather])
-  const openAdd = () => setDraft({ name: '', kind: 'physical', color: (open && topOf(inside, days)?.color) || EFFECT_COLORS[3], icon: 'sparkle', ...(open ? { folder: open } : {}) })
-  const commitAdd = () => { if (draft && draft.name.trim()) onAddEffect?.(draft); setDraft(null); setGather(null) }
-  const startFolder = () => {
-    const name = draft.name.trim(); if (!name) return
-    const had = names.find(n => n.toLowerCase() === name.toLowerCase())
-    setGather({ name: had || name, ids: had ? options.filter(f => f.folder === had).map(f => f.id) : suggestFor(name, options), fresh: !had })
-    setDraft(null)
-  }
-  const saveGather = () => { onEditEffects(list => fillFolder(list, gather.name, gather.ids)); setOpen(gather.ids.length ? gather.name : null); setGather(null) }
-  const saveTitle = () => {
-    const to = (title || '').trim(); setTitle(null)
-    if (!to || to === open) return
-    onEditEffects(list => renameFolder(list, open, to)); setOpen(names.find(n => n !== open && n.toLowerCase() === to.toLowerCase()) || to)
-  }
-  const back = () => { if (draft) setDraft(null); else if (gather) setGather(null); else if (open) { if (title != null) saveTitle(); setOpen(null) } else setEditing(false) }
-  const drop = (id, onto) => {
-    if (open) onEditEffects(list => putIn(list, [id], null))
-    else if (onto?.folder) onEditEffects(list => putIn(list, [id], onto.folder))
-    else if (onto) { const name = nameFor([onto.fx, options.find(f => f.id === id)], names); onEditEffects(list => putIn(list, [onto.id, id], name)); setOpen(name) }
-  }
-  // Tapping outside the open blob goes back one step, on the sheet or on the page behind it. With none open, it ends the wiggle.
-  const deep = !pickIcon && !!(open || gather || editing), choosing = !!(gather || draft), backRef = useRef(back); backRef.current = back
-  useEffect(() => {
-    if (!deep) return
-    const tap = (e) => {
-      const t = e.target, part = partRef.current, sheet = part?.closest('.rail-sheet')
-      if (!sheet || !(t instanceof Element) || !t.isConnected) return
-      if (!sheet.contains(t)) { if (!t.closest('.rail-film')) return }
-      else if (choosing || t.closest('button, input, textarea, label, .rail-running, [data-stay]') || !(part.contains(t) || t === sheet)) return
-      else if (t.closest('.fx-shape') && t.tagName !== 'svg') return
-      e.stopPropagation(); e.preventDefault(); backRef.current()
-    }
-    document.addEventListener('click', tap, true)
-    return () => document.removeEventListener('click', tap, true)
-  }, [deep, choosing])
   // One that's running opens its own slider, above. With an end time set, it's
   // a different, finished stretch of it, so it's picked.
   const stateOf = (f) => {
     const on = isActive(episodes, f.id), running = on && isToday && !retrospective && !ended && !isPicked(f.id)
     return { on, running, picked: isPicked(f.id), lock: on && !timed && !retrospective && !running }
   }
-  const tapOne = (f) => {
-    if (gather) setGather(g => ({ ...g, ids: g.ids.includes(f.id) ? g.ids.filter(x => x !== f.id) : [...g.ids, f.id] }))
-    else if (stateOf(f).running) setRating(f.id)
-    else toggle(f.id)
-  }
 
   return (
-    <div className="rail-fx-part" role="group" aria-label="Conditions" data-testid="fx-part" ref={partRef}>
-      {isToday && active.length > 0 && (
+    <BubbleFolders className="rail-fx-part" label="Conditions" testId="fx-part" word="condition" list={options} days={days}
+      stateOf={stateOf} onTap={f => (stateOf(f).running ? setRating(f.id) : toggle(f.id))} busy={pickIcon}
+      onEdit={onEditEffects} onAdd={onAddEffect} onDelete={id => { onDeleteEffect?.(id); letGo(id) }}
+      blank={inside => ({ kind: 'physical', color: topOf(inside, days)?.color || EFFECT_COLORS[3], icon: 'sparkle' })}
+      before={isToday && active.length > 0 && (
         <div className="rail-active">
           {active.map(f => <RunningCondition key={f.id} fx={f} ep={activeEpisode(episodes, f.id)} open={rating === f.id} onOpen={setRating} onRate={onRate} onEnd={onEnd} />)}
         </div>
       )}
-      {(open || gather) && (
-        <div className="fx-top" data-stay>
-          <button type="button" className="fx-back" aria-label="Back" data-testid="fx-back" onClick={back}>‹</button>
-          {editing && open && !gather
-            ? <input className="rail-emo-input" aria-label="Folder name" maxLength={24} value={title ?? open} onChange={e => setTitle(e.target.value)} onBlur={() => title != null && saveTitle()} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-            : <b>{gather ? `What goes in ${gather.name}?` : open}</b>}
-        </div>
-      )}
-      <ConditionBubbles key={gather ? 'gather' : open ? 'in' : 'all'} list={gather || !open ? options : inside} days={days} within={gather ? null : open} flat={!!gather}
-        editing={editing && !gather} stateOf={gather ? f => ({ picked: gather.ids.includes(f.id) }) : stateOf}
-        onTap={tapOne} onFolder={setOpen} onDrop={onEditEffects && drop} onHold={() => { if (!gather) setEditing(true) }}
-        onDelete={id => { onDeleteEffect?.(id); letGo(id) }} onUngroup={onEditEffects && (name => onEditEffects(list => renameFolder(list, name, null)))}
-        noAdd={!!draft || (editing && !gather)} onAdd={open && !gather && onEditEffects ? () => setGather({ name: open, ids: inside.map(f => f.id) }) : openAdd}
-        addLabel={gather ? 'Add a new condition' : open ? `Add to ${open}` : 'Add a condition or a folder'} />
-      {gather && !draft && <button type="button" className="rail-log" data-testid="fx-gather" disabled={gather.fresh && !gather.ids.length} onClick={saveGather}>Done</button>}
-      {!gather && !draft && (editing
-        ? <>
-            <div className="rail-gap-ask soft" data-stay>{open ? 'Move one off the bubble to take it out.' : 'Move one onto another to make a folder. ✕ on a folder lets out what’s in it.'} ✕ on a condition removes it. What you already logged with it stays.</div>
-            <button type="button" className="rail-log" data-testid="fx-edit" onClick={() => setEditing(false)}>Done</button>
-          </>
-        : options.length > 0 && <button type="button" className="rail-addnote" data-testid="fx-edit" onClick={() => setEditing(true)}>Edit list</button>)}
-
-      {draft && !open && !gather && onEditEffects && (
-        <div className="rail-fx-seg">
-          {[[undefined, 'Condition'], ['folder', 'Folder']].map(([k, word]) => <button key={word} type="button" className={`rail-fx-seg-btn ${draft.makes === k ? 'on' : ''}`} aria-pressed={draft.makes === k} onClick={() => setDraft({ ...draft, makes: k })}>{word}</button>)}
-        </div>
-      )}
-      {draft?.makes === 'folder' && (
-        <div className="rail-fx-adder">
-          <div className="rail-emo-adder-row">
-            <input className="rail-emo-input" autoFocus value={draft.name} maxLength={24} placeholder="name the folder…" aria-label="Folder name" data-testid="fx-folder-name"
-              onChange={ev => setDraft({ ...draft, name: ev.target.value })} onKeyDown={ev => { if (ev.key === 'Enter') startFolder(); if (ev.key === 'Escape') setDraft(null) }} />
-            <button type="button" className="rail-emo-ok" disabled={!draft.name.trim()} onClick={startFolder}>Next</button>
-          </div>
-        </div>
-      )}
-
-      {draft && !draft.makes && (
-        <div className="rail-fx-adder" onClick={e => e.stopPropagation()}>
+      form={({ draft, setDraft, add, cancel }) => <>
           <div className="rail-emo-adder-row">
             <button className="rail-fxpick-ico sm" title="Choose an icon" onClick={() => setPickIcon(true)}
               style={{ background: draft.color, color: iconColorOn(draft.color), border: 'none', cursor: 'pointer', flexShrink: 0 }}>
@@ -1742,8 +1602,8 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
             </button>
             <input className="rail-emo-input" autoFocus value={draft.name} maxLength={60}
               placeholder="name a condition…" onChange={ev => setDraft({ ...draft, name: ev.target.value })}
-              onKeyDown={ev => { if (ev.key === 'Enter') commitAdd(); if (ev.key === 'Escape') setDraft(null) }} />
-            <button className="rail-emo-ok" disabled={!draft.name.trim()} onClick={commitAdd}>Add</button>
+              onKeyDown={ev => { if (ev.key === 'Enter') add(); if (ev.key === 'Escape') cancel() }} />
+            <button className="rail-emo-ok" disabled={!draft.name.trim()} onClick={add}>Add</button>
           </div>
           <GoodOrBad draft={draft} onChange={setDraft} />
           <div className="rail-fx-seg">
@@ -1756,13 +1616,8 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
             <span className="rail-fxpick-ico sm" style={{ background: draft.color, color: iconColorOn(draft.color) }}><EffectIcon icon={draft.icon} size={15} /></span>
             Choose an icon…
           </button>
-        </div>
-      )}
-      {pickIcon && draft && (
-        <IconSearchSheet icon={draft.icon} tint={draft.color}
-          onPick={(v) => setDraft(d => ({ ...d, icon: v }))} onClose={() => setPickIcon(false)} />
-      )}
-
+          {pickIcon && <IconSearchSheet icon={draft.icon} tint={draft.color} onPick={v => setDraft(d => ({ ...d, icon: v }))} onClose={() => setPickIcon(false)} />}
+      </>}>
       {conditions.map(c => {
         const f = byId.get(c.effectId), name = (f?.name || '').toLowerCase()
         return (
@@ -1774,7 +1629,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
           </div>
         )
       })}
-    </div>
+    </BubbleFolders>
   )
 }
 
