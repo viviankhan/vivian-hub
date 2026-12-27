@@ -331,7 +331,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -472,7 +472,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const [description, setDescription] = useState(existing?.description ?? rec?.note ?? presetDescription ?? '')
   const [subtasks, setSubtasks]   = useState(() =>
     // A repeating task's checklist is its template (meds, each maybe limited
-    // to some weekdays); it's ticked per day on Today, not here.
+    // to some weekdays). Its ticks are the day's own (stepTicks below).
     rec && Array.isArray(rec.subtasks) ? rec.subtasks.map(s => ({ ...stepDates(s), id: s.id, text: s.text || '', days: Array.isArray(s.days) && s.days.length ? s.days : null, done: false }))
     : Array.isArray(existing?.subtasks) ? existing.subtasks
     : Array.isArray(savedTemplate?.subtasks) ? savedTemplate.subtasks.map((t, i) => ({
@@ -603,7 +603,11 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     setSubtasks(prev => [...prev, { id: 'st-' + Date.now(), text: newSub.trim(), done: false }])
     setNewSub('')
   }
-  const toggleSub = (id) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, done: !s.done } : s))
+  // A repeating task's steps are ticked for the day it is open on, the same
+  // ticks as on Today and at once. One only typed here waits for Save.
+  const live = (id) => !!stepTicks?.has(id)
+  const stepDone = (s) => live(s.id) ? stepTicks.done(s.id) : !!s.done
+  const toggleSub = (id) => live(id) ? stepTicks.set(subtasks.find(s => s.id === id), !stepTicks.done(id)) : setSubtasks(prev => prev.map(s => s.id === id ? { ...s, done: !s.done } : s))
   const editSub   = (id, text) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, text } : s))
   const removeSub = (id) => setSubtasks(prev => prev.filter(s => s.id !== id))
   // Reorder a subtask up/down (dir -1 / +1). Swap-with-neighbour keeps it simple
@@ -1104,7 +1108,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         icon: effectiveIcon || null,
         description: description.trim() || '',
         // Only the steps that day has: one for other days stays with the series.
-        subtasks: subtasks.filter(s => stepOnDay({ ...s, last: rec.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate)).map(({ from, only, gone, off, ...s }) => s),
+        subtasks: subtasks.filter(s => stepOnDay({ ...s, last: rec.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate)).map(({ from, only, gone, off, ...s }) => ({ ...s, done: targetDate === occurrenceDate && stepDone(s) })),
         recordValues,
         done: false,
         block: block || false,
@@ -2158,10 +2162,10 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             {subtasks.map((s, i) => hiddenStep(s) ? null : (
               <Fragment key={s.id}>
               <div className={`subtask-editor-row${onSaveNested || repeatFor === s.id ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
-                <StepBox done={!!s.done} {...stepMarks?.of(s.id, !!s.done)} color={ROW_ACCENT} name={s.text} onDone={() => toggleSub(s.id)}
-                  onMissed={stepMarks ? on => { if (on && s.done) toggleSub(s.id); stepMarks.set(s.id, s.text, on) } : null} />
+                <StepBox done={stepDone(s)} {...stepMarks?.of(s.id, stepDone(s))} color={ROW_ACCENT} name={s.text} onDone={() => toggleSub(s.id)}
+                  onMissed={stepMarks ? on => { if (on && s.done && !live(s.id)) toggleSub(s.id); stepMarks.set(s.id, s.text, on) } : null} />
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
-                  style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', textDecoration: s.done ? 'line-through' : 'none', color: s.done ? 'var(--muted)' : 'var(--text)' }} />
+                  style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', textDecoration: stepDone(s) ? 'line-through' : 'none', color: stepDone(s) ? 'var(--muted)' : 'var(--text)' }} />
                 {repeatPill(s.id, s)}
                 <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={stepX}>✕</button>
                 {!onSaveNested && subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
@@ -2175,7 +2179,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                   const said = <span style={{ flex:1, minWidth:0, textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
                   return <div key={c.id} className="editor-nested-row">
                     {ticks ? <div className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox} style={{ cursor:'pointer' }}>
-                      <StepBox done={!!c.done} {...stepMarks?.of(key, !!c.done, { stepDone: !!s.done })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
+                      <StepBox done={!!c.done} {...stepMarks?.of(key, !!c.done, { stepDone: stepDone(s) })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
                         onMissed={stepMarks ? on => stepMarks.set(key, c.text, on) : null} />{said}</div>
                       : <div className="editor-nested-item" data-testid="editor-nested-item"><span aria-hidden="true" className="editor-nested-box">{c.done ? '✓' : ''}</span>{said}</div>}
                     {repeatPill(key, nestedNow(s, c), s)}
