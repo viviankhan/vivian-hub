@@ -288,14 +288,13 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // gap, bigger than the ones between the lines, before the first line.
   const BTN_STRIP = 78
   const { laneW, panelW } = laneLayout(shown.length, BTN_STRIP)
-  // Where the past has nothing in it, the panel fades away and the day shows
+  // Where the day has nothing in it, past or still to come, the panel fades away and the day shows
   // (and can be tapped) through it. Asleep is drawn by the night sky alone, with
-  // nothing of the panel behind it. What's still to come stays as it was.
+  // nothing of the panel behind it.
   const px = (t) => frac(t) * high
   // The sidebar starts where the day does. Above that are Look back, the
   // calendars and Bloom's line, and it must never show behind those.
   const dayTop = px(from), down = (t) => px(t) - dayTop, tall = high - dayTop
-  const nowY = nowMs <= from ? 0 : nowMs >= to ? tall : down(nowMs)
   // All of the time asleep is night. It comes in before you fell asleep and goes
   // out after you woke, as far as there's room, never inside the sleep itself.
   const nightOf = (z) => {
@@ -306,7 +305,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   const clear = clearStretches([
     ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [down(m.s), Math.max(down(m.e), down(m.s) + 24)]),
     ...moods.map(run => [down(run[0].at) - MELT / 2, down(run[run.length - 1].at) + MELT / 2]),
-  ], nowY, tall)
+  ], tall)
   const mask = clear.length ? fadeMask(clear) : null
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (

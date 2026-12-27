@@ -30,13 +30,13 @@ export const LANE_W = 38
 export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + count * LANE_W + (count ? 4 : 0) })
 
 // The parts of the sidebar with nothing in them, to fade away. In pixels down
-// the day: `busy` is [top, bottom] for everything drawn, `past` is where now
-// is (only what's above it can be clear) and `high` the day's full height.
+// the day: `busy` is [top, bottom] for everything drawn and `high` the day's
+// full height. What's still to come has nothing in it either, so it is clear too.
 //   → [{ y0, y1, fadeIn, fadeOut }]   it fades out over fadeIn from y0, and
 //     back over fadeOut before y1; 0 at an end of the day, where nothing follows
 // A shorter gap fades over less. Only one too small to see through stays as it is.
 export const FADE = 90, FADE_ROOM = 14
-export function clearStretches(busy, past, high) {
+export function clearStretches(busy, high) {
   const out = []
   let y = 0
   const gap = (a, b) => {
@@ -45,11 +45,10 @@ export function clearStretches(busy, past, high) {
     if (y1 - y0 >= 40) out.push({ y0, y1, fadeIn, fadeOut })
   }
   for (const [a, b] of [...busy].filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b)).sort((p, q) => p[0] - q[0])) {
-    if (a >= past) break
     if (a > y) gap(y, a)
     y = Math.max(y, b)
   }
-  if (past > y) gap(y, past)
+  if (high > y) gap(y, high)
   return out
 }
 // Those stretches as a CSS mask. `over`: how far the masked box starts above the day.

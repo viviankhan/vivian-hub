@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'The rest of the day is see-through in the sidebar too',
+    changes: [
+      'In the layers sidebar, the hours after now were still a solid strip. With nothing logged in them they’re see-through now, like empty hours in the past, and you can tap your day through them.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'A task’s pop-up fits the screen properly',
     changes: [
       'It stops below the clock now, so ⋯ and × aren’t blurred at the top.',
