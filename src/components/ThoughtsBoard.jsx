@@ -11,12 +11,13 @@ import SheetHead from './SheetHead.jsx'
 import { freeSpot } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
+import Segmented from './Segmented.jsx'
 import { InlineIcon } from './IconPicker.jsx'
 import { getThoughts, setThoughts, getLogEntries, getThoughtFolders, setThoughtFolders } from '../lib/storage.js'
 import { setItemReminders } from '../lib/notifications.js'
 import { bloomBurst } from '../lib/bloom.js'
-import { compressPhoto, savePhoto, savePhotos, deletePhoto, deletePhotos, photoIds, MAX_PHOTOS } from '../lib/photos.js'
-import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
+import { savePhotos, deletePhotos, photoIds } from '../lib/photos.js'
+import { PhotoAttacher, PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import { emailPhotoDraft } from '../lib/emailPhotoDraft.js'
 import AddItemModal from './AddItemModal.jsx'
 import InboxTasksPanel from './InboxTasksPanel.jsx'
@@ -29,117 +30,71 @@ function fmtStamp(iso) {
   const d = new Date(iso)
   return d.toLocaleString('en-US', { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })
 }
-// Deterministic ink color per sticky so the text sits nicely on its pastel.
-function inkFor(color) { return '#4A4030' }
+// A note keeps the pastel it was given; what's drawn is the theme's color in that place, so notes change with the theme.
+const toneOf = (t) => 'tone-' + Math.max(0, COLORS.indexOf(t.color))
 // A clear spot on the board (no folder) or inside a folder (lib/boardSpot.js).
 const spotIn = (fid, notes, folders, exceptId = null) => freeSpot([...(notes || []).filter(t => t.id !== exceptId && (t.folderId || null) === (fid || null)), ...(fid ? [] : (folders || []))])
 
 // A task made from a note is named by its first line; the whole note goes in its notes.
 const titleOf = (text) => (text || '').trim().split('\n')[0].trim()
 
-const noteBtn = { fontSize:12, lineHeight:1, background:'rgba(255,255,255,.55)', border:'none', borderRadius:6, padding:'3px 5px', cursor:'pointer' }
-
-// ── One sticky note ────────────────────────────────────────────
-function Sticky({ t, control = null, onSchedule, onComplete, onDelete, onAddPhotos, onRemovePhoto, onFile, onEdit, folderName, style, compact }) {
-  // A completed photo thought stays on the board as a reference.
+// ── One note, as a card ── a tap opens it (NoteSheet); nothing on it is a button but a photo.
+function Sticky({ t, control = null, onDelete, folderName, compact }) {
   const settled = t.scheduled || t.completedAt
-  const ids = photoIds(t)
-  const fileRef = useRef(null)
-  const [busy, setBusy] = useState(false)
-  const [completing, setCompleting] = useState(false)
-  const [completeError, setCompleteError] = useState('')
-  const [draft, setDraft] = useState(null)
-  const edited = draft?.trim() ?? ''
-  const [editingBusy, setEditingBusy] = useState(false)
-  const [editError, setEditError] = useState('')
-  const saveEdit = async () => {
-    setEditingBusy(true)
-    setEditError('')
-    try {
-      await onEdit(t.id, edited)
-      setDraft(null)
-    } catch {
-      setEditError('Could not save this thought. Try again.')
-    } finally {
-      setEditingBusy(false)
-    }
-  }
   return (
-    <div style={{
-      background: t.color, borderRadius: 3, padding: '12px 12px 10px',
-      boxShadow: settled ? '0 1px 4px rgba(0,0,0,.12)' : '0 6px 14px rgba(90,80,50,.22)',
-      transform: compact ? 'none' : `rotate(${t.rot}deg)`,
-      opacity: settled ? .62 : 1,
-      display: 'flex', flexDirection: 'column', gap: 8, ...style,
-    }}>
-      {/* little piece of "tape" */}
-      {!compact && <div style={{ position:'absolute', top:-7, left:'50%', transform:'translateX(-50%) rotate(-3deg)', width:44, height:14, background:'rgba(255,255,255,.5)', border:'1px solid rgba(0,0,0,.05)' }} />}
-      {folderName && <div style={{ fontSize:9.5, fontWeight:700, color:'rgba(74,64,48,.7)' }}><InlineIcon id="folder" /> {folderName}</div>}
-      {draft !== null ? (
-        <div style={{ display:'grid', gap:6 }}>
-          <GrowField lists aria-label="Thought text" value={draft} disabled={editingBusy} onChange={e => setDraft(e.target.value)}
-            style={{ width:'100%', font:'inherit' }} />
-          <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-            <button type="button" disabled={editingBusy || (!edited && !ids.length)} onClick={saveEdit} style={noteBtn}>Save</button>
-            <button type="button" disabled={editingBusy} onClick={() => { setDraft(null); setEditError('') }} style={noteBtn}>Cancel</button>
-          </div>
-          {editError && <small role="alert">{editError}</small>}
-        </div>
-      ) : t.text && (
-        <div style={{ fontSize:13.5, lineHeight:1.4, color:inkFor(t.color), whiteSpace:'pre-wrap', wordBreak:'break-word', fontWeight:500, textDecoration: t.scheduled && !t.completedAt ? 'line-through' : 'none' }}>
-          {t.text}
-        </div>
-      )}
-      <PhotoStrip ids={ids} onRemove={id => onRemovePhoto(t, id)} className="thought-photos" />
-      <div style={{ marginTop:'auto', display:'flex', flexDirection:'column', gap:5 }}>
-        <span style={{ fontSize:9.5, color:'rgba(74,64,48,.6)', letterSpacing:.3 }}>{fmtStamp(t.createdAt)}</span>
-        <div style={{ display:'flex', gap:4, alignItems:'center', flexWrap:'wrap' }}>
-          {settled ? (
-            <span style={{ fontSize:8.5, letterSpacing:.5, textTransform:'uppercase', color:'#2F6B4F', fontWeight:700 }}>✓ {t.completedAt ? 'Completed' : 'Scheduled'}</span>
-          ) : (
-            <>
-              <button disabled={completing || busy} onClick={async e => {
-                const button = e.currentTarget
-                setCompleting(true); setCompleteError('')
-                try { await onComplete(t, button) } catch { setCompleteError('Could not complete this thought. It is still on your board.') }
-                finally { setCompleting(false) }
-              }} title="Mark completed" style={noteBtn}>✓</button>
-              <button onClick={() => onSchedule(t)} title="Schedule into calendar" style={noteBtn}><InlineIcon id="calendar" /></button>
-            </>
-          )}
-          {ids.length < MAX_PHOTOS && (
-            <button onClick={() => fileRef.current && fileRef.current.click()} disabled={busy}
-              title="Add a photo" aria-label="Add a photo" style={noteBtn}>{busy ? '…' : <InlineIcon id="camera" />}</button>
-          )}
-          {draft === null && <button type="button" onClick={() => setDraft(t.text || '')} title="Edit thought" aria-label="Edit thought" style={noteBtn}><InlineIcon id="pencil" /></button>}
-          <button onClick={() => onFile(t)} title="Move to a folder" aria-label="Move to a folder" style={noteBtn}><InlineIcon id="folder" /></button>
-          {control?.shown ? <span style={{ marginLeft:'auto' }}><PickerRemoveButton control={control} label={t.text || 'photo note'} onRemove={() => onDelete(t.id)} /></span>
-            : <button onClick={() => onDelete(t.id)} title="Remove"
-            style={{ fontSize:12, lineHeight:1, background:'none', border:'none', color:'rgba(74,64,48,.5)', cursor:'pointer', padding:'3px 4px', marginLeft:'auto' }}>✕</button>}
+    <div className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: compact ? 'none' : `rotate(${(t.rot || 0) * .35}deg)` }}>
+      {folderName && <div className="th-in"><InlineIcon id="folder" /> {folderName}</div>}
+      {t.text && <div className="th-text">{t.text}</div>}
+      <PhotoStrip ids={photoIds(t)} className="thought-photos" />
+      <div className="th-when">{settled ? `✓ ${t.completedAt ? 'Completed' : 'Scheduled'}` : fmtStamp(t.createdAt)}</div>
+      {control?.shown && <PickerRemoveButton control={control} label={t.text || 'photo note'} onRemove={() => onDelete(t.id)} />}
+    </div>
+  )
+}
+
+// ── A note opened ── its words, its photos, Save, and what else can be done with it.
+function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFile, onDelete }) {
+  const [draft, setDraft] = useState(t.text || '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const words = draft.trim(), ids = photoIds(t)
+  // Whatever is tapped, what was typed is saved first.
+  const then = (next, sorry) => async e => {
+    const button = e.currentTarget
+    setBusy(true); setError('')
+    try {
+      await onEdit(t.id, words)
+      await next?.({ ...t, text: words }, button)
+      onClose()
+    } catch { setError(sorry || 'Could not save this thought. Try again.'); setBusy(false) }
+  }
+  const settled = t.scheduled || t.completedAt, empty = !words && !ids.length
+  return (
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex:1100 }}>
+      <div className="mind-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Thought">
+        <SheetHead title={fmtStamp(t.createdAt)} onClose={onClose} />
+        <GrowField lists className={`th-open ${toneOf(t)}`} aria-label="Thought text" value={draft} disabled={busy} onChange={e => setDraft(e.target.value)} />
+        <PhotoAttacher ids={ids} onChange={next => onPhotos(t, next)} />
+        {error && <small role="alert">{error}</small>}
+        <button type="button" className="rail-log" disabled={busy || empty} onClick={then()}>Save</button>
+        <div className="mind-links">
+          {!settled && <button type="button" className="mind-link" disabled={busy || empty} onClick={then(onComplete, 'Could not complete this thought. It is still on your board.')}>Mark done</button>}
+          {!settled && <button type="button" className="mind-link" disabled={busy || empty} onClick={then(onSchedule)}>Schedule</button>}
+          <button type="button" className="mind-link" disabled={busy || empty} onClick={then(onFile)}>Folder</button>
+          <button type="button" className="mind-link" disabled={busy} onClick={() => { if (onDelete(t.id) !== false) onClose() }}>Delete</button>
         </div>
       </div>
-      {completeError && <small role="alert">{completeError}</small>}
-      <input ref={fileRef} type="file" accept="image/*" multiple style={{ display:'none' }}
-        onChange={async e => {
-          const files = [...(e.target.files || [])]; e.target.value = ''
-          if (!files.length) return
-          setBusy(true)
-          try { await onAddPhotos(t, files) } finally { setBusy(false) }
-        }} />
     </div>
   )
 }
 
 // ── A folder pinned to the board ───────────────────────────────
-function FolderTile({ f, count, compact }) {
+function FolderTile({ f, count }) {
   return (
-    <div style={{ position:'relative', paddingTop:10 }}>
-      {!compact && <div style={{ position:'absolute', top:0, left:'50%', transform:'translateX(-50%)', width:13, height:13, borderRadius:'50%', background:'radial-gradient(circle at 35% 30%, #F29A8E, #B8463A)', boxShadow:'0 2px 3px rgba(0,0,0,.3)', zIndex:1 }} />}
-      <div style={{ width:54, height:11, background:'#E2B45C', borderRadius:'5px 8px 0 0' }} />
-      <div style={{ background:'linear-gradient(#F3CE7E, #EBBE63)', borderRadius:'0 6px 6px 6px', padding:'10px 10px 9px', boxShadow:'0 6px 14px rgba(90,80,50,.25)', minHeight:62, display:'flex', flexDirection:'column', gap:4 }}>
-        <div style={{ fontSize:13, fontWeight:700, color:'#4A3A18', lineHeight:1.25, wordBreak:'break-word' }}>{f.name || 'Folder'}</div>
-        <div style={{ fontSize:10, color:'rgba(74,58,24,.7)', marginTop:'auto' }}>{count === 1 ? '1 note' : `${count} notes`}</div>
-      </div>
+    <div className="th-folder">
+      <InlineIcon id="folder" size={17} />
+      <b>{f.name || 'Folder'}</b>
+      <span>{count === 1 ? '1 note' : `${count} notes`}</span>
     </div>
   )
 }
@@ -199,6 +154,15 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const [view, setView]   = useState('board')   // 'board' | 'list'
   const [sortDir, setSortDir] = useState('new')  // 'new' | 'old'
   const [scheduling, setScheduling] = useState(null)
+  const [reading, setReading] = useState(null)   // the note that's open
+  const [writing, setWriting] = useState(false)  // the box at the top is in use
+  const newRef = useRef(null)
+  useEffect(() => {
+    if (!writing) return
+    const away = e => { if (!newRef.current?.contains(e.target)) setWriting(false) }
+    document.addEventListener('click', away)   // after the tap, so what was tapped doesn't move away first
+    return () => document.removeEventListener('click', away)
+  }, [writing])
   const [dragId, setDragId] = useState(null)
   const [openId, setOpenId] = useState(null)     // the folder being looked into
   const [filing, setFiling] = useState(null)     // the note being moved to a folder
@@ -270,7 +234,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       else setFoldersState(prev => { setThoughtFolders(prev).catch(() => {}); return prev })
       return
     }
-    if (!d.moved) return
+    if (!d.moved) { setReading(d.id); return }
     // Let go of a note over a folder → it goes inside.
     const under = (document.elementsFromPoint?.(d.lastX, d.lastY) || []).map(el => el.closest?.('[data-folder-id]')).find(Boolean)
     const fid = under?.getAttribute('data-folder-id')
@@ -303,12 +267,12 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     if (destination) note.folderId = destination.id
     persist([note, ...thoughtsRef.current])
     setPinMessage(destination ? `Pinned to ${destination.name || 'folder'}.` : 'Pinned to the board.')
-    setText(''); changeDraftPhotos([]); setDraftFolder(null)
+    setText(''); changeDraftPhotos([]); setDraftFolder(null); setWriting(false)
   }
 
   const deleteThought = (id) => {
     const t = thoughts.find(x => x.id === id)
-    if (t && photoIds(t).length && !window.confirm('Remove this note and its photos?')) return
+    if (t && photoIds(t).length && !window.confirm('Remove this note and its photos?')) return false
     if (t) deletePhotos(photoIds(t))
     const at = thoughtsRef.current.findIndex(x => x.id === id)
     const gone = thoughtsRef.current[at]
@@ -322,20 +286,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const markScheduled = (id) => persist(thoughts.map(t => t.id === id ? { ...t, scheduled: true } : t))
 
   // ── Photos on a note that's already pinned ───────────────────
-  const addPhotosTo = async (t, files) => {
-    const room = MAX_PHOTOS - photoIds(t).length
-    const added = []
-    for (const f of files.slice(0, Math.max(0, room))) {
-      try { added.push(savePhoto(await compressPhoto(f))) } catch { /* not an image we can read */ }
-    }
-    if (files.length > room) window.alert(`Up to ${MAX_PHOTOS} photos per note.`)
-    if (!added.length) return
-    persist(thoughtsRef.current.map(x => x.id === t.id ? { ...x, photos: [...photoIds(x), ...added] } : x))
-  }
-  const removePhotoFrom = (t, pid) => {
-    deletePhoto(pid)
-    persist(thoughtsRef.current.map(x => x.id === t.id ? { ...x, photos: photoIds(x).filter(p => p !== pid) } : x))
-  }
+  const setPhotosOf = (t, ids) => persist(thoughtsRef.current.map(x => x.id === t.id ? { ...x, photos: ids } : x))
 
   // ── Folders ──────────────────────────────────────────────────
   const makeFolder = (name) => {
@@ -467,56 +418,42 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     }
   }
 
-  const stickyProps = { onEdit: editThought, onSchedule: setScheduling, onComplete: completeThought, onDelete: deleteThought, onAddPhotos: addPhotosTo, onRemovePhoto: removePhotoFrom, onFile: setFiling }
-
-  const tabBtn = (active) => ({
-    fontSize: 11, padding: '5px 12px', borderRadius: 20, border: 'none', cursor: 'pointer',
-    fontFamily: 'DM Sans,sans-serif', fontWeight: 600,
-    background: active ? 'linear-gradient(135deg, #7BBFD4, #C8BFDF)' : '#EEF1F4',
-    color: active ? '#1A3A4E' : 'var(--muted)',
-  })
+  const opened = thoughts.find(t => t.id === reading) || null
+  const composing = writing || canPin || photoText !== null
 
   return (
     <div>
       <div className="page-title">Thoughts</div>
-      <div className="page-sub">Jot a thought — it lands on the board with a timestamp. Drag notes to rearrange them, search, sort, schedule one into your calendar, or mark it ✓ completed to count toward your progress. Add photos with the camera button, and file notes into folders with the folder button or by dragging a note onto a folder.</div>
-
       {/* Tasks with no date wait here, off the board, until they get a day */}
-      {!openFolder && <InboxTasksPanel categories={categories} routines={routines} labelModel={labelModel} addRecurringTask={addRecurringTask} />}
+      {!openFolder && <InboxTasksPanel glass categories={categories} routines={routines} labelModel={labelModel} addRecurringTask={addRecurringTask} />}
 
       {/* Inside a folder: the way back, its name, and removing it */}
       {openFolder && (
         <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:12, flexWrap:'wrap' }}>
           <button onClick={() => { setOpenId(null); setQuery(''); setDraftFolder(null) }}
-            style={{ fontSize:12, padding:'7px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>← Board</button>
+            className="th-pill">← Board</button>
           <InlineIcon id="folder" size={16} />
           <input value={openFolder.name} onChange={e => renameFolder(openFolder.id, e.target.value)} aria-label="Folder name"
-            style={{ flex:1, minWidth:120, fontSize:15, fontWeight:700, padding:'6px 10px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none' }} />
+            className="th-folder-name" />
           <button onClick={() => deleteFolder(openFolder)}
-            style={{ fontSize:11, padding:'7px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>Delete folder</button>
+            className="th-pill">Delete folder</button>
         </div>
       )}
 
-      {/* Add a thought */}
-      <div style={{ display:'flex', gap:8, marginBottom: 6, alignItems:'flex-start' }}>
-        <GrowField lists value={text} onChange={e => setText(e.target.value)}
-          placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"}
-          style={{ flex:1, fontSize:13, padding:'11px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.5 }} />
-        <button onClick={addThought} disabled={!canPin}
-          style={{ background: canPin ? 'linear-gradient(135deg, #F7DDB0, #FBD1DE)' : '#E5E7EB', color: canPin ? '#5A4030' : '#9CA3AF', border:'none', borderRadius:12, padding:'11px 18px', fontSize:13, fontWeight:700, cursor: canPin ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', whiteSpace:'nowrap' }}>
-          + Pin it
-        </button>
-      </div>
-      <div style={{ marginBottom:14 }}>
-        {folders.length > 0 && <label style={{ display:'inline-flex', alignItems:'center', gap:6, marginBottom:6, fontSize:12 }}>
-          Folder (optional)
-          <select value={folders.some(f => f.id === (draftFolder ?? openFolder?.id)) ? (draftFolder ?? openFolder?.id) : ''}
-            onChange={e => setDraftFolder(e.target.value)} style={{ maxWidth:180, minHeight:36 }}>
-            <option value="">No folder</option>
-            {folders.map(f => <option key={f.id} value={f.id}>{f.name || 'Folder'}</option>)}
-          </select>
-        </label>}
-        <PhotoPicker photos={draftPhotos} onChange={changeDraftPhotos} label="Choose photo" offerCamera />
+      {/* Add a thought: one line until it's used, then its photo, folder and Pin it */}
+      <div className="th-new" data-open={composing || undefined}
+        ref={newRef} onFocus={() => setWriting(true)}>
+        <GrowField lists value={text} onChange={e => setText(e.target.value)} aria-label="New thought"
+          placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"} />
+        <div className="th-new-more">
+        <PhotoPicker photos={draftPhotos} onChange={changeDraftPhotos} label="Photo" />
+        {folders.length > 0 && <select aria-label="Folder" className="th-pill" value={folders.some(f => f.id === (draftFolder ?? openFolder?.id)) ? (draftFolder ?? openFolder?.id) : ''}
+          onChange={e => setDraftFolder(e.target.value)}>
+          <option value="">No folder</option>
+          {folders.map(f => <option key={f.id} value={f.id}>{f.name || 'Folder'}</option>)}
+        </select>}
+        <button type="button" className="rail-log th-pin" onClick={addThought} disabled={!canPin}>Pin it</button>
+        </div>
         {draftPhotos.length > 0 && <div style={{ marginTop:8 }}>
           <button type="button" className="photo-add" disabled={readingPhoto} onClick={readDraftPhoto}>
             {readingPhoto ? 'Reading on this device…' : draftPhotos.length > 1 ? 'Read the first photo' : 'Read photo text'}
@@ -535,36 +472,24 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
             </div>
           </div>}
         </div>}
-        {pinMessage && <small role="status">{pinMessage}</small>}
       </div>
+      {pinMessage && <small role="status" className="th-said">{pinMessage}</small>}
 
-      {/* Controls: search · view · sort */}
-      <div style={{ display:'flex', gap:8, marginBottom:14, flexWrap:'wrap', alignItems:'center' }}>
-        <div style={{ position:'relative', flex:1, minWidth:160 }}>
-          <span style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', fontSize:13, color:'var(--muted)', display:'inline-flex' }}><InlineIcon id="search" size={13} /></span>
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search thoughts…"
-            style={{ width:'100%', fontSize:13, padding:'8px 12px 8px 32px', borderRadius:20, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none' }} />
-        </div>
-        <button style={tabBtn(view==='board')} onClick={() => setView('board')}><InlineIcon id="paperclip" /> Board</button>
-        <button style={tabBtn(view==='list')} onClick={() => setView('list')}>☰ List</button>
-        {!openFolder && (
-          <button onClick={addFolder}
-            style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-            <InlineIcon id="folder" /> New folder
-          </button>
-        )}
-        {asList && (
-          <button onClick={() => setSortDir(d => d === 'new' ? 'old' : 'new')}
-            style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-            {sortDir === 'new' ? '↓ Newest first' : '↑ Oldest first'}
-          </button>
-        )}
+      {/* Search · view · sort · new folder */}
+      <div className="th-tools">
+        <label className="th-search"><InlineIcon id="search" size={15} />
+          <input value={query} onChange={e => setQuery(e.target.value)} aria-label="Search thoughts" placeholder="Search" /></label>
+        <Segmented ariaLabel="How notes are shown" value={view} onChange={setView} items={[{ id:'board', label:'Board' }, { id:'list', label:'Grid' }]} />
       </div>
+      {(!openFolder || asList) && <div className="th-tools small">
+        {!openFolder && <button className="th-pill" onClick={addFolder}><InlineIcon id="folder" /> New folder</button>}
+        {asList && <button className="th-pill" onClick={() => setSortDir(d => d === 'new' ? 'old' : 'new')}>{sortDir === 'new' ? '↓ Newest first' : '↑ Oldest first'}</button>}
+      </div>}
 
       {!loaded ? (
         <div style={{ textAlign:'center', padding:'40px 0', color:'var(--muted)', fontSize:13 }}>Loading your board…</div>
       ) : sorted.length === 0 && shownFolders.length === 0 ? (
-        <div style={{ background:'white', borderRadius:12, border:'1px solid var(--border)', padding:28, textAlign:'center' }}>
+        <div className="th-empty">
           <div style={{ marginBottom:8, color:'var(--muted)' }}><InlineIcon id="note" size={30} /></div>
           <div style={{ fontSize:13, color:'var(--muted)' }}>
             {q ? 'No thoughts match your search.' : openFolder ? 'This folder is empty — add a note above, or drag one onto it from the board.' : 'Nothing here yet — jot your first thought above.'}
@@ -572,19 +497,13 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         </div>
       ) : !asList ? (
         // ── Scattered board ──
-        <div ref={boardRef} style={{
-          position:'relative', minHeight:`max(64vh, ${tallest + 40}px)`, borderRadius:16, overflow:'hidden',
-          border:'1px solid #D8C7A8',
-          background:'repeating-linear-gradient(45deg, #E9D8B8 0 2px, #E4D2AE 2px 4px), radial-gradient(circle at 50% 40%, #EAD9B9, #DFC9A2)',
-          boxShadow:'inset 0 2px 18px rgba(120,95,50,.28)',
-          padding:8,
-        }}>
+        <div ref={boardRef} className="th-board" style={{ minHeight:`max(64vh, ${tallest + 40}px)` }}>
           {shownFolders.map(f => {
             const dragging = dragId === f.id
             return (
               <div key={f.id} data-folder-id={f.id} role="button" aria-label={`Open folder ${f.name}`}
                 onPointerDown={e => startDrag(e, 'folder', f)}
-                style={{ position:'absolute', width:124,
+                style={{ position:'absolute', width:112,
                   left:`min(${f.x}%, calc(100% - 132px))`, top:`min(${f.y}%, calc(100% - 100px))`,
                   touchAction:'none', cursor: dragging ? 'grabbing' : 'pointer', zIndex: dragging ? 5 : 1 }}>
                 <FolderTile f={f} count={countIn(f.id)} />
@@ -601,7 +520,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
                   touchAction:'none', cursor: dragging ? 'grabbing' : 'grab',
                   zIndex: dragging ? 5 : 2, transition: dragging ? 'none' : 'box-shadow .15s' }}>
                 <div style={{ position:'relative', transform: dragging ? 'scale(1.05)' : 'none', transition:'transform .12s' }}>
-                  <Sticky t={t} {...stickyProps} />
+                  <Sticky t={t} />
                 </div>
               </Spot>
             )
@@ -609,20 +528,22 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         </div>
       ) : (
         // ── Sorted list ── (hold a note and each shows a ×; on the board a hold picks it up)
-        <><PickerRemoveBar mode={removing} /><div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))', gap:10 }}>
-          {shownFolders.map(f => (
+        <><PickerRemoveBar mode={removing} />
+          {shownFolders.length > 0 && <div className="th-folders">{shownFolders.map(f => (
             <HoldRow key={f.id} role="button" aria-label={`Open folder ${f.name}`} onHold={() => deleteFolder(f)}
               onClick={() => { setOpenId(f.id); setQuery(''); setDraftFolder(null) }} style={{ cursor:'pointer' }}>
-              <FolderTile f={f} count={countIn(f.id)} compact />
+              <FolderTile f={f} count={countIn(f.id)} />
             </HoldRow>
-          ))}
-          {sorted.map(t => (
-            <HoldRow key={t.id} data-testid="thought-row" mode={removing}>{control =>
-              <Sticky t={t} {...stickyProps} control={control} compact folderName={searchingAll ? folderOf(t)?.name : undefined}
-                style={{ minHeight:96, height:'100%', boxSizing:'border-box' }} />}</HoldRow>
-          ))}
-        </div></>
+          ))}</div>}
+          {/* Two columns, each as tall as its own notes, read across: 1 2, 3 4 */}
+          <div className="th-grid">{[0, 1].map(col => <div key={col}>{sorted.filter((_, i) => i % 2 === col).map(t => (
+            <HoldRow key={t.id} data-testid="thought-row" mode={removing} onClick={() => setReading(t.id)} style={{ cursor:'pointer' }}>{control =>
+              <Sticky t={t} onDelete={deleteThought} control={control} compact folderName={searchingAll ? folderOf(t)?.name : undefined} />}</HoldRow>
+          ))}</div>)}</div></>
       )}
+
+      {opened && <NoteSheet key={opened.id} t={opened} onClose={() => setReading(null)} onEdit={editThought} onPhotos={setPhotosOf}
+        onSchedule={setScheduling} onComplete={completeThought} onFile={setFiling} onDelete={deleteThought} />}
 
       {/* Move a note: pick a folder, make a new one, or put it back on the board */}
       {filing && (

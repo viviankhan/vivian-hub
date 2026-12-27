@@ -3382,3 +3382,48 @@ body:has(.component-pick-notice) .bloom-undo-toast { margin-bottom:62px; }
 /* Undo sits above it. */
 body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-inset-bottom)); }
 @media (min-width: 769px) { .put-by { bottom: 24px; } body:has(.put-by) .bloom-feedback-stack { bottom: 112px; } }
+
+/* ── Thoughts (components/ThoughtsBoard.jsx) ── glass and the theme's own colors, so notes change with it. */
+.th-glass, .th-new, .th-empty { border: 1px solid var(--glass-edge); background: var(--glass); box-shadow: var(--glass-lift); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.th-new { border-radius: 24px; padding: 6px 8px; margin-bottom: 14px; }
+.th-new > textarea { display: block; width: 100%; border: 0; background: none; padding: 10px 12px; font: 400 16px/1.45 'DM Sans', sans-serif; color: var(--text); }
+.th-new-more { display: none; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 4px 6px; }
+.th-new[data-open] .th-new-more { display: flex; }
+.th-new .photo-add { width: auto; height: 40px; flex-direction: row; gap: 6px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); }
+.rail-log.th-pin { min-width: 0; min-height: 40px; margin: 0 0 0 auto; padding: 8px 20px; font-size: 14px; }
+.th-said { display: block; margin: -6px 0 12px 14px; color: var(--text); }
+.th-pill { width: auto; min-height: 40px; max-width: 170px; padding: 8px 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); box-shadow: var(--glass-lift); color: var(--forest); font: 600 12.5px/1.2 'DM Sans', sans-serif; cursor: pointer; }
+.th-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.th-tools .seg { flex: 0 0 148px; }
+.th-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); box-shadow: var(--glass-lift); color: var(--forest); }
+.th-search input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 4px; font: 400 15px 'DM Sans', sans-serif; }
+.th-folder-name { flex: 1; min-width: 120px; border: 0; background: none; padding: 4px; font: 600 22px 'Cormorant Garamond', Georgia, serif; color: var(--forest); }
+.th-empty { border-radius: 24px; padding: 28px; text-align: center; }
+.th-board { position: relative; overflow: hidden; border-radius: 28px; border: 1px solid var(--glass-edge); box-shadow: var(--glass-lift);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--bloom-header-start) 34%, transparent), color-mix(in srgb, var(--bloom-header-mid) 28%, transparent) 45%, color-mix(in srgb, var(--bloom-header-rose) 30%, transparent) 78%, color-mix(in srgb, var(--bloom-header-peach) 34%, transparent)); }
+.th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.th-grid > div { min-width: 0; display: grid; gap: 10px; }
+.th-folders { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; } .th-folders > * { width: 104px; }
+/* A folder is a round bubble, like the ones conditions are kept in. */
+.th-folder { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px; border-radius: 50%; text-align: center; color: var(--forest);
+  border: 1px solid var(--glass-edge); background: radial-gradient(circle at 32% 24%, var(--cream), color-mix(in srgb, var(--teal) 30%, var(--cream)) 85%); box-shadow: var(--glass-lift); }
+.th-folder b { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; font: 600 16px/1.05 'Cormorant Garamond', Georgia, serif; }
+.th-folder span { font-size: 10.5px; }
+.tone-0 { --tone: var(--bloom-header-peach); --tone2: var(--bloom-header-rose); }
+.tone-1 { --tone: var(--bloom-header-rose); --tone2: var(--bloom-header-mid); }
+.tone-2 { --tone: var(--bloom-header-start); --tone2: var(--bloom-header-mid); }
+.tone-3 { --tone: color-mix(in srgb, var(--teal) 55%, var(--cream)); --tone2: var(--bloom-header-start); }
+.tone-4 { --tone: var(--bloom-header-peach); --tone2: var(--bloom-header-start); }
+.tone-5 { --tone: var(--bloom-header-mid); --tone2: var(--bloom-header-rose); }
+.tone-6 { --tone: var(--bloom-header-rose); --tone2: var(--bloom-header-peach); }
+:is(.th-note, .th-open) { background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 62%, var(--cream)), color-mix(in srgb, var(--tone2) 46%, var(--cream))); border: 1px solid color-mix(in srgb, var(--tone) 60%, var(--cream)); color: var(--text); }
+.th-note { position: relative; border-radius: 20px; padding: 14px 15px 11px; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cream) 80%, transparent), 0 5px 16px color-mix(in srgb, var(--forest) 14%, transparent); }
+.th-note.settled { opacity: .62; }
+/* A long note shows its start; opening it shows the rest. */
+.th-text { display: -webkit-box; -webkit-line-clamp: 11; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.42; font-weight: 500; }
+.th-note .thought-photos { margin-top: 8px; }
+.th-when { margin-top: 8px; font-size: 10.5px; color: color-mix(in srgb, var(--text) 72%, transparent); }
+.th-in { margin-bottom: 4px; font-size: 11px; font-weight: 700; }
+.th-note .picker-remove-action { position: absolute; top: 4px; right: 4px; }
+.th-open { display: block; width: 100%; margin-bottom: 12px; border-radius: 22px; padding: 16px 18px; font: 500 16px/1.5 'DM Sans', sans-serif; }
+.th-new .photo-picker { margin: 0; } .th-new .photo-row { gap: 8px; }

@@ -17,7 +17,7 @@ const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 
 const smallBtn = { fontSize:11, padding:'6px 10px', borderRadius:16, border:'1px solid var(--border)', background:'white', color:'var(--text)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, flexShrink:0 }
 
-export default function InboxTasksPanel({ categories = [], routines = [], labelModel = null, addRecurringTask = null }) {
+export default function InboxTasksPanel({ categories = [], routines = [], labelModel = null, addRecurringTask = null, glass = false }) {
   const tasks = useInboxTasks()
   const [open, setOpenState] = useState(readOpen)
   const [editing, setEditing] = useState(null)
@@ -26,12 +26,12 @@ export default function InboxTasksPanel({ categories = [], routines = [], labelM
   const setOpen = (v) => { setOpenState(v); try { localStorage.setItem(OPEN_KEY, v ? '1' : '0') } catch {} }
 
   return (
-    <div data-testid="inbox-tasks-panel" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, marginBottom:14, overflow:'hidden' }}>
+    <div data-testid="inbox-tasks-panel" className={glass ? 'th-glass' : ''} style={{ ...(glass ? {} : { background:'white', border:'1px solid var(--border)' }), borderRadius:22, marginBottom:14, overflow:'hidden' }}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
         style={{ width:'100%', display:'flex', alignItems:'center', gap:9, padding:'12px 14px', border:'none', background:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', textAlign:'left' }}>
         <InlineIcon id="inbox" size={15} />
         <span style={{ fontSize:14, fontWeight:700, color:'var(--text)' }}>Inbox tasks</span>
-        <span style={{ fontSize:11, fontWeight:700, padding:'2px 8px', borderRadius:10, background: tasks.length ? '#E4F5F8' : '#F1F2F5', color: tasks.length ? '#2A7A90' : 'var(--muted)' }}>{tasks.length}</span>
+        <span style={{ fontSize:11, fontWeight:700, padding:'2px 8px', borderRadius:10, background:'color-mix(in srgb, var(--teal) 16%, var(--cream))', color:'var(--forest)' }}>{tasks.length}</span>
         <span style={{ flex:1, minWidth:0, fontSize:11.5, color:'var(--muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>tasks with no date</span>
         <span aria-hidden="true" style={{ color:'var(--muted)', fontSize:12, transform: open ? 'rotate(180deg)' : 'none', transition:'transform .15s' }}>▾</span>
       </button>
