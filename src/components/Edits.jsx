@@ -22,6 +22,14 @@ const EDIT_LOG = [
     ],
   },
   {
+    date: '2026-12-27',
+    summary: 'Condition sliders don’t say “than usual” anymore',
+    changes: [
+      'Something good, like Calm, now reads Barely there, A little, Pretty good, Really good or Best it gets. Something like nausea reads the same, with bad for good: Pretty bad, Really bad, Worst it gets. “Average” under the middle is gone too.',
+      'The slider and the saved card use the same words now. What you already rated keeps its number.',
+    ],
+  },
+  {
     date: '2026-12-26',
     summary: 'Bloom asks when you’re on your phone and it’s time to shower',
     changes: [
