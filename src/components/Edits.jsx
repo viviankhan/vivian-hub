@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: the box you write in stays above the keyboard',
+    changes: [
+      'Tap “What’s on your mind?” and it moves up under the title bar, with Photo, the folder and Pin it all in sight. It was ending up behind the keyboard. Search does the same.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: deleting, folders and the corkboard',
     changes: [
       'Hold a note or a folder, on the Board or the Grid, and a × shows on each one. Tap × and it’s gone, with Undo. No more “Delete the folder?” box. A photo note comes back with its photos.',
