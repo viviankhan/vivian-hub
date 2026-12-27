@@ -8,6 +8,7 @@
 // notes placed inside it.
 import GrowField from './GrowField.jsx'
 import SheetHead from './SheetHead.jsx'
+import { aboveKeys } from '../lib/aboveKeys.js'
 import { freeSpot, twoColumns } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
@@ -481,7 +482,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const composing = writing || canPin || photoText !== null
 
   return (
-    <div>
+    <div className="th-page" data-writing={writing || undefined}>
       <div className="page-title">Thoughts</div>
       {/* Tasks with no date wait here, off the board, until they get a day */}
       {!openFolder && <InboxTasksPanel glass categories={categories} routines={routines} labelModel={labelModel} addRecurringTask={addRecurringTask} />}
@@ -498,7 +499,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       {/* Add a thought: one line until it's used, then its photo, folder and Pin it */}
       <div className="th-new" data-open={composing || undefined}
         ref={newRef} onFocus={() => setWriting(true)}>
-        <GrowField lists value={text} onChange={e => setText(e.target.value)} aria-label="New thought"
+        <GrowField lists value={text} onFocus={() => aboveKeys(newRef.current, '.th-inside')} onChange={e => setText(e.target.value)} aria-label="New thought"
           placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"} />
         <div className="th-new-more">
         <PhotoPicker photos={draftPhotos} onChange={changeDraftPhotos} label="Photo" />
@@ -529,7 +530,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       {/* Search · new folder · how they're sorted */}
       <div className="th-tools">
         <label className="th-search"><InlineIcon id="search" size={15} />
-          <input value={query} onChange={e => setQuery(e.target.value)} aria-label="Search thoughts" placeholder="Notes, folders" /></label>
+          <input value={query} onFocus={e => aboveKeys(e.currentTarget.parentElement, '.th-inside')} onChange={e => setQuery(e.target.value)} aria-label="Search thoughts" placeholder="Notes, folders" /></label>
         {!openFolder && <button className="th-pill" onClick={() => setFiling('make')}><InlineIcon id="folder" /> New folder</button>}
       </div>
       <div className="th-tools">
