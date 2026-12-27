@@ -12,6 +12,11 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'The popped-out box is in front of everything',
+    changes: ['When you tap the box behind the jar and it pops out, nothing on the page is drawn over it any more: not the dashed line, the snow, the blob’s thought or the sidebar’s tab.'],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Finished Anytime tasks go behind the jar',
     changes: [
       'When you check off a task with no set time, it leaves the Anytime list at the top of Today and goes in a box behind the coin jar at the very bottom. The list at the top is only what’s left. The jar stands higher up now, in front of the box.',

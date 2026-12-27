@@ -204,8 +204,10 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     }
     if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
   const canvas = <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: tall }} onClick={tap} />
-  return <div className="ground-box" style={{ height: tall }}>
+  // The box is beside the ground, not in it: behind the canvas, or once it's out, in front of the whole page.
+  return <>
     {jar && <div ref={hold} className={out ? 'behind-jar out' : 'behind-jar'} onFocus={() => setOut(true)} onClick={() => setOut(true)} />}
+    <div className="ground-box" style={{ height: tall }}>
     {canvas}
     {jar && <div className="jar" data-testid="coin-jar" data-coins={jar.coins.length} data-total={jar.total} role="group" aria-label={`Coin jar, ${jar.coins.length} coin${jar.coins.length === 1 ? '' : 's'}`}>
       <button type="button" className="jar-ask" data-testid="jar-ask" aria-label={`${jar.total} saved up for tonight’s medal`} aria-expanded={open === 'jar'} onClick={() => setOpen(open === 'jar' ? null : 'jar')} />
@@ -213,5 +215,6 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
       {picked && <div className="jar-word" data-testid="jar-word" role="group" aria-label={`How much ${picked.title} counts`}><span>{picked.title}</span>
         {[[1, 'A little'], [3, 'More'], [5, 'A lot']].map(([w, word]) => { const on = (picked.worth <= 1 ? 1 : picked.worth <= 3 ? 3 : 5) === w; return <button key={w} type="button" aria-label={word} aria-pressed={on} onClick={() => jar.onWorth(picked.title, w)}><i style={{ width: 9 + w * 2.6, height: 9 + w * 2.6 }} /></button> })}</div>}
     </div>}
-  </div>
+    </div>
+  </>
 }
