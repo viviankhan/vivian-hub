@@ -82,6 +82,12 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 
+## The Thoughts page
+
+Vivian (2026-12-27): "I want this to behave more like Google keep", and the page was "objectively not bloom-like". Of a draft with rounded notes on a plain wash: "those notecards don't look like notecards any more and
+what about the corkboard background", and of the cork it already had, "Only the pattern is fine and the depth", not its tan. So the weave and shadow stay, in the theme's colors (`.th-board`), notes are square paper cards with tape and a tilt in the theme's colors,
+a tap opens one (`NoteSheet` in `ThoughtsBoard.jsx`), and nothing on a card is a button. Enter is always a new line there.
+
 ## How Bloom should think
 
 Vivian (2026-12-24), said "for all my requests":
