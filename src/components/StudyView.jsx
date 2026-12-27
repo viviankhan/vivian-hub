@@ -33,6 +33,7 @@ import { getSavedPlaces } from '../lib/places.js'
 import { emotionMeta } from '../lib/wellness.js'
 import { useMissing, MISSING_TITLE, MISSING_LINE } from '../lib/useCoverage.js'
 import { allMoods, linksFrom } from '../lib/moodLinks.js'
+import { pastWeather, useWeather } from '../lib/weatherStore.js'
 import { dayStory, filler } from '../lib/filled.js'
 import { makeDayReflection } from '../lib/dayRecall.js'
 import { getJournal } from '../lib/lifelog.js'
@@ -99,6 +100,9 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
   }, [])
   // Every mood you kept, on a check-in, a journal entry or a task's own note.
   const checkins = useMemo(() => allMoods({ checkins: checked, journal, dayNotes: recall?.data?.dayNotes }), [checked, journal, recall])
+  // What each day was like outside, while Weather is on.
+  const wx = useWeather(), wxAt = wx.on && wx.spot ? `${wx.spot.lat},${wx.spot.lng}` : '', [weather, setWeather] = useState({})
+  useEffect(() => { if (!wxAt) { setWeather({}); return } let alive = true; pastWeather({ spot: wx.spot, today }).then(v => { if (alive) setWeather(v) }).catch(() => {}); return () => { alive = false } }, [wxAt, today])   // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('')
   const [reply, setReply] = useState(null)
   const [openRow, setOpenRow] = useState(null)
@@ -141,9 +145,9 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
     if (!blob || !recall || !whole) return null
     const work = (recurringTasks || []).find(t => t.block && t.location?.name)?.location?.name || ''
     try {
-      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders, recalled }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
+      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders, recalled, weather }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
     } catch (e) { console.error('The portrait could not be worked out', e); return null }
-  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, goalTime, whole])
+  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, goalTime, whole, weather])
   useEffect(() => {
     if (portrait?.ledgerChanged && latest.current) save({ ...latest.current, since: latest.current.since || today, theories: portrait.ledger })
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps

@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Insights looks at what gets moved, the weather, and time with Claude and ChatGPT',
+    changes: [
+      'Tasks you skip, move, take off a day or delete are looked at beside your mood, energy and the rest, both ways round, and so is 3 days or more of that in a row. Duplicates and tests you cleared away don’t count, and an empty circle never does.',
+      'Patterns are looked for with sun, warmth, and rain or snow, beside your mood, energy, body, phone time and what you get done. It starts from about the last 3 months and keeps each day from here on. Those first days are the weather around where you are now, even if you were somewhere else.',
+      'Time with Claude and ChatGPT on your phone is looked at too, for how the day after goes.',
+      'They follow the same rule as everything else there: only said when it’s more than luck. Turn Weather off in Settings, under Morning & night, and it’s left out.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Insights reads how you spend your time',
     changes: [
       'Mind says what took the most of your time in the last 7 days, what it was in the 4 weeks before, and what it was each month. It’s from the things you checked off that have a length, and time you logged.',

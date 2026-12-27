@@ -68,17 +68,17 @@ export function dayRecords({ sessions = [], checkins = [], arrivals = {}, today,
     // Bedtime: the last use between 6 PM and 4 AM the next morning.
     const late = sessions.filter(x => x.e > start + 18 * HOUR && x.e <= start + 28 * HOUR).map(x => x.e)
     const bed = late.length ? (Math.max(...late) - start) / MIN : null
-    let phone = 0, night = 0, video = 0, end = -Infinity
+    let phone = 0, night = 0, video = 0, ai = 0, end = -Infinity
     for (const x of [...use].sort((a, b) => a.s - b.s)) {
       const s = Math.max(x.s, start, end), e = Math.min(x.e, start + DAY)
-      if (e > s) { phone += e - s; end = e; if (/crunchyroll|netflix|prime video|youtube|hulu|disney|twitch|tiktok/i.test(x.app || '')) video += e - s }
+      if (e > s) { phone += e - s; end = e; if (/crunchyroll|netflix|prime video|youtube|hulu|disney|twitch|tiktok/i.test(x.app || '')) video += e - s; if (/^(claude|chatgpt)\b/i.test(x.app || '')) ai += e - s }
       const ns = Math.max(x.s, start), ne = Math.min(x.e, start + 5 * HOUR)
       if (ne > ns) night += ne - ns
     }
     const ms = checkins.map(c => ({ at: Date.parse(c.ts), v: Number(c.moodFine ?? c.mood) })).filter(c => c.at >= start && c.at < start + DAY && has(c.v))
     const rec = {
       date: key, dow: new Date(start + 12 * HOUR).getDay(), weekend: [0, 6].includes(new Date(start + 12 * HOUR).getDay()),
-      wake, bed, phone: use.length ? Math.round(phone / MIN) : null, night: use.length ? Math.round(night / MIN) : null, video: use.length ? Math.round(video / MIN) : null,
+      wake, bed, phone: use.length ? Math.round(phone / MIN) : null, night: use.length ? Math.round(night / MIN) : null, video: use.length ? Math.round(video / MIN) : null, ai: use.length ? Math.round(ai / MIN) : null,
       mood: ms.length ? mean(ms.map(m => m.v)) : null, moods: ms.map(m => ({ hour: new Date(m.at).getHours(), v: m.v })),
       arrive: has(arrivals[key]) ? arrivals[key] : null,
     }

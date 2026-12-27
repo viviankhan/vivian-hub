@@ -190,6 +190,8 @@ interpretation of data", and "keep the general design and appearance". So the lo
 - Checked off isn't finished. Of "You finished “MCAT anki”" (2026-12-27): it "is a deck and I for sure didn't finish it". So a thing named by Bloom was "got to", never "finished".
 - "Tasks are obviously relevant to everything smh how I spend my time is" very "important and relevant" (2026-12-27). So her time has a line of its own (`timeSpent.js`), and moods are set beside the tasks before them (`linkFactors`).
 - "keep screening for that. Kind of lost information" (2026-12-27): when something is recorded, check that Insights reads it, wherever it was kept (`allMoods`), and that what it isn't (moved, skipped) isn't counted as done.
+- "Literally anything can be considered" (2026-12-27), asked about weather. So sun, warmth, rain or snow (`pastWeather`), and time with Claude or ChatGPT are looked at like anything else (`DRIVERS`). How long the day is isn't: in under a year it can't be told from time going by.
+- "A streak of deleted/missed tasks can be very informative" (2026-12-27). That is `slippedDays` (`src/lib/slipped.js`): what she skipped, moved, took off or deleted, and days in a row of it, beside mood and the rest. It's for finding patterns, never shown as a tally.
 - How much she logs changes a lot from month to month. More logged isn't more of it.
 
 Then: "the blob is hungry for more information to add to the data set to flesh out who I am". That is `src/lib/whoAsk.js`: only what can't be worked out, from what Bloom has seen.

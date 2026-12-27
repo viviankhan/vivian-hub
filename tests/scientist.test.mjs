@@ -130,6 +130,8 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   ok('no symptom logged is never read as no symptom', !t.some(r => Object.entries(r).some(([k, v]) => k.startsWith('state:') && v === 0)) && !Object.keys(t.names).some(k => k.startsWith('state:')))
   const st = S.strata(episodes, effects, { today: TODAY, now: base.now })
   ok('symptom days are only the logged ones', st.rows[0].dates.length === 5 && !st.rows[0].dates.includes(key(2)), JSON.stringify(st.rows))
+  const wx = S.dayTable({ ...base, weather: { [key(2)]: { sun: 90, hi: 4, wet: 0, snow: 2 } } })
+  ok('the weather is on the day it was, and unknown on the rest', (r => r.sun === 90 && r.warm === 4 && r.wet === 1)(wx.find(r => r.date === key(2))) && wx.find(r => r.date === key(3)).wet === null)
   ok('a body rating is an observation', S.dayTable({ ...base, checkins: [{ ts: new Date(at(key(2), 12)).toISOString(), mood: 3, health: 2 }] }).find(r => r.date === key(2)).body === 2)
   const row = day({ entries: [{ date: '2026-12-18', title: 'Laundry', people: [] }] }, '2026-12-18')
   ok('a day with other things logged isn’t called a day without exercise', row.moved === 0 && /on other days you logged something\./.test(S.theoryText({ driver: 'moved', outcome: 'mood', lag: 0, with: 4, without: 3 })))

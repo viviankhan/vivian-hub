@@ -10,6 +10,8 @@
 //
 //   forecastUrl   what is asked: a place rounded to about 11 km, and nothing else
 //   readForecast  the answer, as { at, hours, sun }
+//   pastUrl       the days already gone, up to about 3 months back
+//   readPast      that answer, as { date: { sun, hi, wet, snow } }: minutes of sun, warmest °C, mm, cm
 //   weatherSpot   where to ask about: where you last were, or home
 //   nowWeather    this moment
 //   dayWeather    a stretch of hours: warmest, coldest, wet spells, wind, sun
@@ -42,6 +44,21 @@ export function readForecast(json, at = Date.now()) {
   const sun = {}
   for (const [i, r] of (json.daily?.sunrise || []).entries()) { const set = json.daily.sunset?.[i]; if (r > 0 && set > 0) sun[keyOf(r * 1000)] = { rise: r * 1000, set: set * 1000 } }
   return { at, hours, sun }
+}
+
+export const PAST_DAYS = 90
+export function pastUrl(spot, days = PAST_DAYS) {
+  const { lat, lng } = roundSpot(spot)
+  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&daily=temperature_2m_max,sunshine_duration,precipitation_sum,snowfall_sum&timezone=auto&past_days=${Math.max(1, Math.min(PAST_DAYS, Math.round(days)))}&forecast_days=1`
+}
+// Only days that are over, and only ones with every number.
+export function readPast(json, today) {
+  const d = json?.daily, out = {}
+  for (const [i, date] of (Array.isArray(d?.time) ? d.time : []).entries()) {
+    const sun = num(d.sunshine_duration?.[i]), hi = num(d.temperature_2m_max?.[i]), wet = num(d.precipitation_sum?.[i])
+    if (date < today && sun != null && hi != null && wet != null) out[date] = { sun: Math.round(sun / 60), hi, wet, snow: num(d.snowfall_sum?.[i]) || 0 }
+  }
+  return out
 }
 
 // Where to ask about. Where you last were beats home, as long as that is from

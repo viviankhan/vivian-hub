@@ -23,7 +23,7 @@ export function DayCells({ table, k, since, label }) {
   </div>
 }
 
-const said = (key, v) => (['wake', 'bed'].includes(key) ? clock(v) : ['phone', 'video', 'quiet', 'work'].includes(key) ? dur(v) : String(Math.round(v * 10) / 10))
+const said = (key, v) => (['wake', 'bed'].includes(key) ? clock(v) : ['phone', 'video', 'ai', 'sun', 'quiet', 'work'].includes(key) ? dur(v) : String(Math.round(v * 10) / 10))
 // `d` is one set of days. A ring is a day that didn’t fit. Tap a side for the
 // dates behind its dots, one line for each value.
 export function BothSides({ t, table, d }) {
