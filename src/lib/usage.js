@@ -88,6 +88,27 @@ export function frontApp(rows, now) {
 }
 // </front-app>
 
+// <drifting>
+// Whether you've been on the phone since `since`, when it was time for something
+// away from it. Either you've been going between apps up to a few minutes ago, or
+// you opened one and are still in it. A show left playing, or music, isn't that:
+// they can be on while you do it.
+export function drifting(rows, since, now) {
+  const used = []
+  for (const r of [...(rows || [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    const t = Date.parse(r.at)
+    if (t < since || t > now) continue
+    if (r.task_id === 'asleep') return false
+    const m = /^(open|close):(.+)$/.exec(String(r.task_id || ''))
+    if (!m || FRONT_LEAVE.test(m[2])) continue
+    if (!used.length || t - used[used.length - 1].t > 2000) used.push({ app: m[2].trim(), t })
+  }
+  if (used.length >= 3 && now - used[used.length - 1].t <= 5 * 60000) return true
+  const app = frontApp(rows, now)
+  return !!app && !FRONT_VIDEO.test(app) && used.some((u) => u.app === app)
+}
+// </drifting>
+
 export function appSessions(events) {
   const rows = (events || [])
     .filter(ev => ev && ev.kind === 'signal')

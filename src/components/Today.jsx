@@ -62,7 +62,9 @@ import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
-import { setItemReminders, notifyAssistantReady } from '../lib/notifications.js'
+import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
+import { driftReminders } from '../lib/drift.js'
+import { savedYou } from '../lib/callYou.js'
 import CalendarLegend from './CalendarLegend.jsx'
 import ImportedCalendarCard from './ImportedCalendarCard.jsx'
 import { importedOn, buildImportedRows, importedKey } from '../lib/importedTasks.js'
@@ -3560,6 +3562,24 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   }
   // The task Do this now points to (the one being done, else the next one).
   const doNowTask = doNow && (doNow.item || doNow.upcoming) ? doNowTasks.get((doNow.item || doNow.upcoming).key) || null : null
+  // On your phone when it's time for a shower: one gentle question, sent by the
+  // cloud only if you really are (lib/drift.js). Tapping it opens the blob's
+  // "how are you", since being stuck is often about that.
+  const driftList = !isToday ? null : (() => {
+    const ticks = Object.values(stepTimes.manualChecks?.[dateKey] || {}).flatMap(x => Object.values(x || {}))
+    const ran = (stepTimes.runs || []).filter(r => r.day === dateKey).map(r => r.at || 0)
+    const lastTick = Math.max(0, ...ticks, ...ran)
+    const open = doNowItems.filter(it => !it.done && (it === doNow?.item || it.start > now))
+    return driftReminders({ now: Date.now(), nick: savedYou()?.nick || '', url: `${import.meta.env.BASE_URL || '/'}?checkin=1`,
+      items: open.map(it => {
+        const t = doNowTasks.get(it.key), at = it === doNow?.item ? nowStepFor(t) : null, first = it.steps.find(x => !x.done)
+        return { key: `${dateKey}/${it.key}`, title: it.title, step: at?.text || first?.text || '', stepKey: `${dateKey}/${it.key}/${at ? [at.id, at.subId].filter(Boolean).join('/') : first?.id || ''}`,
+          startMs: dayStartMs + it.start * 60000, endMs: dayStartMs + (it.start + it.dur) * 60000,
+          since: it === doNow?.item ? Math.max(lastTick, Date.parse(t?.startedAt) || 0) : 0, dose: isMedSync(it.id), paused: !!focusPauses[pauseKeyFor(t)]?.pausedAt }
+      }) })
+  })()
+  const driftSig = driftList && JSON.stringify(driftList)
+  useEffect(() => { if (driftList) setExtraReminders('drift', driftList) }, [driftSig])   // eslint-disable-line react-hooks/exhaustive-deps
   // ?now=1: open Focus Now on that task once the day is worked out.
   useEffect(() => {
     if (!doNowOpen || !doNow) return

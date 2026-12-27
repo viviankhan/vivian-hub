@@ -11,6 +11,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-26',
+    summary: 'Bloom checks in when you’re on your phone and meant to be in the shower',
+    changes: [
+      'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, Bloom asks once: “Hey, you wanted to shower right now, right?”',
+      'Tapping it opens the blob’s how-are-you, not the task. Nothing gets marked as missed.',
+      'It asks once for each step and at most every half hour. It stays quiet if you paused Focus or just have music or a show on, and near bedtime, when the bedtime reminder already does this.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Un-ticking a task un-ticks its steps too',
     changes: [
