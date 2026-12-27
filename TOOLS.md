@@ -35,7 +35,8 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 | To… | Use | How to reach it from somewhere else |
 |---|---|---|
-| Ask her a question | **The blob**, `DayRail.jsx`. It thinks "?", and a tap opens the sheet that's already there | Hand Today a `blobAsk`: `clouds` gives the mood sheet, anything else gives words. `FollowUp.jsx` and `MissWhy.jsx` are two that do this |
+| Ask her a question | **The blob**, `DayRail.jsx`. It thinks "?", and a tap opens the sheet that's already there | Hand Today a `blobAsk`: `clouds` gives the mood sheet, `open` opens a sheet of its own, anything else gives words. `FollowUp.jsx` and `MissWhy.jsx` are two that do this. In `Mind.jsx`, `ask({ key, kind, text, sheet })`; `App.jsx` picks which one is next |
+| Give a question answers of its own | `PromptSheet` (`PromptCheckIn.jsx`), which is the blob's sheet, `AskFrame` in `DayRail.jsx` | Outside leaves it for later, × means don't ask that one again (`AskClose`) |
 | Ask about a dose | The same blob, through `medAsk`, with `MedDue` (`MedCare.jsx`) in it | "Can't take it": `DoseCant.jsx`. "When did you take it?": `DoseTime.jsx` |
 | Settle something about the day (it moved, are you off) | One line above the timeline, `QuietOffers.jsx` | Which one goes first: `oneLine.js`. The day-off lines: `WorkOff.jsx`. An easier version or time: `MomentNote.jsx` |
 | Say something just happened | The Undo message, `pushUndo` | |
@@ -87,6 +88,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **Photos:** `PhotoPicker`, `PhotoAttacher`, `PhotoStrip` and `PhotoLightbox`, all in `PhotoAttach.jsx` (`photos.js`). Round, and movable: `PhotoFace.jsx` (`photoFace.js`).
 - **Mood clouds and sliders:** `MoodPick.jsx`; as words `ratingWords.js`. **Tabs in a page:** `Segmented.jsx`.
 - **Charts:** `MoodChart.jsx`, `TrackerCharts.jsx`, `trackerUi.jsx`. **Maps:** `SpotMap.jsx` (`spotMap.js`) for one spot, `TravelMap.jsx` (`landDots.js`, `roads.js`) for many.
+- **Sheets, how they look:** always `var(--sheet)` for the sheet, `var(--film)` over the page behind it, and `var(--glass)` for what's on it. The class `mind-sheet` in `mind-scrim` has all three. `tests/sheetLook.test.mjs` fails on any other color.
 - **Sheets:** closing with a flick `swipeClose.js`; staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
 - **Finishing something:** `bloom.js` (the flower), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
 - **Clothes:** `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.

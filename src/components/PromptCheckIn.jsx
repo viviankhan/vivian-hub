@@ -1,38 +1,24 @@
-import { useEffect, useMemo, useState } from 'react'
-import { MomentSheet, momentValues } from './DayRail.jsx'
+import { createContext, useContext, useMemo, useState } from 'react'
+import { AskFrame, MomentSheet, momentValues } from './DayRail.jsx'
 import { isActive } from '../lib/wellness.js'
-import useVisibleViewport from './useVisibleViewport.js'
 
 export function SleepSheetClose({ onClose, label = 'Close bedtime' }) {
   return <button type="button" className="sleep-sheet-close" aria-label={label} data-testid="sleep-sheet-close" onClick={onClose}>×</button>
 }
 
-// The sheet itself: the scrim, the title, and closing with Escape or ×.
-export function PromptSheet({ title, kicker, testId, onClose, scrimClass = '', children }) {
-  const viewport = useVisibleViewport()
-  useEffect(() => {
-    if (!onClose) return
-    const key = e => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }
-    document.addEventListener('keydown', key)
-    return () => document.removeEventListener('keydown', key)
-  }, [onClose])
-  return (
-    <div className={`mind-scrim ${scrimClass}`} style={viewport}>
-      <div className={`mind-sheet check-in-sheet${onClose ? " sleep-check-in" : ""}`} role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
-        {onClose && <SleepSheetClose onClose={onClose} />}
-        {kicker && <div className="mind-kicker">{kicker}</div>}
-        <div className="mind-title">{title}</div>
-        {children}
-      </div>
-    </div>
-  )
+// The blob's own sheet (AskFrame in DayRail.jsx), for a question with answers of
+// its own. Who opened it says how it closes: a tap outside leaves the question
+// for later, and × means don't ask that one again.
+export const AskClose = createContext(null)
+export function PromptSheet({ title, sub, testId, onClose, children }) {
+  const by = useContext(AskClose), close = onClose || by?.close
+  return <AskFrame title={title} sub={sub} testId={testId} onClose={close} onNo={onClose || by?.no || close}>{children}</AskFrame>
 }
 
 export default function PromptCheckIn({ title, reason, pastAt, eventFirst = false, testId, saveId, checkInProps, onSave, onLater, onNever, onClose,
-  laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty, scrimClass = '' }) {
+  laterId, neverId, laterLabel = 'Not now', neverLabel = 'Not today', children, extra, allowEmpty }) {
   return (
-    <PromptSheet title={title} kicker="Check-in" testId={testId} onClose={onClose} scrimClass={scrimClass}>
-      {reason && <div className="mind-sub">{reason}</div>}
+    <PromptSheet title={title} sub={reason} testId={testId} onClose={onClose}>
       {children}
       <PromptMoments pastAt={pastAt} eventFirst={eventFirst} checkInProps={checkInProps} onSave={onSave} saveId={saveId} extra={extra} allowEmpty={allowEmpty} />
       <div className="mind-links">
@@ -75,7 +61,7 @@ function PromptMoments({ pastAt, eventFirst, checkInProps, onSave, saveId, extra
         draft={then ? thenDraft : nowDraft} onDraftChange={then ? setThenDraft : setNowDraft} />
       {extra}
       {clash && <div className="mind-sub" role="status">That condition is already running. Clear it from “Right now” before saving.</div>}
-      <button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>{eventFirst && then && !any(nowValues) ? 'Save event check-in' : 'Save check-in'}</button>
+      <div className="rail-save"><button type="button" className="rail-log" data-testid={saveId} disabled={!ready} onClick={log}>{eventFirst && then && !any(nowValues) ? 'Save event check-in' : 'Save check-in'}</button></div>
     </>
   )
 }

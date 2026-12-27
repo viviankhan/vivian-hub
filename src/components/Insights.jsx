@@ -237,8 +237,8 @@ function NewFolderModal({ onCreate, onClose, takenColors = [] }) {
     onCreate({ name: name.trim(), icon, color, categories: tpl.categories() })
   }
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,28,38,.5)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, width: '100%', maxWidth: 440, maxHeight: '92vh', overflowY: 'auto', padding: '22px 22px 24px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: 20, width: '100%', maxWidth: 440, maxHeight: '92vh', overflowY: 'auto', padding: '22px 22px 24px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
         <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>New tracker</div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 16 }}>Pick a template — it comes with categories you can change anytime in Setup.</div>
         <Field label="Name"><input value={name} onChange={e => setName(e.target.value)} autoFocus placeholder="e.g. Bed & Breakfast" style={inputStyle} onKeyDown={e => e.key === 'Enter' && create()} /></Field>
@@ -305,8 +305,8 @@ function MergeFolderModal({ folders, entries, onMerge, onClose }) {
     </div>
   )
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,28,38,.5)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, width: '100%', maxWidth: 440, maxHeight: '92vh', overflowY: 'auto', padding: '22px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: 20, width: '100%', maxWidth: 440, maxHeight: '92vh', overflowY: 'auto', padding: '22px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
         <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>Merge two folders</div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 16, lineHeight: 1.5 }}>
           Everything in the first folder moves into the second — categories, people, entries and the labels that file into it. The first folder is then gone.
@@ -375,8 +375,8 @@ function OverviewExport({ perFolder, people, agg, rangeText, onClose }) {
   const downloadCsv = () => downloadFile('all-trackers.csv', buildCsv(csvCols, rows))
   const btn = { padding: '13px 14px', borderRadius: 11, border: '1px solid var(--border)', background: 'white', color: 'var(--teal)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 13.5, flex: 1 }
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,28,38,.5)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 20, width: '100%', maxWidth: 420, padding: '22px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: 20, width: '100%', maxWidth: 420, padding: '22px', boxShadow: '0 20px 60px rgba(20,40,60,.3)' }}>
         <div className="serif" style={{ fontSize: 20, fontWeight: 700, color: 'var(--forest)', marginBottom: 4 }}>Export all trackers</div>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 18 }}>Everything for <b>{rangeText}</b>, across every tracker, with a Tracker column. The CSV opens in Excel or Sheets and is fully editable.</div>
         <button onClick={downloadPdf} style={{ ...primaryBtn(), width: '100%', padding: '14px', marginBottom: 10 }}><InlineIcon id="download" /> Combined PDF</button>

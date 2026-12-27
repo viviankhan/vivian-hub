@@ -604,9 +604,9 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       {/* Move a note: pick a folder, make a new one, or put it back on the board */}
       {filing && (
         <div onClick={() => { setFiling(null); setNewName('') }}
-          style={{ position:'fixed', inset:0, zIndex:1200, background:'rgba(20,24,30,.4)', display:'grid', placeItems:'center', padding:16 }}>
+          style={{ position:'fixed', inset:0, zIndex:1200, background:'var(--film)', display:'grid', placeItems:'center', padding:16 }}>
           <div onClick={e => e.stopPropagation()} role="dialog" aria-label="Move to a folder"
-            style={{ background:'white', borderRadius:16, padding:16, width:'min(340px, 100%)', maxHeight:'80vh', overflowY:'auto', display:'flex', flexDirection:'column', gap:8 }}>
+            style={{ background:'var(--sheet)', borderRadius:16, padding:16, width:'min(340px, 100%)', maxHeight:'80vh', overflowY:'auto', display:'flex', flexDirection:'column', gap:8 }}>
             <div style={{ fontSize:14, fontWeight:700 }}>Move this note to…</div>
             {folderOf(filing) && (
               <button onClick={() => fileNote(filing.id, null)}

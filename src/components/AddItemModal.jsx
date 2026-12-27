@@ -2008,9 +2008,9 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
 
   return (
     <div ref={root} onClick={onClose} aria-hidden={hidden || undefined}
-      style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
+      style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div ref={sheet} tabIndex={-1} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
-        style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+        style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
         <div style={{ background:headerColor, backgroundImage:'linear-gradient(158deg, rgba(255,255,255,.14), rgba(0,0,0,.20))', padding:'14px 16px 20px' }}>
@@ -2255,9 +2255,9 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       {/* Save-time chooser for a single occurrence of a recurring series. */}
       {scopePrompt && (
         <div onClick={() => setScopePrompt(false)}
-          style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.5)', zIndex:700, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
+          style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:700, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
           <div onClick={e => e.stopPropagation()}
-            style={{ background:'white', borderRadius:18, padding:20, maxWidth:330, width:'100%', boxShadow:'0 24px 64px rgba(0,0,0,.3)' }}>
+            style={{ background:'var(--sheet)', borderRadius:18, padding:20, maxWidth:330, width:'100%', boxShadow:'0 24px 64px rgba(0,0,0,.3)' }}>
             <div className="serif" style={{ fontSize:17, fontWeight:600, color:'var(--text)', marginBottom:6 }}>Save changes to…</div>
             <div style={{ fontSize:13, color:'var(--muted)', marginBottom:16, lineHeight:1.5 }}>{protectLayout ? 'This repeating block has saved components. Apply the task details to all events without moving their schedules?' : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
             <div style={{ display:'flex', flexDirection:'column', gap:9 }}>

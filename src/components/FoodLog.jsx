@@ -188,7 +188,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const logged = !!d.updatedAt && !d.bare && entries[d.id]?.eatenAt != null, changed = isStarted(d)
   // Its words are changed right where they are, so it looks the same while you do.
   const plain = logged && !entries[d.id].foodNameMissing
-  const title = logged ? SLOT_WORD[d.slot] : 'Log food'
+  const title = logged ? SLOT_WORD[d.slot] : ask?.say || 'Log food'
   const line = [logged && !changed ? 'Logged' : SLOT_WORD[d.slot], at != null ? whenWords(at) : 'add the time'].join(' · ')
   const facts = nutritionWords(d), label = d.updatedAt ? calorieEstimate(entries[d.id]) : null
   const others = Object.values(entries).filter(r => r?.id && r.food && r.id !== d.id).sort((a, b) => (b.eatenAt ?? b.photoAt) - (a.eatenAt ?? a.photoAt))
@@ -237,7 +237,10 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         </div>}
         {when && d.image && (!d.savedPhoto || !d.guess) && <button type="button" className="food-quiet" onClick={removePhoto}>{d.savedPhoto ? 'Remove photo from this device' : 'Remove photo'}</button>}
         {entries[d.id] && !d.bare && <button type="button" className="food-quiet" onClick={() => run(() => onRemove(entries[d.id], d.image), 'That didn’t delete. Try again.')}>Delete this entry</button>}
-        {ask?.onNever && <button type="button" className="food-quiet" data-testid="eat-never" onClick={() => { ask.onNever(); onClose() }}>Don’t ask about meals again today</button>}
+        {ask && <div className="mind-links">
+          {ask.onNo && <button type="button" className="mind-link" data-testid="eat-later" onClick={() => { ask.onNo('not yet'); onClose() }}>Not yet</button>}
+          {ask.onNever && <button type="button" className="mind-link" data-testid="eat-never" onClick={() => { ask.onNever(); onClose() }}>No more today</button>}
+        </div>}
       </fieldset></div>
       <div className="food-foot">
         {problem && <p role="alert" className="food-problem">{problem}</p>}

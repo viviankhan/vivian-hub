@@ -49,10 +49,10 @@ export default function ShiftChooser({ plan, routines = [], onApply, onCancel })
   }
 
   return (
-    <div onClick={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:950,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+    <div onClick={onCancel} style={{position:'fixed',inset:0,background:'var(--film)',zIndex:950,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={heading} data-testid="shift-choice" onClick={e=>e.stopPropagation()}
         onKeyDown={e=>{ if (e.key === 'Escape') onCancel() }}
-        style={{outline:'none',background:'white',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
+        style={{outline:'none',background:'var(--sheet)',borderRadius:18,width:'100%',maxWidth:400,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
         <div className="serif" style={{fontSize:18,fontWeight:600,color:'var(--text)',marginBottom:3}}>{heading}</div>
         <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:14}}>{subhead}</div>
         {!chooseSome ? (

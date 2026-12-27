@@ -36,9 +36,9 @@ export default function BlockPartsSheet({ blockName = 'Block', laid = [], dayTas
   const removing = usePickerRemoveMode(onDeleteTemplate ? templates.length : 0)
   return (
     <div onClick={onClose}
-      style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:1300, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
+      style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:1300, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div onClick={e => e.stopPropagation()} role="dialog" aria-label={`Parts of ${blockName}`} data-testid="block-parts-sheet"
-        style={{ background:'white', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'85vh', overflowY:'auto', padding:'16px 16px calc(18px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)', fontFamily:'DM Sans,sans-serif' }}>
+        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'85vh', overflowY:'auto', padding:'16px 16px calc(18px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)', fontFamily:'DM Sans,sans-serif' }}>
         <div style={{ display:'flex', alignItems:'center', gap:8 }}>
           <span style={{ flex:1, fontSize:16, fontWeight:700, color:'var(--text)' }}>{blockName}</span>
           <button type="button" onClick={onClose} style={{ ...btn, padding:'0 12px' }}>Done</button>

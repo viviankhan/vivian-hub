@@ -9,3 +9,8 @@
 .pl-pics img { flex: none; display: block; height: min(34vh, 260px); max-width: 78vw; border-radius: 14px; object-fit: cover; }
 .pl-pieces { display: flex; flex-wrap: wrap; gap: 8px; }
 .pl-pieces button { width: 72px; height: 72px; display: grid; place-items: center; padding: 4px; border: 0; border-radius: 16px; cursor: pointer; background: color-mix(in srgb, var(--teal) 10%, var(--cream)); }
+/* What you wore: the photo fills the sheet, with its clothes down the side. */
+.pl-look { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 10px; align-items: start; }
+.pl-look .pl-pics img { width: 100%; height: auto; max-width: none; max-height: 52dvh; border-radius: 18px; }
+.pl-look .pl-pics button { width: 100%; }
+.pl-look .pl-pieces { flex-direction: column; }
