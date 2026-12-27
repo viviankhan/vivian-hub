@@ -658,7 +658,10 @@ export function useMindWatch({
     } catch {}
     const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('checkin=1')) setAskedIn(true); if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('care=1')) setAskedCare(true) }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
-    return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
+    // "Not yet", to "Are you showering right now?" (Today.jsx doingSheet).
+    const onAsk = () => setAskedIn(true)
+    window.addEventListener('bloom-how-are-you', onAsk)
+    return () => { window.removeEventListener('bloom-how-are-you', onAsk); try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
   // When you'd need to be asleep for the coming morning's first thing. Kept
   // on the server too, so the phone can be told while Bloom is closed.
@@ -800,7 +803,7 @@ export function useMindWatch({
   // waking time, good morning starts by itself. Before it, the fire asks "Good morning?",
   // and Yes starts it. A tapped notification opens what it's about instead.
   const arrived = useRef(null), [arrivals, setArrivals] = useState(0), [asking, setAsking] = useState(false), [bye, setBye] = useState(null)
-  if (arrived.current === null) { try { const q = new URLSearchParams(window.location.search); arrived.current = !['checkin', 'care', 'morning'].some(k => q.has(k)) } catch { arrived.current = true } }
+  if (arrived.current === null) { try { const q = new URLSearchParams(window.location.search); arrived.current = !['checkin', 'care', 'morning', 'doing'].some(k => q.has(k)) } catch { arrived.current = true } }
   useEffect(() => {
     const seen = () => { if (document.visibilityState === 'visible') { arrived.current = true; setArrivals(n => n + 1) } else setAsking(false) }
     document.addEventListener('visibilitychange', seen)

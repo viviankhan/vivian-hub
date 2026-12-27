@@ -63,7 +63,8 @@ import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes,
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
-import { driftReminders } from '../lib/drift.js'
+import { driftReminders, driftWords } from '../lib/drift.js'
+import { PromptSheet } from './PromptCheckIn.jsx'
 import { savedYou } from '../lib/callYou.js'
 import CalendarLegend from './CalendarLegend.jsx'
 import ImportedCalendarCard from './ImportedCalendarCard.jsx'
@@ -1622,6 +1623,14 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
   }
   const pauseKeyFor = (task) => `${dateKey}:${task.id}`
+  // What a tapped "Are you showering right now?" is about (lib/drift.js).
+  const [doing, setDoing] = useState(() => { try { return new URLSearchParams(window.location.search).get('doing') } catch { return null } })
+  useEffect(() => {
+    try { const u = new URL(window.location.href); if (u.searchParams.has('doing')) { u.searchParams.delete('doing'); window.history.replaceState(null, '', u.pathname + u.search + u.hash) } } catch {}
+    const onMsg = (e) => { if (e.data?.type === 'notification-click') { const at = new URL(String(e.data.url || ''), window.location.href).searchParams.get('doing'); if (at) setDoing(at) } }
+    navigator.serviceWorker?.addEventListener?.('message', onMsg)
+    return () => navigator.serviceWorker?.removeEventListener?.('message', onMsg)
+  }, [])
   const [addingTask,  setAddingTask]  = useState(false)
   const [addPreset,   setAddPreset]   = useState(null)  // {time, cat} when adding inside a block
   const [importRow,   setImportRow]   = useState(null)  // imported event being edited into the schedule
@@ -3563,14 +3572,13 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // The task Do this now points to (the one being done, else the next one).
   const doNowTask = doNow && (doNow.item || doNow.upcoming) ? doNowTasks.get((doNow.item || doNow.upcoming).key) || null : null
   // On your phone when it's time for a shower: one gentle question, sent by the
-  // cloud only if you really are (lib/drift.js). Tapping it opens the blob's
-  // "how are you", since being stuck is often about that.
+  // cloud only if you really are (lib/drift.js). Tapping it asks here (doingSheet).
   const driftList = !isToday ? null : (() => {
     const ticks = Object.values(stepTimes.manualChecks?.[dateKey] || {}).flatMap(x => Object.values(x || {}))
     const ran = (stepTimes.runs || []).filter(r => r.day === dateKey).map(r => r.at || 0)
     const lastTick = Math.max(0, ...ticks, ...ran)
     const open = doNowItems.filter(it => !it.done && (it === doNow?.item || it.start > now))
-    return driftReminders({ now: Date.now(), nick: savedYou()?.nick || '', url: `${import.meta.env.BASE_URL || '/'}?checkin=1`,
+    return driftReminders({ now: Date.now(), nick: savedYou()?.nick || '', url: import.meta.env.BASE_URL || '/',
       items: open.map(it => {
         const t = doNowTasks.get(it.key), at = it === doNow?.item ? nowStepFor(t) : null, first = it.steps.find(x => !x.done)
         return { key: `${dateKey}/${it.key}`, title: it.title, step: at?.text || first?.text || '', stepKey: `${dateKey}/${it.key}/${at ? [at.id, at.subId].filter(Boolean).join('/') : first?.id || ''}`,
@@ -3580,6 +3588,31 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   })()
   const driftSig = driftList && JSON.stringify(driftList)
   useEffect(() => { if (driftList) setExtraReminders('drift', driftList) }, [driftSig])   // eslint-disable-line react-hooks/exhaustive-deps
+  // "Are you showering right now?", from the notification, in the blob's sheet.
+  // Yes leaves you to it. Already did ticks it. Not yet asks how you are, since
+  // being stuck is often about that. Nothing is marked as missed.
+  const doingSheet = (() => {
+    const task = doing && [...doNowTasks].find(([k]) => doing === `${dateKey}/${k}` || doing.startsWith(`${dateKey}/${k}/`))
+    if (!task) return null
+    const [key, t] = task, [sid, cid] = doing.slice(`${dateKey}/${key}/`.length).split('/')
+    const step = sid && stepsOf(t).find(x => x.id === sid), sub = cid && (subStepsOf(t)[sid] || []).find(c => c.id === cid)
+    if (settled(t) || (sid && (!step || answered(t, sid, step))) || (cid && (!sub || answered(t, subKey(sid, cid), sub, step.done)))) return null
+    const close = () => setDoing(null)
+    const did = () => {
+      close()
+      if (cid) { markManualCheck(t, subKey(sid, cid)); setSubStep(t, sid, cid, true) }
+      else if (sid?.startsWith('in:')) tickInside(t, sid)
+      else if (sid) { markManualCheck(t, sid); toggleSubtask(t, sid) }
+      else syncToggle(t.id, t.title || t.label, t.tag, t.isCommitment ? null : dateKey, true)
+    }
+    return <PromptSheet title={driftWords(sub?.text || step?.text || t.title || stripTimePrefix(t.label || ''))} testId="doing-sheet" onClose={close}>
+      <button type="button" className="rail-log" data-testid="doing-yes" onClick={close}>Yes</button>
+      <div className="mind-links">
+        <button type="button" className="mind-link" data-testid="doing-did" onClick={did}>Already did</button>
+        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => { close(); window.dispatchEvent(new Event('bloom-how-are-you')) }}>Not yet</button>
+      </div>
+    </PromptSheet>
+  })()
   // ?now=1: open Focus Now on that task once the day is worked out.
   useEffect(() => {
     if (!doNowOpen || !doNow) return
@@ -6447,6 +6480,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         </div>
       )}
 
+      {doingSheet}
       {/* Under the chooser it can't be reached, by finger or by keyboard. */}
       {focusTask&&<div style={{ display:'contents' }} inert={shiftPlan ? '' : undefined}><FocusMode
         preview={!isRunning(focusLive) && !effectiveDone(focusLive)}

@@ -12,11 +12,12 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-26',
-    summary: 'Bloom checks in when you’re on your phone and meant to be in the shower',
+    summary: 'Bloom asks when you’re on your phone and it’s time to shower',
     changes: [
-      'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, Bloom asks once: “Hey, you wanted to shower right now, right?”',
-      'Tapping it opens the blob’s how-are-you, not the task. Nothing gets marked as missed.',
-      'It asks once for each step and at most every half hour. It stays quiet if you paused Focus or just have music or a show on, and near bedtime, when the bedtime reminder already does this.',
+      'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, you get one notification: “Are you showering right now?”, with your nickname.',
+      'Tap it to answer. Yes leaves you to it, Already did checks it off, and Not yet asks how you are. Nothing gets marked as missed.',
+      'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
+      'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',
     ],
   },
   {

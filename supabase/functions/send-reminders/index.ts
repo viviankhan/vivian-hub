@@ -93,27 +93,35 @@ function frontApp(rows: any, now: number): string {
 // </front-app>
 
 // <drifting>
-// Whether you've been on the phone since `since`, when it was time for something
-// away from it. Either you've been going between apps up to a few minutes ago, or
-// you opened one and are still in it. A show left playing, or music, isn't that:
-// they can be on while you do it.
-function drifting(rows: any, since: number, now: number): boolean {
+// Whether to ask if you're doing it, `since` being when it was time for something
+// away from the phone. true: you've been going between apps up to a few minutes
+// ago, or you opened one and are still in it. A show's name: it has been on by
+// itself since. That's most likely you doing it with a show on, so it only counts
+// once SHOW_MS has gone by. Music is never asked about.
+const SHOW_MS = 25 * 60000
+function drifting(rows: any, since: number, now: number): any {
   const used: any[] = []
+  let show: any = null
   for (const r of [...(rows || [])].sort((a: any, b: any) => Date.parse(a.at) - Date.parse(b.at))) {
     const t = Date.parse(r.at)
-    if (t < since || t > now) continue
-    if (r.task_id === 'asleep') return false
+    if (t > now) continue
+    if (r.task_id === 'asleep') { if (t >= since) return false; show = null; continue }
     const m = /^(open|close):(.+)$/.exec(String(r.task_id || ''))
     if (!m || FRONT_LEAVE.test(m[2])) continue
-    if (!used.length || t - used[used.length - 1].t > 2000) used.push({ app: m[2].trim(), t })
+    const app = m[2].trim()
+    // A moment after it opens, the app you came from says it closed.
+    if (FRONT_VIDEO.test(app)) show = m[1] === 'open' ? { app, t } : show && show.app !== app ? show : null
+    else if (show && t - show.t > 2000) show = null
+    if (t >= since && (!used.length || t - used[used.length - 1].t > 2000)) used.push({ app, t })
   }
+  if (show && now - show.t < 180 * 60000) return now - since >= SHOW_MS ? show.app : false
   if (used.length >= 3 && now - used[used.length - 1].t <= 5 * 60000) return true
   const app = frontApp(rows, now)
   return !!app && !FRONT_VIDEO.test(app) && used.some((u: any) => u.app === app)
 }
 // </drifting>
 
-// "You wanted to shower right now, right?" (src/lib/drift.js queues it as
+// "Are you showering right now?" (src/lib/drift.js queues it as
 // drift:<since>:<n>:<step>). Sent only if you've been on your phone since then,
 // once for a step, and not twice in half an hour. From half an hour before
 // bedtime the bedtime reminders already say which app to leave.
@@ -128,12 +136,13 @@ async function whileDrifting(r: any): Promise<{ title: string; body: string } | 
   const rows = data ?? []
   // deno-lint-ignore no-explicit-any
   if (rows.some((x: any) => x.task_id === key || (String(x.task_id).startsWith('drift:') && now - Date.parse(x.at) < DRIFT_APART_MS))) return null
-  if (!drifting(rows, since, now)) return null
+  const on = drifting(rows, since, now)
+  if (!on) return null
   const { data: kept } = await supabase.from('kv_store').select('value').eq('user_id', r.user_id).eq('key', 'sleep_plan').limit(1)
   const plan = kept?.[0]?.value, bed = plan?.bedAt
   if (plan && !plan.off && Number.isFinite(bed) && now > bed - 30 * 60000 && now < (plan.firstStart ?? bed + 6 * 3600 * 1000) - 3600 * 1000) return null
   await supabase.from('place_events').insert({ user_id: r.user_id, kind: 'signal', task_id: key })
-  return { title: r.title, body: r.body }
+  return { title: r.title, body: typeof on === 'string' ? r.body.replace(/ right now\?$/, ` with ${on} on?`) : r.body }
 }
 
 // deno-lint-ignore no-explicit-any

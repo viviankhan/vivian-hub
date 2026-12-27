@@ -89,20 +89,28 @@ export function frontApp(rows, now) {
 // </front-app>
 
 // <drifting>
-// Whether you've been on the phone since `since`, when it was time for something
-// away from it. Either you've been going between apps up to a few minutes ago, or
-// you opened one and are still in it. A show left playing, or music, isn't that:
-// they can be on while you do it.
+// Whether to ask if you're doing it, `since` being when it was time for something
+// away from the phone. true: you've been going between apps up to a few minutes
+// ago, or you opened one and are still in it. A show's name: it has been on by
+// itself since. That's most likely you doing it with a show on, so it only counts
+// once SHOW_MS has gone by. Music is never asked about.
+const SHOW_MS = 25 * 60000
 export function drifting(rows, since, now) {
   const used = []
+  let show = null
   for (const r of [...(rows || [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     const t = Date.parse(r.at)
-    if (t < since || t > now) continue
-    if (r.task_id === 'asleep') return false
+    if (t > now) continue
+    if (r.task_id === 'asleep') { if (t >= since) return false; show = null; continue }
     const m = /^(open|close):(.+)$/.exec(String(r.task_id || ''))
     if (!m || FRONT_LEAVE.test(m[2])) continue
-    if (!used.length || t - used[used.length - 1].t > 2000) used.push({ app: m[2].trim(), t })
+    const app = m[2].trim()
+    // A moment after it opens, the app you came from says it closed.
+    if (FRONT_VIDEO.test(app)) show = m[1] === 'open' ? { app, t } : show && show.app !== app ? show : null
+    else if (show && t - show.t > 2000) show = null
+    if (t >= since && (!used.length || t - used[used.length - 1].t > 2000)) used.push({ app, t })
   }
+  if (show && now - show.t < 180 * 60000) return now - since >= SHOW_MS ? show.app : false
   if (used.length >= 3 && now - used[used.length - 1].t <= 5 * 60000) return true
   const app = frontApp(rows, now)
   return !!app && !FRONT_VIDEO.test(app) && used.some((u) => u.app === app)
