@@ -20,6 +20,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Condition sliders read right for every condition',
+    changes: [
+      'The slider is headed by the condition’s name, like “In pain · 7/10 · Really bad”. It used to ask things like “How strong is the in pain?”.',
+      'New condition and Edit condition in Wellness have Negative and Positive now, like the one from the blob. Bloom picks from the name, and what you tap wins.',
+      'Bloom gets names like “Pain free”, “Hydrated” and “Not rested” the right way round.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Bloom stopped asking what it already knows',
     changes: [
       '“How was last night?” is gone, and so is asking about being late. Bloom already had both. Late nights still count in your sleep and your patterns.',

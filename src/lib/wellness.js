@@ -367,10 +367,18 @@ export const POSITIVE_EFFECTS = new Set(['fx-rested', 'fx-calm', 'fx-focused'])
 // with a severity: asking "how strong, 1 to worst it gets" of "Healthy" is
 // backwards. The built-in good ones, and any you add whose name says so.
 const GOOD_STATE = /\b(health(y|ier)?|well|rested|calm|relaxed|fine|okay|ok|good|great|stable|steady|normal|focused|energi[sz]ed|energetic|happy|content|clear(-| )?headed|refreshed|peaceful|better)\b/i
+// "Pain free" and "No nausea" are good. "Not rested" and "Less energetic" aren't.
+const WITHOUT_BAD = /\b(pain|ache|nausea|migraine|headache|symptom|cramp)s?[- ]?(free|less)\b|^no (more )?(pain|aches?|nausea|migraines?|headaches?|symptoms?|cramps?|fever|bloating)$/i
+const TURNED = /\b(not|never|no|less|poorly|barely|hardly|isn[’']?t|don[’']?t|can[’']?t|trouble|hard to)\b/i
+// Good only as the whole name: "Strong" is, "Strong headache" isn't.
+const GOOD_ALONE = /^(feeling |feel |well[- ])?(strong|fit|hydrated|flexible|recovered|alert|awake|comfortable|limber|loose)$/i
 export function isGoodState(fx) {
   if (!fx) return false
   if (typeof fx.good === 'boolean') return fx.good          // you said so when you made it
-  return POSITIVE_EFFECTS.has(fx.id) || GOOD_STATE.test(String(fx.name || ''))
+  if (POSITIVE_EFFECTS.has(fx.id)) return true
+  const name = String(fx.name || '').trim()
+  if (WITHOUT_BAD.test(name)) return true
+  return !TURNED.test(name) && (GOOD_STATE.test(name) || GOOD_ALONE.test(name))
 }
 
 // A soft swatch palette for custom conditions — muted, on-brand, all legible
