@@ -8,8 +8,6 @@
 //   normalizeParts, togglePart   your own choice of them
 //   aheadFor     what today holds, from what's planned: read off, not judged
 //   dayPictures  what was recorded today, for the Insights pictures
-//   outfitClues  whether tomorrow is one where planning clothes could help
-//   outfitUse    whether you've stopped using it
 //
 // Pure: tests/daybreak.test.mjs.
 // ─────────────────────────────────────────────────────────────
@@ -30,8 +28,7 @@ export const PARTS = {
   night: [
     { id: 'checkin', name: 'A check-in', hint: 'How you are, before the day is read back.', on: true },
     { id: 'day', name: 'Your day', hint: 'What you logged today, in pictures like Insights.', on: true },
-    { id: 'tomorrow', name: 'Tomorrow', hint: 'Tomorrow’s forecast and the first thing on.', on: true },
-    { id: 'outfit', name: 'Tomorrow’s outfit', hint: 'Pick what to wear. It’s there in the morning.', on: false },
+    { id: 'tomorrow', name: 'Tomorrow', hint: 'The forecast, the first thing on, and what to wear. Tap the clothes to change them.', on: true },
     { id: 'quote', name: 'A quote', hint: 'One that fits the day.', on: true },
     { id: 'sunset', name: 'Tonight’s sky', hint: 'Behind “Sleep tight”: the moon where it really is, or the sun if it’s still up.', on: true },
     { id: 'coin', name: 'The day’s coin', hint: 'Saved to your calendar.', on: true },
@@ -129,13 +126,13 @@ export function dayPictures({ date, checkins = [], symptoms = [], effects = [], 
 }
 
 // ── Tomorrow's outfit ─────────────────────────────────────────
-// Kept by the day it's for: { items, note, lo, hi, shown, at }. `shown` is what
-// was suggested; one with nothing picked is a night it was passed over. `looks` is
+// Kept by the day it's for: { items, note, lo, hi, shown, whole, at }. `shown` is what
+// was suggested, `whole` that the items are everything you want on. `looks` is
 // what you had on, from photos (lib/looks.js); a day with one is kept for good.
 export function normalizeOutfits(v) {
   return Object.fromEntries(Object.entries(obj(v)).filter(([d, o]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && o && typeof o === 'object').sort().filter(([, o], i, all) => i >= all.length - 120 || o.looks?.length).map(([d, o]) => [d, {
     items: (Array.isArray(o.items) ? o.items : []).map(String).slice(0, 14), note: String(o.note || '').slice(0, 140), shown: (Array.isArray(o.shown) ? o.shown : []).map(String).slice(0, 10),
-    ...(Number.isFinite(o.lo) && Number.isFinite(o.hi) ? { lo: o.lo, hi: o.hi } : {}), ...(o.looks?.length ? { looks: normalizeLooks(o.looks) } : {}), at: Number(o.at) || 0,
+    ...(o.whole ? { whole: true } : {}), ...(Number.isFinite(o.lo) && Number.isFinite(o.hi) ? { lo: o.lo, hi: o.hi } : {}), ...(o.looks?.length ? { looks: normalizeLooks(o.looks) } : {}), at: Number(o.at) || 0,
   }]))
 }
 export const hasOutfit = (o) => !!o && (o.items?.length > 0 || !!o.note)
@@ -150,23 +147,4 @@ export function lastLike(outfits, day, date) {
   if (!day) return null
   const hit = Object.entries(obj(outfits)).filter(([d, o]) => d < date && hasOutfit(o) && Number.isFinite(o.lo) && Math.abs(o.lo - day.feelsLo) <= 3 && Math.abs(o.hi - day.feelsHi) <= 4).sort().at(-1)
   return hit ? { date: hit[0], ...hit[1] } : null
-}
-const DRESSY = /\b(interview|presentation|present(?:ing)?|defen[cs]e|wedding|funeral|party|dinner with|date|gala|ceremony|graduation|conference|photo(?:s|shoot)?|recital|brunch|concert)\b/i
-const CLOTHES = /\b(outfit|what to wear|clothes|dry clean\w*|iron(?:ing)? (?:my |the )?\w*)\b/i
-// Several signs, never one alone: an early start away from the usual morning,
-// weather that turns, something to dress for, or clothes already on your list.
-export function outfitClues({ tomorrow = [], today = null, next = null, wakeAt = null } = {}) {
-  const rows = tomorrow.filter(live).filter(t => !SLEEP.test(t.title)).sort((a, b) => a.startMs - b.startMs), why = []
-  const first = rows.find(t => t.stays || t.block) || rows[0], hour = first ? new Date(first.startMs).getHours() + new Date(first.startMs).getMinutes() / 60 : 24
-  const dressy = rows.find(t => DRESSY.test(t.title)); if (dressy) why.push({ kind: 'dressy', text: `${dressy.title} is tomorrow` })
-  if (first && (hour < 9 || (Number.isFinite(wakeAt) && first.startMs - wakeAt <= 90 * MIN))) why.push({ kind: 'early', text: `${first === dressy ? 'it' : first.title} starts at ${clock(first.startMs)}` })
-  const wet = next?.wet[0]; if (wet && !(today?.wet || []).some(w => w.kind === wet.kind)) why.push({ kind: 'wet', text: `${KIND_WORD[wet.kind].toLowerCase()} is forecast` })
-  else if (today && next && Math.abs(next.feelsLo - today.feelsLo) >= 7) why.push({ kind: 'turn', text: next.feelsLo < today.feelsLo ? 'it will feel a lot colder' : 'it will feel a lot warmer' })
-  if (rows.some(t => CLOTHES.test(t.title))) why.push({ kind: 'clothes', text: 'clothes are on your list' })
-  return why.length >= 2 ? why : null
-}
-// Shown at goodnight on each of the last five nights it was there, and nothing picked.
-export function outfitUnused(outfits, nights = 5) {
-  const last = Object.entries(obj(outfits)).sort().slice(-nights).map(([, o]) => o)
-  return last.length >= nights && last.every(o => !hasOutfit(o))
 }

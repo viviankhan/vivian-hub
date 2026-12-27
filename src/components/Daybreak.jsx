@@ -20,9 +20,9 @@ import { campNow } from '../lib/camp.js'
 import { audio } from '../lib/sounds.js'
 import { crackleOn, playCrackle, setCrackleOn } from '../lib/crackle.js'
 import { groundNow } from '../lib/ground.js'
-import { Garment, Outfit } from './Clothes.jsx'
-import { AddClothes, PieceEditor, useCloset } from './Wardrobe.jsx'
-import { mineOf, pieceOf, piecesOf } from '../lib/wardrobe.js'
+import { Outfit } from './Clothes.jsx'
+import { PieceEditor, Rack, useCloset } from './Wardrobe.jsx'
+import { mineOf, piecesOf, putOn, rackOf } from '../lib/wardrobe.js'
 import DayCoin, { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { Icon } from './IconPicker.jsx'
 import { startFirstUp, useFirstUp } from '../lib/firstUp.js'
@@ -31,7 +31,7 @@ import { shownIconFor } from '../lib/glyphs.jsx'
 import { nextQuote, daySignals } from '../lib/blobSays.js'
 import { goodnightCoin, shortcutLink, shortcutRunLink } from '../lib/goodnight.js'
 import { skyFor, skyNow, skyWords } from '../lib/nightSky.js'
-import { CREDIT, PIECES, clock, dayHours, dayWeather, dayWords, degrees, nowWeather, wearLine, whatToWear } from '../lib/weather.js'
+import { CREDIT, clock, dayHours, dayWeather, dayWords, degrees, nowWeather, wearLine, whatToWear } from '../lib/weather.js'
 import { hasOutfit, lastLike, neverPicked } from '../lib/daybreak.js'
 import { getCurrentLocation } from '../lib/geofence.js'
 import { SkyLines, useRealSky } from './RealSky.jsx'
@@ -149,27 +149,42 @@ function NoWeather({ state, onSpot }) {
   </div>
 }
 
-// The temperature, the clothes laid out, and one line. A tap says more: the
-// day in words, and what each piece is. What you picked last night comes first.
-function WearPage({ wx, date, now, prefs, outfits, ahead = false, plain = false, first = '', onSpot }) {
-  const [more, setMore] = useState(false), { wardrobe } = useCloset()
+// The temperature, the clothes laid out, and one line. Vivian (2026-12-27): "I should be
+// able to click on the clothes to pick what I want to wear if I want instead of a whole
+// screen dedicated to that". So a tap on a piece opens its category right under it, and
+// left alone it's what suits the day. The temperature says more about the weather.
+// Saved as you go, for the day it's about, and there in the morning.
+const ADDS = ['boots', 'rainboots', 'umbrella', 'hat', 'gloves', 'scarf', 'sunglasses', 'sunscreen']
+function WearPage({ wx, date, now, prefs, outfits, ahead = false, plain = false, first = '', onSpot, onOutfit }) {
+  const [more, setMore] = useState(false), { wardrobe } = useCloset(), [rack, setRack] = useState(null), [fresh, setFresh] = useState([]), [edit, setEdit] = useState(null), [typed, setTyped] = useState(null), art = useRef(null)
   const day = useMemo(() => dayWeather(wx.fc, ...dayHours(date, now)), [wx.fc, date, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
-  if (!day) return <><NoWeather state={wx.state} onSpot={onSpot} />{first && <p className="db-line" data-testid="tomorrow-first">{first}</p>}</>
-  const cur = ahead ? null : nowWeather(wx.fc, now), mine = outfits?.[date], picked = hasOutfit(mine)
+  const cur = ahead ? null : nowWeather(wx.fc, now), mine = outfits?.[date], picked = hasOutfit(mine) || !!mine?.whole
   const suits = whatToWear(day, { lean: prefs.lean, f: prefs.f, never: neverPicked(outfits, wardrobe) }).map(p => p.id)
   const kinds = picked ? piecesOf(mine.items, wardrobe).map(p => p.kind) : [], own = (k) => mineOf(k, wardrobe, outfits)
-  // Yours, then only what the weather asks for that you'd carry or put on over it.
-  const ids = picked ? [...mine.items, ...suits.filter(id => !kinds.includes(id) && ['boots', 'rainboots', 'umbrella', 'hat', 'gloves', 'scarf', 'sunglasses', 'sunscreen'].includes(id)).map(own)] : suits.map(own), names = piecesOf(ids, wardrobe).map(p => p.name)
-  const line = picked && mine.note ? mine.note : `${wearLine(day, { lean: prefs.lean, ahead: ahead && !plain })}.`
-  return <div className="wx" data-testid="wx" data-picked={picked ? '1' : undefined}>
-    <strong className="wx-temp" data-testid="wx-temp">{degrees(cur ? cur.temp : day.hi, prefs.f)}</strong>
-    <button type="button" className="wx-art" data-testid="wx-art" aria-expanded={more} aria-label={`What to wear: ${names.join(', ')}. More about the weather`} onClick={() => setMore(!more)}>
-      <Outfit ids={ids} wardrobe={wardrobe} />
-      {more && <span className="wx-more" data-testid="wx-more">{dayWords(day, { f: prefs.f, now: cur ? now : 0 }).map(w => <b key={w}>{w}</b>)}<i>{names.join(' · ')}</i></span>}
-    </button>
-    <p className="db-line" data-testid="wx-line">{line}</p>
-    {first && <p className="db-small" data-testid="tomorrow-first">{first}</p>}
-    <Credit />
+  // Yours, then only what the weather asks for that you'd carry or put on over it. Once
+  // you've changed what's shown here, only what the weather asks for since then is added.
+  const ids = picked ? [...mine.items, ...suits.filter(id => !kinds.includes(id) && ADDS.includes(id) && !(mine.whole && mine.shown?.includes(id))).map(own)] : suits.map(own), pieces = piecesOf(ids, wardrobe), names = pieces.map(p => p.name)
+  const line = picked && mine.note ? mine.note : day ? `${wearLine(day, { lean: prefs.lean, ahead: ahead && !plain })}.` : '', like = !picked && rack != null ? lastLike(outfits, day, date) : null, bare = !pieces.length
+  const save = (patch) => onOutfit(date, { items: ids, note: mine?.note || '', ...patch, whole: true, shown: suits, ...(day ? { lo: day.feelsLo, hi: day.feelsHi } : {}) })
+  const open = (p) => { setMore(false); setRack(r => (r === rackOf(p.kind) ? null : rackOf(p.kind))); art.current?.closest('.fl-page')?.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' }) }
+  return <div className={`wx${rack != null ? ' picking' : ''}`} data-testid="wx" data-picked={picked ? '1' : undefined}>
+    {day ? <button type="button" className="wx-temp" data-testid="wx-temp" aria-expanded={more} aria-label={`${degrees(cur ? cur.temp : day.hi, prefs.f)}. More about the weather`} onClick={() => setMore(!more)}>{degrees(cur ? cur.temp : day.hi, prefs.f)}</button> : <NoWeather state={wx.state} onSpot={onSpot} />}
+    <div className="wx-art" data-testid="wx-art" ref={art}>
+      {!bare ? <Outfit ids={ids} wardrobe={wardrobe} label={`What to wear: ${names.join(', ')}`} onPick={onOutfit ? open : null} />
+        : rack == null && onOutfit && <button type="button" className="mind-link" data-testid="wx-pick" onClick={() => setRack('tops')}>Pick clothes</button>}
+      {more && day && <button type="button" className="wx-more" data-testid="wx-more" onClick={() => setMore(false)}>{dayWords(day, { f: prefs.f, now: cur ? now : 0 }).map(w => <b key={w}>{w}</b>)}<i>{names.join(' · ')}</i></button>}
+    </div>
+    {rack != null ? <div className="wx-rack" data-testid="outfit">
+      <Rack rack={rack} onRack={r => setRack(r || null)} picked={ids} suits={suits} outfits={outfits} pens={[...fresh, ...ids]} onPen={setEdit} onTap={id => save({ items: putOn(ids, id, wardrobe) })}
+        onFound={(wear, isNew, all) => { setFresh(isNew); save({ items: wear.reduce((l, id) => (l.includes(id) ? l : putOn(l, id, all)), ids) }) }} />
+      {like && <button type="button" className="mind-link" data-testid="outfit-like" onClick={() => save({ items: like.items, note: like.note })}>Same as {new Date(like.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>}
+      <input className="rail-emo-input outfit-note" value={typed ?? mine?.note ?? ''} maxLength={140} data-testid="outfit-note" aria-label="Outfit, in words" placeholder="Or type it" onChange={e => setTyped(e.target.value)} onBlur={() => { if (typed != null && typed.trim() !== (mine?.note || '')) save({ note: typed.trim() }); setTyped(null) }} />
+      {edit && wardrobe[edit] && <PieceEditor key={edit} id={edit} piece={wardrobe[edit]} onClose={() => setEdit(null)} />}
+    </div> : <>
+      {line && <p className="db-line" data-testid="wx-line">{line}</p>}
+      {first && <p className={day ? 'db-small' : 'db-line'} data-testid="tomorrow-first">{first}</p>}
+      {day && <Credit />}
+    </>}
   </div>
 }
 
@@ -213,7 +228,7 @@ const FirstUp = ({ first, outside }) => <div className={`db-first${Math.max(outs
   <h1>{first.title}</h1><p className="db-line">Start now?</p>
 </div>
 
-export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, prefs, nick, outfits, badges, onSpot, onDone, onClose, onEdit }) {
+export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, prefs, nick, outfits, badges, onOutfit, onSpot, onDone, onClose, onEdit }) {
   const wx = useWeather(), has = (id) => parts.includes(id), outside = useSky(wx, now), sees = has('sunrise')
   const [quote] = useState(() => (has('quote') ? morningQuote(date, daySignals({ ...signals, hour: 8 })) : null))
   const cur = nowWeather(wx.fc, now), day = dayWeather(wx.fc, ...dayHours(date, now)), look = (id) => lookOf(outside, id === 'weather' ? day || cur : cur)
@@ -224,7 +239,7 @@ export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, p
   const pages = [
     { id: 'hello', auto: sees ? 6200 : 2600, tap: true, node: <Big text="Good morning" nick={nick} outside={sees ? outside : {}} high={.66} /> },
     has('quote') && { id: 'quote', tap: true, node: <Quote quote={quote} testId="morning-quote" /> },
-    has('weather') && { id: 'weather', node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} onSpot={onSpot} /> },
+    has('weather') && { id: 'weather', node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} onOutfit={onOutfit} onSpot={onSpot} /> },
     has('ahead') && { id: 'ahead', node: <DayPath beads={beads} said={ahead.map(x => x.text).join(' ')} /> },
     has('sleep') && { id: 'sleep', node: <p className="db-line" data-testid="morning-sleep">{sleep || 'No sleep times for last night.'}</p> },
     first && { id: 'first', node: <FirstUp first={first} outside={sees ? outside : {}} /> },
@@ -237,10 +252,10 @@ export function MorningSheet({ date, now, parts, ahead, beads, signals, sleep, p
 }
 
 // ── A day's weather, on its own ───────────────────────────────
-export function WeatherSheet({ date, today, now, prefs, outfits, onSpot, onClose }) {
+export function WeatherSheet({ date, today, now, prefs, outfits, onOutfit, onSpot, onClose }) {
   const wx = useWeather(), outside = useSky(wx, now), cur = date === today ? nowWeather(wx.fc, now) : null, day = dayWeather(wx.fc, ...dayHours(date, now)), look = lookOf(outside, cur || day)
   return <Flow label={() => 'Weather'} testId="weather-sheet" closeLabel="Close weather" onClose={onClose} cls={() => (look.ink === 'light' ? 'dark' : '')}
-    pages={[{ id: 'weather', late: true, next: { label: 'Done', testId: 'weather-done', onClick: onClose }, node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} ahead={date !== today} plain={date !== today} onSpot={onSpot} /> }]}
+    pages={[{ id: 'weather', late: true, next: { label: 'Done', testId: 'weather-done', onClick: onClose }, node: <WearPage wx={wx} date={date} now={now} prefs={prefs} outfits={outfits} onOutfit={onOutfit} ahead={date !== today} plain={date !== today} onSpot={onSpot} /> }]}
     sky={() => <Outside outside={outside} look={look} />} />
 }
 
@@ -252,33 +267,6 @@ function DayPictures({ items }) {
   const h = items.length > 8 ? 430 : items.length > 4 ? 380 : items.length > 1 ? 290 : 190
   return <div ref={box} className="living gn-pics" data-testid="goodnight-pictures" data-count={items.length} role="img" aria-label={`Today: ${items.map(x => (x.sub ? `${x.label} ${x.sub}` : x.label)).join(', ')}`} style={{ minHeight: h }}>
     {w > 0 && <Scene items={items} w={w} h={h} most={210} animate />}
-  </div>
-}
-
-// ── What to wear tomorrow ─────────────────────────────────────
-// Tap pictures, take a photo of what's laid out, or say it in words. Saved as you
-// go, and there in the morning. Your own clothes come first, then stand-ins.
-export function OutfitPart({ date, day, prefs, outfits, onOutfit }) {
-  const { wardrobe, onPieces } = useCloset(), mine = outfits?.[date] || { items: [], note: '' }, [all, setAll] = useState(false), [note, setNote] = useState(mine.note), [fresh, setFresh] = useState([]), [edit, setEdit] = useState(null)
-  const suits = whatToWear(day, { lean: prefs.lean, f: prefs.f, never: neverPicked(outfits, wardrobe) }).map(s => s.id), like = lastLike(outfits, day, date)
-  const save = (patch) => onOutfit(date, { items: mine.items, note: note.trim(), ...patch, shown: suits, ...(day ? { lo: day.feelsLo, hi: day.feelsHi } : {}) })
-  const flip = (id) => save({ items: mine.items.includes(id) ? mine.items.filter(x => x !== id) : [...mine.items, id] })
-  const own = Object.keys(wardrobe).sort((a, b) => wardrobe[b].at - wardrobe[a].at), has = (k) => own.some(id => wardrobe[id].kind === k)
-  const uniq = (l) => [...new Set(l)].filter(id => pieceOf(id, wardrobe)), start = uniq([...fresh, ...suits.flatMap(k => (has(k) ? own.filter(id => wardrobe[id].kind === k) : [k])), ...mine.items])
-  const every = uniq([...start, ...own, ...Object.keys(PIECES)]), ids = all || !start.length ? every : start
-  return <div data-testid="outfit">
-    {mine.items.length > 0 ? <div className="outfit-on"><Outfit ids={mine.items} wardrobe={wardrobe} /></div>
-      : like && !hasOutfit(mine) && <button type="button" className="outfit-like" data-testid="outfit-like" onClick={() => { setNote(like.note); save({ items: like.items, note: like.note }) }}>
-        <b>Like {new Date(like.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</b><Outfit ids={like.items} wardrobe={wardrobe} />{like.note && <span>{like.note}</span>}</button>}
-    <div className="wx-pieces" role="group" aria-label="What to wear tomorrow">
-      {onPieces && <AddClothes onFound={(wear, isNew) => { setFresh(isNew); save({ items: [...new Set([...mine.items, ...wear])] }) }} />}
-      {ids.map(id => { const p = pieceOf(id, wardrobe)
-        return <span key={id} className="wd-slot"><button type="button" data-id={id} aria-label={p.name} aria-pressed={mine.items.includes(id)} onClick={() => flip(id)}><Garment id={p.kind} piece={p.color ? p : null} size={78} /></button>
-          {fresh.includes(id) && <button type="button" className="wd-pen" aria-label={`Change ${p.name}`} data-testid="wd-pen" onClick={() => setEdit(id)}><Icon value="glyph:pencil" size={15} color="currentColor" /></button>}</span> })}
-    </div>
-    {!all && start.length > 0 && <button type="button" className="mind-link" data-testid="outfit-more" onClick={() => setAll(true)}>More</button>}
-    <input className="rail-emo-input outfit-note" value={note} maxLength={140} data-testid="outfit-note" aria-label="Outfit, in words" placeholder="Or type it" onChange={e => setNote(e.target.value)} onBlur={() => { if (note.trim() !== mine.note) save({}) }} />
-    {edit && wardrobe[edit] && <PieceEditor key={edit} id={edit} piece={wardrobe[edit]} onClose={() => setEdit(null)} />}
   </div>
 }
 
@@ -332,8 +320,7 @@ export function GoodnightSheet({ recap, saved, parts, pictures = [], next = null
       {recap.lines.length > 0 && <ul className="vh" data-testid="goodnight-lines">{recap.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       <p className="db-line">{pictures.length || recap.lines.length ? weekday(recap.date) : 'Nothing logged today.'}</p>
     </> },
-    next && has('tomorrow') && { id: 'tomorrow', node: <WearPage wx={wx} date={next.date} now={now} prefs={prefs} outfits={outfits} ahead first={next.first ? next.first.text.replace(' is first, at ', ', ').replace(/\.$/, '') : ''} onSpot={onSpot} /> },
-    next && has('outfit') && { id: 'outfit', node: <OutfitPart date={next.date} day={day} prefs={prefs} outfits={outfits} onOutfit={onOutfit} /> },
+    next && has('tomorrow') && { id: 'tomorrow', node: <WearPage wx={wx} date={next.date} now={now} prefs={prefs} outfits={outfits} ahead onOutfit={onOutfit} first={next.first ? next.first.text.replace(' is first, at ', ', ').replace(/\.$/, '') : ''} onSpot={onSpot} /> },
     says && { id: 'quote', node: says },
   ].filter(Boolean)
   if (!pages.length) pages.push({ id: 'day', node: null })

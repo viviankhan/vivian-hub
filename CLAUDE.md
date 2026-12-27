@@ -213,6 +213,10 @@ should be layered and kitty cornered with a gentl 'dress warm. Layer up, X'", an
 a page there is one picture and at most one short line, with the rest behind a tap. The sky is painted (`src/components/LiveSky.jsx`),
 never a tile or a repeated shape. Look at the finished picture before showing it.
 
+Of the clothes (2026-12-27): "I should be able to pick clothes based on categories and sort them during the nightly stuff", and "click on the clothes to pick what I want to wear if I want
+instead of a whole screen dedicated to that in the next slide". So the outfit on the weather page is what you tap (`WearPage` in `Daybreak.jsx`), its category opens under it (`Rack` in
+`Wardrobe.jsx`, also in Settings → Wardrobe), and there is no outfit page. Left alone, it's what suits the weather.
+
 ## The coin jar
 
 Vivian (2026-12-26): a finished task goes in "a coin jar at the bottom of the page that adds up tasks, weighted by importance to the user, to buy the end of

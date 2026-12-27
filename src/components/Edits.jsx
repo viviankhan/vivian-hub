@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Tap the clothes to change them',
+    changes: [
+      'On tomorrow’s page at goodnight, tap any piece of the outfit and that category opens right under it. Tap something there to swap it in, or tap it again to take it off. The rest of the outfit stays. If you don’t touch it, you get what suits the weather, like before.',
+      'Clothes are in categories: Tops, Bottoms, Dresses, Coats, Shoes and Extras. You can sort them by the weather, what you wore last, or color. Tap the pencil on one of your own pieces to say it’s something else, and it moves to that category.',
+      'It works the same in the morning and on the day’s weather. Settings → Wardrobe has the categories and sorting too.',
+      'The separate outfit page is gone, and so is the question about adding it. For more about the weather, tap the temperature.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Repeating tasks tell you when they’re ending',
     changes: [
       'Your default alerts include one at the end, but only one-time tasks ever sent it. Now repeating tasks do too: “Wind down finishing now”. Ones you’ve checked off stay quiet.',

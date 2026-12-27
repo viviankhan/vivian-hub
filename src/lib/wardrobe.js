@@ -39,3 +39,33 @@ export function mineOf(kind, wardrobe, outfits = {}) {
   const last = Object.entries(obj(outfits)).sort().reverse().map(([, o]) => (o.items || []).find(id => own.some(([w]) => w === id))).find(Boolean)
   return last || own.sort((a, b) => b[1].at - a[1].at)[0][0]
 }
+
+// ── Categories ────────────────────────────────────────────────
+// What a piece is decides which one it's in, so changing the piece moves it.
+export const RACKS = [
+  { id: 'tops', name: 'Tops', kinds: ['sweater', 'longsleeve', 'tee'] }, { id: 'bottoms', name: 'Bottoms', kinds: ['trousers', 'skirt', 'shorts'] }, { id: 'dresses', name: 'Dresses', kinds: ['dress'] },
+  { id: 'coats', name: 'Coats', kinds: ['coat', 'jacket', 'raincoat'] }, { id: 'shoes', name: 'Shoes', kinds: ['shoes', 'boots', 'rainboots', 'sandals'] }, { id: 'extras', name: 'Extras', kinds: ['hat', 'scarf', 'gloves', 'umbrella', 'sunglasses', 'sunhat', 'sunscreen'] },
+]
+export const rackOf = (kind) => RACKS.find(r => r.kinds.includes(kind))?.id || 'extras'
+// Tap one: it goes on in place of what it can't be worn with (other pants, other
+// shoes, another coat), and a second tap takes it off. The rest of the outfit stays.
+const ONE = ['bottoms', 'coats', 'shoes']
+export function putOn(items, id, wardrobe) {
+  if (items.includes(id)) return items.filter(x => x !== id)
+  const p = pieceOf(id, wardrobe); if (!p) return items
+  const rack = rackOf(p.kind), swaps = (x) => { const q = pieceOf(x, wardrobe); return !q || q.kind === p.kind || (ONE.includes(rack) && rackOf(q.kind) === rack) }
+  const at = items.findIndex(swaps), rest = items.filter(x => !swaps(x))
+  return at < 0 ? [...items, id] : [...rest.slice(0, at), id, ...rest.slice(at)]
+}
+// What's in a category, in the order asked for: your own, then stand-ins for what you have none of.
+//   by: 'weather' what the day asks for first, 'worn' the last worn first, 'color' round the rainbow, then greys
+export const SORTS = [['weather', 'Weather'], ['worn', 'Last worn'], ['color', 'Color']]
+const hue = (hex) => { const [r, g, b] = rgb(hex).map(v => v / 255), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); if (d < .1) return 2000 - hi * 100; const h = hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; return h * 60 }
+export function onRack(rack, wardrobe, { by = 'weather', outfits = {}, suits = [], keep = [], own = false } = {}) {
+  const kinds = RACKS.find(r => r.id === rack)?.kinds || RACKS.flatMap(r => r.kinds), mine = Object.entries(obj(wardrobe)).filter(([, p]) => kinds.includes(p.kind)), worn = {}
+  for (const [d, o] of Object.entries(obj(outfits)).sort()) for (const id of [...(o.items || []), ...(o.looks || []).flatMap(l => l.items || [])]) worn[id] = d
+  const asked = (k) => { const i = suits.indexOf(k); return i < 0 ? 99 : i }, late = (a, b) => (worn[b[0]] || '').localeCompare(worn[a[0]] || '') || b[1].at - a[1].at, kind = (a, b) => kinds.indexOf(a[1].kind) - kinds.indexOf(b[1].kind)
+  mine.sort(by === 'color' ? (a, b) => hue(a[1].color) - hue(b[1].color) || late(a, b) : by === 'worn' ? late : (a, b) => asked(a[1].kind) - asked(b[1].kind) || kind(a, b) || late(a, b))
+  const spare = own ? [] : kinds.filter(k => keep.includes(k) || !mine.some(([, p]) => p.kind === k)).sort((a, b) => asked(a) - asked(b))
+  return [...mine.map(([id]) => id), ...spare]
+}

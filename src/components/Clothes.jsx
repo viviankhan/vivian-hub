@@ -133,10 +133,10 @@ export function layout(pieces) {
     return { p, x, y, w, r, z }
   }).filter(Boolean)
 }
-// ids: your own pieces and stand-ins, as an outfit holds them.
-export function Outfit({ ids, wardrobe = {}, label }) {
-  const pieces = piecesOf(ids, wardrobe)
-  return <div className="outfit-art" data-testid="outfit-art" role="img" aria-label={label || pieces.map(p => p.name).join(', ')}>
-    {layout(pieces).map(({ p, ...at }, i) => <span key={p.id} data-id={p.id} data-kind={p.kind} style={{ left: `${at.x - at.w / 2}%`, top: `${at.y - at.w / 2}%`, width: `${at.w}%`, zIndex: at.z, '--r': `${at.r}deg`, '--n': i }}><Garment id={p.kind} piece={p.color ? p : null} size="100%" /></span>)}
+// ids: your own pieces and stand-ins, as an outfit holds them. onPick: each one can be tapped.
+export function Outfit({ ids, wardrobe = {}, label, onPick = null, on = '' }) {
+  const pieces = piecesOf(ids, wardrobe), Piece = onPick ? 'button' : 'span'
+  return <div className={`outfit-art${onPick ? ' pick' : ''}`} data-testid="outfit-art" role={onPick ? 'group' : 'img'} aria-label={label || pieces.map(p => p.name).join(', ')}>
+    {layout(pieces).map(({ p, ...at }, i) => <Piece key={p.id} {...(onPick ? { type: 'button', 'aria-label': `Change ${p.name}`, className: on === p.id ? 'on' : undefined, onClick: () => onPick(p) } : {})} data-id={p.id} data-kind={p.kind} style={{ left: `${at.x - at.w / 2}%`, top: `${at.y - at.w / 2}%`, width: `${at.w}%`, zIndex: at.z, '--r': `${at.r}deg`, '--n': i }}><Garment id={p.kind} piece={p.color ? p : null} size="100%" /></Piece>)}
   </div>
 }

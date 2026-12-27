@@ -2,6 +2,7 @@
 //   Closet            the clothes you have, for every page that draws an outfit
 //   AddClothes        the camera tile: one photo → the pieces in it
 //   PieceEditor       what a piece is, its colour and pattern, or take it out
+//   Rack              clothes by category, sorted: for picking an outfit and in Settings
 //   WardrobePage      Settings → Wardrobe
 // A photo is only read after you say yes, once. A redrawn copy goes (no place or
 // time in it), only the pieces are kept, and the photo isn't (lib/foodPhoto.js).
@@ -11,7 +12,7 @@ import { createPortal } from 'react-dom'
 import { Garment } from './Clothes.jsx'
 import { Icon } from './IconPicker.jsx'
 import { PIECES } from '../lib/weather.js'
-import { PATTERNS, newPieceId, normalizePiece, takeIn } from '../lib/wardrobe.js'
+import { PATTERNS, RACKS, SORTS, newPieceId, normalizePiece, onRack, pieceOf, takeIn } from '../lib/wardrobe.js'
 import { clothesAiOn, setClothesAi, clothesAiReady, readClothesPhoto, openFoodPhoto } from '../lib/foodPhoto.js'
 import { currentStorageUser } from '../lib/storage.js'
 import '../styles/daybreak.css'
@@ -35,7 +36,7 @@ function Over({ label, title = label, testId, onClose, children }) {
 export function PieceEditor({ id = null, piece = null, onClose }) {
   const { onPieces } = useCloset(), [p, setP] = useState(piece || { kind: 'sweater', color: '#7fb0b8', color2: '', pattern: 'plain', name: '' })
   const put = (patch) => setP(x => ({ ...x, ...patch }))
-  const save = () => { const n = normalizePiece({ ...p, at: p.at || Date.now() }), key = id || newPieceId(); if (n) onPieces({ [key]: n }); onClose(n ? key : null) }
+  const save = () => { const n = normalizePiece({ ...p, at: p.at || Date.now() }), key = id || newPieceId(); if (n) onPieces({ [key]: n }); onClose(n ? key : null, n) }
   return <Over label={id ? 'Edit this piece' : 'Add a piece'} testId="wd-editor" onClose={() => onClose(null)}>
     <div className="wd-big"><Garment id={p.kind} piece={p} size={150} /></div>
     <div className="wd-row wd-colors">
@@ -59,7 +60,7 @@ function Ask({ onYes, onHand, onClose }) {
   </Over>
 }
 
-// onFound: the ids in the photo, old and new, and which are new.
+// onFound: the ids in the photo, old and new, which are new, and the wardrobe with them in it.
 export function AddClothes({ onFound }) {
   const { wardrobe, onPieces } = useCloset(), input = useRef(null), alive = useRef(true), [step, setStep] = useState(''), [said, setSaid] = useState('')
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -75,26 +76,45 @@ export function AddClothes({ onFound }) {
     const got = found ? takeIn(found, wardrobe) : null
     if (!got?.wear.length) { setSaid(found ? 'No clothes found in that one.' : 'That photo couldn’t be read.'); return }
     if (Object.keys(got.add).length) onPieces(got.add)
-    onFound?.(got.wear, Object.keys(got.add))
+    onFound?.(got.wear, Object.keys(got.add), { ...wardrobe, ...got.add })
   }
   return <>
     <button type="button" className={`wd-add${step === 'reading' ? ' busy' : ''}`} data-testid="wd-add" aria-label={step === 'reading' ? 'Finding the clothes' : 'Add clothes from a photo'} disabled={step === 'reading'} onClick={start}><Icon value="glyph:camera" size={30} color="currentColor" /></button>
     <input ref={input} type="file" accept="image/*" hidden data-testid="wd-file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; read(f) }} />
     {said && <button type="button" className="wd-said" role="status" onClick={() => { setSaid(''); setStep('hand') }}>{said} <b>Add by hand</b></button>}
     {step === 'ask' && <Ask onYes={() => { setClothesAi(owner, true); setStep(''); choose() }} onHand={() => setStep('hand')} onClose={() => setStep('')} />}
-    {step === 'hand' && <PieceEditor onClose={(id) => { setStep(''); if (id) onFound?.([id], []) }} />}
+    {step === 'hand' && <PieceEditor onClose={(id, p) => { setStep(''); if (id) onFound?.([id], [], { ...wardrobe, [id]: p }) }} />}
   </>
+}
+
+// Clothes by category. `rack` is the open one ('' for all of them), and the way they're
+// sorted is kept on this device.
+//   picked: ids that are on; left out, a tap is only a tap. own: no stand-ins.
+const SORT_KEY = 'bloom_wardrobe_sort'
+const savedSort = () => { try { const v = localStorage.getItem(SORT_KEY); return SORTS.some(([k]) => k === v) ? v : '' } catch { return '' } }
+export function Rack({ rack, onRack: go, picked = null, suits = [], outfits = {}, own = false, pens = null, onTap, onPen, onFound }) {
+  const { wardrobe, onPieces } = useCloset(), [by, setBy] = useState(savedSort), sorts = suits.length ? SORTS : SORTS.slice(1), sort = sorts.some(([k]) => k === by) ? by : sorts[0][0]
+  const ids = onRack(rack, wardrobe, { by: sort, outfits, suits, keep: picked || [], own }), pick = (k) => { setBy(k); try { localStorage.setItem(SORT_KEY, k) } catch {} }
+  return <div className="rack" data-testid="rack" data-rack={rack}>
+    <div className="rack-tabs" role="group" aria-label="Category">{RACKS.map(r => { const face = pieceOf(onRack(r.id, wardrobe, { by: 'worn', outfits })[0], wardrobe)
+      return <button key={r.id} type="button" data-rack={r.id} aria-pressed={rack === r.id} onClick={() => go(rack === r.id ? '' : r.id)}><Garment id={face.kind} piece={face.color ? face : null} size={36} />{r.name}</button> })}</div>
+    {ids.length > 1 && <div className="rack-sort" role="group" aria-label="Sort by">{sorts.map(([k, name]) => <button key={k} type="button" data-sort={k} aria-pressed={sort === k} onClick={() => pick(k)}>{name}</button>)}</div>}
+    <div className="wx-pieces" role="group" aria-label={RACKS.find(r => r.id === rack)?.name || 'Clothes'}>
+      {ids.map(id => { const p = pieceOf(id, wardrobe)
+        return <span key={id} className="wd-slot"><button type="button" data-id={id} aria-label={p.name} aria-pressed={picked ? picked.includes(id) : undefined} onClick={() => onTap(id)}><Garment id={p.kind} piece={p.color ? p : null} size={78} /></button>
+          {pens?.includes(id) && wardrobe[id] && <button type="button" className="wd-pen" aria-label={`Change ${p.name}`} data-testid="wd-pen" onClick={() => onPen(id)}><Icon value="glyph:pencil" size={15} color="currentColor" /></button>}</span> })}
+      {onPieces && <AddClothes onFound={onFound} />}
+    </div>
+  </div>
 }
 
 // Settings → Wardrobe. Tap a piece to change it or take it out.
 export function WardrobePage({ closet }) {
-  const [edit, setEdit] = useState(null), owner = currentStorageUser(), [on, setOn] = useState(() => clothesAiOn(owner)), [hand, setHand] = useState(false)
+  const [rack, setRack] = useState(''), [edit, setEdit] = useState(null), owner = currentStorageUser(), [on, setOn] = useState(() => clothesAiOn(owner)), [hand, setHand] = useState(false)
   if (!closet) return null
-  const own = Object.entries(closet.wardrobe).sort((a, b) => Object.keys(PIECES).indexOf(a[1].kind) - Object.keys(PIECES).indexOf(b[1].kind) || b[1].at - a[1].at)
   return <Closet.Provider value={closet}><div className="db-settings" data-testid="wardrobe">
     <div className="page-title">Wardrobe</div>
-    <div className="wx-pieces wd-page"><AddClothes onFound={() => setOn(clothesAiOn(owner))} />
-      {own.map(([id, p]) => <button key={id} type="button" data-id={id} aria-label={p.name || PIECES[p.kind]} onClick={() => setEdit(id)}><Garment id={p.kind} piece={p} size={78} /></button>)}</div>
+    <div className="wd-page"><Rack rack={rack} onRack={setRack} own outfits={closet.outfits} onTap={setEdit} onFound={() => setOn(clothesAiOn(owner))} /></div>
     <div className="wd-foot"><button type="button" className="mind-link" data-testid="wd-hand" onClick={() => setHand(true)}>Add by hand</button>
       {on && <button type="button" className="mind-link" data-testid="wd-off" onClick={() => { setClothesAi(owner, false); setOn(false) }}>Stop reading photos</button>}</div>
     {edit && closet.wardrobe[edit] && <PieceEditor key={edit} id={edit} piece={closet.wardrobe[edit]} onClose={() => setEdit(null)} />}

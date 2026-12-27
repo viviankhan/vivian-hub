@@ -31,7 +31,7 @@ import { Closet } from './Wardrobe.jsx'
 import CallYou from './CallYou.jsx'
 import { GoodnightSheet, MorningSheet, SleepMode, WeatherSheet } from './Daybreak.jsx'
 import { WeatherPic } from './WeatherPics.jsx'
-import { aheadFor, dayBeads, dayPictures, firstTomorrow, outfitClues, outfitUnused, partsOf, togglePart } from '../lib/daybreak.js'
+import { aheadFor, dayBeads, dayPictures, firstTomorrow, partsOf } from '../lib/daybreak.js'
 import { dayHours, dayWeather, dayWords, degrees, nowWeather, usesF, weatherSpot } from '../lib/weather.js'
 import { givenSpot, keepWeather, useWeather } from '../lib/weatherStore.js'
 import { fill } from '../lib/callYou.js'
@@ -618,11 +618,11 @@ export function useMindWatch({
   const wxDay = useCallback((date) => dayWeather(wx.fc, ...dayHours(date, now)), [wx.fc, Math.floor(now / 600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   // A piece set to null is taken out.
   const savePieces = useCallback((patch) => saveMind(m => ({ ...m, wardrobe: Object.fromEntries(Object.entries({ ...(m.wardrobe || {}), ...patch }).filter(x => x[1])) })), [saveMind])
-  const closet = useMemo(() => ({ wardrobe: mind?.wardrobe || {}, onPieces: savePieces }), [mind?.wardrobe, savePieces])
+  const closet = useMemo(() => ({ wardrobe: mind?.wardrobe || {}, outfits: mind?.outfits || {}, onPieces: savePieces }), [mind?.wardrobe, mind?.outfits, savePieces])
   // Photos of what you're wearing, food or anything else, from the blob.
   const foodFromPhoto = useRef(null)
   const photoLog = usePhotoLog({ mind, saveMind, closet, today, food: foodFromPhoto, feels: (date) => { const d = wxDay(date); return d ? { lo: d.feelsLo, hi: d.feelsHi } : {} } })
-  const saveOutfit = useCallback((date, o) => saveMind(m => ({ ...m, outfits: { ...(m.outfits || {}), [date]: { ...o, at: Date.now() } } })), [saveMind])
+  const saveOutfit = useCallback((date, o) => saveMind(m => ({ ...m, outfits: { ...(m.outfits || {}), [date]: { ...(m.outfits?.[date] || {}), ...o, at: Date.now() } } })), [saveMind])
 
   const options = useMemo(() => selectableEmotions(), [emotionPrefs])
 
@@ -1003,12 +1003,10 @@ export function useMindWatch({
   }
   else if (recap && nightDate && (nightOpen || nightBegun || nightForced)) {
     const next = shiftDay(nightDate, 1), rows = scheduledRef.current ? scheduledRef.current(next) : []
-    // Tonight counts as one where clothes could have been picked, for the offer to take that part out.
-    const passed = () => { if (nightParts.includes('outfit') && !mind.outfits?.[next]) saveOutfit(next, { items: [], note: '' }) }
     overlay = <GoodnightSheet key={nightDate} recap={recap.lift ? { ...recap, lift: fill(recap.lift, mind.you) } : recap} saved={normalizeBadge(badges?.[nightDate])} parts={nightParts}
       pictures={nightParts.includes('day') ? picturesFor(nightDate) : []} next={{ date: next, first: firstTomorrow(rows) }}
       prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} onOutfit={saveOutfit} onSpot={() => setSpotVer(v => v + 1)}
-      onGoodnight={(badge) => { passed(); setNightOpen(nightDate); if (badge) saveBadge(nightDate, badge); markAnswered([...(badge ? [] : [`goodnight:${nightDate}`]), ...(sleeps ? [`asleep:${nightDate}`] : [])]) }}
+      onGoodnight={(badge) => { setNightOpen(nightDate); if (badge) saveBadge(nightDate, badge); markAnswered([...(badge ? [] : [`goodnight:${nightDate}`]), ...(sleeps ? [`asleep:${nightDate}`] : [])]) }}
       onPick={(badge) => saveBadge(nightDate, badge)}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); closeBedtime() }}
       shortcut={rules.sleepShortcut}
@@ -1020,9 +1018,9 @@ export function useMindWatch({
     overlay = <MorningSheet key="morning" date={today} now={now} parts={partsOf(rules.parts, 'morning')} ahead={aheadFor({ rows, now, day: wxDay(today) })} beads={dayBeads(rows, now)}
       signals={{ open: rows.filter(t => !t.block && !t.done).map(t => t.title) }}
       sleep={lastNight && !lastNight.noSleep && Number.isFinite(lastNight.bedMs) && Number.isFinite(lastNight.wakeMs) ? `${fmtClock(lastNight.bedMs)} to ${fmtClock(lastNight.wakeMs)}, from ${srcWord(lastNight.wakeSrc)}.` : ''}
-      prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} badges={badges} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
+      prefs={wxPrefs} nick={mind.you?.nick} outfits={mind.outfits} badges={badges} onOutfit={saveOutfit} onSpot={() => setSpotVer(v => v + 1)} onDone={close} onClose={close} onEdit={() => { close(); openDaybreak?.() }} />
   }
-  else if (mind && weatherOpen) overlay = <WeatherSheet date={weatherOpen} today={today} now={now} prefs={wxPrefs} outfits={mind.outfits} onSpot={() => setSpotVer(v => v + 1)} onClose={() => setWeatherOpen(null)} />
+  else if (mind && weatherOpen) overlay = <WeatherSheet date={weatherOpen} today={today} now={now} prefs={wxPrefs} outfits={mind.outfits} onOutfit={saveOutfit} onSpot={() => setSpotVer(v => v + 1)} onClose={() => setWeatherOpen(null)} />
 
   if (patternAsk) {
     const meal = String(patternAsk.title || '').toLowerCase()
@@ -1212,25 +1210,6 @@ export function useMindWatch({
     if (!greet || document.visibilityState !== 'visible' || Date.now() - cameUp.current > 90000 || document.activeElement?.matches?.('input, textarea')) return
     setMorningOpen(true); morningSaid()
   }, [greet, now, morningSaid])
-  // Tomorrow's outfit, offered once when several things about tomorrow say it
-  // could help, and offered back out when it goes unused (lib/daybreak.js).
-  // Either answer is remembered for good.
-  if (mind && rules.goodnight && !nightBegun && !nightOpen) {
-    const inIt = nightParts.includes('outfit'), said = (k) => k in (mind.answered || {})
-    const setOutfit = (v) => saveMind(m => ({ ...m, rules: { ...m.rules, parts: togglePart(m.rules?.parts, 'night', 'outfit', v) } }))
-    const bed = askAt(today), tomorrow = shiftDay(today, 1), soon = Number.isFinite(bed) ? now >= bed - 3 * 3600000 && now < bed + 3600000 : new Date(now).getHours() >= 20
-    if (!inIt && soon && !said('outfit-add:off')) {
-      const why = outfitClues({ tomorrow: scheduledRef.current ? scheduledRef.current(tomorrow) : [], today: dayWeather(wx.fc, atHour(today, 7), atHour(today, 22)), next: wxDay(tomorrow), wakeAt: upNext?.date === tomorrow ? upNext.at : null })
-      if (why) offers.push({ key: 'outfit-add', kind: 'outfit', testId: 'outfit-offer', text: 'Want to pick tomorrow’s clothes as part of goodnight?', sub: why.slice(0, 2).map(w => w.text).join(', and ').replace(/^./, c => c.toUpperCase()) + '.', actions: [
-        { label: 'Add it', testId: 'offer-open', onClick: () => { setOutfit(true); markAnswered(['outfit-add:off']) } },
-        { label: 'No thanks', testId: 'offer-dismiss', onClick: () => markAnswered(['outfit-add:off']) },
-      ] })
-    }
-    if (inIt && soon && !said('outfit-drop:off') && outfitUnused(mind.outfits)) offers.push({ key: 'outfit-drop', kind: 'outfit', testId: 'outfit-offer', text: 'Nothing was picked in the last five goodnights with “Tomorrow’s outfit”. Take it out?', actions: [
-      { label: 'Take it out', testId: 'offer-open', onClick: () => { setOutfit(false); markAnswered(['outfit-drop:off']) } },
-      { label: 'Keep it', testId: 'offer-dismiss', onClick: () => markAnswered(['outfit-drop:off']) },
-    ] })
-  }
   const card = mind ? (<>
     {rules.care && <WeekCare week={careWeekView} today={today} />}
     <MindCard read={read} days={days} today={today} lastNight={lastNight} usualBed={usualBedOffset(nights)}
