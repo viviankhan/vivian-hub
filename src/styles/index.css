@@ -1970,7 +1970,7 @@ body {
 .rail-running .rail-scale { margin: 7px 0 3px; }
 /* Bubbles for conditions, and folders of them (ConditionBubbles.jsx). */
 .fx-field { position: relative; margin: 4px 0; }
-.fx-at { position: absolute; } .fx-at.moving { z-index: 5; }
+.fx-at { position: absolute; } .fx-at.moving { z-index: 5; filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--forest) 30%, transparent)); }
 .fx-bub { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; font: 600 12px/16px 'DM Sans', sans-serif; color: var(--text); cursor: pointer; text-align: center; -webkit-tap-highlight-color: transparent; }
 .fx-bub, .fx-bub * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .fx-bub i { display: block; font-style: normal; white-space: pre; }
@@ -1978,7 +1978,7 @@ body {
 .fx-bub .pic-disc { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 20%, var(--cream)); }
 .fx-bub.on .fx-disc { box-shadow: 0 0 0 2px color-mix(in srgb, var(--fx) 60%, transparent); }
 .fx-bub.sel .fx-disc { box-shadow: 0 0 0 1.5px var(--cream), 0 0 0 4px var(--fx), 0 5px 16px color-mix(in srgb, var(--fx) 34%, transparent); } .fx-bub.sel i { font-weight: 700; }
-.fx-bub:disabled { opacity: .45; cursor: default; }
+.fx-bub[aria-disabled=true] { opacity: .45; cursor: default; }
 .fx-shape { position: absolute; left: 0; top: 0; overflow: visible; } .fx-shape .ground { fill: color-mix(in srgb, var(--cream) 90%, transparent); } .fx-shape .edge { stroke: color-mix(in srgb, var(--cream) 80%, transparent); stroke-width: 1.5; }
 .fx-bub.folder.sel .fx-shape .edge { stroke: var(--fx); stroke-width: 3; }
 .fx-bub.over { filter: brightness(1.06) drop-shadow(0 0 8px var(--fx)); }
@@ -3364,13 +3364,13 @@ body:has(:is(.mind-sheet, .rail-overlay > .rail-sheet):not([data-put-by])) .bloo
 /* ── What you just closed ───────────────────────────────────────
    Small in the lower left for a few seconds, like a screenshot. A tap brings it back (lib/swipeClose.js). */
 [data-put-by]:not(.put-by *), [data-put-by]:not(.put-by *) * { visibility: hidden !important; pointer-events: none !important; }
-.put-by { position: fixed; left: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9500; width: 84px; padding: 0; overflow: hidden; cursor: pointer;
-  border: 2px solid var(--cream); border-radius: 16px; background: var(--sheet); box-shadow: 0 8px 26px color-mix(in srgb, var(--forest) 34%, transparent); animation: put-by .34s cubic-bezier(.2,.9,.3,1.1); transition: translate .15s; }
+.put-by { position: fixed; left: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9500; width: 48px; padding: 0; overflow: hidden; cursor: pointer;
+  border: 2px solid var(--cream); border-radius: 11px; background: var(--sheet); box-shadow: 0 4px 14px color-mix(in srgb, var(--forest) 34%, transparent); animation: put-by .34s cubic-bezier(.2,.9,.3,1.1); transition: translate .15s; }
 .put-by > * { position: absolute !important; inset: 0 auto auto 0 !important; translate: none !important; transform: none !important; transform-origin: 0 0 !important; max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: hidden !important; text-align: left; pointer-events: none; }
 .put-by > *, .put-by > * * { animation: none !important; transition: none !important; }
 .put-by:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
 @keyframes put-by { from { opacity: 0; transform: translate(60px, -140px) scale(2.4); } }
 @media (prefers-reduced-motion: reduce) { .put-by { animation: none; } }
 /* Undo sits above it. */
-body:has(.put-by) .bloom-feedback-stack { bottom: calc(236px + env(safe-area-inset-bottom)); }
-@media (min-width: 769px) { .put-by { bottom: 24px; } body:has(.put-by) .bloom-feedback-stack { bottom: 168px; } }
+body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-inset-bottom)); }
+@media (min-width: 769px) { .put-by { bottom: 24px; } body:has(.put-by) .bloom-feedback-stack { bottom: 112px; } }

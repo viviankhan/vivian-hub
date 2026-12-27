@@ -173,7 +173,8 @@ lists what she's been on, says she's tired, or limits how often she can put it o
 
 Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is getting hella cluttered", "DONT TRIM", "modeled like insights with bubbles that operate like folders and whose sizes
 relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
-`src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. No condition is ever left off for room.
+`src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. To move one, "it should be tap and hold and move like an apple app does w folders": one press, no
+mode to turn on first. No condition is ever left off for room.
 
 ## Components in a block
 

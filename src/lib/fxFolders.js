@@ -31,12 +31,12 @@ export function renameFolder(list, from, to) {
   return list.map(f => (f.folder !== from ? f : to ? { ...f, folder: same || to } : out(f)))
 }
 
-// [what a folder is called, what goes in it]
+// [what a folder is called, what goes in it, what to call one made by dropping]
 const KINDS = [
-  [/\b(arthritis|ra|rheum\w*|joints?|aches?|pains?|muscles?|body|fibro\w*|eds|lupus)\b/i, /\b(ach(e|es|y|ing|in)|sore\w*|stiff\w*|pain\w*|joints?|elbows?|knees?|wrists?|fingers?|shoulders?|hips?|swollen|swelling|cramp\w*)\b/i],
-  [/\b(stomach|tummy|gut|digesti\w*|belly|food|ibs)\b/i, /\b(nause\w*|bloat\w*|hungry|stomach|gassy|constipat\w*|heartburn|full|queasy|reflux)\b/i],
-  [/\b(energy|sleep|tired|rest)\b/i, /\b(fatigue\w*|sleepy|tired|exhausted|(well-?)?rested|energi[sz]ed|energetic|drained|wired)\b/i],
-  [/\b(head|heads|migraines?|neuro\w*)\b/i, /\b(migraine\w*|headache\w*|dizz\w*|brain fog|foggy|aura)\b/i],
+  [/\b(arthritis|ra|rheum\w*|joints?|aches?|pains?|muscles?|body|fibro\w*|eds|lupus)\b/i, /\b(ach(e|es|y|ing|in)|sore\w*|stiff\w*|pain\w*|joints?|elbows?|knees?|wrists?|fingers?|shoulders?|hips?|swollen|swelling|cramp\w*)\b/i, 'Aches'],
+  [/\b(stomach|tummy|gut|digesti\w*|belly|food|ibs)\b/i, /\b(nause\w*|bloat\w*|hungry|stomach|gassy|constipat\w*|heartburn|full|queasy|reflux)\b/i, 'Stomach'],
+  [/\b(energy|sleep|tired|rest)\b/i, /\b(fatigue\w*|sleepy|tired|exhausted|(well-?)?rested|energi[sz]ed|energetic|drained|wired)\b/i, 'Energy'],
+  [/\b(head|heads|migraines?|neuro\w*)\b/i, /\b(migraine\w*|headache\w*|dizz\w*|brain fog|foggy|aura)\b/i, 'Head'],
   [/\b(mind|mental|mood|feelings?)\b/i, null],
 ]
 export function suggestFor(name, list) {
@@ -48,6 +48,12 @@ export function suggestFor(name, list) {
   const seen = {}; for (const f of fits) seen[f.color] = (seen[f.color] || 0) + 1
   const [color, n] = Object.entries(seen).sort((a, b) => b[1] - a[1])[0] || []
   return free.filter(f => fits.includes(f) || (kind[1] && n >= 3 && color !== EFFECT_COLORS[3] && f.color === color && !elsewhere(f))).map(f => f.id)
+}
+
+// What to call a folder made by dropping one on another, until it's changed. Never the name of one that's there.
+export function nameFor(two, taken) {
+  const base = KINDS.find(k => k[1] && two.every(f => k[1].test(f.name)))?.[2] || 'Folder', used = taken.map(n => n.toLowerCase())
+  for (let i = 1; ; i++) { const name = i > 1 ? `${base} ${i}` : base; if (!used.includes(name.toLowerCase())) return name }
 }
 
 // Folders and what's in none, as things to place. A folder's days are the days anything in it was logged.
