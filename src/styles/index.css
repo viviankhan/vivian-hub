@@ -3428,11 +3428,12 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
    blue: "hella depressing. Just a typical corkboard is fine". So it's cork brown on every theme. */
 .th-board { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid #C79B66; box-shadow: inset 0 2px 18px rgba(110,72,30,.36);
   background: repeating-linear-gradient(45deg, transparent 0 2px, rgba(126,80,34,.1) 2px 4px), radial-gradient(circle at 50% 30%, #E6C391, #D8AE76); }
-.th-board.flat { padding: 18px 12px 16px; }
+.th-board.flat { padding: 24px 12px 18px; }
 .th-board.flat > * { position: relative; z-index: 1; }
 .th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
-.th-grid > div { min-width: 0; display: grid; gap: 18px; }
-.th-folders { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; } .th-folders > * { width: 104px; }
+/* Room for the tape, so it's stuck to the cork and never to the card above. */
+.th-grid > div { min-width: 0; display: grid; gap: 30px; }
+.th-folders { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 30px; } .th-folders > * { width: 104px; }
 /* A folder, pinned up. */
 .th-folder { position: relative; min-height: 74px; margin-top: 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 14px 11px 9px; border-radius: 0 7px 7px 7px; color: var(--forest);
   --paper: color-mix(in srgb, var(--teal) 48%, var(--cream)); background: linear-gradient(color-mix(in srgb, var(--paper) 80%, var(--cream)), var(--paper)); box-shadow: 0 6px 12px color-mix(in srgb, var(--forest) 30%, transparent); }

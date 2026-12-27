@@ -24,7 +24,7 @@ export function hangOf(t, inColumns = false) {
   const id = String(t.id), side = salt => spin(id, salt) < .5 ? -1 : 1
   const rot = Number.isFinite(t.rot) && t.rot ? t.rot : side('lean') * spin(id, 'far') * 7
   const lean = Math.sign(rot) * (inColumns ? 1.2 + Math.min(7, Math.abs(rot)) * .3 : 1.6 + Math.min(7, Math.abs(rot)) * .7)
-  return { lean, tape: side('tape') * (4 + spin(id, 'angle') * 20) }
+  return { lean, tape: side('tape') * (4 + spin(id, 'angle') * 15) }
 }
 
 // Sorted notes in two columns. Each goes in the column with more room, so the order still
