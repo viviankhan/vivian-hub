@@ -257,6 +257,12 @@ Of the clothes (2026-12-27): "I should be able to pick clothes based on categori
 instead of a whole screen dedicated to that in the next slide". So the outfit on the weather page is what you tap (`WearPage` in `Daybreak.jsx`), its category opens under it (`Rack` in
 `Wardrobe.jsx`, also in Settings → Wardrobe), and there is no outfit page. Left alone, it's what suits the weather.
 
+## The layers sidebar
+
+Vivian (2026-12-26): "When nothings been recorded and it's in the past (not the sleep period ofc), the blank parts of this box can be a gradient to transparent." Then (2026-12-27), of the night in it: "the night
+should not be getting cut off with blue if I wasn't awake at that time", and "it's supposed to line up with my sleep, fade to transparent when there's nothing log". So the night sky and the Sleep block are one set of hours
+(`sleepSpans` in `src/lib/dayLanes.js`, used by both), all of it is night, and an empty past stretch of any length is see-through. Nothing of the sidebar shows above where the day starts.
+
 ## The coin jar
 
 Vivian (2026-12-26): a finished task goes in "a coin jar at the bottom of the page that adds up tasks, weighted by importance to the user, to buy the end of

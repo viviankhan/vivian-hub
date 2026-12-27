@@ -252,13 +252,16 @@ export function justWoke(marks, now = Date.now(), { fromHour = 3.5, toHour = 14 
 
 // Goodnight is a user action, not evidence of sleeping. Only explicit
 // bed/wake entries are shown here; phone inactivity cannot provide them.
-export function sleepBandRecord(nightDate, nights = [], badges = {}) {
+// `seen` is the night the sidebar draws (dayLanes.js sleepSpans): when the phone
+// was put down and picked up. It is said as that, not as something you logged.
+export function sleepBandRecord(nightDate, nights = [], badges = {}, seen = null) {
   const night = nights.find(n => n.date === nightDate)
   const time = ms => new Date(ms).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' })
   const recorded = []
   if (night?.bedSrc === 'you' && Number.isFinite(night.bedMs)) recorded.push(`Bedtime logged ${time(night.bedMs)}`)
   if (night?.wakeSrc === 'you' && Number.isFinite(night.wakeMs)) recorded.push(`Wake-up logged ${time(night.wakeMs)}`)
   if (recorded.length) return recorded.join(' · ')
+  if (seen) return `Phone down ${time(seen.fullS)} – ${time(seen.fullE)}`
   const at = badges[nightDate]?.at
   return Number.isFinite(at) ? `Goodnight saved ${time(at)} · no sleep times logged` : 'No sleep times logged'
 }
@@ -267,26 +270,29 @@ export function sleepBandRecord(nightDate, nights = [], badges = {}) {
 // (bug doc): "I did the sleep prompts but the night block didn't adjust
 // appropriately to reflect that". The band starts at the bedtime you logged,
 // or else when you saved Goodnight, and ends at the wake-up you logged, or
-// else where it was planned to end. Nothing recorded: null, the plan stands.
+// else where it was planned to end. In between comes when the phone was put down
+// and picked up (`seen`), the same night the sidebar draws, so the two line up
+// (Dec 27: "it's supposed to line up with my sleep"). Nothing recorded: null, the plan stands.
 //   band: { start, end } in minutes from the midnight that starts the day shown
 //   nightDate: the evening the night began (YYYY-MM-DD)
 //   dayStartMs: that midnight, in ms
 // → { start, end } or null
-export function sleepBandWindow(band, nightDate, nights = [], badges = {}, dayStartMs) {
+export function sleepBandWindow(band, nightDate, nights = [], badges = {}, dayStartMs, seen = null) {
   if (!band || !Number.isFinite(band.start) || !Number.isFinite(band.end) || !Number.isFinite(dayStartMs)) return null
   const night = (nights || []).find(n => n && n.date === nightDate)
   const bedMs = night?.bedSrc === 'you' && Number.isFinite(night.bedMs) ? night.bedMs
+    : seen ? seen.fullS
     : Number.isFinite(badges?.[nightDate]?.at) ? badges[nightDate].at : null
-  const wakeMs = night?.wakeSrc === 'you' && Number.isFinite(night.wakeMs) ? night.wakeMs : null
+  const wakeMs = night?.wakeSrc === 'you' && Number.isFinite(night.wakeMs) ? night.wakeMs : seen ? seen.fullE : null
   const toMins = ms => Math.round((ms - dayStartMs) / MIN)
   const WINDOW = 6 * 60   // a time this far from the plan belongs to another night
   let { start, end } = band
   let moved = false
   if (bedMs != null) {
     const bed = toMins(bedMs)
-    // The part of the night after midnight starts at bedtime only if you went
-    // to bed after it began.
-    const usable = band.start >= 720 ? Math.abs(bed - band.start) <= WINDOW : bed > band.start && bed - band.start <= WINDOW
+    // The part of the night after midnight starts at bedtime only if that was
+    // after midnight too.
+    const usable = band.start >= 720 ? Math.abs(bed - band.start) <= WINDOW : bed >= 0 && Math.abs(bed - band.start) <= WINDOW
     if (usable && bed < end) { start = bed; moved = true }
   }
   if (wakeMs != null) {

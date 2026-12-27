@@ -34,15 +34,15 @@ export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + co
 // is (only what's above it can be clear) and `high` the day's full height.
 //   → [{ y0, y1, fadeIn, fadeOut }]   it fades out over fadeIn from y0, and
 //     back over fadeOut before y1; 0 at an end of the day, where nothing follows
-// A gap too short to fade both ways stays as it is, so it never flickers.
+// A shorter gap fades over less. Only one too small to see through stays as it is.
 export const FADE = 90, FADE_ROOM = 14
 export function clearStretches(busy, past, high) {
   const out = []
   let y = 0
   const gap = (a, b) => {
-    const fadeIn = a > 0 ? FADE : 0, fadeOut = b < high ? FADE : 0
     const y0 = a > 0 ? a + FADE_ROOM : 0, y1 = b < high ? b - FADE_ROOM : high
-    if (y1 - y0 >= fadeIn + fadeOut + 24) out.push({ y0, y1, fadeIn, fadeOut })
+    const f = Math.min(FADE, Math.round((y1 - y0) * .4)), fadeIn = a > 0 ? f : 0, fadeOut = b < high ? f : 0
+    if (y1 - y0 >= 40) out.push({ y0, y1, fadeIn, fadeOut })
   }
   for (const [a, b] of [...busy].filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b)).sort((p, q) => p[0] - q[0])) {
     if (a >= past) break
@@ -186,7 +186,10 @@ export function moodStops(checkins, { from, to }) {
 // [{ s, e, fullS, fullE }]. Nothing when the phone recorded nothing either
 // side of the night, since then there is no way to tell.
 const HOUR = 60 * MIN
-export function sleepSpans(sessions, { from, to }) {
+// What you logged yourself (`nights`, lib/sleep.js) comes first. The Sleep block
+// uses these same times (Today.jsx), so the two always line up.
+const evening = (ms) => { const d = new Date(ms - 12 * HOUR); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export function sleepSpans(sessions, { from, to }, nights = []) {
   const out = []
   // This morning's night, and tonight's once it has begun.
   for (const night of [from, to]) {
@@ -198,7 +201,11 @@ export function sleepSpans(sessions, { from, to }) {
       if (b - a < 3 * HOUR || a < lo || a > night + 6 * HOUR) continue
       if (!best || b - a > best.fullE - best.fullS) best = { fullS: a, fullE: b }
     }
-    if (!best) continue
+    const said = (nights || []).find(n => n && n.date === evening(night))
+    const bed = said?.bedSrc === 'you' && Number.isFinite(said.bedMs) ? said.bedMs : best?.fullS
+    const wake = said?.wakeSrc === 'you' && Number.isFinite(said.wakeMs) ? said.wakeMs : best?.fullE
+    if (!(wake > bed)) continue
+    best = { fullS: bed, fullE: wake, night }
     const s = Math.max(best.fullS, from), e = Math.min(best.fullE, to)
     if (e > s) out.push({ s, e, ...best })
   }
