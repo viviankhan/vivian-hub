@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'The blob’s thoughts are in front',
+    changes: [
+      '“Zzz”, “?” and anything else the blob is thinking now show in front of everything on Today. A photo or condition it was holding used to cover them.',
+      'When it’s holding two things or more, the thought sits a little to the side, so you can see and tap all of them.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: '“Not yet” gets a gentle reminder',
     changes: [
       'It says “Hey, you wanted to shower right now, right?”, with your nickname, the way you first wrote it, and nothing about how tired you are or which apps you’ve been in. If a show is on, it says the show can come with you.',
