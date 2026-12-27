@@ -2185,7 +2185,6 @@ button.fx-new-pic { cursor: pointer; } div.fx-new-pic { width: 90px; height: 90p
 .night-falling { opacity: 0; animation: night-falling 13s linear infinite; }
 @keyframes night-falling { 0% { opacity: 0; transform: translateX(-50px); } 2% { opacity: 1; } 7% { opacity: 0; transform: translateX(90px); } 100% { opacity: 0; transform: translateX(90px); } }
 @media (prefers-reduced-motion: reduce) { .night-falling { animation: none; } }
-.night-clouds { position: absolute; inset: 0; pointer-events: none; }
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
 /* Below where the night fades in, so the moon is never faded with it. */
 .layer-night-moon { position: absolute; margin-top: calc(var(--in, 0px) * .8); }

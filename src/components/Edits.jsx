@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'No clouds in the sidebar’s night, and no hard edge',
+    changes: [
+      'The clouds are out of the night sky in the layers sidebar. It’s stars, the moon and the dawn.',
+      'The top of the night fades in from see-through instead of starting at a straight line, and the dawn melts away slowly after you wake.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The rest of the day is see-through in the sidebar too',
     changes: [
       'In the layers sidebar, the hours after now were still a solid strip. With nothing logged in them they’re see-through now, like empty hours in the past, and you can tap your day through them.',
