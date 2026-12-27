@@ -77,8 +77,8 @@ export function bloomBurst(anchorEl) {
 // A finished task shines once when you come back to Today from Focus. Vivian
 // (2026-12-26): "like an anime character", "something sharp", in the upper right,
 // "where the twinkle stays in the checked off circle for moment and fades to
-// the check mark icon that's been selected". So a light runs up the row to its
-// circle, a pointed star flashes there, stays inside it, and fades into the icon.
+// the check mark icon that's been selected". So one sharp four-point star flashes on
+// its circle, shrinks to sit inside it in the icon's own color, and fades into the icon.
 // `folds`: what stands for the task when it is folded away, nearest first; the
 // star is then in that row's upper right. It waits for the row to be there and
 // in view. Returns how to call it off.
@@ -106,10 +106,8 @@ export function shineOnce(taskId, folds = []) {
   return () => clearTimeout(timer)
 }
 
-// A ray from the middle: length, half its width at the middle, and which way.
-const ray = (len, half, deg) => `<path transform="rotate(${deg})" d="M0 ${-len}Q${half * .35} ${-half * 2.2} ${half} 0L0 ${half}L${-half} 0Q${-half * .35} ${-half * 2.2} 0 ${-len}Z"/>`
-// Long one up to the right, its tail opposite, and shorter ones between.
-const STAR = [[50, 3.6, 45], [38, 3.4, 225], [28, 3.4, 135], [28, 3.4, 315], [15, 2.4, 0], [15, 2.4, 90], [15, 2.4, 180], [15, 2.4, 270]].map(r => ray(...r)).join('')
+// A four-point star with sides that curve in, taller than it is wide.
+const STAR = 'M0-50C1-7 5-1 38 0C5 1 1 7 0 50C-1 7-5 1-38 0C-5-1-1-7 0-50Z'
 
 const SHINE = 2000
 function shine(row) {
@@ -118,7 +116,11 @@ function shine(row) {
   const star = document.createElement('span')
   star.className = 'glint'
   star.setAttribute('aria-hidden', 'true')
-  star.innerHTML = `<svg viewBox="-50 -50 100 100"><g class="glint-glow">${STAR}</g><g class="glint-core">${STAR}</g></svg>`
+  star.innerHTML = `<svg viewBox="-50 -50 100 100"><defs><radialGradient id="glint-fill" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="44"><stop offset=".12" stop-color="#fff"/><stop offset=".34" style="stop-color:var(--teal)"/><stop offset="1" style="stop-color:var(--teal)"/></radialGradient></defs>
+    <g class="glint-big"><path class="glint-glow" d="${STAR}"/><path class="glint-flash" fill="url(#glint-fill)" d="${STAR}"/><path class="glint-stay" d="${STAR}"/></g>
+    <g transform="translate(23 -33)"><path class="glint-small" d="${STAR}"/></g></svg>`
+  const mark = check?.firstElementChild
+  if (mark) star.style.setProperty('--mark', getComputedStyle(mark).color)
   if (!check) star.classList.add('glint-corner')
   row.classList.add('task-shine')
   check?.classList.add('has-glint')

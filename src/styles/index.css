@@ -363,38 +363,37 @@ body {
   .bloom-petal { display: none; }
 }
 
-/* Finished in Focus: back on Today a light runs up the task to its circle, a
-   sharp star flashes there, stays in the circle a moment, and fades into the
-   done icon (lib/bloom.js shineOnce). */
-.task-shine { position: relative; animation: task-shine 2s ease-out; }
-.task-shine::after {
-  content: ''; position: absolute; inset: 0; z-index: 3; border-radius: 18px; pointer-events: none;
-  background: linear-gradient(60deg, transparent 47%, color-mix(in srgb, var(--teal) 30%, transparent) 49%, rgba(255,255,255,.9) 50%, color-mix(in srgb, var(--teal) 30%, transparent) 51%, transparent 53%) 100% 0 / 300% 100% no-repeat;
-  -webkit-mask: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask: linear-gradient(transparent, #000 35%, #000 65%, transparent);
-  animation: task-shine-pass .6s ease-in both;
-}
+/* Finished in Focus: back on Today a sharp star flashes on the task's circle,
+   shrinks to sit in it a moment, and fades into the done icon (lib/bloom.js shineOnce). */
+.task-shine { position: relative; animation: task-shine 1.9s ease-out; }
 @keyframes task-shine { 0%, 85% { opacity: 1; } }
-@keyframes task-shine-pass { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.has-glint { position: relative; z-index: 6; overflow: visible; }
-.has-glint > :not(.glint) { animation: glint-mark 2s linear; }
-@keyframes glint-mark { 0%, 66% { opacity: 0; } 86%, 100% { opacity: 1; } }
-.glint { position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px; z-index: 6; pointer-events: none; animation: glint 2s linear both; }
-.glint-corner { left: auto; top: 14px; right: 18px; }
+.has-glint { z-index: 6; overflow: visible; }
+.has-glint > :not(.glint) { animation: glint-mark 1.9s linear; }
+@keyframes glint-mark { 0%, 68% { opacity: 0; } 88%, 100% { opacity: 1; } }
+.glint { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px; z-index: 6; pointer-events: none; }
+.glint-corner { left: auto; top: 26px; right: 26px; }
 .glint svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.glint-core { fill: #fff; }
-.glint-glow { fill: var(--teal); stroke: var(--teal); stroke-width: 2.6; stroke-linejoin: round; filter: blur(1.3px); }
-@keyframes glint {
-  0%, 24% { transform: scale(0) rotate(-70deg); opacity: 0; animation-timing-function: cubic-bezier(.1,.9,.2,1); }
-  27%     { opacity: 1; }
-  38%     { transform: scale(1) rotate(0deg); opacity: 1; animation-timing-function: cubic-bezier(.6,0,.3,1); }
-  52%     { transform: scale(.42) rotate(0deg); opacity: 1; }
-  66%     { transform: scale(.44) rotate(8deg); opacity: 1; }
-  86%, 100% { transform: scale(.26) rotate(16deg); opacity: 0; }
+.glint-big { animation: glint-big 1.9s linear both; }
+@keyframes glint-big {
+  0%, 8% { transform: scale(0) rotate(-60deg); opacity: 0; animation-timing-function: cubic-bezier(.1,.9,.2,1); }
+  10%    { opacity: 1; }
+  25%    { transform: scale(1) rotate(12deg); opacity: 1; animation-timing-function: cubic-bezier(.6,0,.2,1); }
+  42%    { transform: scale(.27) rotate(12deg); opacity: 1; }
+  68%    { transform: scale(.27) rotate(12deg); opacity: 1; }
+  88%, 100% { transform: scale(.16) rotate(40deg); opacity: 0; }
 }
+.glint-glow { fill: var(--teal); filter: blur(4px); stroke: var(--teal); stroke-width: 5; animation: glint-off 1.9s linear both; --on: .7; }
+.glint-flash { animation: glint-off 1.9s linear both; --on: 1; }
+@keyframes glint-off { 0%, 32% { opacity: var(--on); } 42%, 100% { opacity: 0; } }
+.glint-stay { fill: var(--mark, var(--forest)); animation: glint-on 1.9s linear both; }
+@keyframes glint-on { 0%, 32% { opacity: 0; } 42%, 100% { opacity: 1; } }
+.glint-small { fill: var(--teal); animation: glint-small 1.9s ease-out both; }
+@keyframes glint-small { 0%, 22% { transform: scale(0); } 32% { transform: scale(.24) rotate(12deg); } 46%, 100% { transform: scale(0) rotate(30deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .task-shine::after { display: none; }
-  .glint { animation: glint-still 2s linear both; }
-  @keyframes glint-still { 0%, 60% { transform: scale(.34); opacity: 1; } 86%, 100% { transform: scale(.34); opacity: 0; } }
+  .glint-big { animation: glint-still 1.9s linear both; }
+  .glint-glow, .glint-flash, .glint-small { display: none; }
+  .glint-stay { animation: none; }
+  @keyframes glint-still { 0%, 68% { transform: scale(.24); opacity: 1; } 88%, 100% { transform: scale(.24); opacity: 0; } }
 }
 
 /* ── INBOX CHEER (a task that waited in the Inbox, now done) ── */

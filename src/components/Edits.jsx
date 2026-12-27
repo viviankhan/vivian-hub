@@ -24,7 +24,7 @@ const EDIT_LOG = [
     date: '2026-12-27',
     summary: 'A task you finish in Focus shines',
     changes: [
-      'When Focus closes on a finished task, a light runs up it to its circle and a sharp star flashes there, anime style. It stays in the circle a moment, then fades into your done icon.',
+      'When Focus closes on a finished task, one sharp star flashes on its circle, anime style. It stays in the circle a moment, then fades into your done icon.',
       'If the task is off the screen, Today scrolls to it first. If it’s in a folded block or routine, that row gets the star.',
     ],
   },
