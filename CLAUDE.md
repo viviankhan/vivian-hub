@@ -7,6 +7,18 @@ This file is the shared brief for Claude and for ChatGPT (who reaches it through
 Claude on 2026-12-09. Vivian's own words are in quotation marks with a date. Everything else is Claude's description
 of the repository as it found it, and can be wrong: correct it when it is.
 
+## Use what Bloom already has
+
+Vivian (2026-12-27): "bloom has a bajillion different interfaces for the same goddamn thing and you seem to think you need to rebuild things that already
+exist within bloom when all I'm asking is for already developed features to be added to different contexts or applied for bloom's advantage", and "you need
+to be aware of what tools are already built so you don't go reinventing the wheel". On 2026-12-17: "Just keep the most obvious one and iterate it."
+
+So before writing any code, find what already does the job in the list below, and open that same thing from the new place. Say in one line what's being
+reused. If nothing there does it, ask her before making a new screen, sheet, card, menu or picker. This is about features: small pieces of code that
+look alike are not the problem (she said so the same day: "Half those are functional and necesssry").
+
+@TOOLS.md
+
 ## Who does what
 
 Vivian (2026-12-09): "I need ChatGPT set up as a reviewer on the app design. Make it part of the GitHub repo to have it
