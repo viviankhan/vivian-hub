@@ -45,7 +45,7 @@ function Sticky({ t, control = null, onDelete, folderName, compact = false }) {
   const settled = t.scheduled || t.completedAt, hang = hangOf(t, compact)
   return (
     <div data-note={t.id} className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: `rotate(${hang.lean}deg)` }}>
-      <i className="th-tape" aria-hidden="true" style={{ left: `calc(${hang.at}% - 27px)`, transform: `rotate(${hang.tape}deg)` }} />
+      <i className="th-tape" aria-hidden="true" style={{ transform: `rotate(${hang.tape}deg)` }} />
       {folderName && <div className="th-in"><InlineIcon id="folder" /> {folderName}</div>}
       {t.text && <div className="th-text"><RichText value={richOf(t)} /></div>}
       <PhotoStrip ids={photoIds(t)} className="thought-photos" />

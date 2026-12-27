@@ -39,7 +39,7 @@ const EDIT_LOG = [
     date: '2026-12-27',
     summary: 'Thoughts: every notecard hangs its own way, and the tape peels',
     changes: [
-      'Each card has its own lean, left or right, and its tape sits in a different spot at a different angle. A card always keeps the same one.',
+      'Each card has its own lean, left or right, and its tape, in the middle, is at its own angle. A card always keeps the same one. When they’re sorted there’s cork between them, so tape is never stuck to another card.',
       'Hold a card and the end of every tape lifts up. Tap × and the tape peels off and the card drops. Undo puts it back.',
     ],
   },
