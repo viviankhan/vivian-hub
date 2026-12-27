@@ -261,7 +261,8 @@ instead of a whole screen dedicated to that in the next slide". So the outfit on
 
 Vivian (2026-12-26): "When nothings been recorded and it's in the past (not the sleep period ofc), the blank parts of this box can be a gradient to transparent." Then (2026-12-27), of the night in it: "the night
 should not be getting cut off with blue if I wasn't awake at that time", and "it's supposed to line up with my sleep, fade to transparent when there's nothing log". So the night sky and the Sleep block are one set of hours
-(`sleepSpans` in `src/lib/dayLanes.js`, used by both), all of it is night, and any empty stretch, past or still to come, is see-through (asked again that day: "AND WHAT ABOUT TRANSPARENT STUFF"). Nothing of the sidebar shows above where the day starts.
+(`sleepSpans` in `src/lib/dayLanes.js`, used by both), all of it is night, and any empty stretch, past or still to come, is see-through (asked again that day: "AND WHAT ABOUT TRANSPARENT STUFF"). Nothing of the sidebar shows above where the day starts. Then: "WHY ARE THERE CLOUDS in the
+NIGHT SKY WHY is that a hard cut off". So no weather is drawn in it, and it never starts or ends at a straight line: it fades to see-through.
 
 ## The coin jar
 

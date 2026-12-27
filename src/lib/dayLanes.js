@@ -35,6 +35,13 @@ export const laneLayout = (count, strip) => ({ laneW: LANE_W, panelW: strip + co
 //   → [{ y0, y1, fadeIn, fadeOut }]   it fades out over fadeIn from y0, and
 //     back over fadeOut before y1; 0 at an end of the day, where nothing follows
 // A shorter gap fades over less. Only one too small to see through stays as it is.
+// What's drawn, less the time asleep: only the night sky is behind that, even
+// when a place or an app ran right through it.
+export function awakeOnly(busy, asleep) {
+  let out = busy
+  for (const [s, e] of asleep) out = out.flatMap(([a, b]) => (b <= s || a >= e ? [[a, b]] : [[a, s], [e, b]].filter(([x, y]) => y > x)))
+  return out
+}
 export const FADE = 90, FADE_ROOM = 14
 export function clearStretches(busy, high) {
   const out = []

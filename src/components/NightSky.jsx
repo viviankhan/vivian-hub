@@ -106,17 +106,6 @@ export function Moon({ id, sky, lean = null }) {
   )
 }
 
-// The clouds that night, from the forecast (lib/weather.js cloudOver): more of
-// them, and thicker, the cloudier it was. The moon still shows through.
-const BANK = [[70, 9, 1.5], [22, 22, 1.2], [88, 34, 1.3], [40, 45, 1.6], [12, 58, 1.2], [76, 66, 1.5], [44, 80, 1.3], [90, 88, 1.2]]
-function NightClouds({ id, cloud }) {
-  const n = Math.round(BANK.length * Math.min(1, (cloud - 25) / 65)), o = .12 + .26 * Math.min(1, (cloud - 40) / 60)
-  return <svg className="night-clouds" data-testid="night-clouds" data-cloud={Math.round(cloud)} aria-hidden="true" width="100%" height="100%">
-    <defs><radialGradient id={`cl-${id}`}><stop offset="0" stopColor="#D5D3EE" stopOpacity={o * 1.6} /><stop offset="1" stopColor="#D5D3EE" stopOpacity="0" /></radialGradient></defs>
-    {BANK.slice(0, n).map(([x, y, k]) => <svg key={y} x={`${x}%`} y={`${y}%`} overflow="visible"><g transform={`scale(${k})`} fill={`url(#cl-${id})`}><ellipse rx="58" ry="17" /><ellipse cx="-20" cy="-8" rx="30" ry="17" /><ellipse cx="18" cy="-11" rx="34" ry="20" /></g></svg>)}
-  </svg>
-}
-
 // zoom: how much bigger to draw it, for a sky wider than the sidebar's.
 export default function NightSky({ sky, zoom = 1 }) {
   const id = useId().replace(/:/g, '')
@@ -144,7 +133,6 @@ export default function NightSky({ sky, zoom = 1 }) {
         {sky.meteors && <Meteors id={id} rate={sky.meteors.rate} />}
       </svg>
       {sky.moonUp !== false && <Moon id={id} sky={sky} />}
-      {sky.cloud >= 40 && <NightClouds id={id} cloud={sky.cloud} />}
     </>
   )
 }
