@@ -24,7 +24,7 @@ const FAR = 80          // px down, at least
 const REST_MS = 200     // held still this long first, it's a hold (a step being moved)
 const KEYBOARD = 120    // px a keyboard takes, at the very least
 const STAY_MS = 8000    // how long the picture stays
-const WIDE = 84         // px across the picture
+const WIDE = 48         // px across the picture
 
 const TEXT = 'input, textarea, select, [contenteditable="true"]'
 const SHEETS = '.mind-sheet, .rail-sheet:not(.in-sheet), .rail-detail, .wd-card, .face-sheet, .papers-sheet, .papers-modal, .food-card, .task-sheet, .search-panel, .photo-lightbox, .db-screen:not(.slp)'
@@ -66,7 +66,7 @@ const picture = (el) => {
   const pic = document.createElement('button')
   pic.type = 'button'; pic.className = 'put-by'; pic.dataset.testid = 'put-by'
   pic.setAttribute('aria-label', `Bring back ${el.getAttribute('aria-label') || 'what you closed'}`)
-  pic.style.height = `${Math.min(132, Math.max(48, height * WIDE / width))}px`
+  pic.style.height = `${Math.min(76, Math.max(44, height * WIDE / width))}px`
   pic.append(copy)
   pic.addEventListener('click', bringBack)
   let x = null
