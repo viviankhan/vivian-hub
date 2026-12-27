@@ -37,14 +37,14 @@ assert.deepEqual([heads(r), r[0].sub, r[0].glance], [['You recorded 2h 30m towar
 assert.deepEqual(heads(run({ goals: [read], recurringTasks: [{ id: 'n', title: 'Read a novel', durationMins: 30 }], log: [1, 2, 3].map(i => ({ date: key(i), label: 'Read a novel', storageKey: `${key(i)}_n` })) })), ['You recorded 1h 30m toward Reading.'])
 // Finished with no time on it.
 r = run({ goals: [chem], ...once('c', 2, 'Chemistry report', { durationMins: 0 }) })
-assert.deepEqual([r[0].head, r[0].glance.text], ['You finished “Chemistry report” toward Chemistry.', 'Progress on Chemistry in the last 7 days'])
+assert.deepEqual([r[0].head, r[0].glance.text], ['You got to “Chemistry report” toward Chemistry.', 'Progress on Chemistry in the last 7 days'])
 // A label alone counts for something that isn’t routine; hours at work count for the work-day goal.
 assert.deepEqual(heads(run({ goals: [self], timeLogs: [log(1, 'Museum', 120, 'personal')] })), ['You recorded 2h toward Time for myself.'])
 assert.deepEqual(heads(run({ goals: [{ ...goal('job', 'Lab work', ''), atWork: true }], extra: [1, 2, 3].map(i => ({ date: key(i), mins: 60, title: 'Hours at Lab', goal: 'job' })) })), ['You recorded 3h toward Lab work.'])
 
 // A named commitment: planned once, and kept at its time or labelled as one.
 r = run(once('c', 2, 'Grant application', { cat: 'deadline', durationMins: 0 }))
-assert.deepEqual([heads(r), r[0].sub, r[0].glance.text], [['You finished “Grant application”.'], 'On Fri, Dec 18.', 'Finished Grant application in the last 7 days'])
+assert.deepEqual([heads(r), r[0].sub, r[0].glance.text], [['You got to “Grant application”.'], 'On Fri, Dec 18.', 'Got to Grant application in the last 7 days'])
 assert.equal(run(once('c', 2, 'Choir concert', { fixed: true })).length, 1)
 assert.equal(run(once('c', 2, 'Grant application', { cat: 'deadline', fixed: false })).length, 0, 'your own switch has the last word')
 assert.equal(run(once('c', 9, 'Grant application', { cat: 'deadline' })).length, 0, 'older than this week')

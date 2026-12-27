@@ -447,7 +447,7 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
 
   // What was recorded, and nothing read into it. The moods are the clouds at the fire, so they aren't said too.
   const lines = []
-  if (done.length) lines.push(`You finished ${list(done.map(t => t.title))}.`)
+  if (done.length) lines.push(`You got to ${list(done.map(t => t.title))}.`)
   else if (logged) lines.push(logged === 1 ? 'You checked off one item.' : `You checked off ${logged} items.`)
   if (acts.length) lines.push(`You logged ${list(acts)}.`)
 
