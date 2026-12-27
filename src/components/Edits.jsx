@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'A meal you logged opens as logged',
+    changes: [
+      'Tapping a meal on your timeline used to open Log food again, with the box and a Save button, as if it wasn’t in yet. Now it says Lunch, shows everything you wrote, and says it’s logged and for when.',
+      'Tap the food or the time to change it. Save changes only shows up once you’ve changed something.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Meds drop a coin in the jar',
     changes: [
       'Checking off your meds never made a coin, and neither did a task that waits until you get somewhere. Both do now, including the ones you already checked today.',
