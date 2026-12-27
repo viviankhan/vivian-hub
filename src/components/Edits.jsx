@@ -20,6 +20,24 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Tapping a condition opens its slider',
+    changes: [
+      'Tap a condition that’s going on, like Nauseous, and its slider opens right under it. What you slide to is saved on it. Before, a tap anywhere on it ended it. Now only “✕ end” does.',
+      'Tapping its tile further down opens the same slider. To log a separate, finished stretch of something that’s still going, set the end time first.',
+      'Wellness works the same way, in “Active right now” and on the Conditions tab.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Fewer bubbles off the blob',
+    changes: [
+      'There are never more than three now. Food and photo share one bubble. Tap it and the two come out of it.',
+      'Sleep isn’t a button anymore. Near bedtime the blob thinks “Zzz”, and tapping that starts goodnight. To start it sooner, it’s in Settings → Morning & night.',
+      'The cloud is the same. The campfire is still there at night only.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Questions come from the blob, and every sheet wears your theme',
     changes: [
       'What an app was for, being late, tasks left unchecked, a break, an easier day, meals, how you’re feeling and last night are all the “?” by the blob now, one at a time. They were lines on Today that each opened their own pop-up.',

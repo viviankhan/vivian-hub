@@ -65,7 +65,7 @@ import { webSyncAvailable, getWebSource, fetchWebVisits, webStatus } from '../li
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, makeEffect, makeEmotion, checkInRecords } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, patchEpisode, makeEffect, makeEmotion, checkInRecords } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
@@ -938,6 +938,7 @@ export function useMindWatch({
   const checkInProps = {
     emotions: options, effects: fxList, episodes,
     onEndEffect: (id) => persistEpisodes?.(endEpisode(episodes, id)),
+    onRateEffect: (epId, n) => persistEpisodes?.(patchEpisode(episodes, epId, { intensity: n })),
     onAddEffect: persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
     onAddEmotion: persistEmotionPrefs ? (name, color) => {
@@ -1266,7 +1267,7 @@ export function useMindWatch({
       you={mind.you} liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
-  // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
+  // `due` is when the thought shows. It is never a button in the blob's menu; sooner than that, goodnight opens from Settings.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
     ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null

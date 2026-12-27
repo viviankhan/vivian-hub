@@ -3,7 +3,7 @@
 // The unintrusive wellness rail down the left of the Today tab. A luminescent
 // "mind" blob rides the left edge at the current time and drifts down as the day
 // goes on. Tapping it dims the rest of the screen (a film tinted to your accent)
-// and brings out a few round buttons: mood, sleep when it applies, food, and a photo of anything.
+// and brings out at most three round buttons: mood, one that opens into food and a photo of anything, and the campfire at night.
 // The blob says nothing of its own there. Mood opens one sheet for how you are:
 // a mood moment (with an optional note about *why*) and a physical/mental
 // condition (with an optional description), either or both, logged together.
@@ -665,7 +665,7 @@ export default function DayRail({
   // Re-rate a span after the fact — a migraine you called a 4 that turned into
   // an 8 is exactly the kind of thing worth correcting before an appointment.
   const saveFxIntensity = (epId, n) => {
-    persistEpisodes(patchEpisode(episodes, epId, { intensity: n }))
+    rateStatus(epId, n)
     setMoodDetail(d => (d && d.epId === epId ? { ...d, intensity: n } : d))
   }
   // Correct either end of something already on the rail, from its detail card.
@@ -695,6 +695,7 @@ export default function DayRail({
     deletePhoto(photoId)
     setMoodDetail(d => (d && d.epId === epId ? { ...d, photos: photoIds(d).filter(p => p !== photoId) } : d))
   }
+  const rateStatus = (epId, n) => persistEpisodes(patchEpisode(episodes, epId, { intensity: n }))
   const endStatus = (effectId) => {
     persistEpisodes(endEpisode(episodes, effectId))
   }
@@ -937,7 +938,7 @@ export default function DayRail({
       {heard && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
         {heard.clouds
           ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} pics={heard.photos} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly={!heard.full} retrospective={!!heard.full} begin={heard.begin} timed={false} isToday saveLabel="Save"
-              emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} />
+              emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} onEndEffect={endStatus} onRateEffect={rateStatus} />
           : <WordsSheet key={heard.key} ask={heard} onClose={() => { said.onClose(); hush() }} onSave={(v) => { said.onSave(v); hush() }} />}</div>}
 
       {/* One fixed overlay holds the accent film AND everything that must sit on
@@ -948,14 +949,13 @@ export default function DayRail({
           {menu && !sheet && !moodDetail && anchor && (
             <BlobMenu anchor={anchor} items={[
               { id: 'mood', cloud: todayMoments.length ? todayMoments[todayMoments.length - 1].mood : 4, testId: 'log-mood', label: 'Log mood and health', onClick: openMood },
-              // Go to sleep now, without waiting for the blob to think of it.
-              isToday && bedtime && { id: 'sleep', icon: 'moon', testId: 'rail-sleep-now', label: 'Go to sleep now. Start goodnight.', onClick: () => { closeAll(); bedtime.start() } },
+              // Food and photos share one bubble, which opens into the two. A photo can be of anything: Bloom works out what it is.
+              { id: 'add', label: 'Food or a photo', testId: 'log-add', two: [
+                onLogFood && { id: 'food', icon: 'utensils', testId: 'log-food', label: 'Log food', onClick: () => { closeAll(); onLogFood(isToday ? undefined : dateKey) } },
+                onPhoto && { id: 'photo', icon: 'camera', testId: 'log-photo', label: 'Add photos of what you’re wearing, food or anything else', onClick: () => { closeAll(); onPhoto(isToday ? undefined : dateKey) } },
+              ].filter(Boolean) },
               // By the fire, only at night. By day it's gone, and nothing says where it went.
               isToday && campfire && { id: 'fire', icon: 'flame', testId: 'rail-fire', label: 'Sit by the campfire', onClick: () => { closeAll(); campfire.visit() } },
-              // A meal.
-              onLogFood && { id: 'food', icon: 'utensils', testId: 'log-food', label: 'Log food', onClick: () => { closeAll(); onLogFood(isToday ? undefined : dateKey) } },
-              // A photo of anything: Bloom works out what it is.
-              onPhoto && { id: 'photo', icon: 'camera', testId: 'log-photo', label: 'Add photos of what you’re wearing, food or anything else', onClick: () => { closeAll(); onPhoto(isToday ? undefined : dateKey) } },
             ].filter(Boolean)} />
           )}
           {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
@@ -963,7 +963,7 @@ export default function DayRail({
             initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
             emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
             effects={effectList} episodes={episodes} byId={byId}
-            onEndEffect={(id) => endStatus(id)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
+            onEndEffect={(id) => endStatus(id)} onRateEffect={rateStatus} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
           {sheet === 'catchup' && absence && (
             <CatchUpSheet gap={absence} rule={rules} effects={effectList}
               onLog={logCatchUp} onSkip={dismissAbsence} onCreateEffect={createEffect}
@@ -984,30 +984,40 @@ export default function DayRail({
 }
 
 // ── The blob's buttons ──────────────────────────────────────────
-// Two or three of the same round button, close around the blob's right side so
-// they stay off the day itself. Near the top or the foot of the screen they
-// turn away from the edge. Sleep and food carry their own word.
+// Never more than three (Vivian, 2026-12-27: "I only like max three bubbles off
+// the blob"), close around its right side so they stay off the day itself. Near
+// the top or the foot of the screen they turn away from the edge. Going to sleep
+// isn't one of them: that is only ever the "Zzz" thought.
 // Mood is Vivian's cloud, wearing the last mood logged that day, with no word.
-const BUB = 54, CLOUD_BUB = 58
-function BlobMenu({ anchor, items }) {
-  const first = useRef(null)
+// A bubble with `two` wears both their icons, and tapped, they come out of it.
+const BUB = 54, CLOUD_BUB = 58, OFF = 64
+function BlobMenu({ anchor, items: all }) {
+  const first = useRef(null), firstOff = useRef(null), [open, setOpen] = useState(false)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
-  const foot = window.innerHeight - anchor.top < 96, head = anchor.top < 100
-  const three = items.length > 2, four = items.length > 3, five = items.length > 4
+  useEffect(() => { if (open) firstOff.current?.focus({ preventScroll: true }) }, [open])
+  const items = all.flatMap(it => (it.two && it.two.length < 2 ? it.two : [it]))
+  const foot = window.innerHeight - anchor.top < 96, head = anchor.top < 100, three = items.length > 2
   // Where the first one goes, how far to the next, and how far from the blob. A
-  // quarter turn, by an edge, holds three only a little further out, and four or five further still.
-  const [from, step, r] = five ? (foot || head ? [foot ? -90 : 0, 22.5, 142] : [-88, 44, 82]) : four ? (foot || head ? [foot ? -90 : 0, 30, 106] : [-80, 50, 78]) : foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
+  // quarter turn, by an edge, holds three only a little further out.
+  const [from, step, r] = foot || head ? [foot ? -90 : 0, three ? 45 : 60, three ? 78 : 64] : three ? [-80, 62, 64] : [-48, 58, 64]
+  const bubble = (it, x, y, delay, ref, more = {}) => {
+    const size = it.cloud ? CLOUD_BUB : BUB
+    return (
+      <button key={it.id} type="button" ref={ref} className={`rail-bub ${it.cloud ? 'rail-bub-cloud' : ''} ${it.two ? 'rail-bub-two' : ''}`} data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
+        style={{ left: Math.round(x - size / 2), top: Math.round(y - size / 2), animationDelay: `${delay}s` }} {...more}>
+        {it.cloud ? <MoodCloud v={it.cloud} size={40} /> : it.two ? it.two.map(t => <InlineIcon key={t.id} id={t.icon} size={19} />) : <><InlineIcon id={it.icon} size={22} /><span>{it.id}</span></>}
+      </button>
+    )
+  }
   return (
     <div className="rail-anchor" role="group" aria-label="Log" style={{ left: anchor.left, top: anchor.top }}>
       <div className="rail-anchor-blob" aria-hidden="true"><GuideBlob size={54} tint="#8FB0D8" speaking /></div>
-      {items.map((it, i) => {
-        const a = (from + step * i) * Math.PI / 180, size = it.cloud ? CLOUD_BUB : BUB
-        return (
-          <button key={it.id} type="button" ref={i ? undefined : first} className={`rail-bub ${it.cloud ? 'rail-bub-cloud' : ''}`} data-testid={it.testId} aria-label={it.label} onClick={it.onClick}
-            style={{ left: Math.round(Math.cos(a) * r - size / 2), top: Math.round(Math.sin(a) * r - size / 2), animationDelay: `${i * .04}s` }}>
-            {it.cloud ? <MoodCloud v={it.cloud} size={40} /> : <><InlineIcon id={it.icon} size={22} /><span>{it.id}</span></>}
-          </button>
-        )
+      {items.flatMap((it, i) => {
+        const deg = from + step * i, at = (d, far) => [Math.cos(d * Math.PI / 180) * far, Math.sin(d * Math.PI / 180) * far], [x, y] = at(deg, r)
+        const ref = i ? undefined : first
+        if (!it.two) return [bubble(it, x, y, i * .04, ref)]
+        return [bubble(it, x, y, i * .04, ref, { 'aria-expanded': open, onClick: () => setOpen(o => !o) }),
+          ...(open ? it.two.map((t, n) => { const [dx, dy] = at(deg + (n ? 32 : -32), OFF); return bubble(t, x + dx, y + dy, n * .04, n ? undefined : firstOff) }) : [])]
       })}
     </div>
   )
@@ -1046,6 +1056,30 @@ function IntensityScale({ value, onChange, label = 'How strong is it?', good = f
           onChange={e => { const n = Number(e.target.value); onChange(n > 0 ? n : null) }} />
         <span aria-hidden="true">barely there</span><span aria-hidden="true">5 · average</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
       </div>
+    </div>
+  )
+}
+
+// The same slider, asking about one condition by name.
+function ConditionScale({ fx, value, onChange }) {
+  const name = (fx?.name || '').toLowerCase()
+  return <IntensityScale value={value} onChange={onChange} good={isGoodState(fx)} label={isGoodState(fx) ? `How ${name}?` : `How strong is the ${name}?`} />
+}
+
+// A condition that's going on now. Tapping it opens its slider, and what you
+// slide to is saved on it as it is. Only its ✕ ends it.
+export function RunningCondition({ fx, ep, open, onOpen, onRate, onEnd }) {
+  const ref = useRef(null)
+  useEffect(() => { if (open) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [open])
+  return (
+    <div className="rail-running" ref={ref} data-testid={`fx-running-${fx.id}`} onClick={e => e.stopPropagation()}>
+      <div className="rail-active-chip" style={{ background: fx.color, color: iconColorOn(fx.color) }}>
+        <button type="button" className="rail-active-open" aria-expanded={open} onClick={() => onOpen(open ? null : fx.id)}>
+          <EffectIcon icon={fx.icon} size={14} /> {fx.name} · {fmtDuration(episodeMinutes(ep))}
+        </button>
+        <button type="button" className="rail-x" aria-label={`End ${fx.name}`} onClick={() => { if (open) onOpen(null); onEnd(fx.id) }}>✕ end</button>
+      </div>
+      {open && <ConditionScale fx={fx} value={ep.intensity || null} onChange={n => onRate(ep.id, n)} />}
     </div>
   )
 }
@@ -1163,7 +1197,7 @@ function WordsSheet({ ask, onSave, onClose }) {
 }
 
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
-  effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
+  effects = [], episodes = [], byId, onEndEffect, onRateEffect, onAddEffect, onDeleteEffect, inSheet = false,
   initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
   const sheetRef = useRef(null)
   const aboveKeys = useAboveKeyboard(sheetRef)
@@ -1287,8 +1321,8 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
         </>
       )}
       {!moodOnly && <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday} retrospective={retrospective}
-        conditions={conditions} setConditions={conditions => change({ conditions })} clash={clash}
-        onEnd={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />}
+        conditions={conditions} setConditions={conditions => change({ conditions })} clash={clash} ended={!!end}
+        onEnd={onEndEffect} onRate={onRateEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />}
       {onLog && things > 0 && (
         <>
           {timed && (
@@ -1568,12 +1602,13 @@ function shortDay(key) {
 // Pick as many conditions as you have, and rate or say something about each;
 // or end one that is running. The sheet around it (MomentSheet) holds the state, the "when" row
 // and the one log button, so a feeling and a condition go down together.
-function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective, conditions, setConditions, clash, onEnd, onAddEffect, onDeleteEffect }) {
+function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective, conditions, setConditions, clash, ended, onEnd, onRate, onAddEffect, onDeleteEffect }) {
   const isPicked = id => conditions.some(c => c.effectId === id)
   const letGo = id => setConditions(conditions.filter(c => c.effectId !== id))
   const toggle = id => (isPicked(id) ? letGo(id) : setConditions([...conditions, { effectId: id, intensity: null, note: '', photos: [] }]))
   const patch = (id, own) => setConditions(conditions.map(c => (c.effectId === id ? { ...c, ...own } : c)))
   const active = effects.filter(f => isActive(episodes, f.id))
+  const [rating, setRating] = useState(null)   // the running condition whose slider is open
   const options = effects.filter(f => !f.hidden)   // deleted conditions drop out of the picker
 
   // Long-press a condition tile to arm its delete ✕; the "＋" tile opens a
@@ -1594,27 +1629,20 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
     <div className="rail-fx-part" role="group" aria-label="Conditions" data-testid="fx-part" onClick={() => setArmed(null)}>
       {isToday && active.length > 0 && (
         <div className="rail-active">
-          {active.map(f => {
-            const ep = activeEpisode(episodes, f.id)
-            return (
-              <button key={f.id} className="rail-active-chip" style={{ background: f.color, color: iconColorOn(f.color) }} onClick={() => onEnd(f.id)}>
-                <EffectIcon icon={f.icon} size={14} /> {f.name} · {fmtDuration(episodeMinutes(ep))} <span className="rail-x">✕ end</span>
-              </button>
-            )
-          })}
+          {active.map(f => <RunningCondition key={f.id} fx={f} ep={activeEpisode(episodes, f.id)} open={rating === f.id} onOpen={setRating} onRate={onRate} onEnd={onEnd} />)}
         </div>
       )}
       <div className={`rail-fxgrid ${editing ? 'editing' : ''}`}>
         {options.map(f => {
           const on = isActive(episodes, f.id)
-          // Untimed, picking a running condition is meaningless — it's already
-          // on. Timed, you may well be recording a *different*, finished stretch
-          // of it, so the tile stays live and the log button does the checking.
-          const lock = on && !timed && !retrospective
+          // One that's running opens its own slider, above. With an end time
+          // set, it's a different, finished stretch of it, so it's picked.
+          const running = on && isToday && !retrospective && !ended && !isPicked(f.id)
+          const lock = on && !timed && !retrospective && !running
           return (
             <span key={f.id} className="rail-fxpick-wrap">
               <button className={`rail-fxpick ${isPicked(f.id) ? 'sel' : ''} ${on ? 'on' : ''} ${armed === f.id ? 'armed' : ''}`} disabled={lock} aria-pressed={isPicked(f.id)}
-                onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } toggle(f.id) }}
+                onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } if (running) setRating(f.id); else toggle(f.id) }}
                 onPointerDown={() => !lock && startHold(f.id)} onPointerUp={endHold} onPointerLeave={endHold}
                 onContextMenu={ev => ev.preventDefault()}
                 style={{ '--fx': f.color }}>
@@ -1684,8 +1712,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
         const f = byId.get(c.effectId), name = (f?.name || '').toLowerCase()
         return (
           <div key={c.effectId} data-testid={`fx-own-${c.effectId}`}>
-            <IntensityScale value={c.intensity} onChange={intensity => patch(c.effectId, { intensity })} good={isGoodState(f)}
-              label={isGoodState(f) ? `How ${name}?` : `How strong is the ${name}?`} />
+            <ConditionScale fx={f} value={c.intensity} onChange={intensity => patch(c.effectId, { intensity })} />
             <textarea className="rail-note" aria-label={`About ${name}`} placeholder={`Anything about it? As much or as little as you like`} value={c.note} onChange={e => patch(c.effectId, { note: e.target.value })} rows={2} />
             <PhotoPicker photos={c.photos} onChange={photos => patch(c.effectId, { photos })} label="Add a photo" />
             {clash && isActive(episodes, c.effectId) && <div className="rail-when-warn">{f?.name} is already running. Give this stretch an end time, or end the running one first.</div>}

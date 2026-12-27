@@ -968,9 +968,7 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
 /* One running condition: its pill, with its photos tucked underneath. */
 .wl-active-item { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .wl-active-item .photo-picker { margin-top: 0; }
-.wl-active-pill { display: inline-flex; align-items: center; gap: 6px; border: none; cursor: pointer; border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 600; font-family: inherit; }
-.wl-active-pill b { font-weight: 800; opacity: .9; }
-.wl-active-x { opacity: .7; font-size: 11px; }
+.wl-active-item.open, .wl-active-item.open .rail-running { width: 100%; }
 
 /* Status-effect chips */
 .wl-fx-group-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin: 16px 0 9px; }
@@ -1827,6 +1825,9 @@ textarea { resize: vertical; min-height: 160px; line-height: 1.6; }
   background: #fff; color: var(--teal); font: 700 10.5px/1.1 'DM Sans', sans-serif; box-shadow: 0 4px 14px rgba(40,60,90,.22);
   animation: rail-pop .22s ease-out both; }
 .rail-bub span { color: var(--forest); }
+/* Food and photo in one: both icons side by side, tinted while the two are out. */
+.rail-bub-two { flex-direction: row; gap: 3px; }
+.rail-bub-two[aria-expanded="true"] { background: color-mix(in srgb, var(--teal) 22%, var(--cream)); }
 /* Mood is the cloud itself, a little bigger, as it always was. */
 .rail-bub-cloud { width: 58px; height: 58px; box-shadow: 0 6px 20px rgba(40,60,90,.3); animation: rail-pop .28s cubic-bezier(.34,1.56,.64,1) both; }
 .rail-bub:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
@@ -1930,8 +1931,11 @@ body {
 .rail-note { width: 100%; box-sizing: border-box; border: 1.5px solid var(--border); border-radius: 14px; padding: 10px 12px; font-size: 13px; font-family: inherit; resize: vertical; margin: 12px 0 0; background: #fff; color: var(--text); }
 .rail-log { display: block; width: 100%; margin-top: 14px; border: none; border-radius: 14px; padding: 13px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; background: var(--forest); color: var(--green-light); }
 .rail-active { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
-.rail-active-chip { display: inline-flex; align-items: center; gap: 7px; border: none; border-radius: 999px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
-.rail-x { margin-left: auto; opacity: .85; font-size: 11px; }
+.rail-active-chip { display: flex; align-items: stretch; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+.rail-active-chip > button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 999px; }
+.rail-active-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; text-align: left; padding: 8px 4px 8px 14px; }
+.rail-active-chip > .rail-x { flex: none; padding: 8px 14px; opacity: .85; font-size: 11px; }
+.rail-running .rail-scale { margin: 7px 0 3px; }
 .rail-fxgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 /* Each tile is glass in its own shade of the theme. */
 .rail-fxpick { --tint: color-mix(in srgb, var(--teal) 32%, var(--cream)); display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid var(--glass-edge);
