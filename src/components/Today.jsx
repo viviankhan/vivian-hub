@@ -1,4 +1,5 @@
 import RoutineComponents from './RoutineComponents.jsx'
+import { shineOnce } from '../lib/bloom.js'
 import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import { partKeyOf, recurringPartKey, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
@@ -502,7 +503,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
     const done = onToggle ? checked : !!seg.done
     const notDone = onToggle ? missed : !!seg.missed
     return (
-      <div data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
+      <div data-folds={seg.bid} data-tint={seg.color} data-time-span="1" data-smin={seg.start} data-emin={seg.end} style={{ position:'relative', zIndex:0, minHeight:54, margin: seg.outer?.length ? 0 : '4px 0', padding: seg.outer?.length ? '4px 0' : 0, opacity: done?.7:1 }}>
         <OuterFilms tints={seg.outer} />
         <div style={{ position:'absolute', top: seg.outer?.length ? 4 : 0, bottom: seg.outer?.length ? 4 : 0, left:nestLeft(seg.outer), right:nestRight(seg.outer), background:seg.color, opacity: (seg.opacity ?? BLOCK_FILM_OPACITY) * (done ? 0.6 : 1), zIndex:-1, borderRadius:16 }} />
         <div style={{ position:'absolute', top:0, bottom:0, left:76.5, width:3, borderRadius:3, background:seg.color, opacity:.5, zIndex:-1 }} />
@@ -753,7 +754,7 @@ function routineGlyph(routine) {
 function RoutineCollapseRow({ onEdit, routine, count, expanded, onToggle, menu = [] }) {
   const tint = routine?.tint || '#EDE7F0'
   return (
-    <div style={{ position:'relative', zIndex:0, display:'flex', gap:0, minHeight:52, opacity:.85 }}>
+    <div data-folds={routine?.id} data-tint={tint} style={{ position:'relative', zIndex:0, display:'flex', gap:0, minHeight:52, opacity:.85 }}>
       <div style={{ position:'absolute', top:6, bottom:6, left:44, right:0, background:tint, opacity:.4, borderRadius:16, zIndex:-1 }} />
       <div style={{ width:52, flexShrink:0 }} />
       <div style={{ width:52, flexShrink:0, display:'flex', justifyContent:'center', alignItems:'center' }}>
@@ -1072,7 +1073,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
   })
 
   return (
-    <div ref={rowRef} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone ? DONE_OPACITY : 1, transition:drag ? 'none' : 'opacity .3s',
+    <div ref={rowRef} data-task-body="1" data-tint={color} data-dragging={drag ? '1' : undefined} style={{ position:'relative', zIndex:drag ? 30 : 0, display:'flex', gap:0, minHeight:blockMinH, opacity:isDone ? DONE_OPACITY : 1, transition:drag ? 'none' : 'opacity .3s',
       ...(drag ? { transform:`translateY(${drag.dy}px)`, filter:'drop-shadow(0 8px 18px rgba(20,40,60,.22))' } : {}) }}>
       {drag && drag.mins != null && (
         <span data-testid="drag-time" style={{ position:'absolute', top:-14, left:52, zIndex:2, fontSize:12, fontWeight:700, color:'white', background:'var(--forest, #2F4A3A)', padding:'3px 9px', borderRadius:10, whiteSpace:'nowrap', pointerEvents:'none' }}>
@@ -3262,6 +3263,19 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // the timeline that is in progress and has a length to place it in.
   // The task in Focus as it is now (its steps tick while the screen is open).
   const focusLive = focusTask ? (renderTasks.find(t => (t._key||t.id) === (focusTask._key||focusTask.id)) || focusTask) : null
+  // Back from Focus with the task finished there: it shines once, or the folded
+  // block or routine it is in does. One that was already done doesn't.
+  const focusWas = useRef(null), openedDone = useRef(false)
+  useEffect(() => {
+    const was = focusWas.current
+    focusWas.current = focusTask
+    if (!was || focusTask || openedDone.current) return
+    const t = tasksWithStatus.find(x => (x._key||x.id) === (was._key||was.id)) || tasksWithStatus.find(x => x.id === was.id)
+    if (!t || !effectiveDone(t)) return
+    const b = blockAt(t._mins)
+    return shineOnce(t.id, [t.routine, ...(b ? [b, ...ancestorsOf(b).reverse()].map(x => x.id) : [])])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusTask])
   const nowTaskKey = (() => { const t = isToday ? renderTimed.find(x => x._status==='current' && x._dur && x._mins!=null && !effectiveDone(x)) : null; return t ? (t._key||t.id) : null })()
   // What sits inside a task (the MCAT session during the walk, a task drawn
   // inside it) taken as its steps, for a task with no checklist of its own.
@@ -4957,6 +4971,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     if (cur?.pausedAt && cur.closedAt != null) {
       persistFocusPauses({ ...focusPauses, [key]:{ ...cur, closedAt:null } })
     }
+    openedDone.current = effectiveDone(task)
     setFocusTask(task)
     if (isToday && !isRunning(task) && !effectiveDone(task)) handleShiftToNow(task, { ask:false })
   }

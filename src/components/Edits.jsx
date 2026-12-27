@@ -59,6 +59,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'A task you finish in Focus shines',
+    changes: [
+      'When Focus closes on a finished task, its whole box lights up in the task’s own color. Light crosses it and sparkles on the upper right corner, then a small star in the circle fades into your done icon.',
+      'If the task is off the screen, Today scrolls to it first. If it’s in a folded block or routine, that row shines.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Un-ticking a task un-ticks its steps too',
     changes: [
       'Ticking a task ticks all its steps, but un-ticking it left every step ticked, so Wind down said 5/5 when you hadn’t done any of it. Now they open again with it, and so does anything inside them.',
