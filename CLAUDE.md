@@ -158,6 +158,12 @@ notification. `nudgeFor`, `bodyAskFor`, `appAskFor` and `nextPrompt` in `src/lib
 Nudges are different. Vivian (2026-12-27), of "Want to keep it quick?" after "Not yet" to a shower: "Bloom needs to basically nudge me when I need help coming to my senses". So when she's stuck on her phone,
 Bloom says what to do, by name, and what it saw (`notYet` in `src/lib/drift.js`). It doesn't ask, and it can't be put off again and again.
 
+## Conditions in folders
+
+Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is getting hella cluttered", "DONT TRIM", "modeled like insights with bubbles that operate like folders and whose sizes
+relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
+`src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. No condition is ever left off for room.
+
 ## Components in a block
 
 Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing

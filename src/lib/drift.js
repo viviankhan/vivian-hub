@@ -22,7 +22,8 @@ import { isVideoApp, isAlwaysOn } from './usage.js'
 import { energyOf } from './energy.js'
 import { isTiring } from './care.js'
 
-const MIN = 60000
+const MIN = 60000, HOUR = 60 * MIN
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 // Minutes after a step became the one to do.
 // The last is for a show that has been on the whole time.
 export const LOOK_AT = [8, 13, 18, 28]
@@ -62,11 +63,16 @@ export function driftReminders({ items = [], now, nick = '', url = '/' }) {
     const since = Math.round(Math.max(it.startMs, it.since || 0)), last = Math.max(it.endMs || 0, it.startMs) + GRACE_MINS * MIN
     LOOK_AT.forEach((m, n) => {
       const at = since + m * MIN
-      if (at > now && at <= last) out.push({ id: `drift:${since}:${n}:${text === it.step ? it.stepKey : it.key}`, at, name: called('Hey', nick), body: driftWords(text), url: `${url}?doing=${encodeURIComponent(text === it.step ? it.stepKey : it.key)}`, trigger: true })
+      if (at > now && at <= last && !smallHours(at)) out.push({ id: `drift:${since}:${n}:${text === it.step ? it.stepKey : it.key}`, at, name: called('Hey', nick), body: driftWords(text), url: `${url}?doing=${encodeURIComponent(text === it.step ? it.stepKey : it.key)}`, trigger: true })
     })
   }
   return out
 }
+
+// Bedtime, or ten more minutes would be; the small hours, whatever the plan says (a wind down after midnight can look like the morning's first thing).
+export const lateNow = ({ now, bedAt, firstStart, night = false }) => night || smallHours(now)
+  || (Number.isFinite(bedAt) && now + LATER_MINS * MIN >= bedAt && now < (firstStart ?? bedAt + 6 * HOUR) - HOUR)
+const smallHours = (ms) => new Date(ms).getHours() < 5
 
 // "Not yet." Vivian (2026-12-27), of it asking how she was: "It literally knows what
 // I'm doing from logs on me phone so it can extrapolate what to say next". Then, of
@@ -76,10 +82,11 @@ export function driftReminders({ items = [], now, nick = '', url = '/' }) {
 //   text         what it's time for
 //   since        when it became the one to do
 //   putOff       when "10 more minutes" was tapped for it, if it was. It's offered once.
-//   → { say, seen: [lines], more: whether ten more minutes can be had }
-const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-const HOUR = 60 * MIN
-export function notYet({ text, putOff = 0, sessions = [], since, now, checkins = [], episodes = [], effects = [] }) {
+//   late         it's bedtime or the middle of the night (lateNow). Being tired then
+//                says nothing ("4:10 AM LIKE ISNT IT OBVIOUS"), so it's only about bed
+//   → { say, seen: [lines], more: whether ten more minutes can be had, bed: whether it's about bed }
+export function notYet({ text, putOff = 0, sessions = [], since, now, checkins = [], episodes = [], effects = [], late = false }) {
+  if (late) return { seen: [], say: `It’s ${clock(now)}. Bed first.`, more: false, bed: true }
   const used = sessions.filter(x => x.app && x.app !== 'Bloom' && !isAlwaysOn(x.app) && x.e > since && x.s <= now).sort((a, b) => a.s - b.s)
   const apps = [...new Set(used.map(x => x.app))], last = used[used.length - 1], seen = []
   const c = [...checkins].map(x => ({ at: Date.parse(x.ts || ''), energy: energyOf(x) })).filter(x => x.at <= now && now - x.at < 4 * HOUR && x.energy != null).sort((a, b) => b.at - a.at)[0]

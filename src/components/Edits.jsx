@@ -21,6 +21,25 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Conditions are bubbles, and you can put them in folders',
+    changes: [
+      'In the mood sheet, conditions are bubbles like the ones on Insights. The bigger one is, the more of the last 28 days you logged it on.',
+      'Tap + and pick Folder to make one and name it. Bloom ticks the ones it thinks belong, from their names and the colors you gave them. Change any of them. Nothing moves until you tap Done.',
+      'Tap a folder to open it. Tap outside its blob, or ‹, to go back. What you picked stays picked, and its folder gets a ring.',
+      'In Edit list, drag one onto another to make a folder, onto a folder to add it, or off an open folder’s blob to take it out. You can rename the folder there too. ✕ on a folder lets out what’s in it.',
+      'A new condition you add from inside a folder goes in that folder, in its color. Everything you already logged is the same.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Repeating tasks tell you when they’re ending',
+    changes: [
+      'Your default alerts include one at the end, but only one-time tasks ever sent it. Now repeating tasks do too: “Wind down finishing now”. Ones you’ve checked off stay quiet.',
+      'When you change the order inside a block, its reminders move to the new times right away.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Pop-ups look like the rest of Bloom',
     changes: [
       'The titles are in Bloom’s own soft lettering. They were set in a font Bloom never loaded, so your phone was using a heavy one instead.',
@@ -98,6 +117,7 @@ const EDIT_LOG = [
       'When the next thing is away from your phone, like Shower, Wash face or Laundry, and you’re still going between apps about 8 minutes later, you get one notification: “Are you showering right now?”, with your nickname.',
       'Tap it to answer. Yes leaves you to it, and Already did checks it off.',
       'Not yet gets you a nudge.',
+      'Late at night it doesn’t point out that you’re tired or offer a quick version. It says “Bed first”, with Goodnight right there.',
       'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
       'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',
     ],

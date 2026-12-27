@@ -925,6 +925,7 @@ export function useMindWatch({
     onRateEffect: (epId, n) => persistEpisodes?.(patchEpisode(episodes, epId, { intensity: n })),
     onAddEffect: persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
+    onEditEffects: persistEffects ? (change) => persistEffects(change(fxList)) : undefined,
     onAddEmotion: persistEmotionPrefs ? (name, color) => {
       const nm = (name || '').trim(), prefs = emotionPrefs || { custom: [], hidden: [] }
       if (!nm || options.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
@@ -1246,7 +1247,7 @@ export function useMindWatch({
   // `due` is when the thought shows. It is never a button in the blob's menu; sooner than that, goodnight opens from Settings.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
-    ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null
+    ? { date: bedDate, due: !!nightDue, start: (o) => { setNightBegun(bedDate); setNightAsk(o?.ask !== false) } } : null
   // For Settings → Connections (components/Connections.jsx).
   const connect = mind ? {
     lb: mind.listenbrainz?.user || '', note: musicNote, sync: syncMusic,

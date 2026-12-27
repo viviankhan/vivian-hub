@@ -746,7 +746,8 @@ export default function BloomWellness({
                 emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
                 onEndEffect={endEffect} onRateEffect={rateEffect}
                 onAddEffect={draft => persistEffects([...effectList, makeEffect(draft)])}
-                onDeleteEffect={id => persistEffects(effectList.map(fx => fx.id === id ? { ...fx, hidden: true } : fx))} />
+                onDeleteEffect={id => persistEffects(effectList.map(fx => fx.id === id ? { ...fx, hidden: true } : fx))}
+                onEditEffects={change => persistEffects(change(effectList))} />
             ) : todayRecord}
           </section>
 

@@ -65,7 +65,7 @@ import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes,
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
-import { driftReminders, driftWords, notYet, laterReminder, LATER_MINS } from '../lib/drift.js'
+import { driftReminders, driftWords, notYet, lateNow, laterReminder, LATER_MINS } from '../lib/drift.js'
 import { PromptSheet } from './PromptCheckIn.jsx'
 import { savedYou } from '../lib/callYou.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -3619,12 +3619,16 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     if (notNow) {
       const start = t._mins == null ? 0 : dayStartMs + t._mins * 60000
       const putOff = askLater?.key === doing && Date.now() - askLater.at < 3 * 3600000 ? askLater.at - LATER_MINS * 60000 : 0
-      const r = notYet({ text, putOff, sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [] })
+      const r = notYet({ text, putOff, sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [],
+        late: lateNow({ now: Date.now(), bedAt: sleepPlan?.bedAt, firstStart: sleepPlan?.firstStart, night: !!campfire }) })
       const later = () => { const at = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(at); try { localStorage.setItem('bloom_doing_later', JSON.stringify(at)) } catch {} }
       const missed = () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }
+      const begin = () => { close(); openFocus(t) }, bed = r.bed && bedtime?.start
       return <PromptSheet key="not-yet" title={r.say} sub={r.seen.join(' ')} testId="doing-next" onClose={close}>
-        <button type="button" className="rail-log" data-testid="next-start" onClick={() => { close(); openFocus(t) }}>Start {text}</button>
+        {bed ? <button type="button" className="rail-log" data-testid="next-bed" onClick={() => { close(); bedtime.start({ ask: false }) }}>Goodnight</button>
+          : <button type="button" className="rail-log" data-testid="next-start" onClick={begin}>Start {text}</button>}
         <div className="mind-links">
+          {bed && <button type="button" className="mind-link" data-testid="next-start" onClick={begin}>Start {text}</button>}
           {r.more && <button type="button" className="mind-link" data-testid="next-later" onClick={later}>{LATER_MINS} more minutes</button>}
           <button type="button" className="mind-link" data-testid="next-missed" onClick={missed}>{NOT_DONE_LABEL}</button>
         </div>
