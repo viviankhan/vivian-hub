@@ -1938,11 +1938,11 @@ body {
   display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.2); padding: 0; font-family: inherit; }
 /* Compact "add an emotion" row: colour dot + name + confirm, then a swatch row. */
 .rail-emo-adder-row { display: flex; align-items: center; gap: 8px; }
-.rail-emo-input { flex: 1; min-width: 0; border: 1.5px solid var(--teal); border-radius: 999px; padding: 6px 12px; font-size: 12.5px;
-  font-weight: 600; color: var(--text); font-family: inherit; outline: none; background: #fff; }
-.rail-emo-ok { border: none; background: var(--forest); color: var(--green-light); border-radius: 999px; padding: 6px 14px;
+.rail-emo-input { flex: 1; min-width: 0; border: 1px solid color-mix(in srgb, var(--teal) 45%, var(--cream)); border-radius: 999px; padding: 6px 12px; font-size: 12.5px;
+  font-weight: 600; color: var(--text); font-family: inherit; outline: none; background: var(--glass); }
+.rail-emo-ok { border: 1px solid var(--go-edge); background: var(--go); color: var(--go-ink); border-radius: 999px; padding: 6px 14px;
   font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; flex-shrink: 0; }
-.rail-emo-ok:disabled { opacity: .45; cursor: default; }
+.rail-log:disabled, .rail-emo-ok:disabled { opacity: .45; cursor: default; }
 .rail-emo-swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
 .rail-swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; padding: 0; border: 2px solid transparent; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
 .rail-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--forest); }
@@ -1986,8 +1986,6 @@ body {
 .fx-at > .rail-emo-del { top: 0; right: 0; }
 .fx-top { display: flex; align-items: center; gap: 4px; min-height: 44px; } .fx-top b { font: 600 24px/1.1 'Cormorant Garamond', Georgia, serif; color: var(--forest); }
 .fx-back { width: 40px; height: 44px; margin-left: -10px; border: 0; background: none; color: var(--teal); font: 600 30px/1 'Cormorant Garamond', Georgia, serif; cursor: pointer; }
-.rail-fxpick-ico { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; }
-.rail-fxpick-ico.sm { width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0; }
 /* The same for feeling chips: no text selection on a hold, and a wiggle while editing. */
 .rail-emo, .rail-emo *, .wl-emo, .wl-emo * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .wl-emotions.editing .wl-emo-wrap > .wl-emo { animation: fx-wiggle .26s ease-in-out infinite alternate; }
@@ -1996,12 +1994,21 @@ body {
 @keyframes fx-wiggle { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
 @media (prefers-reduced-motion: reduce) { .fx-field.editing .fx-bub { animation: none; } }
 /* Compact "new condition" form inside the status sheet. */
-.rail-fx-adder { margin-top: 12px; }
-.rail-fx-seg { display: flex; gap: 6px; margin-top: 10px; }
-.rail-fx-seg-btn { flex: 1; border: 1.5px solid var(--border); background: #fff; border-radius: 10px; padding: 7px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; font-family: inherit; }
-.rail-fx-seg-btn.on { border-color: var(--teal); background: var(--green-light); color: var(--teal); }
-/* "Choose an icon…" row that opens the searchable icon sheet (rail add-form). */
-.rail-fx-iconbtn { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 10px; border: 1.5px solid var(--border); background: #fff; border-radius: 12px; padding: 7px 10px; font-size: 12.5px; font-weight: 600; color: var(--text); cursor: pointer; font-family: inherit; }
+.rail-fx-seg { display: flex; justify-content: center; gap: 6px; }
+.rail-fx-seg-btn { border: 1px solid var(--glass-edge); background: var(--glass); border-radius: 999px; padding: 9px 13px; font: 600 12.5px/1 'DM Sans', sans-serif; color: var(--muted); cursor: pointer; }
+.rail-fx-seg-btn.on { background: var(--go); border-color: var(--go-edge); box-shadow: var(--go-lift); color: var(--go-ink); }
+/* Naming a new condition or folder: the only thing on the sheet while it's open. */
+.rail-sheet:has(.fx-new) > :not(:has(.fx-new)) { display: none; }
+:is(.rail-fx-part, .rail-feel-part):has(.fx-new) { margin-top: 0; padding-top: 0; border-top: 0; }
+.fx-new { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.fx-new > .rail-sheet-head { align-self: stretch; margin-bottom: 0; } .fx-new .rail-sheet-title { flex: 1; text-align: center; }
+.fx-new .fx-back { width: 44px; margin-left: 0; } .fx-new .cpick, .fx-new > .rail-log { margin-top: 0; }
+.fx-new-pic { position: relative; width: 104px; height: 84px; display: grid; place-items: center; padding: 0; border: 0; background: none; }
+button.fx-new-pic { cursor: pointer; } div.fx-new-pic { width: 90px; height: 90px; }
+.fx-new-pic .pic-disc { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 20%, var(--cream)); }
+.fx-new-pen { position: absolute; right: 8px; bottom: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--cream); color: var(--teal); box-shadow: var(--glass-lift); }
+.fx-new > .rail-emo-input { flex: none; width: min(300px, 100%); box-sizing: border-box; padding: 11px 16px; font-size: 16px; text-align: center; }
+.fx-new-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
 
 /* ── Marker detail popover ────────────────────────────────────── */
 .rail-detail { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 340;
@@ -2073,7 +2080,6 @@ body {
 .rail-when-add { flex: 1; border: 1px dashed var(--border); background: none; color: var(--teal); font-weight: 600; font-size: 11.5px; border-radius: 11px; padding: 10px 8px; cursor: pointer; font-family: inherit; }
 .rail-when-hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
 .rail-when-warn { font-size: 11px; font-weight: 600; color: #C4635A; margin-top: 8px; }
-.rail-log:disabled { opacity: .45; cursor: default; }
 
 /* The span a marker covers, read back — and opened for correction — in its
    detail card. */

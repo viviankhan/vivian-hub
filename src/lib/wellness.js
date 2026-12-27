@@ -150,6 +150,7 @@ export function emotionEdits(prefs, options, save) {
       if (!nm || options.some(e => e.name.toLowerCase() === nm.toLowerCase())) return
       const made = makeEmotion(nm, color)
       save({ ...was, custom: [...was.custom, made], folders: folder ? { ...was.folders, [made.id]: folder } : was.folders })
+      return made.id
     },
     onDeleteEmotion: (id) => save({ ...was, hidden: [...new Set([...was.hidden, id])] }),
     // `change` takes the list and gives it back with each one's `folder` as it should be.
@@ -235,7 +236,9 @@ export function energyMeta(v) { return ENERGY.find(m => m.v === v) || ENERGY[2] 
 
 // Resolve an id to its metadata — built-in first, then any custom emotion.
 // Hidden emotions still resolve here, so previously tagged clouds never break.
+// One not saved yet can be given as itself, { color }.
 export function emotionMeta(id) {
+  if (id?.color) return id
   return COMPLEX_EMOTIONS.find(e => e.id === id) || CUSTOM_EMOTIONS.find(e => e.id === id) || null
 }
 

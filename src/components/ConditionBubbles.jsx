@@ -9,6 +9,7 @@
 // Hold one to move it: onto another one, onto a folder, or off the open
 // folder's blob.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import ColorPickRow from './ColorPickRow.jsx'
 import { cellPath, hugPath } from '../lib/blob.js'
 import { bubblesOf, fillFolder, foldersOf, layOut, nameFor, putIn, renameFolder, suggestFor } from '../lib/fxFolders.js'
 import { pack } from '../lib/scene.js'
@@ -17,7 +18,7 @@ import { Living, Pic, colorOf } from './InsightPictures.jsx'
 const HOLD_MS = 450
 const pic = (f) => ({ kind: 'symptom', icon: f.icon, color: f.color })
 // A feeling's cloud sits in the same soft circle a condition's icon does.
-const Face = ({ it, size }) => (it.kind === 'feeling'
+export const Face = ({ it, size }) => (it.kind === 'feeling'
   ? <span className="pic-disc" style={{ width: size * .84, height: size * .84, '--c': colorOf(it) }}><Pic it={it} size={size * .8} /></span>
   : <Pic it={it} size={size} />)
 const seedOf = (s) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 7
@@ -26,9 +27,9 @@ function FolderArt({ it, art }) {
   const s = it.s, w = s * .7, h = s * .46, x = (s - w) / 2, y = s * .16, shown = it.list.slice(0, s > 140 ? 5 : 3)
   const minis = pack(shown.map((f, i) => ({ id: f.id, fx: f, size: 1 - i * .12, label: '', wide: 1, tall: 1 })), w, h, { most: s * .3, least: 14, gap: 2 })
   return <>
-    <Living className="fx-shape" w={s} h={s} d={cellPath(s, s, seedOf(it.folder))} spots={[{ x: s / 2, y: s * .42, r: s * .72, color: colorOf(art(it.list[0])) }]} />
+    <Living className="fx-shape" w={s} h={s} d={cellPath(s, s, seedOf(it.folder))} spots={[{ x: s / 2, y: s * .42, r: s * .72, color: it.list.length ? colorOf(art(it.list[0])) : 'color-mix(in srgb, var(--teal) 45%, var(--cream))' }]} />
     {minis.map(m => <span key={m.id} className="fx-mini" style={{ left: x + m.x - m.s * .42, top: y + m.y - m.s * .42 }}><Face it={art(m.fx)} size={m.s} /></span>)}
-    <b style={{ top: s * .64, fontSize: Math.max(13, Math.min(s * .16, 26, s * 1.5 / it.folder.length)) }}>{it.folder}</b>
+    <b style={{ top: s * .64, fontSize: Math.max(13, Math.min(s * .16, 26, s * 1.5 / (it.folder.length || 1))) }}>{it.folder}</b>
   </>
 }
 
@@ -104,9 +105,11 @@ function Bubbles({ list, days, art, within, flat, editing, stateOf, onTap, onFol
 //   word     what one is called: condition, feeling
 //   art      how one is drawn (Pic in InsightPictures.jsx)
 //   blank    what a new one starts as, given what's in the open folder
-//   form     what's asked about a new one
+//   colors   the colors a new one can be
+//   preview  a new one as it will look, given { draft, setDraft }
+//   form     what else is asked about a new one, if anything
 //   onEdit   gets a change to make to the whole list (lib/fxFolders.js)
-export default function BubbleFolders({ list, days, word, art = pic, kinds, stateOf, onTap, onEdit, onAdd, onDelete, blank, form, busy, className, label, testId, before, children }) {
+export default function BubbleFolders({ list, days, word, art = pic, kinds, stateOf, onTap, onEdit, onAdd, onDelete, onClose, blank, colors, preview, form, most = 24, busy, className, label, testId, before, children }) {
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(null)       // the folder you're in
   const [gather, setGather] = useState(null)   // choosing what goes in one: { name, ids, fresh }
@@ -116,8 +119,15 @@ export default function BubbleFolders({ list, days, word, art = pic, kinds, stat
   const inside = list.filter(f => f.folder === open), names = foldersOf(list), Word = word[0].toUpperCase() + word.slice(1)
   // The last one left it: back to all of them.
   useEffect(() => { if (open && !inside.length && !gather) setOpen(null) }, [open, inside.length, gather])
+  const fits = draft?.makes ? suggestFor(draft.name, list, kinds) : []
   const openAdd = () => setDraft({ name: '', ...blank(open ? inside : []), ...(open ? { folder: open } : {}) })
-  const commitAdd = () => { if (draft && draft.name.trim()) onAdd?.(draft); setDraft(null); setGather(null) }
+  // Made while choosing what goes in a folder, it's ticked for that folder and you're back there.
+  const commitAdd = () => {
+    if (!draft?.name.trim()) return
+    const { folder, ...bare } = draft, id = onAdd?.(gather ? bare : draft)
+    if (gather && id) setGather(g => ({ ...g, ids: [...g.ids, id] }))
+    setDraft(null)
+  }
   const startFolder = () => {
     const name = draft.name.trim(); if (!name) return
     const had = names.find(n => n.toLowerCase() === name.toLowerCase())
@@ -155,8 +165,8 @@ export default function BubbleFolders({ list, days, word, art = pic, kinds, stat
 
   return (
     <div className={className} role="group" aria-label={label} data-testid={testId} ref={partRef}>
-      {before}
-      {(open || gather) && (
+      {!draft && before}
+      {!draft && (open || gather) && (
         <div className="fx-top" data-stay>
           <button type="button" className="fx-back" aria-label="Back" data-testid="fx-back" onClick={back}>‹</button>
           {editing && open && !gather
@@ -164,12 +174,12 @@ export default function BubbleFolders({ list, days, word, art = pic, kinds, stat
             : <b>{gather ? `What goes in ${gather.name}?` : open}</b>}
         </div>
       )}
-      <Bubbles key={gather ? 'gather' : open ? 'in' : 'all'} list={gather || !open ? list : inside} days={days} art={art} within={gather ? null : open} flat={!!gather}
+      {!draft && <Bubbles key={gather ? 'gather' : open ? 'in' : 'all'} list={gather || !open ? list : inside} days={days} art={art} within={gather ? null : open} flat={!!gather}
         editing={editing && !gather} stateOf={gather ? f => ({ picked: gather.ids.includes(f.id) }) : stateOf}
         onTap={tapOne} onFolder={setOpen} onDrop={onEdit && drop} onHold={() => { if (!gather) setEditing(true) }}
         onDelete={onDelete} onUngroup={onEdit && (name => onEdit(l => renameFolder(l, name, null)))}
-        noAdd={!!draft || (editing && !gather)} onAdd={open && !gather && onEdit ? () => setGather({ name: open, ids: inside.map(f => f.id) }) : openAdd}
-        addLabel={gather ? `Add a new ${word}` : open ? `Add to ${open}` : `Add a ${word} or a folder`} />
+        noAdd={editing && !gather} onAdd={open && !gather && onEdit ? () => setGather({ name: open, ids: inside.map(f => f.id) }) : openAdd}
+        addLabel={gather ? `Add a new ${word}` : open ? `Add to ${open}` : `Add a ${word} or a folder`} />}
       {gather && !draft && <button type="button" className="rail-log" data-testid="fx-gather" disabled={gather.fresh && !gather.ids.length} onClick={saveGather}>Done</button>}
       {!gather && !draft && (editing
         ? <>
@@ -178,23 +188,32 @@ export default function BubbleFolders({ list, days, word, art = pic, kinds, stat
           </>
         : list.length > 0 && <button type="button" className="rail-addnote" data-testid="fx-edit" onClick={() => setEditing(true)}>Edit list</button>)}
 
-      {draft && !open && !gather && onEdit && (
-        <div className="rail-fx-seg">
-          {[[undefined, Word], ['folder', 'Folder']].map(([k, w]) => <button key={w} type="button" className={`rail-fx-seg-btn ${draft.makes === k ? 'on' : ''}`} aria-pressed={draft.makes === k} onClick={() => setDraft({ ...draft, makes: k })}>{w}</button>)}
-        </div>
-      )}
+      {/* Naming a new one has the sheet to itself, so all of it fits above the keyboard:
+          the bubble as it will look, its name, and Save. ‹ goes back to the rest. */}
       {draft && (
-        <div className="rail-fx-adder" onClick={e => e.stopPropagation()}>
-          {draft.makes === 'folder'
-            ? <div className="rail-emo-adder-row">
-                <input className="rail-emo-input" autoFocus value={draft.name} maxLength={24} placeholder="name the folder…" aria-label="Folder name" data-testid="fx-folder-name"
-                  onChange={ev => setDraft({ ...draft, name: ev.target.value })} onKeyDown={ev => { if (ev.key === 'Enter') startFolder(); if (ev.key === 'Escape') setDraft(null) }} />
-                <button type="button" className="rail-emo-ok" disabled={!draft.name.trim()} onClick={startFolder}>Next</button>
-              </div>
-            : form({ draft, setDraft, add: commitAdd, cancel: () => setDraft(null) })}
+        <div className="fx-new" data-stay data-testid="fx-new">
+          <div className="rail-sheet-head">
+            <button type="button" className="fx-back" aria-label="Back" onClick={() => setDraft(null)}>‹</button>
+            <div className="rail-sheet-title">{draft.makes ? 'New folder' : `New ${word}`}</div>
+            {onClose ? <button type="button" className="rail-sheet-close" aria-label="Close" onClick={onClose}>×</button> : <span className="fx-back" />}
+          </div>
+          {!open && !gather && onEdit && (
+            <div className="rail-fx-seg">
+              {[[undefined, Word], ['folder', 'Folder']].map(([k, w]) => <button key={w} type="button" className={`rail-fx-seg-btn ${draft.makes === k ? 'on' : ''}`} aria-pressed={draft.makes === k} onClick={() => setDraft({ ...draft, makes: k })}>{w}</button>)}
+            </div>
+          )}
+          {draft.makes ? <div className="fx-new-pic"><FolderArt art={art} it={{ s: 90, folder: '', list: list.filter(f => fits.includes(f.id)) }} /></div> : preview({ draft, setDraft })}
+          <input key={draft.makes || 'one'} className="rail-emo-input" autoFocus value={draft.name} maxLength={draft.makes ? 24 : most} autoComplete="off"
+            placeholder={draft.makes ? 'name the folder…' : `name a ${word}…`} aria-label={draft.makes ? 'Folder name' : `${Word} name`} data-testid={draft.makes ? 'fx-folder-name' : 'fx-new-name'}
+            onChange={ev => setDraft({ ...draft, name: ev.target.value })} onKeyDown={ev => { if (ev.key === 'Enter') (draft.makes ? startFolder : commitAdd)(); if (ev.key === 'Escape') { ev.stopPropagation(); setDraft(null) } }} />
+          {!draft.makes && <>
+            <ColorPickRow colors={colors} value={draft.color} onChange={color => setDraft({ ...draft, color })} />
+            {form?.({ draft, setDraft })}
+          </>}
+          <button type="button" className="rail-log" data-testid="fx-new-save" disabled={!draft.name.trim()} onClick={draft.makes ? startFolder : commitAdd}>{draft.makes ? 'Next' : 'Save'}</button>
         </div>
       )}
-      {children}
+      {!draft && children}
     </div>
   )
 }

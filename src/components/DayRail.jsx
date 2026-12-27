@@ -42,7 +42,8 @@ import { cloudFill, GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import DateField from './DateField.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
-import BubbleFolders from './ConditionBubbles.jsx'
+import BubbleFolders, { Face } from './ConditionBubbles.jsx'
+import { Pic } from './InsightPictures.jsx'
 import { FEELING_KINDS, feelingDays, loggedDays, topOf } from '../lib/fxFolders.js'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
@@ -709,7 +710,8 @@ export default function DayRail({
   const addEffect = (draft) => {
     if (!draft || !(draft.name || '').trim()) return
     const base = (effects && effects.length) ? effects : DEFAULT_EFFECTS
-    persistEffects?.([...base, makeEffect(draft)])
+    const made = makeEffect(draft); persistEffects?.([...base, made])
+    return made.id
   }
   // "Delete" a condition = hide it from the palette, keeping its definition so
   // any episode already recorded against it still resolves on the rail.
@@ -1155,7 +1157,7 @@ function useAboveKeyboard(ref) {
   const hidden = seen ? Math.round(window.innerHeight - seen.top - seen.height) : 0
   const up = hidden > 80
   useEffect(() => { if (up && ref.current?.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' }) }, [up, hidden, ref])
-  return up ? { bottom: hidden + 8, maxHeight: Math.round(seen.height) - 16 } : undefined
+  return up ? { bottom: hidden + 8, maxHeight: `calc(${Math.round(seen.height) - 40}px - env(safe-area-inset-top))` } : undefined
 }
 
 // The same sheet for a question that's answered in words.
@@ -1249,7 +1251,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
               cloud first. The why is one more tap, and never required. */}
           <div className="rail-emos-ask">What kind? <span>optional · up to {MOST_FEELINGS}</span></div>
           <FeelingPart options={emotionsForMood(options, mood)} checkins={checkins} picked={emotions} onToggle={toggleEmo}
-            onAdd={onAddEmotion} onDelete={onDeleteEmotion} onEdit={onEditEmotions} />
+            onAdd={onAddEmotion} onDelete={onDeleteEmotion} onEdit={onEditEmotions} onClose={inSheet ? null : onClose} />
           {!noting
             ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
             : <>
@@ -1260,7 +1262,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
       )}
       {!moodOnly && <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday} retrospective={retrospective}
         conditions={conditions} setConditions={conditions => change({ conditions })} clash={clash} ended={!!end}
-        onEnd={onEndEffect} onRate={onRateEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} onEditEffects={onEditEffects} />}
+        onEnd={onEndEffect} onRate={onRateEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} onEditEffects={onEditEffects} onClose={inSheet ? null : onClose} />}
       {onLog && things > 0 && (
         <>
           {timed && (
@@ -1541,7 +1543,7 @@ function shortDay(key) {
 // feelings as a page of pills: they "should be similar to the physical", in how
 // they're organized. Each is its own cloud, as on Insights, in a circle like a condition’s.
 const feelingArt = (f) => ({ kind: 'feeling', id: f.id, v: f.v })
-function FeelingPart({ options, checkins, picked, onToggle, onAdd, onDelete, onEdit }) {
+function FeelingPart({ options, checkins, picked, onToggle, onAdd, onDelete, onEdit, onClose }) {
   const { days, moodOf } = useMemo(() => feelingDays(options, checkins, dayKey()), [options.map(f => f.id).sort().join(), checkins])   // eslint-disable-line react-hooks/exhaustive-deps
   const full = picked.length >= MOST_FEELINGS
   return (
@@ -1550,15 +1552,8 @@ function FeelingPart({ options, checkins, picked, onToggle, onAdd, onDelete, onE
       stateOf={f => ({ picked: picked.includes(f.id), lock: full && !picked.includes(f.id) })} onTap={f => onToggle(f.id)}
       onEdit={onEdit} onAdd={onAdd && (d => onAdd(d.name, d.color, d.folder))} onDelete={id => { onDelete?.(id); if (picked.includes(id)) onToggle(id) }}
       blank={() => ({ color: EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)] })}
-      form={({ draft, setDraft, add, cancel }) => <>
-        <div className="rail-emo-adder-row">
-          <span className="rail-emo-dot lg" style={{ background: draft.color }} />
-          <input className="rail-emo-input" autoFocus value={draft.name} maxLength={24} placeholder="name a feeling…" onChange={ev => setDraft({ ...draft, name: ev.target.value })}
-            onKeyDown={ev => { if (ev.key === 'Enter') add(); if (ev.key === 'Escape') cancel() }} />
-          <button type="button" className="rail-emo-ok" disabled={!draft.name.trim()} onClick={add}>Add</button>
-        </div>
-        <ColorPickRow colors={EMOTION_PALETTE} value={draft.color} onChange={color => setDraft({ ...draft, color })} />
-      </>} />
+      colors={EMOTION_PALETTE} onClose={onClose}
+      preview={({ draft }) => <div className="fx-new-pic"><Face it={{ kind: 'feeling', id: draft, v: 3 }} size={100} /></div>} />
   )
 }
 
@@ -1566,7 +1561,7 @@ function FeelingPart({ options, checkins, picked, onToggle, onAdd, onDelete, onE
 // Pick as many conditions as you have, and rate or say something about each;
 // or end one that is running. The sheet around it (MomentSheet) holds the state, the "when" row
 // and the one log button, so a feeling and a condition go down together.
-function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective, conditions, setConditions, clash, ended, onEnd, onRate, onAddEffect, onDeleteEffect, onEditEffects }) {
+function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective, conditions, setConditions, clash, ended, onEnd, onRate, onAddEffect, onDeleteEffect, onEditEffects, onClose }) {
   const isPicked = id => conditions.some(c => c.effectId === id)
   const letGo = id => setConditions(conditions.filter(c => c.effectId !== id))
   const toggle = id => (isPicked(id) ? letGo(id) : setConditions([...conditions, { effectId: id, intensity: null, note: '', photos: [] }]))
@@ -1594,30 +1589,23 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
           {active.map(f => <RunningCondition key={f.id} fx={f} ep={activeEpisode(episodes, f.id)} open={rating === f.id} onOpen={setRating} onRate={onRate} onEnd={onEnd} />)}
         </div>
       )}
-      form={({ draft, setDraft, add, cancel }) => <>
-          <div className="rail-emo-adder-row">
-            <button className="rail-fxpick-ico sm" title="Choose an icon" onClick={() => setPickIcon(true)}
-              style={{ background: draft.color, color: iconColorOn(draft.color), border: 'none', cursor: 'pointer', flexShrink: 0 }}>
-              <EffectIcon icon={draft.icon} size={15} />
-            </button>
-            <input className="rail-emo-input" autoFocus value={draft.name} maxLength={60}
-              placeholder="name a condition…" onChange={ev => setDraft({ ...draft, name: ev.target.value })}
-              onKeyDown={ev => { if (ev.key === 'Enter') add(); if (ev.key === 'Escape') cancel() }} />
-            <button className="rail-emo-ok" disabled={!draft.name.trim()} onClick={add}>Add</button>
-          </div>
+      colors={EFFECT_COLORS} most={60} onClose={onClose}
+      preview={({ draft, setDraft }) => <>
+        <button type="button" className="fx-new-pic" aria-label="Choose an icon" data-testid="fx-new-icon" onClick={() => setPickIcon(true)}>
+          <Pic it={{ kind: 'symptom', icon: draft.icon, color: draft.color }} size={100} /><span className="fx-new-pen"><Icon value="glyph:pencil" size={14} /></span>
+        </button>
+        {pickIcon && <IconSearchSheet icon={draft.icon} tint={draft.color} onPick={v => setDraft(d => ({ ...d, icon: v }))} onClose={() => setPickIcon(false)} />}
+      </>}
+      form={({ draft, setDraft }) => (
+        <div className="fx-new-kinds">
           <GoodOrBad draft={draft} onChange={setDraft} />
           <div className="rail-fx-seg">
             {['physical', 'mental'].map(k => (
-              <button key={k} className={`rail-fx-seg-btn ${draft.kind === k ? 'on' : ''}`} onClick={() => setDraft({ ...draft, kind: k })}>{k === 'physical' ? 'Physical' : 'Mental'}</button>
+              <button key={k} type="button" className={`rail-fx-seg-btn ${draft.kind === k ? 'on' : ''}`} aria-pressed={draft.kind === k} onClick={() => setDraft({ ...draft, kind: k })}>{k === 'physical' ? 'Physical' : 'Mental'}</button>
             ))}
           </div>
-          <ColorPickRow colors={EFFECT_COLORS} value={draft.color} onChange={(c) => setDraft({ ...draft, color: c })} />
-          <button className="rail-fx-iconbtn" onClick={() => setPickIcon(true)}>
-            <span className="rail-fxpick-ico sm" style={{ background: draft.color, color: iconColorOn(draft.color) }}><EffectIcon icon={draft.icon} size={15} /></span>
-            Choose an icon…
-          </button>
-          {pickIcon && <IconSearchSheet icon={draft.icon} tint={draft.color} onPick={v => setDraft(d => ({ ...d, icon: v }))} onClose={() => setPickIcon(false)} />}
-      </>}>
+        </div>
+      )}>
       {conditions.map(c => {
         const f = byId.get(c.effectId), name = (f?.name || '').toLowerCase()
         return (
