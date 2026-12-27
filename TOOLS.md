@@ -89,7 +89,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **Mood clouds and sliders:** `MoodPick.jsx`; as words `ratingWords.js`. **Tabs in a page:** `Segmented.jsx`.
 - **Charts:** `MoodChart.jsx`, `TrackerCharts.jsx`, `trackerUi.jsx`. **Maps:** `SpotMap.jsx` (`spotMap.js`) for one spot, `TravelMap.jsx` (`landDots.js`, `roads.js`) for many.
 - **Sheets, how they look:** always `var(--sheet)` for the sheet, `var(--film)` over the page behind it, and `var(--glass)` for what's on it. The class `mind-sheet` in `mind-scrim` has all three. `tests/sheetLook.test.mjs` fails on any other color.
-- **Buttons on a sheet, always these:** `SheetHead.jsx` (its name, and × to leave), one main button `.rail-log` (Save, or Edit), a question's answers or a list to pick from in `.sheet-picks`, and anything lesser as a `.mind-link` in `.mind-links` under it. No Close, Cancel or Undo. A new kind of button row fails `tests/sheetLook.test.mjs`.
+- **Buttons on a sheet, always these:** `SheetHead.jsx` (its name, and × to leave), one main button `.rail-log` (Save, or Edit; a soft pill in `--go`), a question's answers or a list to pick from in `.sheet-picks`, and anything lesser as a `.mind-link` in `.mind-links` under it. No Close, Cancel or Undo. A new kind of button row fails `tests/sheetLook.test.mjs`.
 - **What was just logged from a photo:** `PhotoCard` in `FoodPhoto.jsx` (Edit and ×), for food and for `PhotoLog.jsx`.
 - **Sheets:** closing with a flick `swipeClose.js`; staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
 - **Finishing something:** `bloom.js` (the flower), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.

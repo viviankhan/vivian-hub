@@ -11,6 +11,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-27',
+    summary: 'Pop-ups look like the rest of Bloom',
+    changes: [
+      'The titles are in Bloom’s own soft lettering. They were set in a font Bloom never loaded, so your phone was using a heavy one instead.',
+      'The big dark bars are gone. Save and Edit are soft pills in your theme’s colors, answers are rounded to match, and the plain white boxes are see-through.',
+      '“Got dressed” shows your photo bigger, with your clothes drawn beside it instead of listed in words.',
+    ],
+  },
+  {
     date: '2026-12-26',
     summary: 'The Zzz comes on time',
     changes: [

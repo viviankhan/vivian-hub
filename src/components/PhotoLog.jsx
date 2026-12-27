@@ -21,13 +21,14 @@ import { Garment } from './Clothes.jsx'
 import { Closet, PieceEditor } from './Wardrobe.jsx'
 import { PhotoLightbox } from './PhotoAttach.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
+import { InlineIcon } from './IconPicker.jsx'
 import TimeField from './TimeField.jsx'
 import './photoLog.css'
 
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 const newId = () => `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-const WHAT = [['clothes', 'What I’m wearing'], ['food', 'Food'], ['other', 'Something else']]
+const WHAT = [['clothes', 'Clothes', 'dress'], ['food', 'Food', 'utensils'], ['other', 'Other', 'camera']]
 
 // The phone's own menu offers the camera and the library. Runs inside the tap itself.
 function pickPhotos(onFiles) {
@@ -181,11 +182,11 @@ function Which({ shots, onPick, onClose }) {
 
 function PicCard({ view, x, wardrobe, onEdit, onClose }) {
   const busy = view.step === 'reading', bad = view.step === 'problem', look = view.done?.[0].kind === 'look'
-  const names = look && x ? piecesOf(x.items, wardrobe).map(p => p.name) : []
+  const worn = look && x ? piecesOf(x.items, wardrobe) : []
   return <PhotoCard image={view.image || view.done?.[0].image || ''} title={busy ? (view.n > 1 ? 'Looking at your photos…' : 'Looking at your photo…') : bad ? 'That photo couldn’t be saved' : look ? 'Got dressed' : 'Photo'}
     goes={!busy} onEdit={busy || bad ? null : onEdit} onClose={onClose} aria-label="Photo" data-testid="photo-card" data-state={view.step}>
     {!busy && !bad && x && <span>{whenWords(x.at)}</span>}
-    {names.length > 0 && <small>{names.join(', ')}</small>}
+    {worn.length > 0 && <span className="food-card-clothes">{worn.slice(0, 3).map(p => <span key={p.id} role="img" aria-label={p.name}><Garment id={p.kind} piece={p.color ? p : null} size={48} /></span>)}</span>}
     {busy && view.image && <small>{FOOD_AI_LINE}</small>}
   </PhotoCard>
 }
@@ -199,8 +200,8 @@ function PicSheet({ x, wardrobe, onSave, onRemove, onClose }) {
   return <Sheet title={x.kind === 'look' ? 'Got dressed' : 'Photo'} testId="pic-sheet" onClose={onClose}>
     <div className={pieces.length ? 'pl-look' : undefined}><div className="pl-pics">{x.pics.map(id => src.get(id) && <button key={id} type="button" aria-label="See the whole photo" onClick={() => setZoom(src.get(id))}><img src={src.get(id)} alt="" /></button>)}</div>
     {pieces.length > 0 && <div className="pl-pieces">{pieces.map(p => <button key={p.id} type="button" aria-label={`Edit ${p.name}`} title={p.name} disabled={!wardrobe[p.id]} onClick={() => setEdit(p.id)}><Garment id={p.kind} piece={p.color ? p : null} size={62} /></button>)}</div>}</div>
-    <div className="food-rows"><div className="food-time"><span>Time</span><TimeField value={time} onChange={setTime} aria-label="Time" /></div>
-      <label><span>What it is</span><select data-testid="pic-what" value={what} onChange={e => setWhat(e.target.value)}>{WHAT.map(([id, words]) => <option key={id} value={id}>{words}</option>)}</select></label></div>
+    <div className="food-rows"><div className="food-time"><span>Time</span><TimeField value={time} onChange={setTime} aria-label="Time" /></div></div>
+    <div className="mind-chips pl-what" role="group" aria-label="What it is">{WHAT.map(([id, words, icon]) => <button key={id} type="button" className={`mind-chip ${what === id ? 'on' : ''}`} data-testid={`pic-${id}`} aria-pressed={what === id} onClick={() => setWhat(id)}><InlineIcon id={icon} size={15} /> {words}</button>)}</div>
     <button type="button" className="rail-log" data-testid="pic-save" onClick={() => onSave({ time, what, images: x.pics.map(id => src.get(id)).filter(Boolean) })}>Save</button>
     <div className="mind-links"><button type="button" className="mind-link" data-testid="pic-remove" onClick={onRemove}>Delete</button></div>
     <PhotoLightbox src={zoom} onClose={() => setZoom(null)} />

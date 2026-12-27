@@ -76,7 +76,7 @@ export default function Journal({ onClose, reading = false }) {
             <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:'rgba(0,0,0,.55)', fontWeight:700 }}>Thought journal</span>
             <button onClick={onClose} aria-label="Close" className="rail-sheet-close">×</button>
           </div>
-          <div style={{ fontSize:20, fontWeight:800, color:'#3b2a17', marginTop:8, fontFamily:'DM Sans,sans-serif' }}><InlineIcon id="thought" /> What’s on your mind?</div>
+          <div style={{ fontSize:26, lineHeight:1.1, fontWeight:600, color:'#3b2a17', marginTop:6, fontFamily:"'Cormorant Garamond', Georgia, serif" }}><InlineIcon id="thought" /> What’s on your mind?</div>
           <div style={{ fontSize:12, color:'rgba(0,0,0,.6)', marginTop:4 }}>
             Stamped {new Date().toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' })}{where ? ` · at ${where}` : ''}
           </div>
