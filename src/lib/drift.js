@@ -8,7 +8,7 @@
 //
 //   offPhone(text)       → true for things like a shower, that the phone isn't part of
 //   driftWords(text)     → the question
-//   nudgeWords(text)     → the same, said and not asked
+//   wantedWords(text)    → the reminder of it, after "Not yet"
 //   notYet(ctx)          → what to say to "Not yet", from what the phone and she already logged
 //   driftReminders(ctx)  → reminders for the cloud queue (lib/notifications.js)
 //
@@ -19,11 +19,8 @@
 import { called } from './callYou.js'
 import { GRACE_MINS } from './doNow.js'
 import { isVideoApp, isAlwaysOn } from './usage.js'
-import { energyOf } from './energy.js'
-import { isTiring } from './care.js'
 
 const MIN = 60000, HOUR = 60 * MIN
-const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 // Minutes after a step became the one to do.
 // The last is for a show that has been on the whole time.
 export const LOOK_AT = [8, 13, 18, 28]
@@ -44,11 +41,11 @@ export function driftWords(text) {
   const { t, verb, rest } = said(text)
   return verb ? `Are you ${ING[verb]}${rest} right now?` : `Are you doing ${t} right now?`
 }
-// Said, not asked. `leave` is what to stop first: "exit Netflix", "put the phone down".
-export function nudgeWords(text, leave = '') {
+// Her own words for it (2026-12-26): "gently check in on me 'hey... nickname, you
+// wanted to shower right now, right?'"
+export function wantedWords(text, nick = '') {
   const { t, verb, rest } = said(text)
-  if (verb) return `Time to ${leave ? `${leave} and ` : ''}${verb}${rest}.`
-  return leave ? `Time to ${leave}. ${t} is next.` : `Time for ${t}.`
+  return `${nick ? `Hey ${nick}, you` : 'You'} wanted to ${verb ? verb + rest : `do ${t}`} right now, right?`
 }
 
 //   items: [{ key, title, step, stepKey, startMs, endMs, since, dose, paused }]
@@ -74,39 +71,22 @@ export const lateNow = ({ now, bedAt, firstStart, night = false }) => night || s
   || (Number.isFinite(bedAt) && now + LATER_MINS * MIN >= bedAt && now < (firstStart ?? bedAt + 6 * HOUR) - HOUR)
 const smallHours = (ms) => new Date(ms).getHours() < 5
 
-// "Not yet." Vivian (2026-12-27), of it asking how she was: "It literally knows what
-// I'm doing from logs on me phone so it can extrapolate what to say next". Then, of
-// it asking "Want to keep it quick?": "Bloom needs to basically nudge me when I need
-// help coming to my senses". So it says what to do now, by name, and what was
-// logged. It asks nothing.
+// "Not yet." Vivian (2026-12-27): "Bloom needs to basically nudge me when I need help
+// coming to my senses". Then, of "Time to put the phone down and shower." over a list
+// of her apps and "Keep it quick": "BOSSY AS FUCK". So it only reminds her what she
+// wanted, in her words. No orders, no list of what she's been on, and how tired she is
+// isn't mentioned.
 //   text         what it's time for
 //   since        when it became the one to do
-//   putOff       when "10 more minutes" was tapped for it, if it was. It's offered once.
-//   late         it's bedtime or the middle of the night (lateNow). Being tired then
-//                says nothing ("4:10 AM LIKE ISNT IT OBVIOUS"), so it's only about bed
-//   → { say, seen: [lines], more: whether ten more minutes can be had, bed: whether it's about bed }
-export function notYet({ text, putOff = 0, sessions = [], since, now, checkins = [], episodes = [], effects = [], late = false }) {
-  if (late) return { seen: [], say: `It’s ${clock(now)}. Bed first.`, more: false, bed: true }
-  const used = sessions.filter(x => x.app && x.app !== 'Bloom' && !isAlwaysOn(x.app) && x.e > since && x.s <= now).sort((a, b) => a.s - b.s)
-  const apps = [...new Set(used.map(x => x.app))], last = used[used.length - 1], seen = []
-  const c = [...checkins].map(x => ({ at: Date.parse(x.ts || ''), energy: energyOf(x) })).filter(x => x.at <= now && now - x.at < 4 * HOUR && x.energy != null).sort((a, b) => b.at - a.at)[0]
-  const low = !!c && c.energy <= 2.5
-  const hard = episodes.filter(e => !e.end && now - Date.parse(e.start) < 24 * HOUR).map(e => effects.find(f => f.id === e.effectId)).filter(isTiring).map(f => f.name)
-  if (putOff) seen.push(`You said ${LATER_MINS} more minutes at ${clock(putOff)}.`)
-  if (apps.length) {
-    const names = apps.length > 4 ? [...apps.slice(0, 3), `${apps.length - 3} more`] : apps
-    seen.push(`${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} since ${clock(Math.max(since, used[0].s))}.`)
-  }
-  if (low) seen.push(`You logged low energy at ${clock(c.at)}.`)
-  if (hard.length) seen.push(`Still going: ${[...new Set(hard)].join(', ')}.`)
-  if (low || hard.length) seen.push('Keep it quick.')
-  // She showers with a show on, so one can come along.
-  const show = last && isVideoApp(last.app) && !putOff ? last.app : ''
-  const say = show ? `${nudgeWords(text)} ${show} can come with you.`
-    : nudgeWords(text, !apps.length ? '' : apps.length === 1 ? `exit ${last.app}` : 'put the phone down')
-  return { seen, say, more: !putOff }
+//   late         it's bedtime or the middle of the night (lateNow): it's only about bed
+//   → { say, seen: a line under it or '', bed: whether it's about bed }
+export function notYet({ text, nick = '', sessions = [], since, now, late = false }) {
+  if (late) return { say: nick ? `Hey ${nick}, bed instead?` : 'Bed instead?', seen: '', bed: true }
+  const last = sessions.filter(x => x.app && x.app !== 'Bloom' && !isAlwaysOn(x.app) && x.e > since && x.s <= now).sort((a, b) => a.s - b.s).pop()
+  // She showers with a show on, so it can come along.
+  return { say: wantedWords(text, nick), seen: last && isVideoApp(last.app) ? `${last.app} can come with you.` : '' }
 }
 
-// "10 more minutes": then a nudge, wherever she is.
+// "10 more minutes": the same reminder again then, wherever she is.
 export const LATER_MINS = 10
-export const laterReminder = ({ key, at }, { nick = '', text, url = '/' }) => ({ id: `later:${at}:${key}`, at, name: called('Hey', nick), body: `That’s ${LATER_MINS} minutes. ${nudgeWords(text)}`, url: `${url}?doing=${encodeURIComponent(key)}`, trigger: true })
+export const laterReminder = ({ key, at }, { nick = '', text, url = '/' }) => ({ id: `later:${at}:${key}`, at, name: called('Hey', nick), body: wantedWords(text), url: `${url}?doing=${encodeURIComponent(key)}`, trigger: true })
