@@ -5,6 +5,7 @@
 // It crackles slowly: every few seconds a handful of sparks. No sound.
 // With reduced motion it is one still picture; without WebGL there are only coals.
 import { useEffect, useRef } from 'react'
+import { TONES } from '../lib/camp.js'
 
 const FLAME = `precision mediump float;
 uniform vec2 R; uniform float T, fire, wind, kick;
@@ -32,13 +33,6 @@ const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 214748364
 const css = (c, a = 1) => `rgba(${c.map(v => Math.round(v)).join(',')},${a})`
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length]
-// Leaves and grass by season, as they'd look in daylight.
-const TONES = {
-  winter: { leaf: [[120, 98, 78]], grass: [[150, 132, 104], [128, 112, 92]], earth: [70, 66, 74] },
-  spring: { leaf: [[132, 176, 92], [160, 196, 110], [112, 160, 88]], grass: [[120, 172, 88], [148, 190, 104]], earth: [66, 88, 62] },
-  summer: { leaf: [[74, 128, 72], [92, 146, 78], [60, 110, 66]], grass: [[88, 138, 74], [116, 152, 84]], earth: [54, 82, 54] },
-  fall: { leaf: [[206, 104, 44], [222, 150, 54], [170, 62, 42], [192, 122, 52]], grass: [[176, 142, 82], [150, 118, 74]], earth: [92, 70, 54] },
-}
 const PINE = [62, 98, 80], BARK = [92, 72, 62], SNOW = [226, 234, 250], PETALS = [[240, 170, 192], [244, 226, 160], [206, 186, 240], [250, 240, 236]]
 
 // ── The plants. Each draws upward from 0,0; `ink` turns a daylight colour into the one to use. ──

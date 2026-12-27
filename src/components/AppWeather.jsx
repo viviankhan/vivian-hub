@@ -11,6 +11,7 @@ import { skyNow } from '../lib/nightSky.js'
 import { skyLook } from '../lib/skyLook.js'
 import { themeRgb } from './LiveSky.jsx'
 import { groundNow, hasGround } from '../lib/ground.js'
+import { seasonAt } from '../lib/camp.js'
 import Ground from './Ground.jsx'
 import { Drift } from './SeasonalEffects.jsx'
 
@@ -68,9 +69,9 @@ export function WeatherGround({ weather = true, jar = null }) {
   // The page gets room for it past everything else, so it's only there if you go looking.
   useEffect(() => { document.documentElement.classList.toggle('has-ground', there); document.documentElement.classList.toggle('has-jar', !!jar); return () => document.documentElement.classList.remove('has-ground', 'has-jar') }, [there, !!jar])
   if (!there) return null
-  if (!weather || !w) return <Ground ground={BARE} jar={jar} />
+  if (!weather || !w) return <Ground ground={BARE} jar={jar} season={seasonAt(now, wx.spot?.lat)} />
   const wet = ['rain', 'storm', 'ice'].includes(w.kind)
-  return <Ground ground={on ? g : BARE} jar={jar} storm={w.kind === 'storm'} sun={w.day && ['clear', 'partly'].includes(w.kind)} rain={wet ? (w.heavy ? 1 : .6) : 0} snowing={w.kind === 'snow' ? (w.heavy ? 1 : .7) : 0} wind={w.windy ? 1 : .3} />
+  return <Ground ground={on ? g : BARE} jar={jar} season={seasonAt(now, wx.spot.lat)} temp={w.temp} storm={w.kind === 'storm'} sun={w.day && ['clear', 'partly'].includes(w.kind)} rain={wet ? (w.heavy ? 1 : .6) : 0} snowing={w.kind === 'snow' ? (w.heavy ? 1 : .7) : 0} wind={w.windy ? 1 : .3} />
 }
 
 export default function AppWeather() {

@@ -283,6 +283,9 @@ Then (2026-12-27), of finished tasks still sitting in the Anytime list at the to
 Then (2026-12-27): "The jar itself needs better snow and water or weather physics. The weather can get in the jar. Leaves during fall and petals in the spring can accumulate over time". So what falls over the jar goes in it (`jarWeather.js`), how much is
 there comes from what really fell and the time of year (`src/lib/ground.js`), and nothing in it ever hides all the coins. And of the box of finished tasks when it's out: "layered in front" "Of everything".
 
+Then (2026-12-27), of the plain gray rise Claude had drawn under the jar: "The water?", as it looked like water and splashed. And of it drawn as grass: "Ofc that needs to change with the season and the day", then "weather
+is what i meant by day". So it is always real ground, by season and weather (`turfNow` in `src/lib/camp.js`, the campfire's own season colors), never see-through or gray, and only water or snow splashes.
+
 ## Her name and pronouns
 
 Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to
