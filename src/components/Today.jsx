@@ -3625,7 +3625,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         later: [`${LATER_MINS} more minutes`, () => { const later = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(later); try { localStorage.setItem('bloom_ask_later', JSON.stringify(later)) } catch {} }],
         missed: [NOT_DONE_LABEL, () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }],
       }
-      if (bedtime?.start) picks.bed = ['Goodnight', () => { close(); bedtime.start() }]
+      if (bedtime?.start) picks.bed = ['Goodnight', () => { close(); bedtime.start({ ask: false }) }]
       const first = picks[r.first] ? r.first : 'missed'
       const rest = ['start', 'later', 'missed'].filter(k => k !== first && !(k === 'later' && r.first === 'bed'))
       return <PromptSheet key="not-yet" title={r.say} sub={r.seen.join(' ')} testId="doing-next" onClose={close}>
