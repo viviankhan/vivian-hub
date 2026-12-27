@@ -1267,7 +1267,7 @@ export function useMindWatch({
       you={mind.you} liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
-  // `due` is when the thought shows by itself; before that it can be started from the blob's menu.
+  // `due` is when the thought shows. It is never a button in the blob's menu; sooner than that, goodnight opens from Settings.
   const bedDate = nightDue?.date || (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today)
   const bedtime = mind && rules.goodnight && !nightSeen(bedDate) && !nightBegun && !nightOpen && !nightForced
     ? { date: bedDate, due: !!nightDue, start: () => { setNightBegun(bedDate); setNightAsk(true) } } : null

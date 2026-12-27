@@ -21,6 +21,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Fewer bubbles off the blob',
+    changes: [
+      'There are never more than three now. Food and photo share one bubble. Tap it and the two come out of it.',
+      'Sleep isn’t a button anymore. Near bedtime the blob thinks “Zzz”, and tapping that starts goodnight. To start it sooner, it’s in Settings → Morning & night.',
+      'The cloud is the same. The campfire is still there at night only.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Questions come from the blob, and every sheet wears your theme',
     changes: [
       'What an app was for, being late, tasks left unchecked, a break, an easier day, meals, how you’re feeling and last night are all the “?” by the blob now, one at a time. They were lines on Today that each opened their own pop-up.',
