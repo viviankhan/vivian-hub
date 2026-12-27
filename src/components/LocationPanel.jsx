@@ -5,14 +5,11 @@
 //   (Where you are and today's plans with a place live in PlacesDay.jsx.)
 //   • inboxOffer — tasks that needed a place and didn't happen there: do it
 //     today, it's done, or remove it.
-//   • didYouDoOffer — a located task Bloom couldn't place you for: did you
+//   • didYouDoAsk — a located task Bloom couldn't place you for: did you
 //     do it? Yes ticks it; no either records that it didn't happen and leaves
 //     it there, or sends it to the inbox to do later.
 // ─────────────────────────────────────────────────────────────
 
-import { NOT_DONE_LABEL } from '../lib/notDone.js'
-
-const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const dayWord = (date) => {
   const d = new Date(), k = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
   if (date === k(d)) return 'Today'
@@ -45,18 +42,11 @@ export function inboxOffer(items = [], { onToday, onDone, onRemove }) {
   }
 }
 
-// One located task Bloom couldn't place you for, as a quiet line on Today
-// (components/QuietOffers.jsx).
-export function didYouDoOffer(pending, { onYes, onDidnt, onNo }) {
+// One located task Bloom couldn't place you for. The blob asks about it, in the
+// same sheet as anything else left unchecked (DidItHappen in Mind.jsx).
+export function didYouDoAsk(pending, open) {
   const t = pending?.[0]
   if (!t) return null
-  return {
-    key: `did:${t.key}`, kind: 'did', about: [t.key], testId: 'did-you-do', text: `Did you do ${t.title}?`,
-    sub: `${dayWord(t.date)} ${clock(t.startMs)} at ${short(t.place.name)}. I couldn’t tell where you were.`,
-    actions: [
-      { label: 'Done', testId: 'did-yes', onClick: () => onYes(t) },
-      { label: NOT_DONE_LABEL, testId: 'did-didnt', onClick: () => onDidnt(t) },
-      { label: 'Do it later', testId: 'did-no', onClick: () => onNo(t) },
-    ],
-  }
+  return { key: `did:${t.key}`, kind: 'did', about: [t.key], think: '?', say: `Did ${t.title} happen?`, item: t, open,
+    sub: ` at ${short(t.place.name)}. I couldn’t tell where you were.` }
 }

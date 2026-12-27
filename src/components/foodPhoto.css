@@ -2,7 +2,7 @@
 .food-card {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 705;
   bottom: calc(92px + env(safe-area-inset-bottom)); width: min(420px, calc(100% - 24px)); box-sizing: border-box;
-  background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 18px; padding: 12px;
+  background: var(--sheet); color: var(--text); border: 1px solid var(--sheet-edge); border-radius: 22px; padding: 12px;
   box-shadow: 0 8px 28px rgba(40, 60, 76, .16); font-family: 'DM Sans', sans-serif;
 }
 .food-card .food-x { position: absolute; top: 4px; right: 4px; margin: 0; }
@@ -31,8 +31,8 @@
    so Save is there with the keyboard up too. Nothing may be wider than the
    sheet, and text is 16px or more so an iPhone doesn't zoom in on it. */
 .food-scrim { overscroll-behavior: contain; }
-.mind-sheet.food-sheet { display: flex; flex-direction: column; max-height: min(88dvh, calc(100% - 48px)); padding: 0; overflow: hidden; outline: none; cursor: auto; }
-.food-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 18px; }
+.mind-sheet.food-sheet { display: flex; flex-direction: column; padding: 0; overflow: hidden; outline: none; cursor: auto; }
+.food-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 14px 4px 18px; }
 .food-head .mind-title, .food-head .food-x { margin: 0; }
 .food-head .mind-title { flex: 1; font-size: 18px; }
 /* The icon it has on the timeline. Tap it to pick another. */
@@ -42,7 +42,7 @@
 .food-icon:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; border-radius: 50%; }
 .food-body { flex: 1 1 auto; min-width: 0; min-height: 0; padding: 4px 18px; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .food-body > fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.food-foot { flex: none; padding: 8px 18px calc(16px + env(safe-area-inset-bottom)); }
+.food-foot { flex: none; padding: 8px 18px 18px; }
 .food-foot .food-btn { display: block; width: 100%; font-size: 14px; }
 .food-foot .food-btn:disabled { opacity: .6; }
 /* One box: what you had, with the camera inside it. */

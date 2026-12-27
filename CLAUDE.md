@@ -60,6 +60,9 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 
 - Use the theme's variables (`--teal`, `--forest`, and mixes of them), never a fixed colour or plain white for a surface.
   For a shade per name there is `themeShade` in `src/lib/usage.js`.
+- Vivian (2026-12-27), of the outfit's sheet, plain cream over a grey page: "This interface sucks. Bloom has themes and flavors, pop ups like this dime a dozen but EVERY
+  GODDAMN TIME I HAVE TO CRITIQUE IT". So every sheet is `var(--sheet)`, the page behind it `var(--film)`, and what's on it `var(--glass)`, all in one place in `index.css`
+  (`tests/sheetLook.test.mjs`). Before showing her one, look at it and ask what she'd say: is it in the theme, is there empty space doing nothing, is anything on it a plain box?
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 
@@ -138,6 +141,9 @@ Its menu (2026-12-27): "I only like max three bubbles off the blob", with food a
 
 Meds too (2026-12-27): "the did you take your meds question is supposed to be from the blob". So `MedDue` is in the blob's sheet (`medAsk` in `DayRail.jsx`), before any other
 question, and nothing about a dose sits at the top of a page.
+
+Then (2026-12-27): "move those pop-up questions into the blob". So everything Bloom asks is a "?" beside it: what an app was for, being late, unchecked tasks, a break, an easier day,
+meals, moods, last night (`asks` in `Mind.jsx`; the order is in `App.jsx`). None of them is a line on Today, and none has a sheet of its own look. "Zzz" is the only thing that offers goodnight.
 
 ## Components in a block
 

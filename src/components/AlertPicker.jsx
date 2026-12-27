@@ -58,8 +58,8 @@ export function AlertPicker({ onClose, onAdd }) {
   const quick = (hh, mm) => { setH(hh); setM(mm); setNonce(n => n + 1) }
   const summary = total === 0 ? 'at the start' : `${leadLabel(total)} before`
   return (
-    <div onClick={onClose} style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:660, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, boxShadow:'0 -10px 44px rgba(20,40,60,.28)', padding:'18px 18px calc(20px + env(safe-area-inset-bottom))' }}>
+    <div onClick={onClose} style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:660, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, boxShadow:'0 -10px 44px rgba(20,40,60,.28)', padding:'18px 18px calc(20px + env(safe-area-inset-bottom))' }}>
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:14 }}>
           <div className="serif" style={{ fontSize:19, fontWeight:700, color:'var(--text)' }}>Add Alert</div>
           <button onClick={onClose} aria-label="Close" style={{ width:34, height:34, borderRadius:'50%', border:'none', background:'#E6E4EA', color:'var(--muted)', fontSize:16, cursor:'pointer' }}>✕</button>
