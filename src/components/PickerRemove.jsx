@@ -163,11 +163,12 @@ export function HoldRow({ as: As = 'div', mode = null, onHold = null, onClick = 
 }
 
 // The button at the end of a row: ⋯ until the ×s show, then × (delete).
-// `quiet` leaves the ⋯ out, for rows that already have buttons of their own.
+// `quiet` leaves the ⋯ out, for rows that already have buttons of their own; the
+// × then sits on the row's corner. Either way, showing it never moves the row.
 export function PickerRemoveButton({ control, label, verb = 'Remove', onRemove, quiet = false }) {
   if (quiet && !control.shown) return null
   const action = control.shown ? verb : 'Actions for'
-  return <button type="button" className="picker-remove-action" data-revealed={control.shown}
+  return <button type="button" className={'picker-remove-action' + (quiet ? ' on-corner' : '')} data-revealed={control.shown}
     aria-label={action + ' ' + label}
     onPointerDown={control.newPointer} onTouchStart={control.newTouch}
     onClick={e => {
@@ -182,9 +183,9 @@ export function PickerRemoveButton({ control, label, verb = 'Remove', onRemove, 
 // Above a list while its ×s show.
 export function PickerRemoveBar({ mode }) {
   if (!mode?.shown) return null
-  return <div className="picker-remove-bar" data-testid="picker-remove-bar">
+  return <div className="picker-remove-bar" data-testid="picker-remove-bar"><div>
     <span>Tap × to delete.</span>
     <button type="button" className="picker-remove-done" data-testid="picker-remove-done"
       onClick={e => { e.stopPropagation(); mode.done() }}>Done</button>
-  </div>
+  </div></div>
 }

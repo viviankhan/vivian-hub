@@ -91,7 +91,7 @@ function TaskListRow({ task, onEdit, onRemove, mode, today, categories, routines
       {routine && <span title={routine.name} style={{ width:9, height:9, borderRadius:'50%', background:routine.tint, boxShadow:'inset 0 0 0 1px rgba(0,0,0,.12)', flexShrink:0 }} />}
       {/* Text */}
       <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ fontSize:13, color:'var(--text)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:control.shown ? 'normal' : 'nowrap' }}>{text}</div>
+        <div style={{ fontSize:13, color:'var(--text)', fontWeight:500, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{text}</div>
         {task.note && <div style={{ fontSize:11, color:'var(--muted)', marginTop:1 }}>{task.note}</div>}
         {(hasDateRange || task.autoComplete) && (
           <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', fontSize:10, color:'var(--muted)', marginTop:3 }}>
