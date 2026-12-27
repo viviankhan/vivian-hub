@@ -21,6 +21,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-26',
+    summary: 'Finish your day and the Zzz is there',
+    changes: [
+      'Once your night routine is done, or the last task of the day is, the blob thinks “Zzz” right away. It stays until you say goodnight or it’s time to wake up.',
+      'If you finish very early, it waits until two hours before it would usually come (8:30 PM for a 7:00 morning).',
+      'Something marked “Didn’t get to it” doesn’t hold it back. If your meds still need an answer, the blob asks about those first.',
+    ],
+  },
+  {
+    date: '2026-12-26',
     summary: 'The Zzz comes on time',
     changes: [
       'The blob thinks “Zzz” 8½ hours before you wake, so 10:30 PM for a 7:00 morning. It had been waiting for your Sleep block, which starts at 12:10 AM.',
@@ -82,6 +91,14 @@ const EDIT_LOG = [
       'Not yet gets an answer from what’s already logged: the apps you’ve been in, your energy, and any condition still going. So it might offer to keep it quick with Netflix on, or to let you finish up in the app you’re in. You can start it, take 10 more minutes and be asked again, or say Didn’t get to it.',
       'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
       'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'A task you finish in Focus shines',
+    changes: [
+      'When Focus closes on a finished task, its whole box lights up in the task’s own color. Light crosses it and sparkles on the upper right corner, then a small star in the circle fades into your done icon.',
+      'If the task is off the screen, Today scrolls to it first. If it’s in a folded block or routine, that row shines.',
     ],
   },
   {

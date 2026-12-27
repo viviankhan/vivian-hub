@@ -54,9 +54,9 @@ export function bedMsFor(date, bedtime) {
 // null when there is none of these: Bloom doesn't guess.
 //   tonight, morning — schedule rows for `date` and the day after: [{ title, cat, catName, startMs, block }]
 const SLEEP_WORD = /\b(sleep|bed|bedtime|lights out)\b/i, WAKE_WORD = /\b(wake|wake-?up|get up|alarm|rise and shine)\b/i
+const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || (SLEEP_WORD.test(String(t.title || '')) && !WAKE_WORD.test(String(t.title || '')))
 export function sleepAskMs({ date, tonight = [], morning = [], wake = '', readyMins = 0 } = {}) {
   const eve = atHour(date, 18), dawn = atHour(date, 30), timed = (t) => t && Number.isFinite(t.startMs)
-  const isSleep = (t) => String(t.cat || '').toLowerCase() === 'sleep' || /^sleep$/i.test(String(t.catName || '').trim()) || (SLEEP_WORD.test(String(t.title || '')) && !WAKE_WORD.test(String(t.title || '')))
   const period = [...tonight, ...morning].filter(t => timed(t) && t.startMs >= eve && t.startMs < dawn && isSleep(t)).sort((x, y) => x.startMs - y.startMs)[0]
   if (period) return period.startMs
   const up = wakeFor({ date: shiftDay(date, 1), morning, wake, readyMins })
@@ -71,6 +71,30 @@ export function zzzFromMs(o = {}) {
   const bed = sleepAskMs(o), up = bed == null ? null : wakeFor({ ...o, date: shiftDay(o.date, 1) })
   return up ? Math.min(bed, up.at - SLEEP_BEFORE_WAKE_MIN * MIN) : bed
 }
+
+// Is the day done? Vivian (2026-12-26): the Zzz "should ALWAYS appear after I've
+// completed my nightly routine", which is "somewhat proximal to the time I sleep",
+// and "always after the last task of the day is done". So it is when either is true:
+//   the night routine is finished: ticked itself, or everything in it has an
+//     answer and at least one of them is done
+//   the last thing planned that evening is done, whatever was left open before it.
+//     One you didn't get to is passed over, and Sleep isn't one.
+//   list: [{ title, block, startMs, endMs, done, missed, items: [{ done, missed }] }] for that evening
+const NIGHT_ROUTINE = /\b(night|nightly|night-?time|evening|bed ?time) routine\b/i
+export function eveningDone(list = []) {
+  const answer = (x) => {
+    const items = x.items || []
+    if (x.missed || (!x.done && items.length && items.every(i => i.missed))) return 'missed'
+    return x.done || (items.some(i => i.done) && items.every(i => i.done || i.missed)) ? 'done' : ''
+  }
+  const routine = list.filter(x => NIGHT_ROUTINE.test(String(x.title || '')))
+  if (routine.length && routine.every(x => answer(x) === 'done')) return true
+  const last = list.filter(x => (NIGHT_ROUTINE.test(String(x.title || '')) || !isSleep(x)) && answer(x) !== 'missed')
+    .sort((a, b) => (a.endMs ?? a.startMs) - (b.endMs ?? b.startMs) || a.startMs - b.startMs).at(-1)
+  return !!last && answer(last) === 'done'
+}
+// Done earlier than this before the Zzz would come anyway, it waits until then.
+export const NEAR_BED_MIN = 120
 
 // When you wake on the morning of `date`: the time the alarm is for. Read in
 // this order:
@@ -131,11 +155,15 @@ export function shortcutRunLink(name, text = '') {
 //   lead — minutes before `bedtime` that it starts
 //   askAt(date) — instead of a bedtime: the moment itself for that night (ms), or null for none
 //   fromAt(date) — when it may start before that (zzzFromMs)
-export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => false, lead = GOODNIGHT_LEAD_MIN, askAt = null, fromAt = null } = {}) {
+//   ready(date) — true once that evening is done (eveningDone): then it's time, from two
+//     hours before it would be anyway (8 PM with no bedtime) until you wake (wakeOn(date) → ms, or 6 AM)
+export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => false, lead = GOODNIGHT_LEAD_MIN, askAt = null, fromAt = null, ready = null, wakeOn = () => null } = {}) {
   if (!askAt && !HHMM.test(String(bedtime || ''))) return null
   const today = dayKeyOf(now)
   for (const date of [today, shiftDay(today, -1)]) {
     const bedMs = askAt ? askAt(date) : bedMsFor(date, bedtime), at = (askAt && fromAt?.(date)) || bedMs - (askAt ? 0 : lead) * MIN
+    const known = bedMs != null && Number.isFinite(at), near = known ? at - NEAR_BED_MIN * MIN : atHour(date, 20)
+    if (ready && now >= near && now < (wakeOn(shiftDay(date, 1)) ?? atHour(date, 30)) && ready(date)) return seen(date) ? null : { date, at: known ? Math.min(at, now) : now, bedMs: known ? bedMs : now }
     if (!Number.isFinite(bedMs)) continue
     if (now >= at && now < bedMs + GOODNIGHT_OPEN_MIN * MIN) return seen(date) ? null : { date, at, bedMs }
   }

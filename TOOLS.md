@@ -92,7 +92,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **Buttons on a sheet, always these:** `SheetHead.jsx` (its name, and × to leave), one main button `.rail-log` (Save, or Edit; a soft pill in `--go`), a question's answers or a list to pick from in `.sheet-picks`, and anything lesser as a `.mind-link` in `.mind-links` under it. No Close, Cancel or Undo. A new kind of button row fails `tests/sheetLook.test.mjs`.
 - **What was just logged from a photo:** `PhotoCard` in `FoodPhoto.jsx` (Edit and ×), for food and for `PhotoLog.jsx`.
 - **Sheets:** closing with a flick `swipeClose.js`; staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
-- **Finishing something:** `bloom.js` (the flower), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
+- **Finishing something:** `bloom.js` (the flower, and `shineOnce` for a task finished in Focus), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
 - **Clothes:** `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
 
 ## Pages, and what's on them
