@@ -13,6 +13,7 @@
 // when the device asks for reduced motion.
 import { useMemo } from 'react'
 import AppWeather from './AppWeather.jsx'
+import { LEAF_COLORS, LEAF_KINDS, LEAF_PATHS } from '../lib/leafShapes.js'
 
 const rnd = (a, b) => a + Math.random() * (b - a)
 const pick = arr => arr[Math.floor(Math.random() * arr.length)]
@@ -23,13 +24,13 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)]
 const EFFECTS = {
   // Spring — pastel petals.
   petals: { count: 13, size: [12, 20], mode: 'fall', dur: [20, 34], op: [0.30, 0.52],
-    kinds: ['petal'], colors: ['#F4A6C0', '#F6C6D4', '#EBB6E4', '#F7D9E4', '#F2B8CE', '#E7C7F0'] },
+    kinds: ['petal'], colors: LEAF_COLORS.petal },
   // Summer — green leaves with a scatter of dandelion puffs.
   greenleaves: { count: 13, size: [12, 20], mode: 'fall', dur: [22, 38], op: [0.30, 0.52],
     kinds: ['leaf', 'leaf', 'leaf', 'dandelion'], colors: ['#6FA84E', '#84B85C', '#5C9A46', '#A6C97E', '#8FBF63'] },
   // Fall — maple + oak leaves in an autumn palette (red, rust, orange, gold).
   leaves: { count: 15, size: [13, 22], mode: 'fall', dur: [18, 32], op: [0.34, 0.56],
-    kinds: ['maple', 'oak', 'maple', 'leaf'], colors: ['#C8452E', '#E0692F', '#E8A32E', '#D98A2B', '#B8632E', '#CF7A3A', '#E6B84A', '#A83C28'] },
+    kinds: LEAF_KINDS.leaf, colors: LEAF_COLORS.leaf },
   // Winter — six-fold snowflakes with an occasional soft speck.
   snow: { count: 20, size: [8, 16], mode: 'fall', dur: [22, 40], op: [0.5, 0.85],
     kinds: ['flake', 'flake', 'flake', 'dot'], colors: ['#FFFFFF', '#EAF2FA', '#E3EEF8'] },
@@ -66,21 +67,21 @@ function Petal({ size, color }) {
 function SimpleLeaf({ size, color }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
-      <path d="M12 2c5 3 8 7 8 12 0 4-3 8-8 8-1-6 0-12 3-16-4 2-7 6-8 11-1-4 0-11 5-15Z" />
+      <path d={LEAF_PATHS.leaf} />
     </svg>
   )
 }
 function MapleLeaf({ size, color }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
-      <path d="M12 1.6l1.5 3.6 2.9-1.6-1.1 3.4 3.9-.6-2.6 2.7 3.6 1.6-3.7 1 1.7 3.3-3.6-1.4-.3 3.9-1.8-2.6v5.1h-1v-5.1l-1.8 2.6-.3-3.9-3.6 1.4 1.7-3.3-3.7-1 3.6-1.6-2.6-2.7 3.9.6-1.1-3.4 2.9 1.6z" />
+      <path d={LEAF_PATHS.maple} />
     </svg>
   )
 }
 function OakLeaf({ size, color }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-hidden="true">
-      <path d="M12 2c.7 1.3 1.6 1.4 2.6.7-.3 1.4.5 2 1.7 1.7-.6 1.3.2 2 1.5 2-1 1-1 1.8.2 2.4-1.2.5-1.2 1.4-.2 2.2-1.3.1-1.6 1-1 2.2-1.3-.5-1.9.2-1.8 1.7-1-.8-1.9-.5-2.5.8-.6-1.3-1.5-1.6-2.5-.8.1-1.5-.5-2.2-1.8-1.7.6-1.2.3-2.1-1-2.2 1-.8 1-1.7-.2-2.2 1.2-.6 1.2-1.4.2-2.4 1.3 0 2.1-.7 1.5-2 1.2.3 2-.3 1.7-1.7 1 .7 1.9.6 2.6-.7z" />
+      <path d={LEAF_PATHS.oak} />
       <rect x="11.5" y="16" width="1" height="6" rx="0.5" />
     </svg>
   )

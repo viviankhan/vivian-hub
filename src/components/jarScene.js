@@ -4,9 +4,11 @@
 // "those aren't coin physics". So a coin here is a thin, heavy disc: it tumbles in,
 // clatters, lies flat or leans on the glass, and stacks. The physics is planck
 // (Box2D), seen from the side; each coin is then drawn as a disc in 3D. The jar
-// rides on the snow and floats on the rain; in water the coins sink slowly; wind
-// rattles them, and thunder makes them hop. What they are is lib/coinJar.js.
+// rides on the snow and floats on the rain, bobbing; wind rattles the coins, and thunder
+// makes them hop. What gets in (water, snow, leaves) is jarWeather.js. What the coins are
+// is lib/coinJar.js.
 import { Chain, Polygon, Vec2, World } from 'planck'
+import { makeInside } from './jarWeather.js'
 
 const HALF = 56, TALL = 126, NECK = 43, CORNER = 18
 const M = 30, PULL = 2300   // px to a metre of the physics, and how hard things fall, in px/s²
@@ -25,7 +27,7 @@ export function makeJar() {
   wall.push([HALF, 92], [NECK, 112], [NECK, TALL], [NECK + 60, TALL + 190])
   world.createBody().createFixture({ shape: new Chain([...wall.map(([x, y]) => [-x, y]).reverse(), ...wall].map(([x, y]) => new Vec2(x / M, y / M)), false), friction: .25, restitution: .3 })
 
-  let coins = [], waiting = [], clock = 0, fill = 0, boom = 4, flash = 0, glint = null, was = 0
+  let coins = [], waiting = [], clock = 0, vy = 0, va = 0, put = false, boom = 4, flash = 0, glint = null, was = 0
   const jar = { x: 0, y: 0, a: 0, tall: TALL, coins: () => coins }
   const shape = (c) => {
     for (let f = c.body.getFixtureList(); f; f = c.body.getFixtureList()) c.body.destroyFixture(f)
@@ -43,23 +45,21 @@ export function makeJar() {
   const drop = (c, high) => {
     const q = seeded(c.id), side = q() - .5
     c.yaw = q() * 6; c.spin = q() * 6
-    c.body = world.createBody({ type: 'dynamic', bullet: true, position: new Vec2(side * 34 / M, high / M), angle: (q() - .5) * 2.4, angularDamping: .4 })
+    c.body = world.createBody({ type: 'dynamic', bullet: true, position: new Vec2(side * (inside.snowy() ? 58 : 34) / M, high / M), angle: (q() - .5) * 2.4, angularDamping: .4 })
     c.body.setLinearVelocity(new Vec2(-side * 2, -4)); c.body.setAngularVelocity((q() < .5 ? -1 : 1) * (5 + q() * 9)); shape(c); read(c); coins.push(c)
   }
-  const step = (dt, wet) => {
-    for (const c of coins) {
-      const under = clamp((wet - c.y + c.r * .3) / (c.r * .6), 0, 1)
-      c.body.setLinearDamping(under * 9); c.body.setAngularDamping(.4 + under * 6)
-    }
-    world.step(dt, 10, 6)
+  const step = (dt) => {
+    inside.drag(dt); world.step(dt, 10, 6); inside.read()
     for (const c of coins) {
       if (!c.body.isAwake()) continue
       read(c); const w = c.body.getAngularVelocity(); c.yaw += w * dt * .45; c.spin += w * dt * .3
       if (c.y < -30 || Math.abs(c.x) > 160) { c.body.setPosition(new Vec2(0, 200 / M)); c.body.setLinearVelocity(new Vec2(0, 0)); read(c) }   // never lost
     }
   }
-  const rest = (n) => { for (let i = 0; i < n; i++) step(1 / 100, 0) }
+  const rest = (n) => { for (let i = 0; i < n; i++) step(1 / 100) }
   const wake = () => { for (const c of coins) c.body.setAwake(true) }
+  // What fell in it before you looked goes in first, so the coins land on that.
+  jar.weather = (g) => { if (inside.set(g)) rest(160) }
   // seen: ids already in the jar last time. Those are just there; the rest drop in.
   jar.set = (list, seen) => {
     const have = new Map([...coins, ...waiting].map(c => [c.id, c])), ids = new Set(list.map(c => c.id)), there = [], count = coins.length
@@ -71,25 +71,36 @@ export function makeJar() {
     if (there.length) rest(220)
   }
   jar.settle = () => { for (const c of waiting) { drop(c, 105); rest(22) } waiting = []; rest(260) }
-  // now: { x, y (its foot, in page px from the top of the canvas), slope, lean, wind, storm, rain, water, sun }
+  // now: { x, y (its foot, in page px from the top of the canvas), slope, afloat, lean, wind, storm, sun }
   jar.move = (dt, ms, now) => {
-    clock += dt; jar.x = now.x; jar.y = now.y; jar.a += (now.slope + now.lean * .05 - jar.a) * (dt ? Math.min(1, dt * 6) : 1)
-    fill += ((now.rain ? .34 : now.water * .3) - fill) * Math.min(1, dt * .25)
+    clock += dt; jar.x = now.x; const to = now.slope + now.lean * .05
+    // Afloat it has weight: it bobs and rocks before it settles. On the ground it just stands.
+    if (now.afloat && put && dt) { vy += ((now.y - jar.y) * 42 - vy * 2.6) * dt; jar.y += vy * dt; va += ((to - jar.a) * 34 - va * 2.2) * dt; jar.a += va * dt } else { vy = va = 0; jar.y = now.y; jar.a += (to - jar.a) * (dt ? Math.min(1, dt * 6) : 1) }
+    put = true; jar.vy = vy
     if (waiting.length && clock > .3) { clock = 0; drop(waiting.shift(), 250); jar.onDrop?.(coins.at(-1).id) }
     if (now.storm && (boom -= dt) < 0) { boom = 4 + Math.random() * 6; flash = 1; for (const c of coins) { const v = c.body.getLinearVelocity(); c.body.setLinearVelocity(new Vec2(v.x + (Math.random() - .5) * 7, v.y + 9 + Math.random() * 9)); c.body.setAngularVelocity((Math.random() - .5) * 16) } }
     flash = Math.max(0, flash - dt * 2.2)
     const gust = now.wind > .5 ? Math.sin(ms / 90) * Math.max(0, Math.sin(ms / 1900)) ** 3 * .5 * now.wind : 0
     // Which way is down, for the coins: the phone's tilt, and the jar's own.
-    const side = clamp(now.lean * .95 - Math.sin(jar.a) + gust, -.95, .95)
+    const side = clamp(now.lean * (now.afloat ? .5 : .74) + Math.sin(jar.a) + gust, -.95, .95)
     if (Math.abs(side - was) > .012) { was = side; world.setGravity(new Vec2(side * PULL / M, -Math.sqrt(1 - side * side) * PULL / M)); wake() }
-    if (dt) for (let i = 0; i < 3; i++) step(dt / 3, fill * TALL)
+    inside.move(dt, side)
+    if (dt) for (let i = 0; i < 3; i++) step(dt / 3)
     if (now.sun && coins.length && (!glint || ms > glint.t + 1100)) glint = { t: ms + Math.random() * 1500, c: coins[Math.floor(Math.random() * coins.length)] }
   }
   // Nothing in it is moving, so there is nothing new to draw.
-  jar.resting = (ms) => !waiting.length && !flash && !(glint && ms > glint.t && ms < glint.t + 600) && coins.every(c => !c.body.isAwake())
+  jar.resting = (ms) => !waiting.length && inside.quiet() && !flash && !(glint && ms > glint.t && ms < glint.t + 600) && coins.every(c => !c.body.isAwake())
   jar.shine = (ms) => { if (coins.length) glint = { t: ms + 60, c: coins[Math.floor(Math.random() * coins.length)] } }
-  jar.poke = (px, py) => { const [lx, ly] = local(px, py); for (const c of coins) { const d = Math.hypot(c.x - lx, c.y - ly); if (d < 60) { c.body.setLinearVelocity(new Vec2((c.x - lx) * .06, (60 - d) * .16)); c.body.setAngularVelocity((c.x - lx) * -.12) } } }
+  jar.poke = (px, py) => { const [lx, ly] = local(px, py); inside.poke(lx, ly); for (const c of coins) { const d = Math.hypot(c.x - lx, c.y - ly); if (d < 60) { c.body.setLinearVelocity(new Vec2((c.x - lx) * .06, (60 - d) * .16)); c.body.setAngularVelocity((c.x - lx) * -.12) } } }
   const local = (px, py) => { const dx = px - jar.x, dy = py - jar.y, s = Math.sin(-jar.a), k = Math.cos(-jar.a); return [dx * k - dy * s, -(dx * s + dy * k)] }
+  // Something falling from `was` to py at px: 'in' through the neck, 'lip', 'glass' (a shoulder), or nothing.
+  jar.meet = (px, py, was) => {
+    const [lx, ly] = local(px, py), [, l0] = local(px, was), ax = Math.abs(lx)
+    if (l0 > TALL + 2 && ly <= TALL + 2) return ax < NECK - 3 ? 'in' : ax < NECK + 5 ? 'lip' : null
+    const top = 114 - (ax - NECK) * 1.4; return ax >= NECK && ax < HALF + 2 && l0 > top && ly <= top ? 'glass' : null
+  }
+  jar.rain = (px, py) => inside.rain(local(px, py)[0]); jar.flake = (px, py, r) => inside.flake(local(px, py)[0], r); jar.bead = (px, py) => inside.bead(...local(px, py))
+  jar.leaf = (l, px, py, vx) => inside.leaf(l, local(px, py)[0], vx); jar.jolt = (k) => inside.jolt(k)
   // How a coin is turned toward us: `open` is how much of its face shows (0 edge on, 1 full), `turn` which way it leans on screen.
   const pose = (c) => {
     const n = -Math.sin(c.a), up = Math.cos(c.a), nx = n * Math.cos(c.yaw), nz = n * Math.sin(c.yaw)
@@ -125,19 +136,21 @@ export function makeJar() {
     x.restore()
     x.save(); x.translate(p.x, -c.y); x.rotate(p.turn); x.beginPath(); x.ellipse(0, -up, r, ry, 0, 0, 7); x.strokeStyle = picked ? '#fff' : hi; x.globalAlpha = picked ? 1 : .7; x.lineWidth = picked ? 2.6 : .8; x.stroke(); x.restore()
   }
+  const inside = makeInside({ world, M, PULL, HALF, TALL, NECK, halfAt, coins: () => coins, pose, glass })
   const place = (x) => { x.save(); x.translate(jar.x, jar.y); x.rotate(jar.a) }
   jar.paint = (x, ms, { css, C, WHITE, mix, snow = 0, picked = null }) => {
-    const tint = mix(C.teal, WHITE, .35); place(x)
+    const tint = mix(C.teal, WHITE, .35), k = { css, C, WHITE, mix }; place(x)
     x.fillStyle = css(mix(C.forest, WHITE, .2), .13); x.beginPath(); x.ellipse(3, 4, HALF + 8, 7, 0, 0, 7); x.fill()
     glass(x); let f = x.createLinearGradient(-HALF, 0, HALF, 0); f.addColorStop(0, css(tint, .34)); f.addColorStop(.3, css(mix(tint, WHITE, .6), .22)); f.addColorStop(.75, css(mix(tint, WHITE, .5), .2)); f.addColorStop(1, css(tint, .4)); x.fillStyle = f; x.fill()
     x.strokeStyle = css(tint, .7); x.lineWidth = 1.2; x.beginPath(); x.ellipse(0, -TALL, NECK, 6, 0, Math.PI, Math.PI * 2); x.stroke()
-    for (const c of [...coins].sort((a, b) => a.y - b.y)) coin(x, c, c.id === picked)
-    if (fill > .015) { x.save(); glass(x); x.clip(); const y = -fill * TALL; x.rotate(-jar.a * .8); x.beginPath(); x.moveTo(-80, 20); for (let i = -80; i <= 80; i += 8) x.lineTo(i, y + Math.sin(i * .09 + ms / 420) * 1.5); x.lineTo(80, 20); x.closePath(); x.fillStyle = css(mix(C.teal, [.5, .72, .95], .5), .36); x.fill(); x.restore() }
+    inside.paintCap(x, snow, true, k); inside.paintBack(x, k)
+    for (const c of [...coins, ...inside.leaves()].sort((a, b) => a.y - b.y)) c.what ? inside.leaf1(x, c) : coin(x, c, c.id === picked)
+    inside.paintFront(x, ms, k)
     glass(x); x.strokeStyle = css(mix(tint, C.forest, .25), .62); x.lineWidth = 2; x.stroke()
     x.lineCap = 'round'; x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 5; x.beginPath(); x.moveTo(-HALF + 8, -86); x.lineTo(-HALF + 8, -30); x.stroke(); x.lineWidth = 2.4; x.beginPath(); x.moveTo(HALF - 7, -80); x.lineTo(HALF - 7, -52); x.stroke()
     // The lip.
     f = x.createLinearGradient(-NECK, 0, NECK, 0); f.addColorStop(0, css(tint, .85)); f.addColorStop(.35, 'rgba(255,255,255,.9)'); f.addColorStop(1, css(tint, .85)); x.strokeStyle = f; x.lineWidth = 4.5; x.beginPath(); x.ellipse(0, -TALL, NECK + 2, 6.5, 0, 0, Math.PI); x.stroke()
-    if (snow > 0) { x.strokeStyle = '#fff'; x.lineWidth = 4 + snow * 6; x.beginPath(); x.ellipse(0, -TALL - 2, NECK + 1, 6, 0, .1, Math.PI - .1); x.stroke(); const g = x.createLinearGradient(0, 0, 0, -34); g.addColorStop(0, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); glass(x); x.fillStyle = g; x.fill() }
+    inside.paintCap(x, snow, false, k); inside.paintBeads(x, k)
     if (glint && ms > glint.t && ms < glint.t + 600 && coins.includes(glint.c)) { const k = Math.sin((ms - glint.t) / 600 * Math.PI), q = 9 * k, c = glint.c; x.save(); x.translate(pose(c).x + c.r * .4, -c.y - c.r * THICK / 2); x.strokeStyle = '#fff'; x.lineWidth = 1.8; for (const a of [0, Math.PI / 2]) { x.beginPath(); x.moveTo(-Math.cos(a) * q, -Math.sin(a) * q); x.lineTo(Math.cos(a) * q, Math.sin(a) * q); x.stroke() } x.restore() }
     if (flash > 0) { glass(x); x.fillStyle = `rgba(255,255,255,${flash * .6})`; x.fill() }
     x.restore()

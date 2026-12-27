@@ -12,8 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
-    summary: 'Dry ground doesn’t splash',
-    changes: ['At the very bottom of Today, tapping, tilting or scrolling threw up water drops even when no rain had fallen. Now it only splashes when there’s rain or a puddle. Snow still scatters.'],
+    summary: 'The weather gets in the coin jar',
+    changes: [
+      'The jar is open now. Rain, snow, leaves and petals that come down over it go in, and land on the coins.',
+      'Water in the jar sloshes when you tilt the phone, scroll or tap it, and splashes when a coin drops in. It stays after the puddle outside has gone. When it’s deep enough outside, the jar floats and bobs.',
+      'Snow heaps up in the jar and holds the coins. It slides when you tilt, melts to water when it’s warm, and settles on the rim. Outside, it drifts against the jar.',
+      'Rain that hits the glass splashes and runs down it.',
+      'Leaves build up from September to November, and petals from March to May, on the ground and in the jar. They float on water, blow about in the wind, and scatter when you tap.',
+    ],
   },
   {
     date: '2026-12-27',
