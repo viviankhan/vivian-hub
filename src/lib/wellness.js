@@ -398,27 +398,18 @@ export function makeEffect({ name, icon, color, kind, good }) {
 // ── Intensity (the 1–10 scale a condition is felt at) ──────────
 // Health tracking is only worth much to a clinician if it carries *how bad*, not
 // just *whether*. Ten steps, matching the 0–10 scale a doctor already asks in —
-// so a span read back from the rail can be quoted straight into a visit. The
-// bands are the standard mild / moderate / severe wording.
+// so a span read back from the rail can be quoted straight into a visit.
 export const INTENSITY_MAX = 10
-export function intensityLabel(n) {
-  const v = Math.round(n || 0)
-  if (v <= 0) return ''
-  if (v <= 3) return 'Mild'
-  if (v <= 6) return 'Moderate'
-  if (v <= 8) return 'Severe'
-  return 'Worst it gets'
-}
-// How a 1–10 reads, with 5 as an ordinary amount of it. The words lean one
-// way for something bad (a migraine) and the other for something good (calm).
+// How a condition's 1–10 reads, on its slider and everywhere after. It says how
+// much of it there is now, never against a usual: something that happens once
+// has no usual (Vivian, 2026-12-27). Good and bad read the same but for that word.
 export function strengthLabel(n, good = false) {
   const v = Math.round(n || 0)
   if (v <= 0) return ''
   if (v <= 2) return 'Barely there'
-  if (v <= 4) return 'Less than usual'
-  if (v === 5) return 'Average'
-  if (v <= 7) return 'More than usual'
-  if (v <= 9) return good ? 'Really good' : 'Severe'
+  if (v <= 4) return 'A little'
+  if (v <= 6) return good ? 'Pretty good' : 'Pretty bad'
+  if (v <= 9) return good ? 'Really good' : 'Really bad'
   return good ? 'Best it gets' : 'Worst it gets'
 }
 export function strengthColor(n, good = false) {
@@ -431,7 +422,7 @@ export function strengthColor(n, good = false) {
 // have. A strong migraine reads hot (orange, red); a strong Healthy or Calm
 // reads green, because more of it is better.
 export function conditionIntensityColor(n, fx) { return strengthColor(n, isGoodState(fx)) }
-export function conditionIntensityLabel(n, fx) { return isGoodState(fx) ? strengthLabel(n, true) : intensityLabel(n) }
+export function conditionIntensityLabel(n, fx) { return strengthLabel(n, isGoodState(fx)) }
 // The scale runs cool → hot, so the row of dots reads as a ramp at a glance and
 // a severe day is visibly a severe day in the journal.
 export function intensityColor(n) {

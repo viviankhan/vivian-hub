@@ -117,3 +117,20 @@ export function tickedByHand(list, was) {
     return rest
   })
 }
+
+// The ticks on a repeating task's own steps for one day, for its sheet: the same
+// ones Today shows, read and written as you tap. Ticking the last one ticks the task.
+export function stepTicks(task, date, { todos, syncToggle, taskDone = false }) {
+  if (!task || !date || !syncToggle) return null
+  const done = (id) => (todos || {})[`${date}_${task.id}~${id}`] === true
+  return {
+    has: (id) => (task.subtasks || []).some(s => s.id === id),
+    done,
+    set: (step, next) => {
+      const cat = task.tag || task.cat || null
+      syncToggle(`${task.id}~${step.id}`, step.text, cat, date, !!next, { quiet: true })
+      const due = (task.subtasks || []).filter(s => stepOnDay(s, date))
+      if (next && !taskDone && due.length && due.every(s => s.id === step.id || done(s.id))) syncToggle(task.id, task.title || task.label, cat, date, true, { keepSteps: true })
+    },
+  }
+}

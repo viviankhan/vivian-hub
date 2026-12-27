@@ -90,7 +90,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **Charts:** `MoodChart.jsx`, `TrackerCharts.jsx`, `trackerUi.jsx`. **Maps:** `SpotMap.jsx` (`spotMap.js`) for one spot, `TravelMap.jsx` (`landDots.js`, `roads.js`) for many.
 - **Sheets, how they look:** always `var(--sheet)` for the sheet, `var(--film)` over the page behind it, and `var(--glass)` for what's on it. The class `mind-sheet` in `mind-scrim` has all three. `tests/sheetLook.test.mjs` fails on any other color.
 - **Sheets:** closing with a flick `swipeClose.js`; staying above the keyboard `useVisibleViewport.js`; focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
-- **Finishing something:** `bloom.js` (the flower), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
+- **Finishing something:** `bloom.js` (the flower, and `shineOnce` for a task finished in Focus), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
 - **Clothes:** `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
 
 ## Pages, and what's on them

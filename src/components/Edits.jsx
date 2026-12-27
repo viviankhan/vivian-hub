@@ -11,6 +11,22 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-27',
+    summary: 'A task’s sheet and Today show the same ticks',
+    changes: [
+      'Open a repeating task and its steps are ticked the way they are on Today. Before, its main steps always looked empty there, and ticking one in the sheet didn’t count.',
+      'Tick or untick a step in either place and it changes in both, right away. It’s the same from the Calendar.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Condition sliders don’t say “than usual” anymore',
+    changes: [
+      'Something good, like Calm, now reads Barely there, A little, Pretty good, Really good or Best it gets. Something like nausea reads the same, with bad for good: Pretty bad, Really bad, Worst it gets. “Average” under the middle is gone too.',
+      'The slider and the saved card use the same words now. What you already rated keeps its number.',
+    ],
+  },
+  {
     date: '2026-12-26',
     summary: 'Bloom asks when you’re on your phone and it’s time to shower',
     changes: [
@@ -19,6 +35,14 @@ const EDIT_LOG = [
       'Not yet gets an answer from what’s already logged: the apps you’ve been in, your energy, and any condition still going. So it might offer to keep it quick with Netflix on, or to let you finish up in the app you’re in. You can start it, take 10 more minutes and be asked again, or say Didn’t get to it.',
       'If a show has just been playing by itself, Bloom takes it that you’re showering with it on, and only asks after about half an hour.',
       'It asks once for each step and at most every half hour. Near bedtime, the bedtime reminder does this instead.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'A task you finish in Focus shines',
+    changes: [
+      'When Focus closes on a finished task, a soft star of light in your theme’s color opens on its circle, anime style. It stays in the circle a moment, then fades into your done icon.',
+      'If the task is off the screen, Today scrolls to it first. If it’s in a folded block or routine, that row gets the star.',
     ],
   },
   {
