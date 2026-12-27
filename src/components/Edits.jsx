@@ -15,6 +15,7 @@ const EDIT_LOG = [
     summary: 'Today: the scroll button goes by where now is',
     changes: [
       'Scroll toward now, from above or below, and the small button takes you to now. Scroll away from it and the button takes you to that end of the day: the top when you’re above now, the bottom when you’re below it.',
+      'Other days have no now, so there it’s just the top and the bottom.',
     ],
   },
   {

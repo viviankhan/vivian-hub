@@ -6548,7 +6548,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
             style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)' }}><InlineIcon id="sparkles" size={18} />Assistant{readyCount(queueItems) > 0 ? ` (${readyCount(queueItems)})` : ''}</button>
         </>)}
         {/* Last, so it is on top of whatever the stack holds. */}
-        <ScrollJump menuOpen={fabOpen} toNow={jumpToNow} nowSpot={nowSpot} away={viewDate !== today} />
+        <ScrollJump menuOpen={fabOpen} toNow={jumpToNow} nowSpot={nowSpot} />
       </div>
       {componentMode === 'create' && composeHost && <AddItemModal openTime componentOnly title="New component"
         presetDate={dateKey} lockDate presetText={componentPreset?.template.text || ''}

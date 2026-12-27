@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // The one small button that shows while you scroll, on every page: up takes you
 // to the top. On Today, scrolling toward now takes you to now, and scrolling away
-// from it takes you to that end of the day (lib/jumpWay.js). It has one spot and never
+// from it, or on another day, takes you to that end of the day (lib/jumpWay.js). It has one spot and never
 // looks for another. On Today it is part of the ⋯ stack, on top of ⋯ or of its
 // open menu; everywhere else (`alone`) it is fixed at that same spot. It goes
 // shortly after you stop, except while ⋯ is open. `box` is a panel that scrolls
@@ -19,12 +19,12 @@ const endOf = (el) => (el ? el.scrollHeight - el.clientHeight : (document.scroll
 const positionOf = (el) => Math.max(0, Math.min(el ? el.scrollTop : window.scrollY, endOf(el)))
 const NAMES = { now: 'Jump to now', top: 'Scroll to top', bottom: 'Scroll to bottom' }
 
-export default function ScrollJump({ menuOpen = false, toNow = null, nowSpot = null, away = false, box = null, alone = false }) {
+export default function ScrollJump({ menuOpen = false, toNow = null, nowSpot = null, box = null, alone = false }) {
   const position = () => positionOf(box?.current)
   const [way, setWay] = useState(null)          // 'now' | 'top' | 'bottom' | null
   const live = useRef({ idle: 0, focused: false, pressed: null, byHand: false, menuOpen }).current
   live.menuOpen = menuOpen; live.pick = (down) => jumpWay({
-    down, y: position(), max: endOf(box?.current), now: nowSpot?.() ?? null, away, ends: !!toNow,
+    down, y: position(), max: endOf(box?.current), now: nowSpot?.() ?? null, ends: !!toNow,
   })
   const hideSoon = () => {
     clearTimeout(live.idle)
