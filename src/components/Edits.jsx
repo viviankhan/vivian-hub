@@ -22,6 +22,13 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Thoughts: the box you write in stays above the keyboard',
+    changes: [
+      'Tap “What’s on your mind?” and it moves up under the title bar, with Photo, the folder and Pin it all in sight. It was ending up behind the keyboard. Search does the same.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Hold to delete: a small ×, and the list stays put',
     changes: [
       'Holding a task in your Inbox puts a small × on the corner of its icon, in your theme’s colors, instead of the big pink box.',
