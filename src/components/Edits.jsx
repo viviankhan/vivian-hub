@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'A task’s pop-up fits the screen properly',
+    changes: [
+      'It stops below the clock now, so ⋯ and × aren’t blurred at the top.',
+      'A long task name shows in full, on as many lines as it needs.',
+      'Save stays at the bottom of the pop-up while you scroll, so it isn’t cut in half.',
+      'The odd box around “Add subtask” is gone.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Hold to delete: a small ×, and the list stays put',
     changes: [
       'Holding a task in your Inbox puts a small × on the corner of its icon, in your theme’s colors, instead of the big pink box.',

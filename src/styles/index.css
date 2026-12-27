@@ -3385,7 +3385,12 @@ body:has(.component-pick-notice) .bloom-undo-toast { margin-bottom:62px; }
 .rail-sheet-title { overflow-wrap: anywhere; min-width: 0; }
 /* Nothing on a sheet is a plain white box. */
 :is(.mind-sheet, .rail-sheet) :is([style*="background: white"], .np-note, .wl-input, .wl-iconpick, .wl-seg-btn:not(.on), .saved-list:not([aria-pressed="true"]), .saved-search-open, .saved-alt, .icon-words) { background: var(--glass) !important; border-color: var(--glass-edge) !important; }
-.task-sheet :is(input:not([type='checkbox'], .add-title-input, [style*='transparent']), select, [style*='background: white']:not([style*='width: 21px']), .saved-list:not([aria-pressed='true']), .saved-search-open) { background: var(--glass) !important; border-color: var(--glass-edge) !important; box-shadow: var(--glass-lift); }
+.task-sheet :is(input:not([type='checkbox'], .add-title-input, .bare), select, [style*='background: white']:not([style*='width: 21px']), .saved-list:not([aria-pressed='true']), .saved-search-open) { background: var(--glass) !important; border-color: var(--glass-edge) !important; box-shadow: var(--glass-lift); }
+/* Its top stays clear of the clock and the blur the iPhone puts under it. */
+.task-sheet { max-height: calc(100dvh - 36px - env(safe-area-inset-top) - max(10px, env(safe-area-inset-bottom))); }
+.task-save { position: sticky; bottom: 0; z-index: 3; margin: 0 -14px; padding: 12px 14px 16px; }
+.task-save > .rail-log { margin-top: 0; }
+.task-save::before { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: color-mix(in srgb, var(--cream) 62%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); -webkit-mask-image: linear-gradient(transparent, #000 22%); mask-image: linear-gradient(transparent, #000 22%); }
 .task-sheet button[style*='background: var(--forest)']:not([style*='width: 46px']) { background: var(--go) !important; color: var(--go-ink) !important; border-color: var(--go-edge) !important; border-radius: 20px !important; box-shadow: var(--go-lift); }
 
 /* ── What you just closed ───────────────────────────────────────
