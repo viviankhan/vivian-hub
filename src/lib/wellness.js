@@ -398,29 +398,19 @@ export function makeEffect({ name, icon, color, kind, good }) {
 // ── Intensity (the 1–10 scale a condition is felt at) ──────────
 // Health tracking is only worth much to a clinician if it carries *how bad*, not
 // just *whether*. Ten steps, matching the 0–10 scale a doctor already asks in —
-// so a span read back from the rail can be quoted straight into a visit. The
-// bands are the standard mild / moderate / severe wording.
+// so a span read back from the rail can be quoted straight into a visit.
 export const INTENSITY_MAX = 10
-export function intensityLabel(n) {
-  const v = Math.round(n || 0)
-  if (v <= 0) return ''
-  if (v <= 3) return 'Mild'
-  if (v <= 6) return 'Moderate'
-  if (v <= 9) return 'Severe'
-  return 'Worst it gets'
-}
 // How a condition's 1–10 reads, on its slider and everywhere after. It says how
 // much of it there is now, never against a usual: something that happens once
-// has no usual (Vivian, 2026-12-27).
+// has no usual (Vivian, 2026-12-27). Good and bad read the same but for that word.
 export function strengthLabel(n, good = false) {
-  if (!good) return intensityLabel(n)
   const v = Math.round(n || 0)
   if (v <= 0) return ''
   if (v <= 2) return 'Barely there'
   if (v <= 4) return 'A little'
-  if (v <= 6) return 'Pretty good'
-  if (v <= 9) return 'Really good'
-  return 'Best it gets'
+  if (v <= 6) return good ? 'Pretty good' : 'Pretty bad'
+  if (v <= 9) return good ? 'Really good' : 'Really bad'
+  return good ? 'Best it gets' : 'Worst it gets'
 }
 export function strengthColor(n, good = false) {
   if (!good) return intensityColor(n)

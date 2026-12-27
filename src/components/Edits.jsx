@@ -22,7 +22,7 @@ const EDIT_LOG = [
     date: '2026-12-27',
     summary: 'Condition sliders don’t say “than usual” anymore',
     changes: [
-      'Something like nausea now reads Mild, Moderate, Severe or Worst it gets. Something good, like Calm, reads Barely there, A little, Pretty good, Really good or Best it gets. “Average” under the middle is gone too.',
+      'Something good, like Calm, now reads Barely there, A little, Pretty good, Really good or Best it gets. Something like nausea reads the same, with bad for good: Pretty bad, Really bad, Worst it gets. “Average” under the middle is gone too.',
       'The slider and the saved card use the same words now. What you already rated keeps its number.',
     ],
   },

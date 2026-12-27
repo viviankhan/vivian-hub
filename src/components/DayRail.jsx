@@ -1054,7 +1054,7 @@ function IntensityScale({ value, onChange, label = 'How strong is it?', good = f
         <input type="range" className="mood-slide" min="0" max={INTENSITY_MAX} step="1" value={v} data-testid="intensity-slider"
           aria-label={label} aria-valuetext={v ? `${v} out of ${INTENSITY_MAX}, ${strengthLabel(v, good)}` : 'Not set'}
           onChange={e => { const n = Number(e.target.value); onChange(n > 0 ? n : null) }} />
-        <span aria-hidden="true">barely there</span><span aria-hidden="true">{good ? 'pretty good' : 'moderate'}</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
+        <span aria-hidden="true">barely there</span><span aria-hidden="true">{good ? 'pretty good' : 'pretty bad'}</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
       </div>
     </div>
   )
