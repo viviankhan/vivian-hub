@@ -23,13 +23,27 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Bloom knows a meds task by its name',
+    changes: [
+      'Name a task “Take meds”, “Morning pills” or “Take ibuprofen” and its Medication switch comes on by itself. An errand like “Refill meds” doesn’t count. Tasks you already have are included, and Bloom says so once, with Undo.',
+      'The switch is still in More options. Whatever you set it to stays.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'The add line knows what the list is',
+    changes: [
+      'A list that’s all meds says “Add a med”, groceries say “Add an item”, and things to bring say “Add something to pack”. A mixed one says “Add subtask”. It’s the same in the task sheet, inside a step and in Focus.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Weekly, a week after the last one',
     changes: [
       'Weekly doesn’t need a day anymore. With no day picked, a step or a task comes back a week after you last did it and stays on every day until you do. Then it’s gone for a week, and so on. The red “Pick at least one day” is gone.',
       'To use it, open how often on a step, tap its day off, save, and pick “Apply to all events”. If it’s late one week, the next one counts from when you really did it. However many days it waits, it counts once, so Bloom asks about it once and not for each day.',
       'For a medication, the task says when the next one is on days it isn’t due, and “I took it today” is there if you’re early.',
       'It works for a step inside a step too.',
-      'Medication tasks say “Add subtask” like every other task. They said “Add a med”, even for steps that aren’t one.',
     ],
   },
   {

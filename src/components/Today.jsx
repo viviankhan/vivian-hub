@@ -1290,7 +1290,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
                     {s.done && doneStepMs[s.id] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus" style={{ fontSize:11.5, fontWeight:700, color:'var(--muted)', fontVariantNumeric:'tabular-nums' }}>{fmtLeft(doneStepMs[s.id])}</span>}
                     {!s.done && onPlanMinutes && <StepMinutes label={s.text} minutes={plannedMins[s.id] ?? mins} explicit={plannedMins[s.id]} active={isNow} narrow onSave={v=>onPlanMinutes(s.id,v)} />}
                     {onAddNested && (onRemoveStep
-                      ? <NestedStepMenu own label={s.text} ask={asksDays} askRemove={asksDays} onAdd={(text, scope)=>onAddNested(s.id, text, scope)} onRemove={scope=>onRemoveStep(s.id, scope)} />
+                      ? <NestedStepMenu own label={s.text} items={subStepsMap[s.id] || []} ask={asksDays} askRemove={asksDays} onAdd={(text, scope)=>onAddNested(s.id, text, scope)} onRemove={scope=>onRemoveStep(s.id, scope)} />
                       : <NestedStepEntry label={s.text} ask={asksDays} onAdd={(text, scope)=>onAddNested(s.id, text, scope)} />)}
                   </div>
                   {(subStepsMap[s.id] || []).map(c => {

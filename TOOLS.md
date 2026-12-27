@@ -19,14 +19,14 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | To… | Use | How to reach it from somewhere else |
 |---|---|---|
 | Open, make or edit any task, block, saved task, Inbox task or component | The task sheet, `AddItemModal.jsx` | On Today: `openTask(task)`, `openContainer(id)`. Elsewhere render `AddItemModal` with `existing`, `existingRecurring` or `savedTemplate`; with none of those it's a new task (`presetText`, `presetDate`, `presetTime`…). An Inbox task: `InboxTaskEditor` |
-| Pick how often something repeats | `RepeatFields.jsx` | A task, a step, a step inside a step. The rule is `repeatRule.js`, with `fromLast.js` for "a week after the last time" |
+| Pick how often something repeats | `RepeatFields.jsx` | A task, a step, a step inside a step. The rule is `repeatRule.js`, with `fromLast.js` for "a week after the last time" (Weekly with no day picked) |
 | Do, or say "Didn't get to it" | The circle: `TaskCheck`, `StepBox` or `useTaps`, all in `TaskCheck.jsx` | The words are in `notDone.js`, a step's marks in `stepMarks.js` |
 | Run a timer on a task | Focus: `FocusMode.jsx` | On Today, `openFocus(task)`. With steps it draws `FocusSteps.jsx`, `FocusRing.jsx`, and `FocusShelf.jsx` (its inventory: things not on that day, one tap to add) |
 | Pick from what's saved, or from the Inbox | `SavedTasks.jsx` in the + sheet | `InboxTasksPanel.jsx` is the Inbox on Thoughts; `InboxTaskRow` (`InboxTasksSheet.jsx`) is one row |
 | Put tasks in a block and order them | `RoutineComponents.jsx` in the block's task sheet | Picking makes the tasks on Today pulse (`componentMode`). Rules: `containerParts.js`. The older list of a block's parts is `BlockPartsSheet.jsx` |
 | Move the rest of the day after a change | `ShiftChooser.jsx` (all, some, none) | Without asking: `slideDay.js`, `fitDay.js`, `stepAround` in `fixed.js`; `FitNote.jsx` says what moved |
 | Undo anything | `pushUndo(label, undo)` | Several changes, one Undo: `asOneUndo(run)`. Both come from `App.jsx` |
-| Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js` |
+| Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js`. The words on the add line: `addWords.js`, from what the list is of (`listKind.js`) |
 | Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
 | Delete from a list | Hold it: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx` | |
 | Drag to reorder | `reorder.js` | On the timeline, `holdDrag.js` |
@@ -67,7 +67,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **Whether it got done, and why not:** `taskOutcomes.js`, `missWhy.js`, `patterns.js`, `doseRecords.js`, `doseWhy.js`, `medCheck.js`, `meals.js` (did she eat).
 - **How she is:** `wellness.js`, `phase.js`, `energy.js`, `filled.js` (days with nothing logged), `care.js`, `healthProfile.js`, `moodLinks.js`, `taskMoodPattern.js`.
 - **Who, what and why:** `people.js`, `topics.js`, `skills.js`, `joy.js` (what makes her happy), `followUp.js` (what's worth asking after), `compass.js` (goals), `you.js`, `callYou.js`, `mind.js` (what it asked and what she said).
-- **Predicting:** `predictLabel.js` (a label from past tasks), `walkName.js`, `stepTimer.js` (how long steps really take).
+- **Predicting:** `predictLabel.js` (a label from past tasks), `walkName.js`, `stepTimer.js` (how long steps really take), `medName.js` (is this a med, from its name).
 - **Patterns between things:** `src/lib/evidence/` works out what Insights says and `evidence/checks.js` judges it. Also `scientist.js`, `why.js`, `threads.js`, `around.js`, `dayThings.js`.
 - **Asking her records a question:** `ask.js`, `recall.js`, `recallData.js`, `placeAnswer.js`. Finding one: `searchIndex.js` with `SearchOverlay.jsx`.
 - **Weather and sky:** `weather.js`, `weatherStore.js`, `realSky.js`, `nightSky.js`, `skyLook.js`, `ground.js`.

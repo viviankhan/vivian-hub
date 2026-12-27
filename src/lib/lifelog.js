@@ -135,10 +135,9 @@ export async function getMedIds() { return load('medIds') }
 export function isMedSync(taskId) { return !!(state.medIds && state.medIds[taskId]) }
 export async function setMedTask(taskId, on) {
   const all = await load('medIds')
-  if (!!all[taskId] === !!on) return all
-  const copy = { ...all }
-  if (on) copy[taskId] = true; else delete copy[taskId]
-  return save('medIds', copy)
+  if (all[taskId] === !!on) return all
+  // Off is kept too, so Bloom doesn't turn it back on from the name (lib/medName.js).
+  return save('medIds', { ...all, [taskId]: !!on })
 }
 export async function clearMedAlert(id) {
   const all = await load('cleared')
