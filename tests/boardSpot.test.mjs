@@ -1,6 +1,6 @@
 // A new note keeps clear of the ones already on the board (lib/boardSpot.js).
 import assert from 'node:assert/strict'
-import { freeSpot, twoColumns } from '../src/lib/boardSpot.js'
+import { freeSpot, hangOf, twoColumns } from '../src/lib/boardSpot.js'
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 let touching = 0
 for (let i = 0; i < 500; i++) {
@@ -17,4 +17,10 @@ const ids = notes => twoColumns(notes).map(c => c.map(t => t.id).join(''))
 assert.deepEqual(ids(['a', 'b', 'c', 'd'].map(id => ({ id, text: 'hi' }))), ['ac', 'bd'])
 assert.deepEqual(ids([{ id: 'a', text: 'x\n'.repeat(20) }, { id: 'b', text: 'hi' }, { id: 'c', text: 'hi' }, { id: 'd' }]), ['a', 'bcd'])
 assert.deepEqual(twoColumns([]), [[], []])
-console.log('6 passed')
+// Every card hangs its own way, left and right, and always the same way.
+const hung = Array.from({ length: 60 }, (_, i) => hangOf({ id: 'th-' + (1798392322000 + i), rot: i % 2 ? 3 : -3 }, true))
+assert.ok(hung.filter(h => h.tape < 0).length > 15 && hung.filter(h => h.tape > 0).length > 15, 'tape leans both ways')
+assert.ok(new Set(hung.map(h => Math.round(h.at))).size > 20, 'tape is not all in one place')
+assert.ok(hung.every(h => h.at >= 26 && h.at <= 72 && Math.abs(h.tape) <= 24 && Math.abs(h.lean) <= 3.31))
+assert.deepEqual(hangOf({ id: 'th-1' }), hangOf({ id: 'th-1' }))
+console.log('10 passed')

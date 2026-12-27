@@ -9,7 +9,7 @@
 import GrowField from './GrowField.jsx'
 import SheetHead from './SheetHead.jsx'
 import { aboveKeys } from '../lib/aboveKeys.js'
-import { freeSpot, twoColumns } from '../lib/boardSpot.js'
+import { freeSpot, hangOf, twoColumns } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
@@ -41,10 +41,10 @@ const titleOf = (text) => (text || '').trim().split('\n')[0].trim()
 
 // ── One note, as a card ── a tap opens it (NoteSheet); nothing on it is a button but a photo.
 function Sticky({ t, control = null, onDelete, folderName, compact = false }) {
-  const settled = t.scheduled || t.completedAt
+  const settled = t.scheduled || t.completedAt, hang = hangOf(t, compact)
   return (
-    <div className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: `rotate(${(t.rot || 0) * (compact ? .25 : .7)}deg)` }}>
-      <i className="th-tape" aria-hidden="true" />
+    <div data-note={t.id} className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: `rotate(${hang.lean}deg)` }}>
+      <i className="th-tape" aria-hidden="true" style={{ left: `calc(${hang.at}% - 27px)`, transform: `rotate(${hang.tape}deg)` }} />
       {folderName && <div className="th-in"><InlineIcon id="folder" /> {folderName}</div>}
       {t.text && <div className="th-text">{t.text}</div>}
       <PhotoStrip ids={photoIds(t)} className="thought-photos" />
@@ -52,6 +52,23 @@ function Sticky({ t, control = null, onDelete, folderName, compact = false }) {
       {control?.shown && <PickerRemoveButton control={control} label={t.text || 'photo note'} onRemove={() => onDelete(t.id)} />}
     </div>
   )
+}
+
+// Deleting one: the tape peels off and the card drops. The note is already gone by then; this is only
+// a picture of it, laid over where it was, so nothing waits for it.
+function peelOff(id) {
+  const card = [...document.querySelectorAll('.th-note')].find(el => el.dataset.note === id)
+  if (!card?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const r = card.getBoundingClientRect()
+  if (r.bottom < 0 || r.top > window.innerHeight) return
+  const ghost = card.cloneNode(true), w = card.offsetWidth, h = card.offsetHeight, lean = card.style.transform
+  ghost.querySelectorAll('button.picker-remove-action').forEach(b => b.remove())
+  ghost.removeAttribute('data-note'); ghost.setAttribute('aria-hidden', 'true'); ghost.classList.add('peeling')
+  Object.assign(ghost.style, { left: `${r.left + (r.width - w) / 2}px`, top: `${r.top + (r.height - h) / 2}px`, width: `${w}px`, height: `${h}px` })
+  document.body.append(ghost)
+  ghost.animate([{ transform: lean }, { transform: `${lean} rotate(5deg)`, offset: .25 }, { transform: `translateY(${Math.round(window.innerHeight * .55)}px) ${lean} rotate(16deg)`, opacity: 0 }],
+    { duration: 620, delay: 420, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'both' })
+  setTimeout(() => ghost.remove(), 1080)
 }
 
 // ── A note opened ── its words, its photos, Save, and what else can be done with it.
@@ -332,6 +349,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     const at = thoughtsRef.current.findIndex(x => x.id === id), gone = thoughtsRef.current[at]
     if (!gone) return
     const photosBack = removePhotosSoftly(photoIds(gone))
+    peelOff(id)
     persist(thoughtsRef.current.filter(x => x.id !== id))
     pushUndo?.('removed a thought', () => {
       photosBack()
