@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Repeating tasks tell you when they’re ending',
+    changes: [
+      'Your default alerts include one at the end, but only one-time tasks ever sent it. Now repeating tasks do too: “Wind down finishing now”. Ones you’ve checked off stay quiet.',
+      'When you change the order inside a block, its reminders move to the new times right away.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Pop-ups look like the rest of Bloom',
     changes: [
       'The titles are in Bloom’s own soft lettering. They were set in a font Bloom never loaded, so your phone was using a heavy one instead.',
