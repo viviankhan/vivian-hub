@@ -100,6 +100,10 @@ REDESIGN SOMETHING THAT ALREADY FUNCTIONS WONDERFULLY IN A DIFFERENT PLACE. Reus
 for a task and for a step (`withStepRule` in `src/lib/stepList.js`). The same day: a medication's steps can hold steps like any other; checking a step checks what is
 inside it (`checkOffInside` in `App.jsx`); and "complete tasks should automatically collapse when done".
 
+Then (2026-12-27), of how often: "not specifying a day should default to adding it on after a week since the last" time until it's done, "then remove, rinse, and repeat". So Weekly with no day
+picked is allowed, for a step or a task, and waits until it's done (`waits` in `src/lib/fromLast.js`). However many days it waits, it counts once (`doseRecords.js`), and once done it must not show
+again within the week.
+
 ## Questions come from the blob
 
 Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of Today: "It should be from the blob not a top of the screen thing. THIS FEELS

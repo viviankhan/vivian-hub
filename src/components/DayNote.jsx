@@ -19,7 +19,7 @@ import DoseTime from './DoseTime.jsx'
 import DoseCant, { sendDoseAnswer } from './DoseCant.jsx'
 import { doseLabel } from '../lib/doseTime.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from '../lib/doseRecords.js'
-import { getCompletions, getRecurringTasks, getRecurringMeta, getLogEntries } from '../lib/storage.js'
+import { getCompletions, getRecurringTasks, getRecurringMeta, getLogEntries, getCommitments, getCommitmentMeta } from '../lib/storage.js'
 import { withLast } from '../lib/fromLast.js'
 import { stepOnDay } from '../lib/stepList.js'
 import { dayKey } from '../lib/medCheck.js'
@@ -115,8 +115,8 @@ function Doses({ date, taskId, meta }) {
   useEffect(() => {
     let live = true
     const load = async () => {
-      const [rows, saved, ticks, log] = await Promise.all([getRecurringTasks(), getRecurringMeta(), getCompletions(), getLogEntries()])
-      const more = withLast({ meta: saved, completions: ticks, dayNotes: snapshot().dayNotes, medIds: { [taskId]: true }, log })
+      const [rows, saved, ticks, log, oneOff, extra] = await Promise.all([getRecurringTasks(), getRecurringMeta(), getCompletions(), getLogEntries(), getCommitments(), getCommitmentMeta()])
+      const more = withLast({ meta: saved, completions: ticks, dayNotes: snapshot().dayNotes, medIds: { [taskId]: true }, log, commitments: (oneOff || []).map(c => ({ ...c, subtasks: extra?.[c.id]?.subtasks })) })
       const row = (rows || []).find(r => r.id === taskId)
       const found = row ? doseRecords({ recurring: [{ ...row, ...(more || {})[taskId] }], medIds: { [taskId]: true }, from: date, to: date }).map(d => ({ id: doseId(d.taskId, d.stepId), stepId: d.stepId, title: d.title, date })) : []
       const list = found.length ? found : [{ id: taskId, stepId: null, date }]

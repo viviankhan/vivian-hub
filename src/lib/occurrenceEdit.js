@@ -34,7 +34,7 @@ export function occurrenceOnlyMovedTime(tmpl, occ, reminderMins, { labelGuessed 
     (occ.routine || null) === (tmpl.routine || null) &&
     JSON.stringify(occ.during || []) === JSON.stringify(tmpl.during || []) &&
     Object.keys(occ.recordValues || {}).length === 0 &&
-    stepsOn(occ.subtasks, occ.date) === stepsOn(tmpl.subtasks, occ.date) &&
+    stepsOn((occ.subtasks || []).map(s => ({ ...s, last: tmpl.subtasks?.find(x => x.id === s.id)?.last })), occ.date) === stepsOn(tmpl.subtasks, occ.date) &&
     sameCats && sameLoc
   )
 }

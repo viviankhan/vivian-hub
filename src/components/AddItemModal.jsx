@@ -42,6 +42,7 @@ import { useSwipeClose } from '../lib/swipeClose.js'
 import SubtaskReorder from './SubtaskReorder.jsx'
 import RepeatFields, { repeatSummary, ordinal, weekdayOf, WEEKDAY_ORDER } from './RepeatFields.jsx'
 import { useEditorNested } from '../lib/useEditorNested.js'
+import { waits } from '../lib/fromLast.js'
 import { stepInUse, stepOnDay, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
 import { NestedStepEntry } from './NestedStepControls.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -640,7 +641,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const [repeatFreq, setRepeatFreq] = useState(rec ? (rec.freq || 'weekly') : (defaultRepeat ? 'weekly' : 'once'))   // once | daily | weekly | monthly | yearly
   const [repeatInterval, setRepeatInterval] = useState(rec?.interval && rec.interval > 1 ? rec.interval : 1)
   const [repeatDays, setRepeatDays] = useState(() => {
-    if (rec && Array.isArray(rec.days) && rec.days.length) return rec.days
+    if (rec && Array.isArray(rec.days) && (rec.days.length || waits(rec))) return rec.days
     const wd = weekdayOf(existing?.date || rec?.startDate || presetDate || '')
     return wd ? [wd] : ['monday']
   })
@@ -672,7 +673,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     if (next.freq !== cur.freq) {
       next.interval = 1
       if (!stepRule(s) || cur.date === stepDay) next.date = ''
-      if (next.freq === 'weekly' && !next.days.length) next.days = [weekdayOf(stepDay)]
+      // On no particular day until you pick one: from the last time it was done.
+      if (!stepRule(s)) next.days = []
     }
     const was = rec?.subtasks?.find(x => x.id === s.id) || null
     setSubtasks(prev => prev.map(x => x.id !== s.id ? x
@@ -840,9 +842,6 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const onEndChange = value => { setEndTime(value); setLengthPicked(false); if (!value) setManualDur(null) }
   // Date is optional — a task with no date is a valid "unscheduled" commitment
   // (used by the Commitments tab). Today/Calendar preset or lock the date.
-  // A weekly repeat needs at least one weekday chosen.
-  const repeatInvalid = (repeatFreq === 'weekly' && repeatDays.length === 0)
-    || (repeatOn && subtasks.some(s => s.repeat?.freq === 'weekly' && !s.repeat.days?.length))
   // Extra time frames only apply to a one-off task with a start time (a series
   // keeps a single time per occurrence).
   const slotsAllowed = !!onSave && !repeatOn && !!time
@@ -885,7 +884,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       : repeatOn) ||
     JSON.stringify(savedSlots()) !== JSON.stringify((existing?.extraSlots || []).map(({time, durationMins})=>({time, durationMins})))
   )
-  const canSave = !saveBusy && !layoutMoved && (!componentOnly || durationMins > 0) && !savingOccurrence && !!label.trim() && !endInvalid && !repeatInvalid && !anySlotInvalid && (!requireDate || !!date)
+  const canSave = !saveBusy && !layoutMoved && (!componentOnly || durationMins > 0) && !savingOccurrence && !!label.trim() && !endInvalid && !anySlotInvalid && (!requireDate || !!date)
 
   // Quick-set / manual: record the length. When there's a start time we also
   // fill the end from it; with no start we just remember the duration.
@@ -992,6 +991,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       freq: repeatFreq,
       interval: Math.max(1, repeatInterval),
       days: repeatFreq === 'weekly' ? WEEKDAY_ORDER.filter(d => repeatDays.includes(d)) : [],
+      // Weekly on no particular day: a week after the last time, until it's done (lib/fromLast.js).
+      waitsFrom: repeatFreq === 'weekly' && !repeatDays.length ? (waits(rec) ? rec.fromLast : startDate || localTodayStr()) : null,
       monthDay: (repeatFreq === 'monthly' || repeatFreq === 'yearly') ? parseInt(startDate.slice(8, 10), 10) : null,
       cat: primaryCatId,
       tag: primaryCatId,

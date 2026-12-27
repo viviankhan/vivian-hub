@@ -1,3 +1,4 @@
+import { waits } from '../lib/fromLast.js'
 import { useState, useMemo } from 'react'
 import { Icon, InlineIcon } from './IconPicker.jsx'
 import TimeField from './TimeField.jsx'
@@ -111,6 +112,8 @@ function TaskListRow({ task, onEdit, onRemove, mode, today, categories, routines
           <span style={{ fontSize:9, padding:'2px 7px', borderRadius:6, background:'var(--forest)', color:'var(--green-light)', fontWeight:700, letterSpacing:.5 }}>MONTHLY</span>
         ) : task.freq==='yearly' ? (
           <span style={{ fontSize:9, padding:'2px 7px', borderRadius:6, background:'var(--forest)', color:'var(--green-light)', fontWeight:700, letterSpacing:.5 }}>YEARLY{task.startDate ? ` · ${new Date(task.startDate + 'T12:00:00').toLocaleDateString('en-US', { month:'short', day:'numeric' }).toUpperCase()}` : ''}</span>
+        ) : waits(task) ? (
+          <span style={{ fontSize:9, padding:'2px 7px', borderRadius:6, background:'var(--forest)', color:'var(--green-light)', fontWeight:700, letterSpacing:.5 }}>WEEKLY{task.interval>1?` ×${task.interval}`:''}</span>
         ) : (
           DAYS.filter(d=>task.days?.includes(d)).map(d=>(
             <span key={d} style={{ fontSize:9, padding:'2px 6px', borderRadius:6, background:d===today?'var(--teal)':'var(--forest)', color:d===today?'white':'var(--green-light)', fontWeight:700, letterSpacing:.5 }}>{DAY_SHORT[d]}</span>

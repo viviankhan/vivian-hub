@@ -51,7 +51,7 @@ import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.
 import { stepOnDay, stepDates } from './lib/stepList.js'
 import { insideIds } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
-import { withLast } from './lib/fromLast.js'
+import { withLast, waits } from './lib/fromLast.js'
 import { hasOwnSteps } from './lib/autoBlocks.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, checkInGap } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled, markAbsenceLater } from './lib/presence.js'
@@ -1987,13 +1987,14 @@ export default function App() {
       // Repeat rule extras (freq/interval/monthDay/durationMins) + routine group
       // aren't table columns — stash them in the synced recurring_meta blob
       // keyed by row id.
-      const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
+      const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during, waitsFrom } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
     const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, ...x }) => ({ ...stepDates(x), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
-      if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || typeof fixed === 'boolean' || checklist?.length || cleanDuring(during).length) {
+      if ((freq && freq !== 'weekly') || (interval && interval > 1) || monthDay || durationMins || routine || icon || color || block || location || autoComplete || typeof fixed === 'boolean' || waitsFrom || checklist?.length || cleanDuring(during).length) {
         setRecurringMeta_(prev => {
           const next = { ...prev, [created.id]: {
             ...(freq ? { freq } : {}),
+            ...(waitsFrom ? { fromLast: waitsFrom } : {}),
             ...(interval && interval > 1 ? { interval } : {}),
             ...(monthDay ? { monthDay } : {}),
             ...(durationMins ? { durationMins } : {}),
@@ -2014,6 +2015,7 @@ export default function App() {
     } catch (e) { reportSaveError(e) }
   }, [])
   const updateRecurringTaskFn = useCallback(async (id, task) => {
+    const wasDays = recurringRowsRef.current.find(t => t.id === id)?.days
     try {
       const updated = await updateRecurringTask(id, task)
       setRecurringTaskRows(prev => prev.map(t => t.id===id ? updated : t))
@@ -2021,7 +2023,7 @@ export default function App() {
     // Keep the rule extras (freq/interval/monthDay/durationMins) + routine group
     // in sync with the edit — set them when present, clear them when it's back
     // to plain weekly with no duration and no routine.
-    const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during } = task
+    const { freq, interval, monthDay, durationMins, routine, icon, color, block, location, autoComplete, fixed, subtasks, during, waitsFrom } = task
     // A repeating task's checklist (template items: id, text, optional weekdays).
     const checklist = Array.isArray(subtasks) ? subtasks.filter(x => x && (x.text || '').trim()).map(({ id, text, days, ...x }) => ({ ...stepDates(x), id: id || 'st-' + Math.random().toString(36).slice(2, 8), text, ...(Array.isArray(days) && days.length ? { days } : {}) })) : undefined
     const extra = {
@@ -2052,6 +2054,9 @@ export default function App() {
       if (carried.length) extra.during = carried
       // Set apart from the editor, so an edit there doesn't take them off.
       for (const k of ['fromLast', 'inventory']) if (prev[id]?.[k]?.length) extra[k] = prev[id][k]
+      // Weekly on no particular day (lib/fromLast.js): `waitsFrom` is null once it has one.
+      if (waitsFrom) extra.fromLast = waitsFrom
+      else if (waitsFrom === null && waits({ ...prev[id], days: wasDays })) delete extra.fromLast
       const has = id in prev
       if (!Object.keys(extra).length && !has) return prev
       const next = { ...prev }
@@ -3274,6 +3279,8 @@ export default function App() {
   // the medication doesn't say you took it (lib/doseRecords.js).
   const recurringMetaRef = useRef({})
   useEffect(() => { recurringMetaRef.current = savedRecurringMeta }, [savedRecurringMeta])
+  const recurringLastRef = useRef({})
+  useEffect(() => { recurringLastRef.current = recurringMeta }, [recurringMeta])
   const recurringRowsRef = useRef([])
   useEffect(() => { recurringRowsRef.current = recurringTaskRows }, [recurringTaskRows])
   const stepsTickedWith = useCallback((id, date) => {
@@ -3281,7 +3288,9 @@ export default function App() {
     // A part inside a block (lib/blockParts.js) keeps its steps in the block's list.
     const subs = recurringMetaRef.current[id]?.subtasks || partForOccId(blockPartsSnapshot(), id)?.subtasks || []
     const own = isMedSync(id) ? new Set(ownDoseSteps({ ...recurringRowsRef.current.find(t => t.id === id), ...recurringMetaRef.current[id] }).map(s => s.id)) : null
-    return subs.filter(s => stepOnDay(s, date) && !own?.has(s.id))
+    // With when each was last done, so one that isn't due isn't ticked.
+    const last = (s) => recurringLastRef.current[id]?.subtasks?.find(x => x.id === s.id)?.last
+    return subs.filter(s => stepOnDay({ ...s, last: last(s) }, date) && !own?.has(s.id))
   }, [])
   // Checking a step checks what is inside it, and checking a task checks what is
   // inside each of its steps, on every screen. One you said you didn't get to

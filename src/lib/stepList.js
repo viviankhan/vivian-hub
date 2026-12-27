@@ -8,6 +8,7 @@
 // endDate }. It counts from the day it was set, `since`; the days before that
 // go by `days`, as they did then, so nothing already recorded disappears.
 import { recurringActiveOn } from './repeatRule.js'
+import { waits } from './fromLast.js'
 
 // Whether it is part of the task on `day`, whatever weekday that is.
 export function stepInUse(step, day) {
@@ -21,11 +22,15 @@ export const stepDates = (s) => Object.fromEntries(['from', 'only', 'gone', 'off
 export const stepRule = (s) => s?.repeat || (s?.days?.length ? { freq: 'weekly', days: s.days } : null)
 
 // The step with a new rule. `was`: the step as saved, or null for a new one.
+// Weekly with no day picked waits until it's done (lib/fromLast.js).
 // `day`: the day it is being changed on. Every day, and plain weekdays, are kept
 // the way they always were; a rule that has to be counted from a day gets one.
 export function withStepRule(step, rule, was, day) {
-  const { repeat, days, ...rest } = step
+  const { repeat, days, fromLast, ...rest } = step
   const every = Math.max(1, Number(rule.interval) || 1), weekly = rule.freq === 'weekly'
+  const waited = waits({ ...stepRule(was), fromLast: was?.fromLast })
+  if (weekly && !rule.days?.length) rest.fromLast = waited ? was.fromLast : day
+  else if (was?.fromLast && !waited) rest.fromLast = was.fromLast
   if (every === 1 && !rule.startDate && !rule.endDate && (rule.freq === 'daily' || (weekly && rule.days?.length)))
     return { ...rest, days: weekly ? rule.days : null }
   const start = rule.startDate || (every > 1 || !['daily', 'weekly'].includes(rule.freq) ? day : null)
@@ -47,7 +52,7 @@ export function stepOnDay(step, day) {
   const { repeat } = step, days = Array.isArray(step.days) && step.days.length ? step.days : null
   const rule = repeat && !(repeat.since && day < repeat.since) ? repeat : days && { freq: 'weekly', days }
   // `last`: counted from the last time it was done (lib/fromLast.js).
-  return !rule || recurringActiveOn({ ...rule, last: step.last }, day)
+  return !rule || recurringActiveOn({ ...rule, last: step.last, fromLast: step.fromLast }, day)
 }
 
 // Take one off a repeating task: on `day` only, or from `day` on. The same list

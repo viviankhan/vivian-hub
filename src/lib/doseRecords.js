@@ -24,6 +24,9 @@
 // meds") is a dose of its own. Ticking the task doesn't say you took it: it
 // stays unanswered, with taskTicked true. Other steps are part of the task's.
 //
+// One that waits until it's taken (weekly, on no particular day: lib/fromLast.js) is
+// one dose however many days it waits. Only the latest of those days is open.
+//
 // delayedMs is takenAtMs − dueMs when both are known. A late dose never moves
 // the ones after it.
 //
@@ -39,7 +42,7 @@
 // ─────────────────────────────────────────────────────────────
 import { occKey, recurringActiveOn, splitTimePrefix } from './occurrences.js'
 import { stepOnDay, stepRule } from './stepList.js'
-import { everyDays } from './fromLast.js'
+import { everyDays, waits } from './fromLast.js'
 import { doseTakenAt } from './doseTime.js'
 import { seriesOf } from './stepTimer.js'
 
@@ -72,9 +75,13 @@ export function doseAnswer({ done, note } = {}) {
   return note?.unavailable ? 'unavailable' : null
 }
 
+const ruleOf = (task, step) => step ? { ...stepRule(step), fromLast: step.fromLast } : task
+// The next day that asks for the same waiting dose: after the day you moved it to, if you did.
+const movedDay = (note) => { const t = Date.parse(note?.movedTo || ''); if (!Number.isFinite(t)) return null; const x = new Date(t); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` }
+
 // Days between doses when they are evenly spaced, else null.
 function spacing(task, step, from) {
-  const counted = step?.fromLast && everyDays(stepRule(step))
+  const counted = (step?.fromLast || waits(task)) && everyDays(ruleOf(task, step))
   if (counted) return counted
   const open = { ...task, endDate: null }
   let day = [task.startDate, step?.from].filter(Boolean).sort().at(-1) || from, last = null, gap = null, same = 0
@@ -99,12 +106,22 @@ export function doseRecords({ recurring = [], exceptions = {}, completions = {},
     // Reminded on arrival: it is due when you get there, so it has no clock time.
     const time = task.location?.remindOnArrival ? null : labelTime
     for (const step of [null, ...ownDoseSteps(task)]) {
-      const id = doseId(task.id, step?.id), every = spacing(task, step, from)
+      const id = doseId(task.id, step?.id), every = spacing(task, step, from), waiting = waits(ruleOf(task, step))
+      const dueAt = (date) => time ? atTime(date, ...time.split(':').map(Number)) : null
+      const said = (date) => doseAnswer({ done: completions?.[`${date}_${id}`], note: dayNotes?.[`${date}_${id}`] })
       for (let date = from; date <= to; date = nextDay(date)) {
         if (!recurringActiveOn(task, date) || (step && !stepOnDay(step, date)) || exceptions?.[occKey(task.id, date)]) continue
         const key = `${date}_${id}`, done = completions?.[key], note = dayNotes?.[key]
-        const dueMs = time ? atTime(date, ...time.split(':').map(Number)) : null
+        const dueMs = dueAt(date)
         const answer = doseAnswer({ done, note })
+        if (waiting && !answer) {
+          const moved = movedDay(note), next = nextDay(moved > date ? moved : date), open = (d) => recurringActiveOn(task, d) && (!step || stepOnDay(step, d))
+          if (said(next) || (now >= (dueAt(next) ?? atTime(next, 0, 0)) && open(next))) continue
+          // Moved from an earlier day to this one or later: still that day's dose.
+          let held = false
+          for (let i = 1, d = new Date(atTime(date, 12, 0)); i <= every && !held; i++) { d.setDate(d.getDate() - 1); const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; held = !said(k) && movedDay(dayNotes?.[`${k}_${id}`]) >= date }
+          if (held) continue
+        }
         const takenAtMs = doseTakenAt({ done, note })
         out.push({
           key, taskId: task.id, stepId: step?.id || null, title: step ? step.text.trim() : title || 'Medication',
@@ -171,9 +188,11 @@ export function doseReport({ recurring = [], commitments = [], exceptions = {}, 
     // couldn't take it or gave it a time: only a dose can be answered like that.
     const own = new Set(ownDoseSteps(task).map(s => s.id)), was = [...recorded].filter(([id, xs]) => id.startsWith(task.id + '~') && !id.includes('/') && xs.some(x => x.takenAtMs != null || x.status === 'skipped' || x.status === 'unavailable')).map(([id]) => id.slice(task.id.length + 1))
     for (const stepId of [null, ...new Set([...own, ...was])]) {
-      const id = doseId(task.id, stepId), step = stepId && (task.subtasks || []).find(s => s?.id === stepId), isOwn = !stepId || own.has(stepId)
+      const id = doseId(task.id, stepId), step = stepId && (task.subtasks || []).find(s => s?.id === stepId), isOwn = !stepId || own.has(stepId), waiting = waits(ruleOf(task, step))
       const due = (date) => isOwn && recurringActiveOn(task, date) && (!step || stepOnDay(step, date))
       const all = (recorded.get(id) || []).filter(x => isOwn || x.status !== 'unconfirmed'), r = row(id)
+      // It has no days of its own to have been missed on: only what you said.
+      if (waiting) { r.doses.push(...all.filter(x => x.date >= from)); r.known = false; continue }
       const within = (date) => !(task.startDate && date < task.startDate) && !(task.endDate && date > task.endDate) && !(step?.from && date < step.from)
       const changed = all.filter(x => within(x.date) && !due(x.date)).map(x => x.date).sort().at(-1) || ''
       const byWeekday = step?.repeat ? step.repeat.freq === 'weekly' && !(step.repeat.interval > 1) && !step.last : (task.freq || 'weekly') === 'weekly' || task.freq === 'daily' && !(Number(task.interval) > 1) || (!!step?.days?.length && !step.last)

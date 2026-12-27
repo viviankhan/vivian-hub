@@ -15,6 +15,11 @@
 //       other  done inside another task that day (added to it from the inventory)
 //   lastRule(last, every, day) → true or false, or null for its usual days
 //
+// Weekly with no weekday picked is counted this way too. Vivian (2026-12-27):
+// "not specifying a day should default to adding it on after a week since the
+// last" one until it's done, "then remove, rinse, and repeat". So that one is due from a week after the last, every day until it's done (`waits`),
+// and anything recorded before it was set still counts as the last time.
+//
 // The day it was really done: for a medication, the time you gave; else the day
 // you ticked it (before 4 AM is still the night before), never before the day it
 // was for. For anything else, the day it is ticked on.
@@ -23,11 +28,28 @@ const pad = (n) => String(n).padStart(2, '0')
 const dayOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
 const num = (day) => { const [y, m, d] = day.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000 }
 
+const todayKey = () => dayOf(Date.now())
+
+// Weekly, on no particular day: it waits until it's done.
+export const waits = (t) => !!t?.fromLast && (t.freq || 'weekly') === 'weekly' && !t.days?.length
+export function waitingOn(task, day, today = todayKey()) {
+  const last = task.last || [], here = last.filter(x => x.from === day)
+  if (here.length) return here.some(x => !x.other)
+  if (day < task.fromLast) return false
+  const every = everyDays(task), at = last.filter(x => x.from < day).map(x => x.at).sort().at(-1)
+  const due = at ? num(at) + every : num(task.fromLast)
+  if (day <= today) return num(day) >= due
+  // A day to come: once, where it is next expected, then a week after that.
+  const gap = num(day) - Math.max(due, num(today), task.startDate ? num(task.startDate) : 0)
+  return gap >= 0 && gap % every === 0
+}
+
 // Days from one to the next: every N days or weeks for a task, a week for a step
 // on one weekday. 0 when there is no single number, and then it isn't counted.
 export function everyDays(task) {
   const n = Math.max(1, Number(task?.interval) || 1)
   if (task?.freq === 'daily') return n
+  if (waits(task)) return 7 * n
   return (task?.freq || 'weekly') === 'weekly' && task?.days?.length === 1 ? 7 * n : 0
 }
 
@@ -45,8 +67,13 @@ export function lastRule(last, every, day) {
 export function withLast({ meta = {}, completions = {}, dayNotes = {}, medIds = {}, log = [], commitments = [] } = {}) {
   const want = []
   for (const [id, m] of Object.entries(meta || {})) {
-    if (m?.fromLast) want.push({ id, key: id, since: m.fromLast, med: !!medIds?.[id] })
-    for (const s of m?.subtasks || []) if (s?.fromLast && s.id) want.push({ id, step: s.id, key: `${id}~${s.id}`, since: s.fromLast, med: !!medIds?.[id] })
+    if (m?.fromLast) want.push({ id, since: waits(m) ? '' : m.fromLast, med: !!medIds?.[id], ids: [id] })
+    for (const s of m?.subtasks || []) if (s?.fromLast && s.id) {
+      // The same step in the series this one was split from: "this and future"
+      // makes a new series, and the last dose is still the last dose.
+      const ids = Object.keys(meta).filter(k => k === id || (meta[k]?.subtasks || []).some(x => x?.id === s.id && x.text === s.text))
+      want.push({ id, step: s.id, since: waits({ ...(s.repeat || { days: s.days }), fromLast: s.fromLast }) ? '' : s.fromLast, med: !!medIds?.[id], ids })
+    }
   }
   if (!want.length) return meta
   const tapped = {}
@@ -55,12 +82,14 @@ export function withLast({ meta = {}, completions = {}, dayNotes = {}, medIds = 
   const inside = []
   for (const [id, m] of Object.entries(meta)) for (const s of m?.subtasks || []) if (s?.of && s.only && completions[`${s.only}_${id}~${s.id}`] === true) inside.push([s.of, s.only])
   for (const c of commitments || []) for (const s of c?.subtasks || []) if (s?.of && s.done && c.date) inside.push([s.of, c.date])
+  // A repeating task changed for one day is a copy with its own id.
+  const copies = (commitments || []).map(c => ({ c, of: /^occ-(.+)-\d{4}-\d{2}-\d{2}$/.exec(String(c?.id ?? ''))?.[1] })).filter(x => x.of && x.c.date)
   const out = { ...meta }
   for (const w of want) {
-    const last = []
+    const last = [], keys = new Set(w.ids.map(i => w.step ? `${i}~${w.step}` : i))
     for (const [k, done] of Object.entries(completions || {})) {
       const from = k.slice(0, 10)
-      if (done !== true || k.slice(11) !== w.key || k[10] !== '_' || from < w.since || dayNotes?.[k]?.skipped) continue
+      if (done !== true || !keys.has(k.slice(11)) || k[10] !== '_' || from < w.since || dayNotes?.[k]?.skipped) continue
       let at = from
       if (w.med) {
         const gave = Date.parse(dayNotes?.[k]?.takenAt || ''), tap = tapped[k]
@@ -68,6 +97,13 @@ export function withLast({ meta = {}, completions = {}, dayNotes = {}, medIds = 
         else if (tap) { const d = dayOf(tap - 4 * 3600000); if (d > from) at = d }
       }
       last.push({ from, at })
+    }
+    for (const { c, of } of copies) {
+      if (!w.ids.includes(of) || c.date < w.since || last.some(x => x.from === c.date)) continue
+      const key = w.step ? `${c.id}~${w.step}` : c.id
+      const done = w.step ? (c.subtasks || []).some(x => x?.id === w.step && x.done) : c.done
+      // The copy shows it that day, so the series doesn't have to.
+      if (done || completions[key] === true || completions[`${c.date}_${key}`] === true) last.push({ from: c.date, at: c.date, other: true })
     }
     if (!w.step) for (const [of, day] of inside) if (of === w.id && day >= w.since && !last.some(x => x.from === day)) last.push({ from: day, at: day, other: true })
     last.sort((a, b) => a.from.localeCompare(b.from))

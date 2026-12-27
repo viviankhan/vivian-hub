@@ -11,7 +11,6 @@ export function weekdayOf(dateStr) {
   return WEEKDAYS[new Date(dateStr + 'T12:00:00').getDay()]
 }
 function daysSummary(days) {
-  if (!days || !days.length) return 'Pick days'
   const set = new Set(days)
   if (set.size === 7) return 'Every day'
   const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
@@ -35,6 +34,8 @@ export function repeatSummary({ freq, interval = 1, days, date }) {
     const on = date ? new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'this date'
     return `${every ? `Every ${interval} years` : 'Yearly'} on ${on}`
   }
+  // On no particular day: from the last time (lib/fromLast.js).
+  if (!days?.length) return `${every ? `${interval} weeks` : 'A week'} after the last`
   return `${every ? `Every ${interval} weeks` : 'Weekly'} · ${daysSummary(days)}`
 }
 
@@ -86,7 +87,7 @@ export default function RepeatFields({ value, once = false, canClearDate = true,
                 )
               })}
             </div>
-            {!days.length && <div style={{ fontSize:10.5, color:'#DC2626', marginBottom:6 }}>Pick at least one day.</div>}
+            {!days.length && <div style={{ fontSize:10.5, color:'var(--muted)', margin:'8px 0 12px' }}>No day picked: it comes {interval > 1 ? `${interval} weeks` : 'a week'} after the last time, and stays until it’s done.</div>}
           </>
         )}
         {/* Monthly note */}

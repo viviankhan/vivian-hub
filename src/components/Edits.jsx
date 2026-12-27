@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Weekly, a week after the last one',
+    changes: [
+      'Weekly doesn’t need a day anymore. With no day picked, a step or a task comes back a week after you last did it and stays on every day until you do. Then it’s gone for a week, and so on. The red “Pick at least one day” is gone.',
+      'To use it, open how often on a step, tap its day off, save, and pick “Apply to all events”. If it’s late one week, the next one counts from when you really did it. However many days it waits, it counts once, so Bloom asks about it once and not for each day.',
+      'For a medication, the task says when the next one is on days it isn’t due, and “I took it today” is there if you’re early.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Focus Now moves the task to when you start',
     changes: [
       'Tap Focus Now and the task starts right then and moves to that time, with no second Start now. If it runs into what’s after it, that moves along. One Undo puts it all back.',

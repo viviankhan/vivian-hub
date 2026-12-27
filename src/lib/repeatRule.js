@@ -1,7 +1,7 @@
 // src/lib/repeatRule.js
 // Whether something that repeats lands on a day. One rule for a repeating task
 // and for a step with its own repeat (stepList.js).
-import { everyDays, lastRule } from './fromLast.js'
+import { everyDays, lastRule, waits, waitingOn } from './fromLast.js'
 
 const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 
@@ -40,6 +40,7 @@ export function recurringActiveOn(task, dateStr) {
   if (task.endDate && dateStr > task.endDate) return false
 
   // Counted from the last time it was done (lib/fromLast.js).
+  if (waits(task)) return waitingOn(task, dateStr)
   const counted = task.last ? lastRule(task.last, everyDays(task), dateStr) : null
   if (counted != null) return counted
 

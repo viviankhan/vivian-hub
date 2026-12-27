@@ -38,4 +38,37 @@ is('every other day', shower(), ['2026-12-25', '2026-12-27', '2026-12-29', '2026
 is('done a day early, inside another task: two days from then, and not asked for twice', shower({ completions: { '2026-12-27_s': true, '2026-12-28_w~inv': true } }), ['2026-12-25', '2026-12-27', '2026-12-30', '2027-01-01'])
 is('the same from a one-day copy', shower({ commitments: [{ id: 'c', date: '2026-12-26', subtasks: [{ id: 'i', of: 's', done: true }] }] }), ['2026-12-25', '2026-12-28', '2026-12-30', '2027-01-01'])
 ok('nothing set to count this way: the same object back', (() => { const m = { x: { freq: 'daily' } }; return withLast({ meta: m }) === m })())
+
+// Weekly, on no particular day: a week after the last one, every day until it's taken.
+{
+  const { withStepRule } = await import('../src/lib/stepList.js')
+  const at = (d, h = 12) => { const [y, m, x] = d.split('-').map(Number); return new Date(y, m - 1, x, h).getTime() }
+  const real = Date.now, on = (d, h, fn) => { Date.now = () => at(d, h); try { return fn() } finally { Date.now = real } }
+  const old = { id: 'z', text: 'Zentrol', days: ['friday'] }, step = withStepRule(old, { freq: 'weekly', days: [] }, old, '2026-12-28')
+  const M = { m: { freq: 'daily', subtasks: [step] } }
+  const withIt = (over = {}) => withLast({ meta: M, medIds: { m: true }, ...over })
+  const shows = (today, over, from = '2026-12-18', n = 32) => on(today, 12, () => days(from, n).filter(d => stepOnDay(withIt(over).m.subtasks[0], d)))
+  const asked = (today, h, over) => on(today, h, () => doseRecords({ recurring: [{ id: 'm', label: '9:00 PM — Meds', startDate: '2026-12-01', ...withIt(over).m }], medIds: { m: true }, from: '2026-12-20', to: today, now: Date.now(), ...over }).filter(d => d.stepId).map(d => d.date + ' ' + d.status))
+  const fri = { completions: { '2026-12-18_m~z': true } }
+  is('overdue when it is set: there today, and the Fridays before stay', shows('2026-12-28', fri), ['2026-12-18', '2026-12-25', '2026-12-28', '2027-01-04', '2027-01-11', '2027-01-18'])
+  is('still there the days after, until it is taken', shows('2026-12-30', fri, '2026-12-28', 10), ['2026-12-28', '2026-12-29', '2026-12-30', '2027-01-06'])
+  const took = { completions: { ...fri.completions, '2026-12-30_m~z': true } }
+  is('taken: gone for a week, then back', shows('2026-12-31', took, '2026-12-30', 14), ['2026-12-30', '2027-01-06'])
+  is('and waits again from there', shows('2027-01-08', took, '2026-12-31', 10), ['2027-01-06', '2027-01-07', '2027-01-08'])
+  is('taken just before it was set: not due again for a week', shows('2026-12-28', { completions: { '2026-12-26_m~z': true } }, '2026-12-28', 10), ['2027-01-02'])
+  is('three days waiting is one dose to answer', asked('2026-12-30', 23, fri), ['2026-12-25 unanswered', '2026-12-30 unanswered'])
+  is('after midnight, last night is still the one asked about', asked('2026-12-31', 1, fri).slice(-2), ['2026-12-30 unanswered', '2026-12-31 notYet'])
+  const missed = { ...fri, dayNotes: { '2026-12-28_m~z': { unavailable: true } } }
+  is('couldn’t take it: kept, and back the next day', asked('2026-12-29', 23, missed), ['2026-12-25 unanswered', '2026-12-28 unavailable', '2026-12-29 unanswered'])
+  const moved = { ...fri, dayNotes: { '2026-12-28_m~z': { movedTo: new Date(at('2026-12-30', 20)).toISOString() } } }
+  is('moved two days on: asked about once', asked('2026-12-30', 23, moved), ['2026-12-25 unanswered', '2026-12-28 unanswered'])
+  is('taken in a copy of one day counts', shows('2026-12-30', { ...fri, commitments: [{ id: 'occ-m-2026-12-29', date: '2026-12-29', subtasks: [{ id: 'z', done: true }] }] }, '2026-12-29', 10), ['2027-01-05'])
+  const split = { meta: { ...M, n: { freq: 'daily', subtasks: [step] } }, medIds: { m: true, n: true }, completions: { '2026-12-28_m~z': true } }
+  is('a new series from today on still knows the last one', on('2026-12-29', 12, () => days('2026-12-29', 8).filter(d => stepOnDay(withLast(split).n.subtasks[0], d))), ['2027-01-04'])
+  is('changed again, it keeps counting', withStepRule(step, { freq: 'weekly', days: [] }, step, '2026-12-31').fromLast, '2026-12-28')
+  is('back to a day: plain Fridays again', withStepRule(step, { freq: 'weekly', days: ['friday'] }, step, '2026-12-31'), old)
+  const T = { t: { freq: 'weekly', days: [], fromLast: '2026-12-28' } }
+  is('a whole task too', on('2026-12-30', 12, () => days('2026-12-28', 10).filter(d => recurringActiveOn({ id: 't', days: [], startDate: '2026-12-01', ...withLast({ meta: T }).t }, d))), ['2026-12-28', '2026-12-29', '2026-12-30', '2027-01-06'])
+  is('an old weekly task with no days still never comes', days('2026-12-28', 9).filter(d => recurringActiveOn({ id: 'x', days: [] }, d)), [])
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

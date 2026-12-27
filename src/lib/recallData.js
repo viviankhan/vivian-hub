@@ -7,6 +7,7 @@ import { loadLifelog } from './lifelog.js'
 import { getCommitments, getCommitmentMeta, getRecurringTasks, getRecurringMeta, getCompletions, getWellnessCheckins, getWellnessEpisodes, getWellnessEffects, getRecurringExceptions, getCategories, getWellnessMind, getLogEntries, getStepTimes, dbGet } from './storage.js'
 import { DEFAULT_EFFECTS } from './wellness.js'
 import { readFoodEntries } from './foodIntake.js'
+import { withLast } from './fromLast.js'
 import { withWorkOff, workOffSkips } from './timeOff.js'
 
 export async function gatherRecallData() {
@@ -19,10 +20,13 @@ export async function gatherRecallData() {
     safe(getStepTimes(), {}),
     safe(getLogEntries(), []),   // which step ticks you tapped yourself (doseReport in lib/doseRecords.js)
   ])
+  const oneOff = (commitments || []).map(c => ({ ...c, ...((cmeta || {})[c.id] || {}) }))
+  // With when each thing that counts from its last time was last done.
+  const meta = withLast({ meta: rmeta || {}, completions: completions || {}, dayNotes: life?.dayNotes, medIds: life?.medIds, log: log || [], commitments: oneOff })
   return {
     ...life, log: log || [],
-    commitments: (commitments || []).map(c => ({ ...c, ...((cmeta || {})[c.id] || {}) })),
-    recurring: (recurring || []).map(r => ({ ...r, ...((rmeta || {})[r.id] || {}) })),
+    commitments: oneOff,
+    recurring: (recurring || []).map(r => ({ ...r, ...(meta[r.id] || {}) })),
     completions: completions || {}, stepTimes: stepTimes || {}, checkins: checkins || [], episodes: episodes || [],
     effects: effects || DEFAULT_EFFECTS, exceptions: withWorkOff(exceptions || {}, workOffSkips()), categories: categories || [],
     foodLog: Object.values(readFoodEntries(food)), mealAnswers: Array.isArray(mind?.meals) ? mind.meals : [],
