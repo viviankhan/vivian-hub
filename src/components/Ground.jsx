@@ -6,7 +6,7 @@
 // The coin jar stands on it (jarScene.js), so whatever the weather does, the jar
 // feels. Nothing stands beside it. Tap a coin for its name and how much it counts,
 // or the glass for how much is saved up. The medal it buys isn't shown until goodnight.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { themeRgb } from './LiveSky.jsx'
 
@@ -16,6 +16,13 @@ const css = (c, a = 1) => `rgba(${c.map(v => Math.round(v * 255)).join(',')},${a
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
 const WHITE = [1, 1, 1]
 const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+
+// What Today puts behind the jar: the finished tasks that had no time. It's drawn
+// under the canvas, so the glass, the snow's edge and the flowers are in front of it.
+let place = null; const placeFns = new Set()
+const setPlace = (el) => { place = el; placeFns.forEach(f => f()) }
+export const useBehindJar = () => useSyncExternalStore(f => { placeFns.add(f); return () => placeFns.delete(f) }, () => place)
+const DEEP = 96, wetOf = (g) => g.water * DEEP * (1 - .82 * g.flowers)
 
 // The coins that had already dropped in, so each one drops once.
 const SEEN = 'bloom_jar_seen'
@@ -34,7 +41,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     const el = ref.current, x = el.getContext('2d'); if (!x) return
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, rnd = seeded(Math.floor(Date.now() / 86400000) % 99991 + 7)
     let W = 0, H = tall, floor = H, n = 0, h = [], v = [], s = [], bits = [], falls = [], plants = [], raf = 0, last = 0, tilt = 0, lean = 0, seen = 0, up = 0, C = null, sinceFall = 0, calm = 0, nap = 0, inView = false
-    const deep = (k) => k * 96, wet = (g) => deep(g.water) * (1 - .82 * g.flowers)   // flowers stand in what's left of the shower, not under it
+    const deep = (k) => k * DEEP, wet = wetOf   // flowers stand in what's left of the shower, not under it
     const colours = () => { C = { teal: themeRgb('--teal'), lav: themeRgb('--lavender'), peach: themeRgb('--peach'), pink: themeRgb('--rose') || themeRgb('--peach'), forest: themeRgb('--forest') } }
     const setUp = () => {
       const w = el.clientWidth; if (!w || w === W) return
@@ -162,15 +169,36 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     scene.current.set(jar.coins, seenOn(jar.date)); stirred.current?.(); redraw.current?.()
   }, [inJar, jar?.date, ready])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { stirred.current?.(); redraw.current?.() }, [picked?.id, rain, snowing, wind, storm, sun])
+  // What's behind the jar stands on the ground too, and the page makes room for all of it.
+  const back = useRef(null), [hold] = useState(() => (el) => { back.current = el; setPlace(el) }), under = Math.round(Math.max(ground.snow * DEEP, wetOf(ground)))
+  // Vivian (2026-12-27): "it's okay if it sinks. Selecting the list of tasks Pops out". So a tap
+  // on it brings it in front of the jar, where its rows work as usual. A tap anywhere else puts it back.
+  const [out, setOut] = useState(false)
+  useEffect(() => {
+    if (!out) return
+    const away = (e) => { if (!back.current?.contains(e.target) && !e.target.closest?.('[role=dialog], .bloom-feedback-stack')) setOut(false) }
+    document.addEventListener('click', away, true); return () => document.removeEventListener('click', away, true)   // capture: not the tap that brought it out
+  }, [out])
+  useEffect(() => {
+    const el = back.current, root = document.documentElement; if (!el) return
+    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.setProperty('--under', `${under}px`); el.style.bottom = `${(nav?.offsetHeight || 0) + under + 6}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + under + 14 : 0}px`) }
+    const size = new ResizeObserver(fit); size.observe(el); addEventListener('resize', fit); fit()
+    return () => { size.disconnect(); removeEventListener('resize', fit); root.style.removeProperty('--behind-jar') }
+  }, [under, some])
   // An iPhone only reports its tilt after a tap and a yes; the tap is this one.
   const asked = useRef(false)
   const tap = (e) => {
     stirred.current?.()
     const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, j = jar ? scene.current : null, hit = j && j.at(px, py)
-    if (j?.inside(px, py)) { j.poke(px, py); const to = hit ? hit.id : 'jar'; setOpen(to === open ? null : to) } else { setOpen(null); poke.current?.(px) }
+    if (j?.inside(px, py)) { j.poke(px, py); const to = hit ? hit.id : 'jar'; setOpen(to === open ? null : to) } else {
+      setOpen(null); poke.current?.(px)
+      // The canvas is over the tasks behind the jar, so a tap beside the glass is theirs.
+      if (document.elementsFromPoint(e.clientX, e.clientY).includes(back.current)) setOut(true)
+    }
     if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
   const canvas = <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: tall }} onClick={tap} />
   return <div className="ground-box" style={{ height: tall }}>
+    {jar && <div ref={hold} className={out ? 'behind-jar out' : 'behind-jar'} onFocus={() => setOut(true)} onClick={() => setOut(true)} />}
     {canvas}
     {jar && <div className="jar" data-testid="coin-jar" data-coins={jar.coins.length} data-total={jar.total} role="group" aria-label={`Coin jar, ${jar.coins.length} coin${jar.coins.length === 1 ? '' : 's'}`}>
       <button type="button" className="jar-ask" data-testid="jar-ask" aria-label={`${jar.total} saved up for tonight’s medal`} aria-expanded={open === 'jar'} onClick={() => setOpen(open === 'jar' ? null : 'jar')} />

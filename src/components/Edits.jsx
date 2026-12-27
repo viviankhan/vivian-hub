@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Finished Anytime tasks go behind the jar',
+    changes: [
+      'When you check off a task with no set time, it leaves the Anytime list at the top of Today and goes behind the coin jar at the very bottom. The list at the top is only what’s left.',
+      'Tap them and the list pops out in front of the jar. Then tap one to open it, or its circle to put it back at the top. Tap anywhere else and they go back behind.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Today: the scroll button goes by where now is',
     changes: [
       'Scroll toward now, from above or below, and the small button takes you to now. Scroll away from it and the button takes you to that end of the day: the top when you’re above now, the bottom when you’re below it.',

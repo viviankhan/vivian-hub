@@ -1,4 +1,5 @@
 import SheetHead from './SheetHead.jsx'
+import { useBehindJar } from './Ground.jsx'
 import RoutineComponents from './RoutineComponents.jsx'
 import { shineOnce } from '../lib/bloom.js'
 import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
@@ -867,15 +868,16 @@ function TaskName({ style, children }) {
 // Unscheduled ("anytime") tasks — a day but no set time. Rendered as a compact
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
-function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, isMissed = null, onMissed = null, onToggle, onOpen, onTomorrow = null, spotlight = null }) {
+// `behind`: the finished ones, just the rows, behind the coin jar at the bottom.
+function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, isMissed = null, onMissed = null, onToggle, onOpen, onTomorrow = null, spotlight = null, behind = false }) {
   if (!tasks.length) return null
   return (
-    <div style={{ background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
-      <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:11 }}>
+    <div data-testid={behind ? 'anytime-behind' : 'anytime-card'} style={behind ? undefined : { background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
+      {!behind && <div style={{ display:'flex', alignItems:'center', gap:7, marginBottom:11 }}>
         <Icon value="glyph:list" size={15} color="#9AA6B2" />
         <span style={{ fontSize:10, fontWeight:800, letterSpacing:1.2, textTransform:'uppercase', color:'var(--muted)' }}>Anytime</span>
         <span style={{ fontSize:11, color:'var(--muted)', marginLeft:'auto', fontWeight:600 }}>{tasks.length}</span>
-      </div>
+      </div>}
       <div style={{ display:'flex', flexDirection:'column' }}>
         {tasks.map(task => {
           const catFound = (categories || []).find(x => x.id === task.tag)
@@ -2481,6 +2483,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     && (partPositions[task.id] ? partPositions[task.id].host === b.id : task._mins >= b.start && task._mins < b.end))
   const markedNotDone = (task) => saidIt(task) || (inMissedBlock(task)
     && missedBelow(true, { done: hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment), dose: isMedSync(task.id) }))
+  const behindJar = useBehindJar()
   const effectiveDone = (task) => {
     if (task.openEndedTimer && task.openEndedTimer.endAt == null) return false
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
@@ -3079,7 +3082,11 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // While you're picking, one that sits inside another gets a row to tap too.
   if (pickingParts) { companionIds.clear(); companionsOf.clear() }
   const renderTimed  = renderTimedAll.filter(t => !companionIds.has(t.id))
-  const hasAnytime   = anytimeTasks.length > 0
+  // Vivian (2026-12-27): "Those completed anytime tasks should go behind the jar at the
+  // bottom". The jar is today's, so another day keeps them in its list.
+  const anytimeDone  = isToday && behindJar ? anytimeTasks.filter(t => effectiveDone(t)) : []
+  const anytimeOpen  = anytimeDone.length ? anytimeTasks.filter(t => !anytimeDone.includes(t)) : anytimeTasks
+  const hasAnytime   = anytimeOpen.length > 0
 
   // ── Tasks that run into each other (lib/clashes.js) ──────────
   // Rise and Shine until 7:30 and Walk Prince from 7:15 can't both happen. The
@@ -6065,6 +6072,14 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     saveTries({ ...tries, [earlierName]: { ...tries[earlierName], offered: [...(tries[earlierName]?.offered || []), dateKey].slice(-6) } })
   }, [earlierUp, earlierName, dateKey, tries])   // eslint-disable-line react-hooks/exhaustive-deps
   const showRail = viewDate <= today
+  const anytimeList = (tasks, behind = false) => (
+    <AnytimeCard behind={behind} dateKey={dateKey} componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={tasks} categories={categories}
+      isDoneOf={effectiveDone}
+      onToggle={(t, next)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, next)}
+      isMissed={markedNotDone} onMissed={markNotDone}
+      onOpen={openTask} spotlight={spotlight}
+      onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
+  )
   return (
     <div ref={timelineRoot} className={showRail ? 'today-root has-rail' : 'today-root'}>
       {/* The wellness day-rail: today, the mind blob rides the current time down
@@ -6107,16 +6122,12 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         <WorkOffNote now={false} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
         {hiddenLine && <FoldLine {...hiddenLine} />}
       </>}
+      {anytimeDone.length > 0 && createPortal(anytimeList(anytimeDone, true), behindJar)}
       <div className={hasAnytime ? 'today-split' : undefined}>
       {/* Unscheduled tasks — top of the day on mobile, sidebar on desktop. */}
       {hasAnytime && (
         <div className="today-split-aside">
-          <AnytimeCard dateKey={dateKey} componentTargets={componentTargets} chooseComponent={chooseComponent} tasks={anytimeTasks} categories={categories}
-            isDoneOf={effectiveDone}
-            onToggle={(t, next)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, next)}
-            isMissed={markedNotDone} onMissed={markNotDone}
-            onOpen={openTask} spotlight={spotlight}
-            onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
+          {anytimeList(anytimeOpen)}
         </div>
       )}
       {/* data-timeline-top: where the rail beside it starts, so the blob never
@@ -6125,7 +6136,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         style={showRail ? { marginTop: 22, ...(renderTimed.length===0 && blockSegments.length===0 ? { minHeight: 300 } : {}) } : undefined}>
       {/* Timeline */}
       {renderTimed.length===0 && blockSegments.length===0 ? (
-        hasAnytime ? null : (
+        anytimeTasks.length ? null : (
         <div style={{textAlign:'center',padding: showRail ? '40px 20px 40px 64px' : '40px 20px',color:'var(--muted)',fontSize:13}}>
           No schedule yet.{' '}
           <button onClick={()=>setAddingTask(true)} style={{color:'var(--teal)',background:'none',border:'none',cursor:'pointer',fontSize:13,fontFamily:'DM Sans,sans-serif',textDecoration:'underline'}}>Add a task</button>

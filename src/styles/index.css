@@ -2978,7 +2978,18 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 /* The coin jar at the bottom of Today (components/Ground.jsx). */
 .ground-box { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none; }
 .ground-box .ground, .ground-box button, .jar-word { pointer-events: auto; }
-.has-jar .app-page { padding-bottom: 260px; min-height: calc(100vh + 260px); }
+.has-jar .app-page { padding-bottom: max(260px, var(--behind-jar, 0px)); min-height: calc(100vh + max(260px, var(--behind-jar, 0px))); }
+/* Finished tasks with no time, behind the jar. */
+.behind-jar { position: absolute; left: 0; right: 0; max-width: 860px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; pointer-events: auto; }
+.behind-jar > div { border: 1px solid transparent; border-radius: 14px; padding: 0 14px; transition: transform .38s cubic-bezier(.3, 1.5, .5, 1), background .25s; }
+.behind-jar:not(.out) * { pointer-events: none; }   /* the first tap only brings it out */
+.behind-jar.out { z-index: 2; }
+.behind-jar.out > div { background: var(--sheet); border-color: var(--border); padding-block: 4px; transform: translateY(-14px); box-shadow: 0 10px 34px color-mix(in srgb, var(--forest) 20%, transparent); }
+/* Centered over the jar, and up past + and ⋯. Behind the jar the circles aren't shown: they'd be under those, and only work once it's out. */
+@media (max-width: 767px) { .behind-jar.out > div { transform: translateY(min(-14px, calc(var(--under, 0px) - 150px))); } }
+.behind-jar:not(.out) [data-testid=anytime-check] { visibility: hidden; }
+.behind-jar.out [data-task-row] { opacity: .85 !important; }
+@media (prefers-reduced-motion: reduce) { .behind-jar > div { transition: none; } }
 .jar-ask { position: absolute; left: 50%; bottom: calc(var(--jar-top, 230px) - 150px); width: 112px; height: 130px; margin-left: -56px; padding: 0; border: 0; border-radius: 24px; background: none; }
 .ground-box .jar-ask { pointer-events: none; }   /* for the keyboard and screen readers; a finger taps the glass itself */
 .jar-word { position: absolute; z-index: 2; left: 50%; bottom: var(--jar-top, 230px); translate: -50% 0; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 32px); margin: 0; padding: 4px 14px; min-height: 36px; box-sizing: border-box; border-radius: 99px; font-size: .86rem; font-weight: 600; color: var(--forest); white-space: nowrap;
