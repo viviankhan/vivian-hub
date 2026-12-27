@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Adding a condition or folder gets the whole pop-up',
+    changes: [
+      'The box for a new condition or folder opened underneath all the bubbles, where the keyboard cut it off. Now the bubbles step aside: you see the new one, its name, its color and Save, all above the keyboard. ‹ takes you back.',
+      'Tap the bubble to change its icon. A new folder shows what Bloom thinks goes in it while you type its name.',
+      'Adding a condition while choosing what goes in a folder used to throw the folder away. Now you come back to it, with the new one ticked.',
+      'With the keyboard up, pop-ups from the blob leave more room at the top, so they stay clear of the clock.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Lists in Thoughts: Enter makes a new line',
     changes: [
       'Enter in the Thoughts box starts a new line now. Only “Pin it” pins the note.',
