@@ -170,10 +170,18 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
   }, [inJar, jar?.date, ready])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { stirred.current?.(); redraw.current?.() }, [picked?.id, rain, snowing, wind, storm, sun])
   // What's behind the jar stands on the ground too, and the page makes room for all of it.
-  const back = useRef(null), [hold] = useState(() => (el) => { back.current = el; setPlace(el) }), under = Math.round(Math.max(ground.snow * DEEP * 1.25, wetOf(ground)))
+  const back = useRef(null), [hold] = useState(() => (el) => { back.current = el; setPlace(el) }), under = Math.round(Math.max(ground.snow * DEEP, wetOf(ground)))
+  // Vivian (2026-12-27): "it's okay if it sinks. Selecting the list of tasks Pops out". So a tap
+  // on it brings it in front of the jar, where its rows work as usual. A tap anywhere else puts it back.
+  const [out, setOut] = useState(false)
+  useEffect(() => {
+    if (!out) return
+    const away = (e) => { if (!back.current?.contains(e.target) && !e.target.closest?.('[role=dialog], .bloom-feedback-stack')) setOut(false) }
+    document.addEventListener('click', away, true); return () => document.removeEventListener('click', away, true)   // capture: not the tap that brought it out
+  }, [out])
   useEffect(() => {
     const el = back.current, root = document.documentElement; if (!el) return
-    const fit = () => { const nav = document.querySelector('.bottom-nav'); el.style.bottom = `${(nav?.offsetHeight || 0) + under + 6}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + under + 14 : 0}px`) }
+    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.setProperty('--under', `${under}px`); el.style.bottom = `${(nav?.offsetHeight || 0) + under + 6}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + under + 14 : 0}px`) }
     const size = new ResizeObserver(fit); size.observe(el); addEventListener('resize', fit); fit()
     return () => { size.disconnect(); removeEventListener('resize', fit); root.style.removeProperty('--behind-jar') }
   }, [under, some])
@@ -184,13 +192,13 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     const r = ref.current.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, j = jar ? scene.current : null, hit = j && j.at(px, py)
     if (j?.inside(px, py)) { j.poke(px, py); const to = hit ? hit.id : 'jar'; setOpen(to === open ? null : to) } else {
       setOpen(null); poke.current?.(px)
-      // The canvas is over the tasks behind the jar, so a tap beside the glass goes on to them.
-      document.elementsFromPoint(e.clientX, e.clientY).find(el => back.current?.contains(el) && el !== back.current)?.click()
+      // The canvas is over the tasks behind the jar, so a tap beside the glass is theirs.
+      if (document.elementsFromPoint(e.clientX, e.clientY).includes(back.current)) setOut(true)
     }
     if (!asked.current && needsTiltPermission()) { asked.current = true; askTilt() } }
   const canvas = <canvas ref={ref} className="ground" data-testid="ground" data-snow={ground.snow.toFixed(2)} data-water={ground.water.toFixed(2)} data-flowers={ground.flowers.toFixed(2)} aria-hidden="true" style={{ height: tall }} onClick={tap} />
   return <div className="ground-box" style={{ height: tall }}>
-    {jar && <div ref={hold} className="behind-jar" />}
+    {jar && <div ref={hold} className={out ? 'behind-jar out' : 'behind-jar'} onFocus={() => setOut(true)} onClick={() => setOut(true)} />}
     {canvas}
     {jar && <div className="jar" data-testid="coin-jar" data-coins={jar.coins.length} data-total={jar.total} role="group" aria-label={`Coin jar, ${jar.coins.length} coin${jar.coins.length === 1 ? '' : 's'}`}>
       <button type="button" className="jar-ask" data-testid="jar-ask" aria-label={`${jar.total} saved up for tonight’s medal`} aria-expanded={open === 'jar'} onClick={() => setOpen(open === 'jar' ? null : 'jar')} />
