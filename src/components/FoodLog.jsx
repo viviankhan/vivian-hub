@@ -8,6 +8,10 @@
 // the rest of "More" are gone. Calories and nutrients are filled in from the
 // photo or the word once it's saved (FoodPhoto.jsx), and never asked for.
 //
+// Dec 27, of a meal she tapped on the timeline: "I already logged it but it feels
+// like it's asking me to relog it". So one that's logged opens as what you had:
+// no box until you tap the food, and no Save until something is changed.
+//
 // Closing it saves nothing and loses nothing: what you'd started is there the
 // next time it's opened. Only Save writes, and Save has an Undo.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -55,6 +59,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   const [phase, setPhase] = useState('')   // 'photo' | 'save'
   const [moving, setMoving] = useState(false)   // the photo, in its circle on the timeline
   const [picking, setPicking] = useState(false)   // choosing its icon
+  const [editing, setEditing] = useState(false)   // the food of a logged one was tapped, to change it
   const [problem, setProblem] = useState('')
   const [note, setNote] = useState('')
   const [many, setMany] = useState(0)   // how many earlier foods are showing
@@ -126,7 +131,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
     return withPhoto(apart ? { ...start(), food: v.food, touched: v.touched } : v, p, picture)
   }
   const show = next => {
-    setD(next); setResumed(false); setProblem(''); setNote(''); setWhen(!next.time); setMany(0)
+    setD(next); setResumed(false); setProblem(''); setNote(''); setWhen(!next.time); setMany(0); setEditing(false)
     if (body.current) body.current.scrollTop = 0
   }
   const select = r => show(drafts.current[r.id] && kept(drafts.current[r.id]) ? drafts.current[r.id] : draftOf(r))
@@ -179,36 +184,40 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   }
 
   const at = draftTime(d), counts = willCount(d)
-  const line = [SLOT_WORD[d.slot], at != null ? whenWords(at) : 'add the time'].join(' · ')
+  // Already in the log as eaten: shown as it is, not asked for again.
+  const logged = !!d.updatedAt && !d.bare && entries[d.id]?.eatenAt != null, changed = isStarted(d)
+  const title = logged ? SLOT_WORD[d.slot] : 'Log food'
+  const line = [logged && !changed ? 'Logged' : SLOT_WORD[d.slot], at != null ? whenWords(at) : 'add the time'].join(' · ')
   const facts = nutritionWords(d), label = d.updatedAt ? calorieEstimate(entries[d.id]) : null
   const others = Object.values(entries).filter(r => r?.id && r.food && r.id !== d.id).sort((a, b) => (b.eatenAt ?? b.photoAt) - (a.eatenAt ?? a.photoAt))
   const aside = (words, label, go) => <p className="food-note"><span>{words}</span>{label && <button type="button" onClick={go}>{label}</button>}</p>
   return <div className="mind-scrim food-scrim" style={viewport} data-testid="food-scrim" onPointerDown={onDown} onClick={onTap}>
-    <div className="mind-sheet food-sheet" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Log food">
+    <div className="mind-sheet food-sheet" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}>
       <div className="food-head">
         <button type="button" className="food-icon" data-testid="food-icon" aria-label="Change icon" disabled={phase === 'save'} onClick={() => setPicking(true)}><span>
           {!icon && d.image && !d.savedPhoto ? <img src={d.image} alt="" /> : !icon && d.face ? <PhotoFace value={photoIcon(d.face)} size={34} fallback={<Icon value={foodGlyph(d.food)} size={19} />} /> : <Icon value={icon || foodGlyph(d.food)} size={19} />}
         </span></button>
-        <div className="mind-title">Log food</div><button type="button" className="food-x" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
+        <div className="mind-title">{title}</div><button type="button" className="food-x" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
       <div className="food-body" ref={body}><fieldset disabled={phase === 'save'}>
-        <div className="food-what">
-          <input ref={name} aria-label="Food" value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done"
-            onChange={e => set('food', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />
-          {d.savedPhoto ? d.image ? <button type="button" className="food-shoot" aria-label="Move photo" onClick={() => setMoving(true)}><img src={d.image} alt="Food photo" /></button> : d.face && <PhotoFace value={photoIcon(d.face)} size={36} style={{ width: 36, borderRadius: 8 }} />
+        <div className="food-what" data-plain={logged && !editing && d.food ? '' : undefined}>
+          {logged && !editing && d.food ? <button type="button" className="food-had" data-testid="food-had" aria-label={`${d.food}. Change`} onClick={() => setEditing(true)}>{d.food}</button>
+          : <input ref={name} autoFocus={editing} aria-label="Food" value={d.food} maxLength={100} placeholder="What did you have?" autoComplete="off" enterKeyHint="done"
+            onChange={e => set('food', e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} />}
+          {logged && !editing && d.food && !d.image && !d.face ? null : d.savedPhoto ? d.image ? <button type="button" className="food-shoot" aria-label="Move photo" onClick={() => setMoving(true)}><img src={d.image} alt="Food photo" /></button> : d.face && <PhotoFace value={photoIcon(d.face)} size={36} style={{ width: 36, borderRadius: 8 }} />
             : <button type="button" className="food-shoot" aria-label={d.image ? 'Change photo' : 'Add a photo'} aria-busy={phase === 'photo'} disabled={phase === 'photo'} onClick={addPhoto}>
               {d.image ? <img src={d.image} alt="" /> : <InlineIcon id="camera" size={20} />}</button>}
         </div>
         {note ? aside(note)
-          : resumed ? aside('This isn’t saved yet.', 'Start over', () => { drop(d); show(start()) })
+          : resumed ? aside(logged ? 'Your change isn’t saved yet.' : 'This isn’t saved yet.', logged ? 'Undo it' : 'Start over', () => { drop(d); show(logged ? draftOf(entries[d.id]) : start()) })
           : d.bare ? aside(`Adding to the ${d.slot} you logged at ${whenWords(entries[d.id]?.eatenAt)}.`, 'Separate entry', () => { drop(d); show({ ...start(), food: d.food, touched: d.food ? ['food'] : [] }) })
           : d.guess && !d.food && aiReady === false ? aside('Bloom can’t name food from a photo yet.')
           : ask?.reason && !d.updatedAt && !d.food ? <p className="food-note" data-testid="eat-reason">{ask.reason}</p>
-          : aiReady && foodAiOn(owner) ? aside(FOOD_AI_LINE) : null}
+          : aiReady && foodAiOn(owner) && (!logged || d.touched.includes('food')) ? aside(FOOD_AI_LINE) : null}
         {facts ? <p className="food-facts" data-testid="food-facts">{facts.main}<small>{[facts.rest, `Estimated${facts.portion ? ` for ${facts.portion}` : ''}`].filter(Boolean).join(' · ')}</small></p>
           : label != null && <p className="food-facts">About {label} kcal<small>From the package label</small></p>}
         <div className="food-line">
           <button type="button" className="food-when" data-testid="food-when" aria-expanded={when} aria-label={`Meal and time: ${line}. Change`} onClick={() => setWhen(v => !v)}>{line}</button>
-          {others.length > 0 && <button type="button" className="food-earlier" aria-expanded={many > 0} onClick={() => setMany(n => n ? 0 : 4)}>Earlier</button>}
+          {others.length > 0 && !(logged && d.id === editId) && <button type="button" className="food-earlier" aria-expanded={many > 0} onClick={() => setMany(n => n ? 0 : 4)}>Earlier</button>}
         </div>
         {when && <div className="food-rows">
           <label><span>Meal</span><select value={d.slot} onChange={e => set('slot', e.target.value)}>{FOOD_SLOTS.map(s => <option key={s} value={s}>{SLOT_WORD[s]}</option>)}</select></label>
@@ -229,7 +238,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
       </fieldset></div>
       <div className="food-foot">
         {problem && <p role="alert" className="food-problem">{problem}</p>}
-        <button type="button" className="food-btn" data-main="" disabled={!!phase} onClick={save}>{d.photoAt && counts && entries[d.id]?.eatenAt == null ? 'Save as eaten' : 'Save'}</button>
+        {(!logged || changed) && <button type="button" className="food-btn" data-main="" disabled={!!phase} onClick={save}>{d.photoAt && counts && entries[d.id]?.eatenAt == null ? 'Save as eaten' : logged ? 'Save changes' : 'Save'}</button>}
       </div>
     </div>
     {picking && <IconSearchSheet icon={icon || foodGlyph(d.food)} tint={getComputedStyle(document.documentElement).getPropertyValue('--teal').trim()} first="Food & Drink" upload={false}

@@ -47,6 +47,8 @@
 .food-foot .food-btn:disabled { opacity: .6; }
 /* One box: what you had, with the camera inside it. */
 .food-what { display: flex; align-items: center; height: 46px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+.food-what[data-plain] { height: auto; min-height: 44px; border-color: transparent; background: none; }
+.food-had { flex: 1; min-width: 0; min-height: 44px; padding: 6px 2px; border: 0; background: none; color: var(--text); font: 500 17px/1.4 'DM Sans', sans-serif; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .food-what:focus-within { outline: 2px solid var(--forest); outline-offset: -1px; }
 /* What's typed stays 16px: an iPhone can zoom the page in on anything smaller. */
 .food-what > input { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 14px; border: 0; background: none; color: var(--text); font: 500 16px/1.3 'DM Sans', sans-serif; outline-color: var(--forest); outline-width: 0; }
