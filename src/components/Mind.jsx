@@ -118,7 +118,7 @@ export function useMindWatch({
   ready, now, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUntimedOn = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUnlistedOn = null,
   persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null, openDaybreak = null, closeSettings = null,
   medsLeft = () => false, medsVer = '',   // is a dose planned before then still not checked off (App.jsx)
 }) {
@@ -758,13 +758,17 @@ export function useMindWatch({
   // buys is for goodnight, priced against your own usual day from the last three weeks.
   const [goals, setGoals] = useState(null)
   useEffect(() => { if (ready && todayVisible) readCompass().then(v => setGoals(was => { const now = goalsOf(v); return JSON.stringify(was) === JSON.stringify(now) ? was : now })).catch(() => {}) }, [ready, todayVisible])
-  const untimedDoneRef = useRef(null); untimedDoneRef.current = doneUntimedOn
-  const coinsOn = (date) => coinsFrom([...(scheduledRef.current ? scheduledRef.current(date) : []), ...(untimedDoneRef.current ? untimedDoneRef.current(date) : [])], { hers: mind?.worth, goal: (t) => (goals?.length ? goals.findIndex(g => g.id === matchGoal({ title: t.title }, goals)) : -1) })
+  const unlistedRef = useRef(null); unlistedRef.current = doneUnlistedOn
+  const doneOn = (date) => {
+    const on = scheduledRef.current ? scheduledRef.current(date) : []
+    return [...on, ...(unlistedRef.current ? unlistedRef.current(date, on.map(t => t.id)) : [])]
+  }
+  const coinsOn = (date) => coinsFrom(doneOn(date), { hers: mind?.worth, goal: (t) => (goals?.length ? goals.findIndex(g => g.id === matchGoal({ title: t.title }, goals)) : -1) })
   const usual = useMemo(() => (mind && ready ? usualTotal(Array.from({ length: 21 }, (_, i) => totalOf(coinsOn(shiftDay(today, -1 - i))))) : null), [today, ready, !!mind, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
   const jarNow = useMemo(() => {
     if (usual == null) return null
     return { ...jarOf(coinsOn(today), usual), date: today }
-  }, [usual, today, planVer, doneUntimedOn, scheduledOn, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [usual, today, planVer, doneUnlistedOn, scheduledOn, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
   const jar = useMemo(() => jarNow && { ...jarNow, onWorth: (title, n) => saveMind(m => ({ ...m, worth: { ...(m.worth || {}), [worthKey(title)]: n } })) }, [jarNow, saveMind])
   const recap = useMemo(() => (nightDate && mind ? recapFor(nightDate) : null),
     [nightDate, !!mind, mind?.liftLines, planVer, askAt, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps

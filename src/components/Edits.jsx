@@ -11,6 +11,25 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-27',
+    summary: 'Meds drop a coin in the jar',
+    changes: [
+      'Checking off your meds never made a coin, and neither did a task that waits until you get somewhere. Both do now, including the ones you already checked today.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Steps: how often, steps inside meds, and checking them off',
+    changes: [
+      'The row of weekdays that opened under a step is gone. Tap how often on a step and you get the same Repeat choices a task has: Daily, Weekly, Monthly, Yearly, every 2 days and so on.',
+      'It opens on the step you tapped, right under its name, not below the line like it belonged to the next one.',
+      'Checking a step checks everything inside it: Take meds checks each med in it, on the day, in Focus and when you check the whole task. One you double-tapped keeps its dash, and Undo opens only the ones it checked. A step kept as its own dose, like a weekly one, is still checked by itself.',
+      'A task’s steps fold up when it’s done. Tap the 2/2 on it to see them again.',
+      'Medication tasks have “Add step inside” now, like every other task. So does the task sheet in Calendar and in Settings → Recurring.',
+      'Until you change it, a step comes whenever its task does, and says so in the task’s own words. Steps you already kept to certain days are still on them.',
+    ],
+  },
+  {
     date: '2026-12-26',
     summary: 'The corner buttons are centered',
     changes: [

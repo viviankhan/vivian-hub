@@ -145,3 +145,31 @@ export function unsplitNested(subs, taskId, stepId, entry, day) {
   return Object.fromEntries(Object.entries(back).map(([key, steps]) => [key, !steps?.[stepId] ? steps
     : { ...steps, [stepId]: steps[stepId].filter(c => !mine.has(c?.id)).map(c => c?.id === entry.id ? { ...c, whole: true } : c) }]))
 }
+
+// What was typed inside steps in the task sheet, saved with the task. `sourceId`
+// and `originalDay`: the task the sheet was opened on, and its day.
+export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, parents, draft }) {
+  const current = subs?.[id] || {}, sourceSteps = subs?.[sourceId] || {}
+  const next = { ...current }
+  for (const sid of parents) {
+    // An occurrence split has a new task ID. Keep its visible sub-steps
+    // without taking them away from the old series. Date-limited items
+    // must not be promoted into a future series on a different date.
+    const inherited = sourceId !== id ? (sourceSteps[sid] || [])
+      .filter(c => scope === 'future' ? !c.gone && (!c.day || c.reuse === 'task' || c.reuse === 'future')
+        : nestedStepOn(c, originalDay))
+      .map(c => scope === 'once' ? { ...c, day, reuse: 'task' } : c) : []
+    const additions = (draft[sid] || []).map(c => ({ ...c, day, reuse: scope }))
+    const known = new Set((current[sid] || []).map(c => c.id))
+    const fresh = [...inherited, ...additions].filter(c => !known.has(c.id))
+    if (fresh.length) next[sid] = [...(current[sid] || []), ...fresh]
+  }
+  return { ...subs, [id]: next }
+}
+
+// The ticks kept for everything inside these steps on `day`: checking a step
+// checks what is inside it.
+export function insideIds(subs, taskId, stepIds, day) {
+  const inside = nestedFor(subs, taskId, day)
+  return [...stepIds].flatMap(sid => (inside[sid] || []).map(c => `${taskId}~${sid}/${c.id}`))
+}

@@ -93,6 +93,13 @@ one thing is held or reached in several places, and fixes patched one place or a
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → Morning & night.
 
+## Steps inside a task
+
+Vivian (2026-12-27), of a row of weekdays that opened under a step: "We already have a way to determine how frequently tasks are done. I HATE IT WHEN YOU
+REDESIGN SOMETHING THAT ALREADY FUNCTIONS WONDERFULLY IN A DIFFERENT PLACE. Reuse your goddamn code". So how often is picked in one component, `RepeatFields.jsx`,
+for a task and for a step (`withStepRule` in `src/lib/stepList.js`). The same day: a medication's steps can hold steps like any other; checking a step checks what is
+inside it (`checkOffInside` in `App.jsx`); and "complete tasks should automatically collapse when done".
+
 ## Questions come from the blob
 
 Vivian (2026-12-26), of "How did it go?" as a card with a text box at the top of Today: "It should be from the blob not a top of the screen thing. THIS FEELS

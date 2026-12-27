@@ -49,6 +49,8 @@ import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { stepOnDay, stepDates } from './lib/stepList.js'
+import { insideIds } from './lib/nestedSteps.js'
+import { getStepTimes } from './lib/storage.js'
 import { withLast } from './lib/fromLast.js'
 import { hasOwnSteps } from './lib/autoBlocks.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, checkInGap } from './lib/absence.js'
@@ -1683,13 +1685,16 @@ export default function App() {
     }
     return n
   }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, dayEditsVer])   // eslint-disable-line react-hooks/exhaustive-deps
-  // And the ones with no time that you ticked: each is a coin too (lib/coinJar.js).
-  const doneUntimedOn = useCallback((date) => {
-    const parts = containerDayFor(date).where, out = []
-    for (const c of commitments) if (c.date === date && !c.time && !parts[c.id] && !commitmentMeta[c.id]?.block && (c.done || completions[c.id])) out.push({ id: c.id, title: c.text, done: true, dose: isMedSync(c.id), stays: !!(commitmentMeta[c.id]?.person || commitmentMeta[c.id]?.location) })
-    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) if (!o._time && !o.block && completions[`${date}_${o.id}`]) out.push({ id: o.id, title: o.title || o.text, done: true, dose: isMedSync(o.id), stays: !!(o.person || o.location) })
+  // Everything else you ticked that day, which scheduledOn leaves out: things with
+  // no time, a medication, one that waits until you get somewhere. Each is a coin
+  // too (lib/coinJar.js). `listed`: the ids scheduledOn already has.
+  const doneUnlistedOn = useCallback((date, listed) => {
+    let removed = []; try { removed = JSON.parse(localStorage.getItem('vivian_deleted_' + date) || '[]') || [] } catch { /* none */ }
+    const skip = new Set([...listed, ...removed]), out = []
+    for (const c of commitments) if (c.date === date && !skip.has(c.id) && !commitmentMeta[c.id]?.block && (c.done || completions[c.id])) out.push({ id: c.id, title: c.text, done: true, dose: isMedSync(c.id), stays: !!(commitmentMeta[c.id]?.person || commitmentMeta[c.id]?.location) })
+    for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) if (!skip.has(o.id) && !o.block && completions[`${date}_${o.id}`]) out.push({ id: o.id, title: o.title || o.text, done: true, dose: isMedSync(o.id), stays: !!(o.person || o.location) })
     return out
-  }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions])
+  }, [commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const locReview = useMemo(() => {
     if (loading || !placeEventsRead) return []
     const tasks = [dayKey(medNow - 86400000), dayKey(medNow)].flatMap(locatedTasksOn)
@@ -2645,6 +2650,8 @@ export default function App() {
       const sid = `${id}~${s.id}`
       if (s.done && !beforeMeta.subtasks?.find(x => x.id === s.id)?.done && saidNotDone(lifelogSnapshot().dayNotes[noteKey(beforeC.date, sid)])) setDayNote(beforeC.date, sid, { notDone: false, didntHappen: false, skipped: false }).catch(reportSaveError)
     }
+    const ticked = opts.silent || !Array.isArray(subtasks) ? [] : subtasks.filter(s => s.done && beforeMeta.subtasks?.some(x => x.id === s.id && !x.done))
+    if (ticked.length) checkOffInside(id, beforeC.date || dayKey(new Date()), ticked.map(s => s.id))
     const meaningful =
       coreKeys.some(k => k !== 'done') ||
       (description !== undefined && (beforeMeta.description || '') !== (description || '')) ||
@@ -3238,7 +3245,7 @@ export default function App() {
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
     persistEffects: persistWlEffects, persistEmotionPrefs: persistWlEmotions, game: wlGame, persistGame: persistWlGame,
-    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, doneUntimedOn,
+    addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, doneUnlistedOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
@@ -3269,6 +3276,30 @@ export default function App() {
   useEffect(() => { recurringMetaRef.current = savedRecurringMeta }, [savedRecurringMeta])
   const recurringRowsRef = useRef([])
   useEffect(() => { recurringRowsRef.current = recurringTaskRows }, [recurringTaskRows])
+  const stepsTickedWith = useCallback((id, date) => {
+    if (!date) return commitmentMetaRef.current[id]?.subtasks || []
+    // A part inside a block (lib/blockParts.js) keeps its steps in the block's list.
+    const subs = recurringMetaRef.current[id]?.subtasks || partForOccId(blockPartsSnapshot(), id)?.subtasks || []
+    const own = isMedSync(id) ? new Set(ownDoseSteps({ ...recurringRowsRef.current.find(t => t.id === id), ...recurringMetaRef.current[id] }).map(s => s.id)) : null
+    return subs.filter(s => stepOnDay(s, date) && !own?.has(s.id))
+  }, [])
+  // Checking a step checks what is inside it, and checking a task checks what is
+  // inside each of its steps, on every screen. One you said you didn't get to
+  // keeps that. Returns how to open again exactly the ones this ticked.
+  const checkOffInside = useCallback((id, day, stepIds) => {
+    let takenBack = false, keys = []
+    const setTicks = (done) => {
+      setCompletions_(prev => ({ ...prev, ...Object.fromEntries(keys.map(k => [k, done])) }))
+      keys.forEach(k => setCompletion(k, done, { keep: true }).catch(reportSaveError))
+    }
+    getStepTimes().then(({ subs }) => {
+      if (takenBack) return
+      keys = insideIds(subs, id, stepIds, day).filter(x => !saidNotDone(lifelogSnapshot().dayNotes[noteKey(day, x)]))
+        .map(x => `${day}_${x}`).filter(k => !completionsRef.current[k])
+      if (keys.length) setTicks(true)
+    }).catch(reportSaveError)
+    return () => { takenBack = true; if (keys.length) setTicks(false) }
+  }, [])
   const checkOffSubtasks = useCallback((id, date) => {
     const meta = commitmentMetaRef.current[id]
     if (!date && Array.isArray(meta?.subtasks) && meta.subtasks.some(s => !s.done)) {
@@ -3283,11 +3314,8 @@ export default function App() {
       setSteps(s => !s.done, true)
       return () => setSteps(s => opened.has(s.id), false)
     }
-    // A part inside a block (lib/blockParts.js) keeps its steps in the block's list.
-    const subs = date ? (recurringMetaRef.current[id]?.subtasks || partForOccId(blockPartsSnapshot(), id)?.subtasks) : null
-    if (!Array.isArray(subs) || !subs.length) return null
-    const own = isMedSync(id) ? new Set(ownDoseSteps({ ...recurringRowsRef.current.find(t => t.id === id), ...recurringMetaRef.current[id] }).map(s => s.id)) : null
-    const keys = subs.filter(s => stepOnDay(s, date) && !own?.has(s.id))
+    if (!date) return null
+    const keys = stepsTickedWith(id, date)
       .map(s => `${date}_${id}~${s.id}`)
       .filter(k => !completionsRef.current[k])
     if (!keys.length) return null
@@ -3413,7 +3441,13 @@ export default function App() {
     } catch (e) { reportSaveError(e) }
     // `keepSteps`: finished early from Focus Now, so its open steps stay open.
     // `takenBack`: Undo was tapped before we got here.
-    if (nowDone && !isStepTickId(id) && !opts.keepSteps && !takenBack) reopenSteps = checkOffSubtasks(id, date)
+    if (nowDone && !opts.keepSteps && !takenBack && !String(id).includes('/')) {
+      const step = isStepTickId(id), cut = String(id).lastIndexOf('~'), task = step ? id.slice(0, cut) : id
+      const day = date || opts.day || commitments.find(c => c.id === task)?.date || dayKey(new Date())
+      const steps = step ? [id.slice(cut + 1)] : stepsTickedWith(id, date).map(s => s.id)
+      const reopen = [step ? null : checkOffSubtasks(id, date), steps.length ? checkOffInside(task, day, steps) : null]
+      reopenSteps = () => reopen.forEach(f => f?.())
+    }
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
     if (nowDone) {
       const markDate = date || opts.day || commitments.find(c => c.id === id)?.date

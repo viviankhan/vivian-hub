@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
+import { addFromEditor, insideIds, nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -102,4 +102,19 @@ console.log('hiding a nested step for one day passed')
   const edited = { r:{ a:cut.r.a.map(c => c.id === 'f-2' ? { ...c, text:'Mint mouthwash' } : c) } }
   assert.equal(splitUntouched(edited, 'r', 'a', e, d), false)
   assert.equal(keepWhole({ r:{ a:[e] } }, 'r', 'a', e).r.a[0].whole, true)
+}
+
+// Typed inside a step in the task sheet: added, and nothing already there goes.
+{
+  const had = { r:{ a:[{ id:'x', text:'Floss', day:'2026-12-01', reuse:'task' }] } }
+  const put = { day:'2026-12-10', parents:['a', 'b'], draft:{ a:[{ id:'y', text:'Rinse' }] } }
+  assert.deepEqual(addFromEditor(had, 'r', '2026-12-10', { ...put, id:'r', scope:'task' }).r.a.map(c => c.id), ['x', 'y'])
+  const split = addFromEditor(had, 'r', '2026-12-10', { ...put, id:'r2', scope:'future' })
+  assert.deepEqual([split.r.a.length, split.r2.a.map(c => c.id).join(), split.r2.a[1].reuse], [1, 'x,y', 'future'])
+}
+
+{
+  const subs = { r:{ a:[{ id:'x', text:'Calcium' }, { id:'y', text:'Folic acid', day:'2026-12-20', reuse:'future' }], b:[{ id:'z', text:'Ice' }] } }
+  assert.deepEqual(insideIds(subs, 'r', ['a'], '2026-12-10'), ['r~a/x'])
+  assert.deepEqual(insideIds(subs, 'r', ['a', 'b'], '2026-12-21'), ['r~a/x', 'r~a/y', 'r~b/z'])
 }

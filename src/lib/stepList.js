@@ -3,8 +3,11 @@
 // (`days`), start on a day (`from`), or belong to one day only (`only`). One you
 // removed keeps its place in the list, so earlier days still have it: `gone` is
 // the day it was taken off from, `off` lists single days it was taken off.
-import { lastRule } from './fromLast.js'
-const WEEKDAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday']
+// One that repeats any other way (every 2 days, monthly) has `repeat`, in the
+// same shape as a task's rule: { freq, interval, days, monthDay, startDate,
+// endDate }. It counts from the day it was set, `since`; the days before that
+// go by `days`, as they did then, so nothing already recorded disappears.
+import { recurringActiveOn } from './repeatRule.js'
 
 // Whether it is part of the task on `day`, whatever weekday that is.
 export function stepInUse(step, day) {
@@ -12,15 +15,39 @@ export function stepInUse(step, day) {
   return step.only ? step.only === day : !(step.from && day < step.from)
 }
 // What a step carries besides its words, for screens that save it again.
-export const stepDates = (s) => Object.fromEntries(['from', 'only', 'gone', 'off', 'fromLast', 'of'].filter(k => s?.[k]?.length).map(k => [k, s[k]]))
+export const stepDates = (s) => Object.fromEntries(['from', 'only', 'gone', 'off', 'fromLast', 'of'].filter(k => s?.[k]?.length).map(k => [k, s[k]]).concat(s?.repeat ? [['repeat', s.repeat]] : []))
+
+// How a step repeats, or null when it comes every time its task does.
+export const stepRule = (s) => s?.repeat || (s?.days?.length ? { freq: 'weekly', days: s.days } : null)
+
+// The step with a new rule. `was`: the step as saved, or null for a new one.
+// `day`: the day it is being changed on. Every day, and plain weekdays, are kept
+// the way they always were; a rule that has to be counted from a day gets one.
+export function withStepRule(step, rule, was, day) {
+  const { repeat, days, ...rest } = step
+  const every = Math.max(1, Number(rule.interval) || 1), weekly = rule.freq === 'weekly'
+  if (every === 1 && !rule.startDate && !rule.endDate && (rule.freq === 'daily' || (weekly && rule.days?.length)))
+    return { ...rest, days: weekly ? rule.days : null }
+  const start = rule.startDate || (every > 1 || !['daily', 'weekly'].includes(rule.freq) ? day : null)
+  const since = was ? (was.repeat ? was.repeat.since : day) : null
+  return { ...rest, days: was?.days?.length ? was.days : null, repeat: {
+    freq: rule.freq,
+    ...(every > 1 ? { interval: every } : {}),
+    ...(weekly ? { days: rule.days || [] } : {}),
+    ...(['monthly', 'yearly'].includes(rule.freq) ? { monthDay: Number(start.slice(8, 10)) } : {}),
+    ...(start ? { startDate: start } : {}),
+    ...(rule.endDate ? { endDate: rule.endDate } : {}),
+    ...(since ? { since } : {}),
+  } }
+}
 
 export function stepOnDay(step, day) {
   if (!step?.id || !stepInUse(step, day)) return false
   if (step.only) return true
-  // Weekly, counted from the last time it was done (lib/fromLast.js).
-  const counted = step.last && step.days?.length === 1 ? lastRule(step.last, 7, day) : null
-  if (counted != null) return counted
-  return !Array.isArray(step.days) || !step.days.length || step.days.includes(WEEKDAYS[new Date(day + 'T12:00:00').getDay()])
+  const { repeat } = step, days = Array.isArray(step.days) && step.days.length ? step.days : null
+  const rule = repeat && !(repeat.since && day < repeat.since) ? repeat : days && { freq: 'weekly', days }
+  // `last`: counted from the last time it was done (lib/fromLast.js).
+  return !rule || recurringActiveOn({ ...rule, last: step.last }, day)
 }
 
 // Take one off a repeating task: on `day` only, or from `day` on. The same list

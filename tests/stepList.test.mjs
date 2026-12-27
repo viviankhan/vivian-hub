@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { stepOnDay, putStep, takeStep, dropStep, undropStep, restoreStep, stepDates } from '../src/lib/stepList.js'
+import { stepOnDay, putStep, takeStep, dropStep, undropStep, restoreStep, stepDates, stepRule, withStepRule } from '../src/lib/stepList.js'
 import { computeTimeEntries } from '../src/lib/insights.js'
 const a = { id:'a', text:'A' }, b = { id:'b', text:'B' }, n = { id:'n', text:'New' }
 assert.deepEqual(putStep([a, b], 'a', n), [a, n, b])
@@ -16,6 +16,26 @@ assert.equal(stepOnDay({ ...n, from:'2026-12-16' }, '2026-12-15'), false)
 assert.equal(stepOnDay({ ...n, from:'2026-12-16' }, '2026-12-20'), true)
 assert.equal(stepOnDay({ ...n, days:['friday'] }, '2026-12-18'), true)
 assert.equal(stepOnDay({ ...n, days:['friday'] }, '2026-12-17'), false)
+// A step's own repeat, the same rule a task has.
+{
+  const shower = { id:'s', text:'Shower' }, day = '2026-12-16', shows = (s, ds) => ds.map(d => stepOnDay(s, '2026-12-' + d) ? d : '--').join(' ')
+  const every2 = withStepRule(shower, { freq:'daily', interval:2 }, shower, day)
+  assert.equal(shows(every2, ['14', '15', '16', '17', '18', '19', '20']), '14 15 16 -- 18 -- 20')   // the days before it was set stay
+  assert.deepEqual(stepDates(every2), { repeat: every2.repeat })                                       // saved again as it is
+  assert.equal(shows(withStepRule(shower, { freq:'daily', interval:2 }, null, day), ['14', '15', '16', '17', '18']), '-- -- 16 -- 18')
+  const monthly = withStepRule(shower, { freq:'monthly' }, shower, day)
+  assert.deepEqual(['2026-12-17', '2027-01-16', '2027-01-17'].map(d => stepOnDay(monthly, d)), [false, true, false])
+  // Changed again later, it still counts from when it was first set.
+  assert.equal(withStepRule(every2, { ...stepRule(every2), interval:3 }, every2, '2026-12-24').repeat.since, day)
+  // Weekdays and every day are kept as they always were.
+  assert.deepEqual(withStepRule(every2, { freq:'weekly', days:['friday'] }, every2, day), { ...shower, days:['friday'] })
+  assert.equal(stepRule(withStepRule(every2, { freq:'daily' }, every2, day)), null)
+  // Weekdays before, then every other week: before it was set, the weekdays.
+  const fri = { ...shower, days:['friday'] }, alt = withStepRule(fri, { freq:'weekly', interval:2, days:['friday'] }, fri, day)
+  assert.equal(shows(alt, ['11', '17', '18', '25']), '11 -- 18 --')
+  // Counted from the last time it was done.
+  assert.equal(shows({ ...every2, last:[{ from:'2026-12-18', at:'2026-12-19' }] }, ['18', '19', '20', '21']), '18 -- -- 21')
+}
 // Removing one: just that day, or from it on. Its place, id and earlier days stay.
 const D = '2026-12-16', on = (list, d) => list.filter(s => stepOnDay(s, d)).map(s => s.id).join('')
 const abc = [a, { ...b, days:['monday', 'wednesday', 'thursday'] }, n]

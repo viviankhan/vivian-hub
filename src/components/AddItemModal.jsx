@@ -40,7 +40,9 @@ import { reorderLabels, canReorderLabels, addLabel, canAddLabels, canEditLabels,
 import { useDragReorder } from '../lib/reorder.js'
 import { useSwipeClose } from '../lib/swipeClose.js'
 import SubtaskReorder from './SubtaskReorder.jsx'
-import { stepInUse, stepDates } from '../lib/stepList.js'
+import RepeatFields, { repeatSummary, ordinal, weekdayOf, WEEKDAY_ORDER } from './RepeatFields.jsx'
+import { useEditorNested } from '../lib/useEditorNested.js'
+import { stepInUse, stepOnDay, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
 import { NestedStepEntry } from './NestedStepControls.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import { compressImage } from '../lib/trackers.js'
@@ -164,22 +166,6 @@ function DetailRow({ icon, iconColor, text, textMuted, hint, open, onClick, chil
 }
 const RowDivider = () => <div style={{ height:1, background:'#EEEAF1', marginLeft:57 }} />
 
-// ── Weekday helpers for the Repeat row ─────────────────────────
-const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const WEEKDAY_SHORT = { sunday:'Su', monday:'Mo', tuesday:'Tu', wednesday:'We', thursday:'Th', friday:'Fr', saturday:'Sa' }
-const WEEKDAY_ORDER = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-function weekdayOf(dateStr) {
-  if (!dateStr) return null
-  return WEEKDAYS[new Date(dateStr + 'T12:00:00').getDay()]
-}
-function daysSummary(days) {
-  if (!days || !days.length) return 'Pick days'
-  const set = new Set(days)
-  if (set.size === 7) return 'Every day'
-  const weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
-  if (weekdays.every(d => set.has(d)) && set.size === 5) return 'Weekdays'
-  return WEEKDAY_ORDER.filter(d => set.has(d)).map(d => WEEKDAY_SHORT[d]).join(' · ')
-}
 function localTodayStr() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -189,11 +175,6 @@ function nowHHMM() {
   const d = new Date()
   return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
 }
-function ordinal(n) {
-  const s = ['th', 'st', 'nd', 'rd'], v = n % 100
-  return n + (s[(v - 20) % 10] || s[v] || s[0])
-}
-
 // The add button names the day it will land on, so adding to another day is
 // never a surprise: "Add to today", "Add to tomorrow", a weekday this week
 // ("Add to Friday"), a date later this month ("Add to the 18th"), month/day in
@@ -347,7 +328,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps = {}, onSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -498,6 +479,11 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     : Array.isArray(presetSubtasks) ? presetSubtasks.map((t, i) => ({ id: 'st-' + Date.now() + '-' + i, text: (typeof t === 'string' ? t : (t?.text || '')).trim(), done: false })).filter(s => s.text)
     : [])
   const [nestedDraft, setNestedDraft] = useState({})
+  // Any task's steps can hold steps, wherever the sheet is opened. A saved task
+  // and a new component can't keep them.
+  const ownNested = useEditorNested(existing || rec, occurrenceDate || existing?.date || localTodayStr(), !givenSaveNested && !editingTemplate && !componentOnly)
+  const nestedSteps = givenNested || ownNested?.steps || {}
+  const onSaveNested = givenSaveNested || (ownNested && (draft => { ownNested.save(draft).catch(() => {}) }))
   const stageNested = (parent, text) => {
     const id = 'ss-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
     setNestedDraft(p => ({ ...p, [parent]: [...(p[parent] || []), { id, text }] }))
@@ -616,15 +602,6 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const toggleSub = (id) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, done: !s.done } : s))
   const editSub   = (id, text) => setSubtasks(prev => prev.map(s => s.id === id ? { ...s, text } : s))
   const removeSub = (id) => setSubtasks(prev => prev.filter(s => s.id !== id))
-  // Which checklist item's weekday picker is open (a repeating task's items
-  // can be limited to some days — zentrol on Fridays).
-  const [daysFor, setDaysFor] = useState(null)
-  const setSubDays = (id, day) => setSubtasks(prev => prev.map(s => {
-    if (s.id !== id) return s
-    const cur = s.days || []
-    const next = cur.includes(day) ? cur.filter(d => d !== day) : [...cur, day]
-    return { ...s, days: next.length ? next : null }
-  }))
   // Reorder a subtask up/down (dir -1 / +1). Swap-with-neighbour keeps it simple
   // and works the same on touch and desktop — no drag library needed.
   const moveSub   = (id, dir) => setSubtasks(prev => {
@@ -678,8 +655,29 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       const wd = weekdayOf(date); if (wd) setRepeatDays([wd])
     }
   }
-  const intervalUnit = repeatFreq === 'daily' ? 'day' : repeatFreq === 'monthly' ? 'month' : repeatFreq === 'yearly' ? 'year' : 'week'
-  const bumpInterval = (d) => setRepeatInterval(n => Math.max(1, Math.min(99, n + d)))
+  // A step's own repeat, with the task's Repeat controls. Until it has one it
+  // comes whenever the task does, so that is what it shows and starts from.
+  const [repeatFor, setRepeatFor] = useState(null)   // the step whose repeat is open
+  const stepRepeat = (s) => {
+    const r = stepRule(s)
+    return r ? { freq: r.freq, interval: r.interval || 1, days: r.days || [], date: r.startDate || '', end: r.endDate || '' }
+      // The task has its own start and end. A step only needs the day to count from.
+      : { freq: repeatFreq, interval: repeatInterval, days: repeatDays, end: '',
+        date: repeatInterval > 1 || !['daily', 'weekly'].includes(repeatFreq) ? (rec?.startDate || date) : '' }
+  }
+  const stepDay = isRecEdit ? (occurrenceDate || localTodayStr()) : (date || localTodayStr())
+  const setStepRepeat = (s, change) => {
+    const cur = stepRepeat(s)
+    const next = { ...cur, ...change }
+    if (next.freq !== cur.freq) {
+      next.interval = 1
+      if (!stepRule(s) || cur.date === stepDay) next.date = ''
+      if (next.freq === 'weekly' && !next.days.length) next.days = [weekdayOf(stepDay)]
+    }
+    const was = rec?.subtasks?.find(x => x.id === s.id) || null
+    setSubtasks(prev => prev.map(x => x.id !== s.id ? x
+      : withStepRule(x, { freq: next.freq, interval: next.interval, days: WEEKDAY_ORDER.filter(d => next.days.includes(d)), startDate: next.date, endDate: next.end }, was, stepDay)))
+  }
   // Routine group this recurring task belongs to ('' = none). Files it under a
   // Morning/Night (or custom) group in the Recurring tab + tints its timeline
   // block with that group's film.
@@ -843,7 +841,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // Date is optional — a task with no date is a valid "unscheduled" commitment
   // (used by the Commitments tab). Today/Calendar preset or lock the date.
   // A weekly repeat needs at least one weekday chosen.
-  const repeatInvalid = repeatFreq === 'weekly' && repeatDays.length === 0
+  const repeatInvalid = (repeatFreq === 'weekly' && repeatDays.length === 0)
+    || (repeatOn && subtasks.some(s => s.repeat?.freq === 'weekly' && !s.repeat.days?.length))
   // Extra time frames only apply to a one-off task with a start time (a series
   // keeps a single time per occurrence).
   const slotsAllowed = !!onSave && !repeatOn && !!time
@@ -1009,8 +1008,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       autoComplete,
       ...(typeof fixed === 'boolean' ? { fixed } : {}),
       during: cleanDuring([...during, duringDraft]),
-      // The checklist, as a template: each item's text and the weekdays it
-      // shows on (none = every day). `subtasksComplete` tells App this is the
+      // The checklist, as a template: each item's text and how it
+      // repeats (nothing saved = whenever the task does). `subtasksComplete` tells App this is the
       // whole list, so a removed item really goes.
       subtasks: subtasks.filter(s => (s.text || '').trim()).map(({ id, text, days, ...x }) => ({ ...stepDates(x), id, text: text.trim(), ...(days && days.length ? { days } : {}) })),
       subtasksComplete: true,
@@ -1074,7 +1073,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         color: color || null,
         icon: effectiveIcon || null,
         description: description.trim() || '',
-        subtasks: subtasks.filter(s => !hiddenStep(s)).map(({ from, only, gone, off, ...s }) => s),
+        // Only the steps that day has: one for other days stays with the series.
+        subtasks: subtasks.filter(s => stepOnDay({ ...s, last: rec.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate)).map(({ from, only, gone, off, ...s }) => s),
         recordValues,
         done: false,
         block: block || false,
@@ -1279,22 +1279,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const soundLabel = (SOUNDS.find(s => s.id === sound) || {}).label || 'Chime'
   const remindText = sound === 'none' ? baseRemind : `${baseRemind} · ${soundLabel}`
   // One-line summary for the collapsed Repeat row.
-  const repeatRowSummary = (() => {
-    if (!repeatOn) return 'Does not repeat'
-    const every = repeatInterval > 1
-    if (repeatFreq === 'daily')   return every ? `Every ${repeatInterval} days` : 'Daily'
-    if (repeatFreq === 'monthly') {
-      const d = date ? parseInt(date.slice(8, 10), 10) : new Date().getDate()
-      return `Monthly on the ${ordinal(d)}${every ? ` · every ${repeatInterval} mo` : ''}`
-    }
-    if (repeatFreq === 'yearly') {
-      const on = date ? new Date(date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : 'this date'
-      return `${every ? `Every ${repeatInterval} years` : 'Yearly'} on ${on}`
-    }
-    const base = every ? `Every ${repeatInterval} weeks` : 'Weekly'
-    return `${base} · ${daysSummary(repeatDays)}`
-  })()
-
+  const repeatRowSummary = repeatOn ? repeatSummary({ freq: repeatFreq, interval: repeatInterval, days: repeatDays, date }) : 'Does not repeat'
 
   // ── Record keeping, derived ──────────────────────────────────
   // Which folders the chosen labels file into, and the fields those labels ask
@@ -1602,84 +1587,10 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     repeat: canRepeat ? (
       <DetailRow icon={<RepeatIcon />} text={repeatRowSummary} textMuted={!repeatOn}
         hint={repeatOn ? 'On' : null} open={expanded==='repeat'} onClick={() => toggleRow('repeat')}>
-        {/* Once / Daily / Weekly / Monthly */}
-        <div style={{ display:'flex', gap:4, padding:4, borderRadius:12, background:'#EAE7EE', marginBottom: repeatOn ? 14 : 0 }}>
-          {((defaultRepeat || isRecEdit) ? [['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['yearly','Yearly']] : [['once','Once'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['yearly','Yearly']]).map(([v,l]) => {
-            const on = repeatFreq === v
-            return (
-              <button key={v} onClick={() => pickFreq(v)}
-                style={{ flex:1, padding:'8px 4px', borderRadius:9, border:'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:12.5, fontWeight:600,
-                  background: on ? 'var(--forest)' : 'transparent', color: on ? 'var(--green-light)' : 'var(--muted)' }}>{l}</button>
-            )
-          })}
-        </div>
-        {repeatOn && <>
-          {/* Interval stepper */}
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8, marginBottom:14 }}>
-            <span style={{ fontSize:13.5, color:'var(--text)' }}>Every {repeatInterval > 1 ? repeatInterval : ''} {intervalUnit}{repeatInterval > 1 ? 's' : ''}</span>
-            <div style={{ display:'flex', alignItems:'center', gap:0, border:'1px solid var(--border)', borderRadius:10, overflow:'hidden' }}>
-              <button onClick={() => bumpInterval(-1)} disabled={repeatInterval <= 1}
-                style={{ width:38, height:34, border:'none', background:'white', cursor: repeatInterval<=1?'default':'pointer', fontSize:18, color: repeatInterval<=1?'#CBD2DA':'var(--text)' }}>−</button>
-              <span style={{ width:34, textAlign:'center', fontSize:14, fontWeight:600, color:'var(--text)' }}>{repeatInterval}</span>
-              <button onClick={() => bumpInterval(1)}
-                style={{ width:38, height:34, border:'none', borderLeft:'1px solid var(--border)', background:'white', cursor:'pointer', fontSize:18, color:'var(--text)' }}>+</button>
-            </div>
-          </div>
-          {/* Weekday picker (weekly) */}
-          {repeatFreq === 'weekly' && (
-            <>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:6 }}>
-                {WEEKDAY_ORDER.map(d => {
-                  const on = repeatDays.includes(d)
-                  return (
-                    <button key={d} onClick={() => toggleRepeatDay(d)}
-                      style={{ width:38, height:38, borderRadius:'50%', border: on ? 'none' : '1px solid var(--border)', background: on ? 'var(--forest)' : 'white', color: on ? 'var(--green-light)' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, fontSize:11.5 }}>
-                      {WEEKDAY_SHORT[d]}
-                    </button>
-                  )
-                })}
-              </div>
-              {repeatInvalid && <div style={{ fontSize:10.5, color:'#DC2626', marginBottom:6 }}>Pick at least one day.</div>}
-            </>
-          )}
-          {/* Monthly note */}
-          {repeatFreq === 'monthly' && (
-            <div style={{ fontSize:12.5, color:'var(--muted)', marginBottom:12 }}>
-              Repeats on the <b style={{ color:'var(--text)' }}>{ordinal(date ? parseInt(date.slice(8,10), 10) : new Date().getDate())}</b> of each month{date ? '' : ' (from today)'}.
-            </div>
-          )}
-          {repeatFreq === 'yearly' && (
-            <div style={{ fontSize:12.5, color:'var(--muted)', marginBottom:12 }}>
-              Repeats every year on <b style={{ color:'var(--text)' }}>{new Date((date || new Date().toISOString().slice(0, 10)) + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</b>{date ? '' : ' (from today)'} — set the start date to the day it falls on.
-            </div>
-          )}
-          {/* Start date — the first day it can appear. Independent of the
-              end date, so it can be set (or changed) even when it repeats
-              indefinitely. Bound to the same `date` the top row uses. */}
-          <div style={{ fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', margin:'6px 0 6px' }}>Starts</div>
-          <div style={{ display:'flex', gap:8, alignItems:'center' }}>
-            <DateField value={date} onChange={setDate} style={{ ...inp, flex:1 }} />
-            {date && (
-              <button onClick={() => setDate('')}
-                style={{ fontSize:11, padding:'8px 12px', borderRadius:16, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, border:'1px solid var(--border)', background:'white', color:'var(--muted)', whiteSpace:'nowrap' }}>Clear</button>
-            )}
-          </div>
-          <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>
-            {date ? 'First day this can appear.' : 'Starts today if left blank.'}
-          </div>
-          {/* End date */}
-          <div style={{ fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', margin:'16px 0 6px' }}>Ends</div>
-          <div style={{ display:'flex', gap:8, alignItems:'center' }}>
-            <DateField value={repeatEnd} onChange={setRepeatEnd} style={{ ...inp, flex:1 }} />
-            {repeatEnd && (
-              <button onClick={() => setRepeatEnd('')}
-                style={{ fontSize:11, padding:'8px 12px', borderRadius:16, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, border:'1px solid var(--border)', background:'white', color:'var(--muted)', whiteSpace:'nowrap' }}>Clear</button>
-            )}
-          </div>
-          <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:8 }}>
-            {repeatEnd ? 'Stops repeating after this date.' : 'No end date — repeats indefinitely. Shows on Today, Week & Calendar; every repeating task is listed in Settings → Recurring.'}
-          </div>
-        </>}
+        <RepeatFields value={{ freq: repeatFreq, interval: repeatInterval, days: repeatDays, date, end: repeatEnd }} once={!(defaultRepeat || isRecEdit)}
+          onFreq={pickFreq} onInterval={setRepeatInterval} onDay={toggleRepeatDay} onDate={setDate} onEnd={setRepeatEnd}
+          dateNote="Starts today if left blank."
+          endNote="No end date — repeats indefinitely. Shows on Today, Week & Calendar; every repeating task is listed in Settings → Recurring." />
       </DetailRow>
     ) : null,
     // Routine — any task can be filed under a routine group (not just
@@ -2216,20 +2127,31 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             {components && <h3 className="routine-editor-heading">Subtasks</h3>}
             {subtasks.map((s, i) => hiddenStep(s) ? null : (
               <Fragment key={s.id}>
-              <div className={`subtask-editor-row${onSaveNested && !isMed ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
+              <div className={`subtask-editor-row${onSaveNested || repeatFor === s.id ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
                 <StepBox done={!!s.done} {...stepMarks?.of(s.id, !!s.done)} color={ROW_ACCENT} name={s.text} onDone={() => toggleSub(s.id)}
                   onMissed={stepMarks ? on => { if (on && s.done) toggleSub(s.id); stepMarks.set(s.id, s.text, on) } : null} />
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
                   style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', textDecoration: s.done ? 'line-through' : 'none', color: s.done ? 'var(--muted)' : 'var(--text)' }} />
                 {repeatOn && (
-                  <button type="button" data-testid="sub-days" onClick={() => setDaysFor(daysFor === s.id ? null : s.id)}
-                    style={{ flexShrink:0, fontSize:11, fontWeight:700, padding:'3px 8px', borderRadius:10, border:'1px solid var(--border)', background: s.days?.length ? '#F1FBF5' : 'white', color: s.days?.length ? 'var(--forest)' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                    {s.days?.length ? WEEKDAY_ORDER.filter(d => s.days.includes(d)).map(d => d.slice(0, 3)[0].toUpperCase() + d.slice(1, 3)).join(' ') : 'Every day'}
+                  <button type="button" data-testid="sub-repeat" aria-expanded={repeatFor === s.id} aria-label={`${s.text || 'Step'} repeats: ${repeatSummary(stepRepeat(s))}`}
+                    onClick={() => setRepeatFor(repeatFor === s.id ? null : s.id)}
+                    style={{ flexShrink:0, maxWidth:'46%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', fontSize:11, fontWeight:700, padding:'3px 8px', borderRadius:10, border:'1px solid var(--border)', background: stepRule(s) ? 'var(--green-light)' : 'white', color: stepRule(s) ? 'var(--forest)' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+                    {repeatSummary(stepRepeat(s))}
                   </button>
                 )}
                 <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={{ background:'none', border:'none', cursor:'pointer', color:'#CBD0D8', fontSize:16, padding:'0 2px', flexShrink:0 }}>✕</button>
-                {(!onSaveNested || isMed) && subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
-              {onSaveNested && !isMed && <div className="editor-nested" data-testid="editor-nested" aria-label={`Steps inside ${s.text}`}>
+                {!onSaveNested && subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
+              {repeatOn && repeatFor === s.id && (() => {
+                const r = stepRepeat(s)
+                return <div data-testid="sub-repeat-fields" data-no-swipe="" style={{ flexBasis:'100%', minWidth:0, padding:'6px 0 10px' }}>
+                  <RepeatFields value={r} canClearDate={r.interval === 1 && ['daily', 'weekly'].includes(r.freq)}
+                    onFreq={freq => setStepRepeat(s, { freq })} onInterval={interval => setStepRepeat(s, { interval })}
+                    onDay={d => setStepRepeat(s, { days: r.days.includes(d) ? r.days.filter(x => x !== d) : [...r.days, d] })}
+                    onDate={date => setStepRepeat(s, { date })} onEnd={end => setStepRepeat(s, { end })}
+                    dateNote="Starts with the task if left blank." endNote="Ends with the task if left blank." />
+                </div>
+              })()}
+              {onSaveNested && <div className="editor-nested" data-testid="editor-nested" aria-label={`Steps inside ${s.text}`}>
                 {/* The steps inside this one, ticked for the day the editor is
                     open on (the same ticks as the checklist on Today). */}
                 {(nestedSteps[s.id] || []).map(c => onToggleNested
@@ -2253,21 +2175,6 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 </div>
               </div>}
               </div>
-              {repeatOn && daysFor === s.id && (
-                <div style={{ display:'flex', gap:5, flexWrap:'wrap', padding:'6px 0 8px 28px' }} data-testid="sub-day-picker">
-                  {WEEKDAY_ORDER.map(d => {
-                    const on = (s.days || []).includes(d)
-                    return (
-                      <button key={d} type="button" aria-pressed={on} onClick={() => setSubDays(s.id, d)}
-                        style={{ width:34, height:30, borderRadius:9, fontSize:11.5, fontWeight:700, cursor:'pointer', fontFamily:'DM Sans,sans-serif',
-                          border: on ? 'none' : '1px solid var(--border)', background: on ? 'var(--forest)' : 'white', color: on ? 'var(--green-light)' : 'var(--text)' }}>
-                        {d.slice(0, 2)[0].toUpperCase() + d.slice(1, 2)}
-                      </button>
-                    )
-                  })}
-                  <span style={{ fontSize:11, color:'var(--muted)', alignSelf:'center', marginLeft:4 }}>none = every day</span>
-                </div>
-              )}
               </Fragment>
             ))}
             <div style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 0 6px' }}>

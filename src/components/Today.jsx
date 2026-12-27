@@ -55,7 +55,7 @@ import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControls.jsx'
 import { putStep, takeStep, dropStep, undropStep, restoreStep } from '../lib/stepList.js'
-import { nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, addFromEditor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession, putFocusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
@@ -949,8 +949,9 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
 }
 
 function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null }) {
-  // A checklist starts open, one-off or repeating: its boxes are the point.
-  const [subOpen, setSubOpen] = useState(() => (task?.subCount || 0) > 0)
+  // A checklist is open until its task is done, then folds up. The 2/2 opens it again.
+  const [subOpen, setSubOpen] = useState(!isDone)
+  useEffect(() => { setSubOpen(!isDone) }, [isDone])
   const catFound = (categories || []).find(x => x.id === task.tag)
   const catColor = catFound?.color || TAG_COLORS[task.tag] || '#9CA3AF'
   const color    = task.color || catColor
@@ -1317,7 +1318,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
         </div>
         {(() => {
           const recorded = recordedChecklistMs(focusChecklist, subStepsMap, doneStepMs)
-          return recorded > 0 ? <div data-testid="pill-recorded-focus" title="Only time recorded for completed steps. The pill still shows the planned span."
+          return recorded > 0 && (subOpen || !task.subCount) ? <div data-testid="pill-recorded-focus" title="Only time recorded for completed steps. The pill still shows the planned span."
             style={{ fontSize:11.5, color:'var(--muted)', fontWeight:700, marginTop:5, fontVariantNumeric:'tabular-nums' }}>Timed steps: {fmtLeft(recorded)}</div> : null
         })()}
         {/* What Focus Now has timed for this task's steps, against how long
@@ -3274,25 +3275,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   }
   const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft }) => {
     if (!parents.some(sid => (draft[sid] || []).length) && source.id === id) return
-    saveStepTimes(p => {
-      const current = p.subs[id] || {}
-      const sourceSteps = p.subs[source.id] || {}
-      const next = { ...current }
-      for (const sid of parents) {
-        // An occurrence split has a new task ID. Keep its visible sub-steps
-        // without taking them away from the old series. Date-limited items
-        // must not be promoted into a future series on a different date.
-        const inherited = source.id !== id ? (sourceSteps[sid] || [])
-          .filter(c => scope === 'future' ? !c.gone && (!c.day || c.reuse === 'task' || c.reuse === 'future')
-            : nestedStepOn(c, originalDay))
-          .map(c => scope === 'once' ? { ...c, day, reuse:'task' } : c) : []
-        const additions = (draft[sid] || []).map(c => ({ ...c, day, reuse: scope === 'future' ? 'future' : scope }))
-        const known = new Set((current[sid] || []).map(c=>c.id))
-        const fresh = [...inherited, ...additions].filter(c => !known.has(c.id))
-        if (fresh.length) next[sid] = [...(current[sid] || []), ...fresh]
-      }
-      return { ...p, subs: { ...p.subs, [id]:next } }
-    })
+    saveStepTimes(p => ({ ...p, subs: addFromEditor(p.subs, source.id, originalDay, { id, day, scope, parents, draft }) }))
   }
   // The record as it is now, for an Undo tapped later.
   const stepTimesNow = useRef(stepTimes)
@@ -5239,7 +5222,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       const next = !sub.done
       syncToggle(`${task.id}~${subId}`, sub.text, task.tag, dateKey, next, { quiet: true })
       if (next && task.subtasks.every(s => s.id === subId || s.done) && !effectiveDone(task)) {
-        syncToggle(task.id, task.title || task.label, task.tag, dateKey, true)
+        // Every step is ticked by now, so what's left open inside one was opened on purpose.
+        syncToggle(task.id, task.title || task.label, task.tag, dateKey, true, { keepSteps: true })
       }
       return
     }
