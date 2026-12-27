@@ -3236,6 +3236,9 @@ body:has(:is(.mind-sheet, .rail-overlay > .rail-sheet):not([data-put-by])) .bloo
 /* Routine components belong beside the checklist, not in a second editor. */
 .routine-editor-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
 .routine-editor-columns > * { min-width:0; }
+/* With subtasks, they have the whole width and the components go under them. */
+.routine-editor-columns.under { grid-template-columns:minmax(0,1fr); gap:4px; }
+.routine-editor-columns.under .routine-components, .routine-editor-columns.under .component-named { border-inline-start:0; padding-inline-start:0; }
 .routine-editor-heading { font-size:12px; color:var(--muted); margin:10px 0 4px; font-weight:700; }
 .routine-components { border-inline-start:1px solid var(--glass-edge); padding-inline-start:9px; color:var(--text); font-size:12px; overflow-wrap:anywhere; }
 .routine-components p { margin:5px 0; }

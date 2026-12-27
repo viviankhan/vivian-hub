@@ -196,11 +196,11 @@ const EDIT_LOG = [
     date: '2026-12-27',
     summary: 'Components on every task, and the task sheet matches the rest of Bloom',
     changes: [
-      'Every task has Components now, new ones too, next to Subtasks. They replace “Show another task inside this one”.',
+      'Every task has Components now, new ones too, next to Subtasks, or under them once there are some. They replace “Show another task inside this one”.',
       'Add a component and the task becomes a time block by itself, with the components inside it. Take them all out and it’s a plain task again.',
       'On a new task, or from Calendar, Thoughts or your Inbox, Bloom saves the task first and then opens Today so you can tap what goes in it. It needs a name and a time.',
       'Anything you had set to show inside another task still does. It’s listed under Components, where × takes it off.',
-      'The task sheet has the see-through boxes, soft buttons and theme colors of the other pop-ups. The top is still the task’s color, with a round icon, and × is at the top right.',
+      'The task sheet has the see-through boxes, soft buttons and theme colors of the other pop-ups. The top is still the task’s color, and × is at the top right.',
       '“How did it go?” uses your mood clouds.',
     ],
   },

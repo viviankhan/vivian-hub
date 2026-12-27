@@ -2039,7 +2039,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             {/* Icon tile — tap the palette badge to pick a color + icon */}
             <div style={{ position:'relative', flexShrink:0 }}>
               <button type="button" onClick={() => setShowColorIcon(true)} aria-label="Choose color and icon"
-                style={{ position:'relative', overflow:'hidden', width:54, height:54, borderRadius:'50%', background:'rgba(255,255,255,.22)', border:'2px solid color-mix(in srgb, var(--cream) 80%, transparent)', boxShadow:'var(--go-lift)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', padding:0 }}>
+                style={{ position:'relative', overflow:'hidden', width:54, height:54, borderRadius:16, background:'rgba(255,255,255,.22)', border:'2px solid color-mix(in srgb, var(--cream) 80%, transparent)', boxShadow:'var(--go-lift)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', padding:0 }}>
                 {fill && fill.show && (
                   <span style={{ position:'absolute', left:0, right:0, bottom:0, height:`${fill.frac * 100}%`, background: onLight ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.4)', transition:'height .5s ease' }} />
                 )}
@@ -2124,7 +2124,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
 
           {/* ── Subtasks + notes ──────────────────────────────── */}
           <div style={{ ...card, padding:'6px 15px 14px' }}>
-            <div className={hasComponents ? 'routine-editor-columns' : undefined}>
+            <div className={hasComponents ? `routine-editor-columns${subtasks.some(s => !hiddenStep(s)) ? ' under' : ''}` : undefined}>
             <div>
             {hasComponents && <h3 className="routine-editor-heading">Subtasks</h3>}
             {subtasks.map((s, i) => hiddenStep(s) ? null : (
