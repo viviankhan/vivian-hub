@@ -9,10 +9,11 @@ import { isCommitmentIdConflict } from '../lib/storage.js'
 // a start time and end time (with quick-duration buttons that fill the end
 // from the start), plus optional custom reminder lead times that override the
 // global defaults just for this item.
-import { useState, useEffect, useRef, useLayoutEffect, Fragment } from 'react'
+import { useMemo, useState, useEffect, useRef, useLayoutEffect, Fragment } from 'react'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import { TaskTimeFields } from './TaskSchedule.jsx'
+import { besideTask, dayRows } from '../lib/nextTo.js'
 import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
 import { nowProgress, taskProgress, splitTimePrefix, detachedOccurrenceId } from '../lib/occurrences.js'
@@ -842,15 +843,30 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // and the length grows if it ran over or shrinks if it wrapped up early,
   // which only makes sense once the start has passed.
   const lengthFirst = (lengthPicked || !time) && durationMins > 0
-  const backTo = startBefore(nowHHMM(), durationMins)
   // Begun before midnight: that is yesterday's task, if this sheet may move it.
-  const canEndNow = nowInScope && (lengthFirst ? (!backTo?.dayBefore || (!isRecEdit && !lockDate && !repeatOn)) : !!time && sameDayMinutes(time, nowHHMM()) !== null)
-  const endNow = () => {
-    if (!lengthFirst) { setEndTime(nowHHMM()); return }
-    const start = startBefore(nowHHMM(), durationMins)
-    setManualDur(durationMins); setTime(start.time); setEndTime(nowHHMM()); setLengthPicked(true)
+  const canEndAt = clock => lengthFirst
+    ? (!startBefore(clock, durationMins)?.dayBefore || (!isRecEdit && !lockDate && !repeatOn))
+    : !!time
+  const endAt = clock => {
+    if (!lengthFirst) { setEndTime(clock); return }
+    const start = startBefore(clock, durationMins)
+    setManualDur(durationMins); setTime(start.time); setEndTime(clock); setLengthPicked(true)
     if (start.dayBefore) setDate(dayBefore(date || localTodayStr()))
   }
+  const canEndNow = nowInScope && canEndAt(nowHHMM()) && (lengthFirst || sameDayMinutes(time, nowHHMM()) !== null)
+  const endNow = () => endAt(nowHHMM())
+  // "Start after last" and "End before next" do what Start now and End now do, with
+  // the time the thing before this one ends, or the thing after it starts (lib/nextTo.js).
+  // With no time yet, "last" is the last thing begun by now, or that day's last one.
+  // A series opened with no day of its own has nothing to be next to.
+  const besideDay = isRecEdit && !occurrenceDate ? '' : date
+  const besideRows = useMemo(() => expanded === 'time' ? dayRows(besideDay) : [], [expanded, besideDay])
+  const clockMins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+  const besideFrom = clockMins(time || endTime || (besideDay === localTodayStr() ? nowHHMM() : '23:59'))
+  const beside = besideTask(besideRows, { id: existing?.id ?? rec?.id ?? null, at: besideFrom, until: time && durationMins ? besideFrom + durationMins : null })
+  const besideClock = mins => addMinutes('00:00', mins)
+  // Ending when something past midnight starts, with the length kept, could begin on either day.
+  const canEndBefore = !!beside.next && canEndAt(besideClock(beside.next.start)) && !(lengthFirst && beside.next.start >= 1440)
   // A dated, flexible one-off task with an empty End is already open-ended.
   // Keep fixed appointments, medications, and old records as point events.
   const timerEnabled = !!onSave && !repeatOn && !isRecEdit && !block && !isMed && !existing?.done
@@ -1509,7 +1525,11 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         {!componentOnly && !editingTemplate && <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={onEndChange}
           endInvalid={endInvalid} endOptional={!!onSave && !repeatOn && !isRecEdit && !block && !isMed && !isFixed({ fixed, tag: effectiveCats[0] })} input={inp}
           startAction={canStartNow && <button type="button" className="task-clock-action" onClick={startNow}>Start now</button>}
-          endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>} />}
+          endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>}
+          startBelow={beside.last && <button type="button" className="task-clock-action" aria-label={`Start after ${beside.last.title}, ${fmt12(besideClock(beside.last.end))}`}
+            onClick={() => onStartChange(besideClock(beside.last.end))}>Start after last</button>}
+          endBelow={canEndBefore && <button type="button" className="task-clock-action" aria-label={`End before ${beside.next.title}, ${fmt12(besideClock(beside.next.start))}`}
+            onClick={() => endAt(besideClock(beside.next.start))}>End before next</button>} />}
         {/* More time frames — the same task, done again later in the day. */}
         {slotsAllowed && extraSlots.map((sl, i) => (
           <div key={sl.key} data-extra-slot style={{ display:'flex', gap:8, marginBottom:8, alignItems:'flex-end' }}>

@@ -82,7 +82,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 ## Small pieces to put on a screen
 
-- **Time and date:** `TimeField.jsx`, `DateField.jsx`, `MiniCalendar.jsx`; both together `TaskSchedule.jsx`; a range of days `Timeframe.jsx` (`timeframe.js`). Lengths: `durations.js`. Clock math: `clockSpan.js`, `wheelStart.js`. A reminder time: `AlertPicker.jsx`.
+- **Time and date:** `TimeField.jsx`, `DateField.jsx`, `MiniCalendar.jsx`; both together `TaskSchedule.jsx`; a range of days `Timeframe.jsx` (`timeframe.js`). Lengths: `durations.js`. Clock math: `clockSpan.js`, `wheelStart.js`. When the thing before a task ends and the one after it starts, on any day: `besideTask` (`nextTo.js`), used by Start after last and End before next in the task sheet. A reminder time: `AlertPicker.jsx`.
 - **Icon:** draw any with `Icon` or `InlineIcon` (`IconPicker.jsx`). Pick with a color: `ColorIconPicker.jsx`. Without: `IconSearchSheet.jsx`. The done icon: `DoneIconPick.jsx`, `doneIcon.js`. An app's or site's own: `AppIcon.jsx`, `appIcons.js`. The sets: `iconset.js`, `glyphs.jsx`, `glyphsExtra.jsx`, `emojiGlyph.js`.
 - **A text box with bullets, numbers, bold, italic, underline, strike, and left, center or right:** `RichField.jsx`, and `RichText` in it to show the words (`noteText.js`; the words stay plain). Plain, one line that grows: `GrowField.jsx`.
 - **Color:** her saved ones `ColorSwatchRow.jsx`; for feelings and conditions `ColorPickRow.jsx`; a shade for a name `themeShade` (`usage.js`); Focus `focusColor.js`.

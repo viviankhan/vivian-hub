@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Start after last, End before next',
+    changes: [
+      'Two new links under a task’s Start and End. “Start after last” starts it when the thing before it ends, and keeps its length. “End before next” ends it when the next thing starts. If you just picked a length, that stays and the start moves instead, like End now.',
+      'They work for any day, on any page. When there’s nothing before or after, the link isn’t there.',
+      'A start time could show as 13:33:00. It shows as 1:33 PM now.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Good is green and Great is pink',
     changes: ['The two moods swapped colors everywhere: the clouds, the slider, the calendar, the charts, Insights and the campfire. Days you already logged show the new colors too. Their faces and shapes are the same.'],
   },

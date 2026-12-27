@@ -42,6 +42,7 @@ import useSavedRepeats from './lib/useSavedRepeats.js'
 import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
 import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock, ownTime } from './lib/containerParts.js'
 import { setOpenComponents } from './lib/openComponents.js'
+import { setDayRows, minsOn } from './lib/nextTo.js'
 import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
@@ -87,7 +88,7 @@ import ArtStudio from './components/ArtStudio.jsx'
 import { loadOverrides, isAdmin } from './lib/art.js'
 import { authEnabled, getCurrentUser, isSessionUnverified, signOut } from './lib/auth.js'
 import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans } from './lib/calendars.js'
-import { importedKey } from './lib/importedTasks.js'
+import { importedKey, importedOn, assumedDuration } from './lib/importedTasks.js'
 import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
 import { pastValues } from './lib/versions.js'
 import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
@@ -1643,7 +1644,7 @@ export default function App() {
         explicitCompletion: c.done === true || completions[c.id] === true,
         place: Number.isFinite(m.location?.lat) ? m.location : null,
         startMs, endMs: insightEnd?.endMs ?? timer?.endAt ?? (startMs + (c.durationMins || DEFAULT_TASK_MINS) * 60000),
-        openTimer: !!timer && timer.endAt == null,
+        openTimer: !!timer && timer.endAt == null, noLength: !timer && !c.durationMins,
         hasRecord: !!c.done || c.id in completions || marked(c.id), done: !marked(c.id) && (!!c.done || !!completions[c.id]), notDone: marked(c.id), noteMood: note(c.id)?.mood ?? null, auto: !!part || !!m.autoComplete || (!!m.routine && routineIdSet.has(m.routine)) })
       describe(out.at(-1), { ...c, ...m }, c.durationMins, timer)
     }
@@ -1654,7 +1655,7 @@ export default function App() {
       // Ticked, or answered some other way (skipped on purpose): not a miss.
       out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
         block: !!o.block, stays: staysPut(o), deferred: deferred.has(o.id), canceled: note(o.id)?.skipped === true,
-        cut: cut(o.id), pausedFocus: paused(o.id), createdMs: Date.parse(o.createdAt), place: Number.isFinite(o.location?.lat) ? o.location : null,
+        noLength: !o._dur, cut: cut(o.id), pausedFocus: paused(o.id), createdMs: Date.parse(o.createdAt), place: Number.isFinite(o.location?.lat) ? o.location : null,
         startMs, endMs: (forInsights && observedInsightEnd(date, o.id, startMs, o._dur)) || startMs + (o._dur || DEFAULT_TASK_MINS) * 60000,
         // Keep the explicit completion visible to Insights even during miss-note cleanup.
         explicitCompletion: completions[`${date}_${o.id}`] === true, endKnown: Number.isFinite(o._dur) && o._dur > 0,
@@ -1686,6 +1687,37 @@ export default function App() {
     }
     return out
   }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, categories, routineIdSet, placeStops, placeByOcc, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // What is on around a day, for "Start after last" and "End before next" in every task's
+  // sheet (lib/nextTo.js): the day itself, what ran over from the night before, and what
+  // starts just after midnight. Every piece of a task done in pieces counts, and so do
+  // events with a time. What was taken off or not got to doesn't.
+  useEffect(() => {
+    setDayRows(date => {
+      const noon = new Date(date + 'T12:00:00').getTime(), out = []
+      for (const day of [dayKey(noon - 86400000), date, dayKey(noon + 86400000)]) {
+        const { where } = containerDayFor(day)
+        for (const t of scheduledOn(day)) {
+          if (t.removed || t.cut || t.canceled || t.deferred || t.notDone) continue
+          const row = { id:t.id, title:t.title, block:t.block, host:where[t.id]?.host ?? null }
+          const start = minsOn(date, t.startMs)
+          out.push({ ...row, start, end: t.openTimer ? null : t.noLength ? start : minsOn(date, t.endMs) })
+          for (const x of (t.kind === 'commitment' && commitmentMeta[t.id]?.extraSlots) || []) {
+            if (!x?.time) continue
+            const from = minsOn(date, new Date(`${day}T${x.time.slice(0, 5)}:00`).getTime())
+            out.push({ ...row, start:from, end:from + (x.durationMins || 0) })
+          }
+        }
+        for (const e of importedOn([...events, ...externalSpans], day)) {
+          if (e.allDay || !e.startTime || e.startDate !== day || importedAdoptions[importedKey(e)]) continue
+          const from = minsOn(date, new Date(`${day}T${e.startTime.slice(0, 5)}:00`).getTime())
+          const to = e.endTime && e.endDate > day ? minsOn(date, new Date(`${e.endDate}T${e.endTime.slice(0, 5)}:00`).getTime()) : from + assumedDuration(e)
+          out.push({ id:e.id || importedKey(e), title:e.label || e.title || 'Calendar event', start:from, end:to })
+        }
+      }
+      return out
+    })
+    return () => setDayRows(null)
+  }, [scheduledOn, containerDayFor, commitmentMeta, events, externalSpans, importedAdoptions])
   // Is the evening of `date` done: the night routine, or the last task of the day
   // (lib/goodnight.js eveningDone)? Your own ticks and answers count, meds included, and so
   // does what Today ticks by the clock once its time is over.

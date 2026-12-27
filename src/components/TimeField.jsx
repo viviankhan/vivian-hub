@@ -9,9 +9,9 @@ import { wheelStart } from '../lib/wheelStart.js'
 
 const pad = n => String(n).padStart(2, '0')
 
-// "HH:MM" (24h) → "9:30 PM" for display.
+// "HH:MM" (24h) → "9:30 PM" for display. A saved time can carry seconds ("13:33:00").
 export function timeToDisplay(hhmm) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '')
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(hhmm || '')
   if (!m) return hhmm || ''
   let h = +m[1]
   const mer = h >= 12 ? 'PM' : 'AM'
