@@ -3010,12 +3010,12 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 /* The blob's "Zzz" thought when it is time to sleep (components/DayRail.jsx).
    The button is a 44px tap area with nothing drawn; the thought inside it is
    small, sits just off the blob's head, and two dots lead back to the blob. */
-/* In front of everything on the page, under only the header. When the blob is holding two things or more, the thought moves over so all of them can be seen and tapped. */
+/* In front of everything on the page, what the blob is holding too, under only the header. It never moves aside for them.
+   While the blob holds something, only the part you tap is trimmed, so what shows from behind the thought can still be tapped. */
 .rail-think { position: absolute; left: 0; height: 0; z-index: 49; }
-.rail-mark.held ~ .rail-mark.held ~ .rail-think .rail-bang { left: 47px; }
-.rail-mark.held ~ .rail-mark.held ~ .rail-mark.held ~ .rail-think .rail-bang { left: 64px; }
 .rail-bang { position: absolute; left: 34px; bottom: 50%; width: 48px; height: 44px; z-index: 25; border: none; background: none; padding: 0; cursor: pointer; }
-.rail-zzz { position: absolute; left: 12px; bottom: 16px; padding: 3px 8px 4px; border-radius: 999px; background: var(--think); border: 1px solid var(--think-edge);
+.rail-mark.held ~ .rail-think .rail-bang { --in: 12px; --up: 12px; left: 46px; bottom: 12px; height: 32px; }
+.rail-zzz { position: absolute; left: calc(12px - var(--in, 0px)); bottom: calc(16px - var(--up, 0px)); padding: 3px 8px 4px; border-radius: 999px; background: var(--think); border: 1px solid var(--think-edge);
   --think: color-mix(in srgb, var(--teal) 12%, var(--cream)); --think-edge: color-mix(in srgb, var(--teal) 34%, var(--cream)); color: var(--forest); font-size: 12px; line-height: 1; font-weight: 800; font-style: italic; white-space: nowrap;
   box-shadow: 0 3px 10px rgba(40,60,90,.18); animation: rail-zzz 3.2s ease-in-out infinite; }
 .rail-zzz small { font-size: .8em; }
@@ -3334,7 +3334,7 @@ body:has(:is(.mind-sheet, .rail-overlay > .rail-sheet):not([data-put-by])) .bloo
 .set-group span { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-group i { font-style: normal; font-size: 18px; color: var(--muted); }
 .set-back { height: 100%; min-height: 44px; border: none; background: none; padding: 0 14px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; color: var(--teal); cursor: pointer; }
-:is([data-testid="rail-name"], [data-testid="rail-ask"], [data-testid="rail-meds"]) .rail-zzz { bottom: 4px; }   /* the card above would cover its top */
+:is([data-testid="rail-name"], [data-testid="rail-ask"], [data-testid="rail-meds"]) .rail-zzz { bottom: calc(4px - var(--up, 0px)); }   /* the card above would cover its top */
 .med-plan .nb { white-space: nowrap; }
 
 /* ── The buttons on every sheet ──

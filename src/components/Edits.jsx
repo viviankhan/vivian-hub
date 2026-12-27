@@ -35,7 +35,7 @@ const EDIT_LOG = [
     summary: 'The blob’s thoughts are in front',
     changes: [
       '“Zzz”, “?” and anything else the blob is thinking now show in front of everything on Today. A photo or condition it was holding used to cover them.',
-      'When it’s holding two things or more, the thought sits a little to the side, so you can see and tap all of them.',
+      'The thought stays right by the blob’s head, in front of whatever it’s holding.',
     ],
   },
   {
