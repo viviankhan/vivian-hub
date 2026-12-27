@@ -4,12 +4,14 @@
 // thing's own "How did it go?" note, so it's the same answer everywhere and
 // Insights reads it.
 import { useEffect, useMemo, useState } from 'react'
-import { dbGet, dbSet, getThoughts } from '../lib/storage.js'
+import { dbGet, dbMergeSet, dbSet, getThoughts, readCompass } from '../lib/storage.js'
 import { getJournal, isMedSync, LIFELOG_EVENT, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { FOLLOW, isScored, nextFollowUp } from '../lib/followUp.js'
 import { nextJoy, pictureLike, toLook } from '../lib/joy.js'
 import { loadPhoto } from '../lib/photos.js'
 import { writings } from '../lib/scientist.js'
+import { nextWho } from '../lib/whoAsk.js'
+import { goalsOf } from '../lib/compass.js'
 
 const STORE = 'follow_ups'
 const day = (ms) => new Date(ms).toLocaleDateString('en-CA')
@@ -32,7 +34,7 @@ async function lookAt(id) {
     return pictureLike(g.getImageData(0, 0, 48, 48).data)
   } catch { return false }
 }
-export function useFollowUp({ events, repeats, checkins, episodes, feels, quiet = false, planOf, now, pushUndo }) {
+export function useFollowUp({ events, repeats, checkins, episodes, feels, quiet = false, entriesOf = null, feelings, planOf, now, pushUndo }) {
   const [thoughts, setThoughts] = useState([])
   const [asked, setAsked] = useState(null), [journal, setJournal] = useState(null), [tick, setTick] = useState(0)
   useEffect(() => {
@@ -59,7 +61,12 @@ export function useFollowUp({ events, repeats, checkins, episodes, feels, quiet 
   const joy = useMemo(() => (!it && !quiet && good ? nextJoy({ ...good, asked, looks, plan: planOf(day(now)), now }) : null), [it, quiet, good, looks, minute])   // eslint-disable-line react-hooks/exhaustive-deps
   const unseen = good && !it ? toLook(good, now).find(id => !(id in looks)) : null
   useEffect(() => { if (!unseen) return; let on = true; lookAt(unseen).then(v => { if (on) setLooks(l => ({ ...l, [unseen]: v })) }); return () => { on = false } }, [unseen])
+  // With none of those either, something about you that Bloom can't work out (lib/whoAsk.js).
+  const [known, setKnown] = useState(null)   // { goals, answers }: not asked until both are read
+  useEffect(() => { let on = true; Promise.all([readCompass(), dbGet('study')]).then(([c, s]) => { if (on) setKnown({ goals: c ? goalsOf(c) : [], answers: s?.answers || {} }) }).catch(() => {}); return () => { on = false } }, [])
+  const who = useMemo(() => (!it && !joy && !quiet && asked && known && entriesOf ? nextWho({ entries: entriesOf(), ...known, feelings, checkins, asked, plan: planOf(day(now)), now }) : null), [it, joy, quiet, asked, known, checkins, entriesOf, minute])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!it && joy) return askJoy(joy, { asked, setAsked, now, pushUndo })
+  if (!it && who) return askWho(who, { asked, setAsked, setKnown, now, pushUndo })
   if (!it) return null
   const today = day(now), rec = asked[it.key] || {}
   const put = (patch) => { const next = { ...asked, [it.key]: { ...rec, ...patch } }; setAsked(next); return dbSet(STORE, next) }
@@ -79,6 +86,28 @@ export function useFollowUp({ events, repeats, checkins, episodes, feels, quiet 
     onSave: save, onClose: () => { put({ closed: now }).catch(() => {}) },
     // Up beside the blob: it has been asked, so the next time needs more of an opening.
     onSeen: () => { if (!(now - rec.at < FOLLOW.open)) put({ at: now, asks: (rec.asks || 0) + 1, later: false }).catch(() => {}) },
+  }
+}
+
+// "Who's Mara to you?", in the words sheet. The answer is kept with the things you've told
+// Bloom (the `study` blob, Insights → What Bloom knows about you), and Insights reads it like anything else you write.
+function askWho(x, { asked, setAsked, setKnown, now, pushUndo }) {
+  const rec = asked[x.key] || {}, put = (patch) => { const next = { ...asked, [x.key]: { ...rec, ...patch } }; setAsked(next); return dbSet(STORE, next) }
+  const keep = async (a) => {
+    const was = (await dbGet('study')) || {}, answers = { ...(was.answers || {}) }
+    if (a) answers[x.key] = a; else delete answers[x.key]
+    await dbMergeSet('study', { ...was, answers }, was); setKnown(k => k && { ...k, answers })
+  }
+  return {
+    key: x.key, about: [], think: '?', say: x.say,
+    onSave: async ({ text }) => {
+      try {
+        await keep({ choice: '', text, about: x.key, question: x.say, at: Date.now() }); await put({ answered: now })
+        pushUndo?.('Saved.', () => { keep(null).then(() => put({ answered: undefined })).catch(() => {}) }, { sentence: true })
+      } catch { pushUndo?.('That didn’t save. Check your connection.', null, { sentence: true }) }
+    },
+    onClose: () => { put({ closed: now }).catch(() => {}) },
+    onSeen: () => { if (!(now - rec.at < 3600000)) put({ at: now, asks: (rec.asks || 0) + 1 }).catch(() => {}) },
   }
 }
 

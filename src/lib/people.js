@@ -22,13 +22,14 @@ const NAME = "[A-Z][a-z'’-]+(?: [A-Z][a-z'’-]+)?"
 // Capitalised words that are not people.
 const NOT_NAMES = new Set(['I', 'Me', 'My', 'The', 'A', 'An', 'Work', 'Lab', 'Class', 'Home', 'Gym', 'Team', 'Mom', 'Dad', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
   'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'Zoom', 'Teams', 'Email', 'Call', 'Meeting', 'Lunch', 'Dinner', 'Breakfast',
-  'Mayo', 'Clinic', 'Reminder', 'Todo', 'Note', 'Part', 'Chapter', 'Review', 'Study', 'Read', 'Write', 'Prep', 'Plan', 'Draft', 'Fix', 'Update', 'Send', 'Check', 'Stain', 'Flow', 'Experiment', 'Project', 'Paper', 'Bloom'])
+  'Mayo', 'Clinic', 'Reminder', 'Todo', 'Note', 'Part', 'Chapter', 'Review', 'Study', 'Read', 'Write', 'Prep', 'Plan', 'Draft', 'Fix', 'Update', 'Send', 'Check', 'Stain', 'Flow', 'Experiment', 'Project', 'Paper', 'Bloom',
+  'Myself', 'Rescheduled', 'Skipped', 'Moved', 'Missed', 'Canceled', 'Cancelled', 'Finished', 'Started', 'Starting', 'Getting', 'Done', 'Dr', 'Uni'])
 const clean = (n) => String(n || '').replace(/[’]/g, "'").replace(/\s+/g, ' ').trim()
 const ok = (n) => { const w = clean(n).split(' '); return w.length > 0 && w.length <= 3 && w.every(x => x.length > 1) && !NOT_NAMES.has(w[0]) }
 
 export function peopleIn({ title = '', desc = '', person = '' } = {}, known = []) {
   const out = new Set()
-  for (const p of String(person || '').split(/,|&|\band\b|\//)) { const n = clean(p); if (n) out.add(n) }
+  for (const p of String(person || '').split(/,|&|\band\b|\//)) { const n = clean(p); if (n && !/^(me|myself)$/i.test(n)) out.add(n) }
   const lead = new RegExp(`^(${NAME}):`).exec(String(title).trim())
   if (lead && ok(lead[1])) out.add(clean(lead[1]))
   const withRe = new RegExp(`\\b(?:with|w\\/|meet(?:ing)?(?: with)?|call(?: with)?|for|from|covering for)\\s+(${NAME})`, 'g')

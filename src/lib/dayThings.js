@@ -34,6 +34,10 @@ export const resultsFrom = (notes) => Object.values(notes || {}).filter(n => n?.
 const low = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 const VAGUE = /^(untitled|logged time|task|to ?do)$/i
 
+// Words that carry a sentence and aren't what it's about. Vivian's Insights said
+// regret went with days she wrote about "time".
+const FILLER = new Set('feel feels feeling feelings felt like liked likes time times because really actually maybe probably even though much many every always never know knew known think thinks thought want wanted good bad better best worse nice great sure said say saying says tell told since until while enough people person something someone anything everything nothing kind sort came come coming back life yeah right left today'.split(' '))
+export const isFiller = (key) => /^said:/.test(String(key)) && low(String(key).slice(5)).split(' ').every(w => FILLER.has(w))
 export function dayThings({ entries = [], texts = [], meds = [], keep = [], from = '', skip = null, places = [], workName = '', goals = [], results = [], today = '' } = {}) {
   const on = {}, keys = [], kept = (p) => [...new Set(keep)].filter(k => String(k).startsWith(p))
   // The ones seen on enough days and missing on enough others, the most even first.
@@ -50,7 +54,7 @@ export function dayThings({ entries = [], texts = [], meds = [], keep = [], from
   pick('task:', tasks, logged, THINGS.tasks)
 
   const notes = (texts || []).map(t => ({ title: '', desc: t.text, date: dayKey(t.at), mins: 1 })).filter(t => t.date >= from), wrote = new Set(notes.map(n => n.date)), said = new Map()
-  if (wrote.size >= THINGS.days * 2) for (const t of computeTopics(notes, { max: 60, minSessions: THINGS.days })) if (!t.fallback && t.label && t.label.length <= 40) said.set(low(t.label), new Set(t.entries.map(e => e.date)))
+  if (wrote.size >= THINGS.days * 2) for (const t of computeTopics(notes, { max: 60, minSessions: THINGS.days })) if (!t.fallback && t.label && t.label.length <= 40 && !isFiller('said:' + t.label)) said.set(low(t.label), new Set(t.entries.map(e => e.date)))
   // A phrase kept from before that isn't among the most written now is still looked for.
   for (const k of kept('said:')) { const p = low(k.slice(5)); if (!said.has(p)) said.set(p, new Set(notes.filter(n => low(n.desc).includes(p)).map(n => n.date))) }
   // Who: named in something logged, or in something written.
@@ -99,12 +103,13 @@ export function dayThings({ entries = [], texts = [], meds = [], keep = [], from
 // one-off task says under its name, notes on songs, "What do you want to
 // remember?", notes on logged time, and the words in Records. A repeating task's
 // description is the same every time, so it says nothing about a day.
-export function notesFrom({ entries = [], timeLogs = [], songFeels = [], remembered = [], records = [], folders = [] } = {}) {
+export function notesFrom({ entries = [], timeLogs = [], songFeels = [], remembered = [], records = [], folders = [], answers = {} } = {}) {
   const out = [], add = (at, text, from) => { const t = typeof at === 'number' ? at : Date.parse(at), s = String(text || '').replace(/\s+/g, ' ').trim(); if (Number.isFinite(t) && s) out.push({ at: t, text: s, from }) }
   for (const e of entries || []) if (e?.once && e.date) add(e.date + 'T12:00:00', e.desc, `notes under ${e.title}`)
   for (const t of timeLogs || []) if (t?.date) add(t.date + 'T12:00:00', t.note || t.desc, `note on ${t.title || 'logged time'}`)
   for (const s of songFeels || []) add(s?.at, s?.note, `note on ${s?.track || 'a song'}`)
   for (const r of remembered || []) if (r?.date) add(r.date + 'T12:00:00', r.note, 'something to remember')
+  for (const a of Object.values(answers || {})) if (a?.text) add(a.at, a.text, `your answer to “${a.question}”`)
   const words = new Set((folders || []).flatMap(f => (f?.fields || []).filter(x => x.type === 'text').map(x => x.id)))
   for (const r of records || []) if (r?.date) add(r.date + 'T12:00:00', [r.note, ...Object.entries(r.values || {}).filter(([id]) => words.has(id)).map(([, v]) => v)].filter(v => typeof v === 'string').join('. '), 'Records')
   return out

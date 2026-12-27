@@ -91,6 +91,8 @@ import { importedKey } from './lib/importedTasks.js'
 import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
 import { pastValues } from './lib/versions.js'
 import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
+import { computeEntries } from './lib/insights.js'
+import { tagPeople } from './lib/people.js'
 import { useMissWhy } from './components/MissWhy.jsx'
 import ThoughtsBoard from './components/ThoughtsBoard.jsx'
 import Papers from './components/Papers.jsx'
@@ -1234,20 +1236,22 @@ export default function App() {
     return [...placeList, ...taskPlaces]
   }, [placeList, commitmentMeta, recurringTaskRows, recurringMeta])
   const placeStops = useMemo(() => checkinStops(placeEvents, stopPlaces, { now: stopsNow }), [placeEvents, stopPlaces, stopsNow])
-  // The blobs on Insights cover 28 days, and everything else here reads two
-  // weeks. The check-ins from before that are read when Insights opens.
+  // Everything else here reads two weeks. Insights looks further back, so what's
+  // lately can be told from what's usual, and reads the rest when it opens.
   const [olderPings, setOlderPings] = useState(null)
   useEffect(() => {
     if (tab !== 'informatics' || olderPings?.length || !placeEventsRead) return
     let alive = true
-    fetchPlaceEvents(28, 13).then(({ rows }) => { if (alive) setOlderPings(rows) }).catch(() => {})
+    fetchPlaceEvents(60, 13).then(({ rows }) => { if (alive) setOlderPings(rows) }).catch(() => {})
     return () => { alive = false }
   }, [tab, placeEventsRead])   // eslint-disable-line react-hooks/exhaustive-deps
-  const mapStops = useMemo(() => {
-    if (!olderPings?.length) return placeStops
+  const longPings = useMemo(() => {
+    if (!olderPings?.length) return null
     const first = placeEvents.length ? Date.parse(placeEvents[0].at) : Infinity
-    return checkinStops([...olderPings.filter(e => Date.parse(e.at) < first), ...placeEvents], stopPlaces, { now: stopsNow })
-  }, [olderPings, placeEvents, placeStops, stopPlaces, stopsNow])
+    return [...olderPings.filter(e => Date.parse(e.at) < first), ...placeEvents]
+  }, [olderPings, placeEvents])
+  const longStops = useMemo(() => (longPings ? checkinStops(longPings, stopPlaces, { now: stopsNow }) : placeStops), [longPings, placeStops, stopPlaces, stopsNow])
+  const mapStops = useMemo(() => longStops.filter(s => !(s.start < stopsNow - 28 * 86400000)), [longStops, stopsNow])   // the map and the blobs say 28 days
   // Time in Bloom itself, which Bloom notes on its own (lib/bloomUse.js).
   const [bloomUse, setBloomUse] = useState(() => bloomUseNow())
   useEffect(() => {
@@ -1259,6 +1263,7 @@ export default function App() {
   // App use the phone reported itself (lib/usage.js), and time in Bloom: for
   // the day's phone line and Informatics.
   const appUse = useMemo(() => [...appSessions(placeEvents), ...bloomAppSessions(bloomUse)].sort((a, b) => a.s - b.s), [placeEvents, bloomUse])
+  const longUse = useMemo(() => (longPings ? [...appSessions(longPings), ...bloomAppSessions(bloomUse)].sort((a, b) => a.s - b.s) : appUse), [longPings, bloomUse, appUse])
   const placeByOcc = useMemo(() => {
     const located = [
       ...Object.entries(commitmentMeta || {}).filter(([, m]) => m?.location?.autoStart).map(([id, m]) => ({ id, location: m.location })),
@@ -3785,7 +3790,9 @@ export default function App() {
   const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
   const repeats = useMemo(() => recurringTaskRows.map(r => String(r?.label || '').replace(/^\d\d?:\d\d\s*—\s*/, '')), [recurringTaskRows])
   const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
-  const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, feels: mindWatch.songFeels, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo })
+  const whoEntries = useCallback(() => tagPeople(computeEntries({ log, commitments, recurringTasks: recurringTaskRows, completions, timeLogs })), [log, commitments, recurringTaskRows, completions, timeLogs])
+  const feelingNames = useMemo(() => Object.fromEntries((wlEmotions?.custom || []).map(e => [e.id, e.name])), [wlEmotions])
+  const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, feels: mindWatch.songFeels, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo, entriesOf: whoEntries, feelings: feelingNames })
   const quietOffers = [...(mindWatch.offers || []),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
   // Meds are asked about by the blob too: its "?" stays until the dose is answered.
@@ -4079,7 +4086,7 @@ export default function App() {
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}
           log={log} onOpenInsights={() => { try { localStorage.setItem('bloom_insights_open', 'body') } catch {} ; setInsightsNonce(n => n + 1); setTab('informatics') }} /></ScreenGuard>}
-        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { openingAnItem(); setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} mapStops={mapStops} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} nights={mindWatch.nights} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
+        {tab==='informatics' && <ScreenGuard name="informatics"><Informatics key={insightsNonce} stateCard={mindWatch.card} patternAnswers={mindWatch.patternAnswers} openTaskDate={(date, taskId) => { openingAnItem(); setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} scheduledOn={scheduledOn} placesExtras={{ now: locationNow, plans: todayLined, suggestions: placeSuggestions, onAcceptSuggestion: acceptPlaceSuggestion, onDismissSuggestion: dismissPlaceSuggestion }} commitments={commitmentsView} recurringTasks={recurringTasksEnriched} completions={completions} log={log} categories={categories} timeLogs={timeLogs} addTimeLog={addTimeLog} deleteTimeLog={deleteTimeLog} wlCheckins={wlCheckins} wlEffects={wlEffects} wlEpisodes={wlEpisodes} placeStops={placeStops} mapStops={mapStops} longStops={longStops} longUse={longUse} appUse={appUse} webRows={mindWatch.webRows} plays={mindWatch.plays} genres={mindWatch.genres} nights={mindWatch.nights} songFeels={mindWatch.songFeels} feelChoices={mindWatch.songPrefs?.choices || []} /></ScreenGuard>}
         {tab==='records' && <ScreenGuard name="records"><Insights
           folders={trackerFolders} people={trackerPeople} entries={trackerEntries}
           addFolder={addTrackerFolder} updateFolder={updateTrackerFolder} deleteFolder={deleteTrackerFolder}

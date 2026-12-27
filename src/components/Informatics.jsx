@@ -170,7 +170,7 @@ function LogTimeCard({ categories, onSave, onClose }) {
 }
 
 // ── The tab ────────────────────────────────────────────────────
-export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], mapStops = placeStops, appUse = [], webRows = [], nights = [], genres = {}, plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null, patternAnswers, openTaskDate }) {
+export default function Informatics({ commitments = [], recurringTasks = [], completions = {}, log = [], categories = [], timeLogs = [], addTimeLog, deleteTimeLog, wlCheckins = [], wlEffects, wlEpisodes = [], placeStops = [], mapStops = placeStops, longStops = mapStops, longUse, appUse = [], webRows = [], nights = [], genres = {}, plays = [], songFeels = [], feelChoices = [], stateCard = null, placesExtras = null, scheduledOn = null, patternAnswers, openTaskDate }) {
   const tf = useTimeframe()
   // A link from elsewhere in Bloom leaves the view it wants here. It opens once,
   // and the next visit starts at the top.
@@ -592,7 +592,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       </> },
           ],
         }
-        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={appUse} checkins={wlCheckins} placeStops={placeStops} mapStops={mapStops} travelIn={travelIn} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}
+        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={longUse || appUse} checkins={wlCheckins} placeStops={longStops} mapStops={mapStops} travelIn={travelIn} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}
         time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }} />
       })()}
     </div>

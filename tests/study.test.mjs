@@ -57,3 +57,9 @@ console.log('— what Bloom asks you —')
   eq('with nothing found yet, it asks what you want to know', S.questions([], {})[0].id, 'q:goal')
 }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)
+{ // Still up at 3 AM isn't waking up at 3 AM.
+  const { dayRecords } = await import('../src/lib/study.js'), t = (h, m = 0) => new Date(2026, 11, 19, h, m).getTime(), run = (sessions) => dayRecords({ sessions, today: '2026-12-19', days: 1 })[0]?.wake
+  const up = [{ app: 'A', s: t(0, 30), e: t(3, 5) }, { app: 'B', s: t(3, 6), e: t(3, 40) }, { app: 'A', s: t(10, 24), e: t(10, 30) }]
+  if (run(up) !== 624) throw new Error('still up at 3 AM was taken for waking: ' + run(up))
+  if (run([{ app: 'A', s: t(8), e: t(8, 5) }, { app: 'A', s: t(12), e: t(12, 5) }]) !== 480) throw new Error('the first use of a day')
+}

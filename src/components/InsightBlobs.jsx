@@ -128,7 +128,7 @@ export function LinksPage({ waiting, items: all, before, more, onMore, onPart, c
   return <section className="bl-page links" data-testid="ins-links">
     <h1 tabIndex={-1} className="sr-only">{all.length ? 'What goes together' : 'Synthesize'}</h1>
     <div className="bl-list">
-      {all.length === 0 && <p className="bl-none" data-testid="ins-none">{waiting || 'Nothing recorded links Body, Mind and Goals yet.'}</p>}
+      {all.length === 0 && <p className="bl-none" data-testid="ins-none">{waiting || (ctx.others.length ? 'Nothing holds up well enough to say yet. What’s still being checked is under More.' : 'Nothing recorded links Body, Mind and Goals yet.')}</p>}
       <Chains list={ctx.chains} open={open} onOpen={id => setOpen(open === id ? null : id)} body={days(ctx)} />
       <Items parted list={items} more={more} open={open} setOpen={setOpen} onPart={onPart} ctx={ctx} />
     </div>

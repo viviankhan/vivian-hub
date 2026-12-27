@@ -12,6 +12,22 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Insights says less, and what it says holds up',
+    changes: [
+      'Patterns: Bloom compares hundreds of things, and a few always look linked by luck. It used to show those. Now it only shows ones that stand out from luck, and calls one checked only when new days back it up. Weaker ones are under More.',
+      'Lately and long term are separate. “Usual” is the 4 weeks before, and it says how many days that’s from. Tap your mood, energy or body to see this month beside earlier months.',
+      'Being on your phone at 3 AM no longer counts as waking up at 3 AM.',
+      '“Often occur together” and “more often lately” need enough days to mean something. Feelings are counted by days, not by check-ins.',
+      'Words like “time”, “feel” and “because” aren’t treated as things you write about, and “Rescheduled” isn’t a person.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'The blob asks about you',
+    changes: ['When there’s nothing else to ask, the “?” can be something Bloom can’t work out, like who someone is to you or what you want out of a goal. One a day at most, not after a low mood, and × means it never asks that one again. Your answers are in Insights, under What Bloom knows about you.'],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Insights: a week means the last 7 days',
     changes: [
       'Goals put “This week” over goals you last worked on weeks ago. Now it only shows what you did in the last 7 days. The older ones are under More, with how long ago each was.',

@@ -35,7 +35,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 | To… | Use | How to reach it from somewhere else |
 |---|---|---|
-| Ask her a question | **The blob**, `DayRail.jsx`. It thinks "?", and a tap opens the sheet that's already there | Hand Today a `blobAsk`: `clouds` gives the mood sheet, `open` opens a sheet of its own, anything else gives words. `FollowUp.jsx` and `MissWhy.jsx` are two that do this. In `Mind.jsx`, `ask({ key, kind, text, sheet })`; `App.jsx` picks which one is next |
+| Ask her a question | **The blob**, `DayRail.jsx`. It thinks "?", and a tap opens the sheet that's already there | Hand Today a `blobAsk`: `clouds` gives the mood sheet, `open` opens a sheet of its own, anything else gives words. `FollowUp.jsx` and `MissWhy.jsx` are two that do this. A question about who she is (who someone is to her, what she wants out of a goal) is a line in `gaps` in `whoAsk.js`; the answer goes with the things she's told Bloom. In `Mind.jsx`, `ask({ key, kind, text, sheet })`; `App.jsx` picks which one is next |
 | Give a question answers of its own | `PromptSheet` (`PromptCheckIn.jsx`), which is the blob's sheet, `AskFrame` in `DayRail.jsx` | Outside leaves it for later, × means don't ask that one again (`AskClose`) |
 | Ask about a dose | The same blob, through `medAsk`, with `MedDue` (`MedCare.jsx`) in it | "Can't take it": `DoseCant.jsx`. "When did you take it?": `DoseTime.jsx` |
 | Settle something about the day (it moved, are you off) | One line above the timeline, `QuietOffers.jsx` | Which one goes first: `oneLine.js`. The day-off lines: `WorkOff.jsx`. An easier version or time: `MomentNote.jsx` |
@@ -66,9 +66,9 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **What's on any day:** `occurrences.js` (the one schedule), `dayMoves.js` and `dayMovesPure.js` (moved for one day), `occurrenceEdit.js`, `clashes.js`, `doNow.js` (the one thing to do now), `fixed.js`, `dayLayers.js` (what was going on during a task).
 - **Whether it got done, and why not:** `taskOutcomes.js`, `missWhy.js`, `patterns.js`, `doseRecords.js`, `doseWhy.js`, `medCheck.js`, `meals.js` (did she eat; what she ate on the meal's task, `foodOnTasks`).
 - **How she is:** `wellness.js`, `phase.js`, `energy.js`, `filled.js` (days with nothing logged), `care.js`, `healthProfile.js`, `moodLinks.js`, `taskMoodPattern.js`.
-- **Who, what and why:** `people.js`, `topics.js`, `skills.js`, `joy.js` (what makes her happy), `followUp.js` (what's worth asking after), `compass.js` (goals), `you.js`, `callYou.js`, `mind.js` (what it asked and what she said).
+- **Who, what and why:** `people.js`, `topics.js`, `skills.js`, `joy.js` (what makes her happy), `whoAsk.js` (what it doesn't know about her, for the blob to ask), `followUp.js` (what's worth asking after), `compass.js` (goals), `you.js`, `callYou.js`, `mind.js` (what it asked and what she said).
 - **Predicting:** `predictLabel.js` (a label from the same title, other meals, or its words), `walkName.js`, `stepTimer.js` (how long steps really take), `medName.js` (is this a med, from its name).
-- **Patterns between things:** `src/lib/evidence/` works out what Insights says and `evidence/checks.js` judges it. Also `scientist.js`, `why.js`, `threads.js`, `around.js`, `dayThings.js`.
+- **Patterns between things:** `scientist.js` finds, tests and words them; what Insights says is picked in `areaFacts.js`; this week beside the usual, and the months, is `ratingWords.js`. `src/lib/evidence/` is only used by its own tests. Also `scientist.js`, `why.js`, `threads.js`, `around.js`, `dayThings.js`.
 - **Asking her records a question:** `ask.js`, `recall.js`, `recallData.js`, `placeAnswer.js`. Finding one: `searchIndex.js` with `SearchOverlay.jsx`.
 - **Weather and sky:** `weather.js`, `weatherStore.js`, `realSky.js`, `nightSky.js`, `skyLook.js`, `ground.js`.
 

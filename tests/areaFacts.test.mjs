@@ -1,6 +1,6 @@
 // What each blob says: counts and averages of made-up records, and nothing without one.
 import assert from 'node:assert/strict'
-import { areaFacts, symptomDays, firstThing, glanceOf, goalGlance, wrap } from '../src/lib/areaFacts.js'
+import { areaFacts, byLuck, symptomDays, firstThing, glanceOf, goalGlance, wrap } from '../src/lib/areaFacts.js'
 const today = '2026-12-20', key = (i) => { const d = new Date(2026, 11, 20 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const table = (row) => Array.from({ length: 60 }, (_, k) => ({ date: key(59 - k), ...row(59 - k) }))
 const portrait = (row, more = {}) => ({ table: table(row), theories: [], changes: [], strata: { rows: [] }, body: [], values: { rows: [] }, helped: { rows: [] }, mood: null, lead: null, ...more })
@@ -16,7 +16,7 @@ assert.equal(firstThing({ portrait: null, facts: f0 }), null, 'before it has loa
 
 // The last 7 days when there are any, or the last 28, and it says which.
 let f = run(portrait(i => ({ mood: i < 4 ? 4 : 2, energy: i > 10 && i < 13 ? 3 : null })))
-assert.deepEqual([f.mind[0].head, f.mind[0].sub], ['Your mood has been higher than usual in the last 7 days.', 'Compared with your last few weeks.'])
+assert.deepEqual([f.mind[0].head, f.mind[0].sub], ['Your mood has been higher than usual in the last 7 days.', 'Compared with the 4 weeks before, 28 rated days.'])
 assert.deepEqual([f.body[0].head, f.body[0].sub], ['Your energy has mostly been steady in the last 28 days.', 'From 2 days you rated it.'])
 assert.equal(firstThing({ portrait: portrait(() => ({})), facts: f }).title, 'Your mood has been higher than usual in the last 7 days.', 'with no pattern the first thing is the best record')
 assert.equal(run(portrait(i => ({ mood: i === 40 ? 5 : null }))).mind.length, 0, 'older than that isn’t said')
@@ -47,12 +47,12 @@ f = run(portrait(() => ({ work: 200, done: 5 })), { stops: [{ name: 'Library', s
 assert.ok(f.goals.length === 2 && f.goals.every(x => x.aside) && glanceOf(f.goals, 40) === null && !/finished|done/.test(text(f)), text(f))
 
 // A link from the mood records, but not a first guess, and not twice.
-const ms = (i) => new Date(2026, 11, 20 - i, 12).getTime(), link = { id: 'link-move', first: ms(22), last: ms(1), days: 4, nWith: 6, nWithout: 20, level: 4, factor: 'move', sure: 'early pattern', basis: '6 moods on 4 days, against 20', text: 'You rated your mood 4.2/5 on average within 6 hours after climbing or a workout, compared with 3.1/5 at other times.', withMean: 4.2, withoutMean: 3.1, diff: 1.1 }
+const ms = (i) => new Date(2026, 11, 20 - i, 12).getTime(), link = { id: 'link-move', first: ms(22), last: ms(1), days: 5, nWith: 6, nWithout: 20, level: 4, factor: 'move', sure: 'early pattern', basis: '6 moods on 5 days, against 20', text: 'You rated your mood 4.2/5 on average within 6 hours after climbing or a workout, compared with 3.1/5 at other times.', withMean: 4.2, withoutMean: 3.1, diff: 1.1 }
 assert.match(run(none, { links: [link] }).links[0].head, /^Your moods were higher within 6 hours after climbing or a workout\.$/)
 f = run(none, { links: [link, { ...link, id: 'link-music', factor: 'music' }] })
 assert.ok(f.mind.length === 0 && f.links.length === 2, 'early evidence is never one of a blob’s lines, wherever it is from')
-assert.equal(f.links[0].sub, 'Early evidence, Nov 28 to Dec 19. Your mood was good on average across 6 moods on 4 days, and okay across the 20 at other times.')
-f = run(portrait(i => ({ mood: 3 }), { helped: { rows: [{ name: 'Exercise', with: { dates: [key(9), key(4)] }, without: { dates: [key(12)] }, text: 'Counts.' }] } }))
+assert.equal(f.links[0].sub, 'Early evidence, Nov 28 to Dec 19. Your mood was good on average across 6 moods on 5 days, and okay across the 20 at other times.')
+f = run(portrait(i => ({ mood: 3 }), { helped: { rows: [{ name: 'Exercise', with: { of: 5, dates: [key(9), key(4)] }, without: { of: 5, dates: [key(12)] }, text: 'Counts.' }] } }))
 assert.ok(f.mind.every(x => !/^helped/.test(x.id)) && f.links[0].sub === 'Early evidence, Dec 8 to Dec 16. Counts.', text(f))
 // Only that: the first thing is what was recorded.
 f = run(portrait(i => ({ mood: 3 }), { theories: [t('across', 'moved', 'mood')] })); assert.equal(firstThing({ portrait: portrait(() => ({}), { theories: [t('across', 'moved', 'mood')] }), facts: f }).title, 'Your mood has been about the same as usual in the last 7 days.')
@@ -71,12 +71,16 @@ for (const n of [14, 12, 10]) { const g = goalGlance(duet, n); assert.ok(g && g.
 assert.deepEqual([goalGlance([{ glance: null, aside: true }], 10), goalGlance([], 10)], [null, null])
 // Opened, one shows what it was measured against; a symptom, what its days shared.
 { const at = (i, h) => new Date(2026, 11, 20 - i, h).toISOString(), ep = (id, i, h) => ({ effectId: id, start: at(i, h), end: at(i, h + 1) })
-  const effects = [{ id: 'p', name: 'puffy' }, { id: 'b', name: 'Bloated' }], days = [1, 9, 16], r = (id) => ({ id, name: effects.find(e => e.id === id).name, dates: [key(16), key(9), key(1)] })
-  const d = symptomDays(r('p'), { episodes: days.flatMap((i, n) => [ep('p', i, 8 + n * 5), ep('b', i, 8)]), effects, table: table(() => ({ mood: 3, energy: 3 })), today })
-  assert.deepEqual(d.shared, ['Bloated']); assert.equal(d.times.length, 3); assert.equal(d.times[0].date, key(1)); assert.equal(d.times[0].mins, 60)
+  const effects = [{ id: 'p', name: 'puffy' }, { id: 'b', name: 'Bloated' }], days = [1, 5, 9, 13, 16], r = (id) => ({ id, name: effects.find(e => e.id === id).name, dates: [key(16), key(9), key(1)] })
+  const d = symptomDays(r('p'), { episodes: days.flatMap((i, n) => [ep('p', i, 8 + n * 3), ep('b', i, 8)]), effects, table: table(() => ({ mood: 3, energy: 3 })), today })
+  assert.deepEqual(d.shared, ['Bloated']); assert.equal(d.times.length, 4); assert.equal(d.times[0].date, key(1)); assert.equal(d.times[0].mins, 60)
   assert.deepEqual(symptomDays(r('p'), { episodes: days.map(i => ep('p', i, 8)), effects, table: table(() => ({ mood: 3 })), today }).shared, [])
   const f = areaFacts({ portrait: portrait(i => ({ energy: i < 7 ? 2 : 4 })), today, now: new Date(2026, 11, 20, 15).getTime() }), e = f.body.find(x => x.id === 'avg:energy')
-  assert.deepEqual([e.data.now, e.data.before, e.data.days.length, e.data.base], [2, 4, 7, [key(59), key(7)]]) }
+  assert.deepEqual([e.data.now, e.data.before, e.data.days.length, e.data.base], [2, 4, 7, [key(34), key(7)]]) }
+// Three days in common, out of all there is to look at, is luck: nothing is said to go together.
+{ const at = (i, h) => new Date(2026, 11, 20 - i, h).toISOString(), effects = [{ id: 'p', name: 'puffy' }, { id: 'b', name: 'Bloated' }]
+  assert.deepEqual(symptomDays({ id: 'p', name: 'puffy', dates: [] }, { episodes: [1, 9, 16].flatMap(i => [{ effectId: 'p', start: at(i, 8) }, { effectId: 'b', start: at(i, 9) }]), effects, table: table(() => ({ mood: 3 })), today }).shared, [])
+  assert.ok(Math.abs(byLuck(3, 3, 0, 3) - .05) < 1e-9, 'one way in twenty') }
 // A blob never gives a count of days or a rating out of 5.
 for (const x of ['body', 'mind', 'goals'].flatMap(k => [...seen[k]])) if (x.glance) assert.doesNotMatch(x.glance.text || x.glance, /of (5|7|28)\b|\/5/, x.id)
 console.log('What each blob says: all passed')

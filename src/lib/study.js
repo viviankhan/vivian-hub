@@ -41,6 +41,20 @@ const has = (v) => v != null && Number.isFinite(v)
 export const clock = (mins) => { const m = ((Math.round(mins) % 1440) + 1440) % 1440, h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 export const dur = (mins) => { const m = Math.round(mins); return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h` }
 
+// The first phone use after the longest quiet stretch that ends between 3 AM and
+// 2 PM. Still being on the phone at 3 AM isn't waking up at 3 AM. With no quiet
+// stretch of 2 hours, when it was isn't known.
+function wokeAt(sessions, start) {
+  const near = sessions.filter(x => x.e > start - 12 * HOUR && x.s < start + 14 * HOUR).sort((a, b) => a.s - b.s)
+  let end = null, best = null, most = 2 * HOUR
+  for (const x of near) {
+    const quiet = end == null ? null : x.s - end
+    if (x.s >= start + 3 * HOUR && (quiet == null ? best == null : quiet >= most)) { best = x.s; if (quiet != null) most = quiet }
+    end = Math.max(end ?? -Infinity, x.e)
+  }
+  return best == null ? null : (best - start) / MIN
+}
+
 // One row per day that has anything recorded.
 //   sessions: [{ app, s, e }]   checkins: [{ ts, mood, moodFine }]
 //   arrivals: { date: minutes }   today: 'YYYY-MM-DD'
@@ -50,8 +64,7 @@ export function dayRecords({ sessions = [], checkins = [], arrivals = {}, today,
   for (let i = days - 1; i >= 0; i--) {
     const start = t0 - i * DAY, key = dayKey(start + 12 * HOUR)
     const use = sessions.filter(x => x.e > start && x.s < start + DAY)
-    const morning = use.filter(x => x.s >= start + 3 * HOUR && x.s < start + 14 * HOUR).map(x => x.s)
-    const wake = morning.length ? (Math.min(...morning) - start) / MIN : null
+    const wake = wokeAt(sessions, start)
     // Bedtime: the last use between 6 PM and 4 AM the next morning.
     const late = sessions.filter(x => x.e > start + 18 * HOUR && x.e <= start + 28 * HOUR).map(x => x.e)
     const bed = late.length ? (Math.max(...late) - start) / MIN : null

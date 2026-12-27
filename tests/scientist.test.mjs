@@ -47,9 +47,9 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   ok('something that only happens on weekends can’t claim the weekend’s mood', S.shuffleP(ps) > 0.5, S.shuffleP(ps))
 }
 {
-  const foundOn = key(20)
+  const foundOn = key(30)
   const early = (t) => Object.assign(t.filter(r => r.date <= foundOn), { names: {} })
-  const run = (t) => { const first = S.reviewTheories({}, early(t), { today: key(19) }).ledger; return [first, S.reviewTheories(first, t, { today: TODAY }).ledger] }
+  const run = (t) => { const first = S.reviewTheories({}, early(t), { today: key(29) }).ledger; return [first, S.reviewTheories(first, t, { today: TODAY }).ledger] }
   const [a, b] = run(table(80, 1))
   ok('a new theory has no verdict', a['t:bed>mood:1'] && !a['t:bed>mood:1'].verdict)
   ok('new days that agree: it held up', b['t:bed>mood:1'].verdict === 'held', JSON.stringify(b['t:bed>mood:1']))
@@ -58,11 +58,16 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
   ok('new days that disagree: it is dropped', d['t:bed>mood:1'].verdict === 'dropped')
   ok('a verdict is not given twice', S.reviewTheories(d, table(80, 1), { today: TODAY }).ledger['t:bed>mood:1'].checkedOn === d['t:bed>mood:1'].checkedOn && S.reviewTheories(d, table(80, 1), { today: TODAY }).ledger['t:bed>mood:1'].verdict === 'dropped')
   const ps = S.pairsFor(table(80, 1), { driver: 'bed', outcome: 'mood', lag: 1, cut: 1450 }, { after: foundOn, before: TODAY })
-  ok('the test only uses days after it was written', ps.every(p => p.date > key(19)), ps[0]?.date)
+  ok('the test only uses days after it was written', ps.every(p => p.date > key(29)), ps[0]?.date)
 }
 {
   const t = Object.assign(table(50, 0).map(r => ({ ...r, bed: r.date >= key(7) ? 1590 : 1400 + rand() * 60 })), { names: {} })
   const c = S.changes(t, { today: TODAY })
+  // Weeks with nothing going on: six things are watched, and seldom does one seem to change.
+  let seemed = 0; for (let n = 0; n < 60; n++) seemed += S.changes(Object.assign(Array.from({ length: 35 }, (_, i) => ({ date: key(35 - i), mood: 3 + (rand() - .5) * 2.4 })), { names: {} }), { today: TODAY }).length
+  ok('an ordinary week isn’t called a change', seemed <= 6, seemed)
+  const odd = Object.assign(table(50, 0).map(r => ({ ...r, wake: r.date === key(3) || r.date === key(5) ? 180 : 540 + rand() * 30 })), { names: {} })
+  ok('two odd mornings don’t move the week', !S.changes(odd, { today: TODAY }).some(x => x.key === 'wake'))
   ok('a changed week is noticed', c.some(x => x.key === 'bed') && /last recorded phone use was around 2:30 AM/.test(c.find(x => x.key === 'bed').text), JSON.stringify(c))
   const theory = { id: 't:bed>mood:1', driver: 'bed', outcome: 'mood', lag: 1, cut: 1500, with: 2.4, without: 3.4, gap: -1, strength: 'early pattern', verdict: 'held' }
   const lead = S.leadOf({ changed: c, theories: [theory] })
@@ -90,6 +95,10 @@ ok('too few days say nothing', S.findTheories(table(8, 1), { today: TODAY }).len
 }
 {
   const r = S.study({ today: TODAY, now: at(TODAY, 12), data: {} }, {})
+  const hunch = { id: 't:moved>mood:0', driver: 'moved', outcome: 'mood', lag: 0, cut: null, with: 4, without: 3, gap: 1, nWith: 6, nWithout: 20, p: .02, strength: 'first guess', foundOn: key(5) }
+  const h = S.study({ today: TODAY, now: at(TODAY, 12), data: {} }, { ledger: { [hunch.id]: hunch, 't:said:time>mood:0': { ...hunch, id: 't:said:time>mood:0', driver: 'said:time', strength: 'early pattern' } } })
+  ok('a first guess is tested but not said, and waits with the weaker ones', !h.theories.length && h.others.some(t => t.id === hunch.id) && !!h.ledger[hunch.id])
+  ok('a filler word like “time” is never a subject', !h.others.some(t => t.driver === 'said:time'))
   ok('an empty account reads without an error', r.lead === null && r.theories.length === 0)
   const checkins = [], entries = []
   for (let i = 1; i < 40; i++) { const gym = i % 3 === 0; checkins.push({ ts: new Date(at(key(i), 20)).toISOString(), mood: gym ? 5 : 3, energy: 3, emotions: gym ? [] : ['anxiety'] }); entries.push({ date: key(i), title: gym ? 'Climbing' : 'Laundry', mins: 60, people: [] }) }

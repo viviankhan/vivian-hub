@@ -180,6 +180,16 @@ and shower." over a list of her apps: "BOSSY AS FUCK". She had already said how 
 'hey... nickname, you wanted to shower right now, right?'". So a nudge is that sentence (`wantedWords` in `src/lib/drift.js`), and when she has given the words for something, find them and use them as they are. It never gives an order,
 lists what she's been on, says she's tired, or limits how often she can put it off.
 
+## What Insights says
+
+Vivian (2026-12-27): "from a scientists perspective please review the information that booom provides. The interface is good but the info is not", "Recent trends vs longitudinal data is relevant for the presentation and
+interpretation of data", and "keep the general design and appearance". So the look stays, and what's said has to be true and mean something:
+- Shuffled records give about as many "first guesses" as hers do. So one isn't shown as a pattern until it stands out after counting everything tried, or new days back it up (`RULES` in `src/lib/scientist.js`). A new "goes with" line needs the same.
+- Say which it is, lately or long term. Usual is the 4 weeks before (`usual`), months are `longRun`, both in `ratingWords.js`, with how many days it's from.
+- How much she logs changes a lot from month to month. More logged isn't more of it.
+
+Then: "the blob is hungry for more information to add to the data set to flesh out who I am". That is `src/lib/whoAsk.js`: only what can't be worked out, from what Bloom has seen.
+
 ## Conditions in folders
 
 Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is getting hella cluttered", "DONT TRIM", "modeled like insights with bubbles that operate like folders and whose sizes
