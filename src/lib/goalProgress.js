@@ -1,4 +1,4 @@
-// What Goals on Insights may name as progress this week.
+// What Goals on Insights may name as progress in the last 7 days.
 //
 // The rule, from what Bloom already keeps and never from a list of chores:
 //
@@ -17,17 +17,18 @@
 // progress to say, and NO_PROGRESS is said instead.
 //
 //   goalProgress(input) → [{ id, head, sub, glance }], best first
-//     week      this week's entries          all      every entry (lib/insights.js computeEntries)
+//     week      the last 7 days' entries          all      every entry (lib/insights.js computeEntries)
 //     rank      lib/compass.js rankTime()    goals    the saved goals, [] when none are saved
 //
-//   lastProgress(input) → the goals with nothing this week, and when each last had some
+//   lastProgress(input) → the goals with nothing in those days, and when each last had some.
+//                  They wait under More (`aside`), never among the last 7 days
 //
 // Pure: tests/goalProgress.test.mjs.
 import { matchGoal } from './compass.js'
 import { fmtHours } from './insights.js'
 import { dayKey } from './study.js'
 
-export const NO_PROGRESS = 'No goal progress recorded this week'
+export const NO_PROGRESS = 'No goal progress recorded in the last 7 days'
 const ROUTINE_DAYS = 3
 const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 const day = (k) => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -53,21 +54,21 @@ export function goalProgress({ week = [], all = week, rank = null, goals = [], r
     const by = new Map(); for (const e of es) by.set(e.title, (by.get(e.title) || 0) + (Number(e.mins) || 0))
     const what = [...by].sort((a, b) => b[1] - a[1]).map(([t]) => t), days = new Set(es.map(e => e.date)).size
     out.push({ id: 'goal:' + g.id, mins, icon: g.icon || null, head: mins ? `You recorded ${fmtHours(mins)} toward ${g.name}.` : `You finished ${what.length === 1 ? `“${what[0]}”` : `${what.length} things`} toward ${g.name}.`,
-      sub: `That was ${what.length === 2 ? what.join(' and ') : what.slice(0, 2).join(', ')}${what.length > 2 ? `, and ${what.length - 2} more` : ''}, on ${days} day${days === 1 ? '' : 's'} this week.`,
-      glance: mins ? { text: `${fmtHours(mins)} toward ${g.name} this week`, short: `${g.name}, ${fmtHours(mins)} this week`, name: g.name } : { text: `Progress on ${g.name} this week`, short: `${g.name} this week`, name: g.name } })
+      sub: `That was ${what.length === 2 ? what.join(' and ') : what.slice(0, 2).join(', ')}${what.length > 2 ? `, and ${what.length - 2} more` : ''}, on ${days} day${days === 1 ? '' : 's'} in the last 7 days.`,
+      glance: mins ? { text: `${fmtHours(mins)} toward ${g.name} in the last 7 days`, short: `${g.name}, ${fmtHours(mins)} in 7 days`, name: g.name } : { text: `Progress on ${g.name} in the last 7 days`, short: `${g.name} in 7 days`, name: g.name } })
   }
   const kept = week.filter(e => e.once && e.set && !used.has(e) && !routine(e)).sort((a, b) => (a.date < b.date ? 1 : -1))
-  for (const e of kept) out.push({ id: `kept:${e.date}:${norm(e.title)}`, mins: Number(e.mins) || 0, icon: e.icon || null, head: `You finished “${e.title}”.`, sub: `On ${day(e.date)}${Number(e.mins) > 0 ? `, ${fmtHours(e.mins)}` : ''}.`, glance: { text: `Finished ${e.title} this week`, short: `Finished ${e.title}`, name: e.title } })
+  for (const e of kept) out.push({ id: `kept:${e.date}:${norm(e.title)}`, mins: Number(e.mins) || 0, icon: e.icon || null, head: `You finished “${e.title}”.`, sub: `On ${day(e.date)}${Number(e.mins) > 0 ? `, ${fmtHours(e.mins)}` : ''}.`, glance: { text: `Finished ${e.title} in the last 7 days`, short: `Finished ${e.title}`, name: e.title } })
   return out
 }
 
 // When each goal last had something logged toward it, for the ones with nothing
-// this week. → [{ id, icon, head, sub, glance, last, ago }], the most recent first
+// in the last 7 days. → [{ id, icon, head, sub, glance, last, ago }], the most recent first
 export function lastProgress({ all = [], goals = [], today, not = [] }) {
   const seen = new Set(not), out = []
   for (const g of goals) { if (seen.has('goal:' + g.id)) continue
     const e = all.filter(x => x?.date && x.date <= today && matchGoal({ ...x, cat: '' }, goals) === g.id).sort((a, b) => b.date.localeCompare(a.date))[0]; if (!e) continue
     const ago = Math.round((new Date(today + 'T12:00:00') - new Date(e.date + 'T12:00:00')) / 86400000), when = `${ago} day${ago === 1 ? '' : 's'} ago`
-    out.push({ id: 'goal:' + g.id, mins: 0, icon: g.icon || null, last: e.date, ago: when, head: `The last progress you logged on ${g.name} was ${day(e.date)}.`, sub: `That was “${e.title}”, ${when}.`, glance: { text: `${g.name}, last ${when}`, short: `${g.name}, last ${when}`, name: g.name } }) }
+    out.push({ id: 'goal:' + g.id, aside: true, mins: 0, icon: g.icon || null, last: e.date, ago: when, head: `The last progress you logged on ${g.name} was ${day(e.date)}.`, sub: `That was “${e.title}”, ${when}.`, glance: { text: `${g.name}, last ${when}`, short: `${g.name}, last ${when}`, name: g.name } }) }
   return out.sort((a, b) => b.last.localeCompare(a.last))
 }

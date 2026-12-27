@@ -69,9 +69,13 @@ export function computeActivity({ log = [], commitments = [], recurringTasks = [
   const rById = new Map((recurringTasks || []).map(t => [t.id, t]))
   const out = []
   for (const e of (log || [])) {
+    if (e.tag === 'deleted') continue   // something you removed isn't something you did
     const key = e.storageKey || ''
-    const date = e.date || (e.ts ? String(e.ts).slice(0, 10) : '')
-    if (!date) continue
+    const tapped = e.date || (e.ts ? String(e.ts).slice(0, 10) : '')
+    if (!tapped) continue
+    // The log keeps the day you tapped. Checked off late, it still belongs to the
+    // day it was on. One done ahead of its day counts when you tapped it.
+    const on = key.match(DATE_KEY_RE)?.[1] || cById.get(key)?.date, date = on && on < tapped ? on : tapped
     let from = {}, mins = 0, cat = e.tag || '', title = cleanTitle(e.label || ''), desc = '', subs = '', subList = []
     const c = cById.get(key)
     if (c) {

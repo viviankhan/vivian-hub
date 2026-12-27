@@ -16,9 +16,9 @@ assert.equal(firstThing({ portrait: null, facts: f0 }), null, 'before it has loa
 
 // The last 7 days when there are any, or the last 28, and it says which.
 let f = run(portrait(i => ({ mood: i < 4 ? 4 : 2, energy: i > 10 && i < 13 ? 3 : null })))
-assert.deepEqual([f.mind[0].head, f.mind[0].sub], ['Your mood has been higher than usual this week.', 'Compared with your last few weeks.'])
+assert.deepEqual([f.mind[0].head, f.mind[0].sub], ['Your mood has been higher than usual in the last 7 days.', 'Compared with your last few weeks.'])
 assert.deepEqual([f.body[0].head, f.body[0].sub], ['Your energy has mostly been steady in the last 28 days.', 'From 2 days you rated it.'])
-assert.equal(firstThing({ portrait: portrait(() => ({})), facts: f }).title, 'Your mood has been higher than usual this week.', 'with no pattern the first thing is the best record')
+assert.equal(firstThing({ portrait: portrait(() => ({})), facts: f }).title, 'Your mood has been higher than usual in the last 7 days.', 'with no pattern the first thing is the best record')
 assert.equal(run(portrait(i => ({ mood: i === 40 ? 5 : null }))).mind.length, 0, 'older than that isn’t said')
 
 // A pattern inside one blob is there; across two it is a link; and never both.
@@ -55,7 +55,7 @@ assert.equal(f.links[0].sub, 'Early evidence, Nov 28 to Dec 19. Your mood was go
 f = run(portrait(i => ({ mood: 3 }), { helped: { rows: [{ name: 'Exercise', with: { dates: [key(9), key(4)] }, without: { dates: [key(12)] }, text: 'Counts.' }] } }))
 assert.ok(f.mind.every(x => !/^helped/.test(x.id)) && f.links[0].sub === 'Early evidence, Dec 8 to Dec 16. Counts.', text(f))
 // Only that: the first thing is what was recorded.
-f = run(portrait(i => ({ mood: 3 }), { theories: [t('across', 'moved', 'mood')] })); assert.equal(firstThing({ portrait: portrait(() => ({}), { theories: [t('across', 'moved', 'mood')] }), facts: f }).title, 'Your mood has been about the same as usual this week.')
+f = run(portrait(i => ({ mood: 3 }), { theories: [t('across', 'moved', 'mood')] })); assert.equal(firstThing({ portrait: portrait(() => ({}), { theories: [t('across', 'moved', 'mood')] }), facts: f }).title, 'Your mood has been about the same as usual in the last 7 days.')
 assert.equal(run(none, { links: [{ ...link, sure: 'first guess' }] }).links.length, 0)
 assert.deepEqual(run(portrait(() => ({}), { theories: [t('across', 'moved', 'mood', { lag: 0 })] }), { links: [link] }).links.map(x => x.id), ['across'])
 

@@ -89,7 +89,7 @@ export function itemsFor(area, scene, most = 12) {
     const of = [top, ...others].map((x, i) => ({ ...x, size: i ? Math.max(.17, .5 * x.n / big) : 1, wide: x.kind === 'mood' ? .8 : 1.12, tall: x.kind === 'mood' ? .66 : weatherOf([x.id]).some(k => k === 'rain' || k === 'storm') ? .94 : .74, label: wordOf(x) }))
     return [...of.filter(x => x.kind === 'mood').sort((a, b) => a.v - b.v), ...of.filter(x => x.kind !== 'mood').sort((a, b) => a.v - b.v || b.n - a.n)] }
   if (area === 'body') { const top = Math.max(1, ...scene.body.symptoms.map(s => s.n)); return [...[scene.body.energy, scene.body.health].filter(Boolean).map(x => ({ ...x, size: .84, wide: 1.02, tall: .96, label: wordOf(x) })), ...scene.body.symptoms.map(x => ({ ...x, size: Math.sqrt(x.n / top), label: wordOf(x) }))] }
-  const top = Math.max(1, ...scene.goals.map(g => g.mins)); return scene.goals.slice(0, 5).map(g => ({ ...g, size: Math.sqrt(Math.max(.1, g.mins / top)), label: wordOf(g), sub: g.mins ? hm(g.mins) : g.ago || '' }))
+  const top = Math.max(1, ...scene.goals.map(g => g.mins)); return scene.goals.slice(0, 5).map(g => ({ ...g, size: Math.sqrt(Math.max(.1, g.mins / top)), label: wordOf(g), sub: g.mins ? hm(g.mins) : '' }))
 }
 // With `onPick` each picture is a button, for what goes with it.
 // `body` is the space round it, { w, h, x, y }: the area's own shape grows round
@@ -298,7 +298,7 @@ export function Data({ d }) {
   </div>
   const count = d.kind === 'count', times = (n) => (n === 0 ? 'None' : `${n} day${n === 1 ? '' : 's'}`)
   return <div className="data" data-testid="data-usual">
-    <div className="data-two">{[[d.soFar ? 'This week so far' : 'Last 7 days', d.now, [d.days[0].date, d.days.at(-1).date]], ['Usual week', d.before, d.base]].map(([name, v, dates]) => <div key={name}><small>{name}</small>{dates && <small className="data-dates">{shortDay(dates[0])} to {shortDay(dates[1])}</small>}{v != null && art(v, 54)}<b>{v == null ? 'Not enough earlier days yet' : count ? (name === 'Usual week' ? `About ${times(Math.round(v))}` : times(v)) : said1(d, v)}</b></div>)}</div>
+    <div className="data-two">{[['Last 7 days', d.now, [d.days[0].date, d.days.at(-1).date]], ['Usual week', d.before, d.base]].map(([name, v, dates]) => <div key={name}><small>{name}</small>{dates && <small className="data-dates">{shortDay(dates[0])} to {shortDay(dates[1])}</small>}{v != null && art(v, 54)}<b>{v == null ? 'Not enough earlier days yet' : count ? (name === 'Usual week' ? `About ${times(Math.round(v))}` : times(v)) : said1(d, v)}</b></div>)}</div>
     <div className="data-days">{d.days.map(x => <span key={x.date}>{x.v == null ? <em /> : count ? <Icon value="glyph:run" size={20} color="#6d63a3" /> : art(x.v, 30) || <b>{['wake', 'bed'].includes(d.key) ? brief(x.v) : hm(x.v).replace(/ .*/, '')}</b>}<small>{day(x.date)}</small></span>)}</div>
     {count && d.days.filter(x => x.names.length).map(x => <p key={x.date}><b>{new Date(x.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' })}</b> {x.names.join(', ')}</p>)}
     {FROM[d.key] && <p className="you-quiet">{FROM[d.key]}</p>}
@@ -313,7 +313,7 @@ export function factPic(x, scene) {
   if (/^(avg|change):energy$/.test(id)) return scene.body.energy || { icon: 'battery' }
   if (id === 'avg:body') return scene.body.health || { icon: 'heart' }
   if (id === 'felt') return scene.mind.feelings[0] || { icon: 'heart' }
-  if (/^(goal|kept):/.test(id)) return scene.goals.find(g => g.id === id) || { kind: 'goal', name: x.glance?.name || '' }
+  if (/^(goal|kept):/.test(id)) return scene.goals.find(g => g.id === id) || { kind: 'goal', name: x.glance?.name || '', icon: x.icon || null }
   const icon = id.startsWith('meal:') ? 'utensils' : id.startsWith('said:') || id === 'gap' ? 'pencil' : id.startsWith('change:') ? iconOf(id.slice(7)) : { sleep: 'moon', moved: 'run', dose: 'capsule', app: 'phone', song: 'headphones', work: 'briefcase', places: 'pin' }[id] || (id.startsWith('fx:') ? 'pulse' : 'sparkle')
   return { icon }
 }

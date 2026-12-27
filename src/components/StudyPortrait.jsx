@@ -136,7 +136,7 @@ export function PortraitLead({ s, ready, cutOff = false, since, recorded, fb, ma
   return (
     <section className="you-lead" data-testid="portrait-lead" aria-labelledby="you-lead-title">
       <div className="you-lead-in">
-        {(lead?.label || n) && <div className="you-kicker">{n && <i className={t?.verdict === 'held' ? '' : 'early'}>{n}</i>}{lead.label || 'Different this week'}</div>}
+        {(lead?.label || n) && <div className="you-kicker">{n && <i className={t?.verdict === 'held' ? '' : 'early'}>{n}</i>}{lead.label || 'Different in the last 7 days'}</div>}
         <h2 id="you-lead-title">{lead ? lead.title : cutOff ? MISSING_TITLE : ready ? 'Nothing stands out yet.' : 'One moment…'}</h2>
         {t?.past ? <Turned t={t} /> : lead ? [t && !joined ? t.line : lead.lines[0]].map(l => <p key={l} className={t ? 'you-say long' : 'you-say'}>{l}</p>) : cutOff ? <p className="you-say" data-testid="cut-off">{MISSING_LINE}</p> : ready && <p className="you-say">I’m getting to know your days.</p>}
         {id && <div className="you-under">
@@ -144,7 +144,7 @@ export function PortraitLead({ s, ready, cutOff = false, since, recorded, fb, ma
           {!t && <Marks id={id} fb={fb} mark={mark} />}
         </div>}
         {!t && lead?.change && picture}
-        {!t && lead && recorded > 0 && <p className="you-quiet you-days-n">{plural(recorded, 'day')} of records, looking back to {key(since)}{c && !t ? `. This week is ${plural(c.n, 'recorded day')}, before it ${c.nBefore}, ${c.source}` : ''}.</p>}
+        {!t && lead && recorded > 0 && <p className="you-quiet you-days-n">{plural(recorded, 'day')} of records, looking back to {key(since)}{c && !t ? `. The last 7 days have ${plural(c.n, 'recorded day')}, before it ${c.nBefore}, ${c.source}` : ''}.</p>}
       </div>
     </section>
   )

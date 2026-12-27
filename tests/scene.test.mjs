@@ -5,7 +5,7 @@ const today = '2026-12-20', key = (i) => { const d = new Date(2026, 11, 20 - i, 
 const c = (i, mood, more = {}) => ({ date: key(i), ts: `${key(i)}T12:00:00`, mood, ...more })
 // ── Moods: counted, most first, this week when there are 3, the feelings with the mood they came with ──
 const m = moodScene([c(0, 4, { emotions: ['hope'] }), c(1, 4, { emotions: ['hope', 'anxiety'] }), c(2, 2, { emotions: ['anxiety', 'anxiety', 'nothing-known'] }), c(3, 4), c(20, 1)], today)
-assert.deepEqual([m.name, m.moods.map(x => [x.v, x.n]), m.feelings.map(x => [x.id, x.n, x.v])], ['This week', [[4, 3], [2, 1]], [['anxiety', 2, 3], ['hope', 2, 4]]])
+assert.deepEqual([m.name, m.moods.map(x => [x.v, x.n]), m.feelings.map(x => [x.id, x.n, x.v])], ['The last 7 days', [[4, 3], [2, 1]], [['anxiety', 2, 3], ['hope', 2, 4]]])
 assert.deepEqual(moodScene([c(1, 3), c(20, 5)], today).moods.map(x => x.v), [3, 5], 'too few this week: the last 28 days, and a tie goes to the latest')
 assert.deepEqual(moodScene([c(40, 3)], today).moods, [])
 // ── Body: levels only from answers given, your usual only with enough before ──

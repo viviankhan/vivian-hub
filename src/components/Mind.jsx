@@ -1379,7 +1379,7 @@ function WeekCare({ week, today }) {
   return (
     <section className="mind-card" data-testid="week-care">
       <button type="button" className="mind-card-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="mind-card-line">{open ? <span className="mind-card-quiet">This week, as recorded</span> : <><b>This week</b> · {head}</>}</span>
+        <span className="mind-card-line">{open ? <span className="mind-card-quiet">The last 7 days, as recorded</span> : <><b>Last 7 days</b> · {head}</>}</span>
         <span className="mind-caret" style={{ transform: open ? 'rotate(180deg)' : 'none' }} aria-hidden="true">▾</span>
       </button>
       {open && (
@@ -1899,7 +1899,7 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
         <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}
           more="Asks how your body feels after a low mood, or when the day shows a rough pattern: a late night, hours of video, plans you didn’t get to. One of those by itself isn’t a reason.">Body check after a rough day</Toggle>
         <Toggle on={rules.care} onChange={v => onRules({ care: v })}
-          more="“Have you eaten?” when you log hungry, or when no meal is recorded by the afternoon or evening; an easier day after a rough stretch, with plans you can move to the inbox; and This week. At most twice a day, 8 AM to 10 PM, never after goodnight.">Look after me</Toggle>
+          more="“Have you eaten?” when you log hungry, or when no meal is recorded by the afternoon or evening; an easier day after a rough stretch, with plans you can move to the inbox; and Last 7 days. At most twice a day, 8 AM to 10 PM, never after goodnight.">Look after me</Toggle>
         <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}
           more="After 15 minutes or more in an app that could be for anything, like Claude, Bloom asks what it was for and logs the time under that name. Not for videos or scrolling, and not once it knows what you use an app for.">Name long app sessions</Toggle>
       </Section>

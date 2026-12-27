@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Insights: a week means the last 7 days',
+    changes: [
+      'Goals put “This week” over goals you last worked on weeks ago. Now it only shows what you did in the last 7 days. The older ones are under More, with how long ago each was.',
+      'Insights says “the last 7 days” instead of “this week”, because that’s what it counts.',
+      'A task you check off late counts on the day it was for, not the day you tapped it. A task you deleted no longer counts as something you did.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The weather gets in the coin jar',
     changes: [
       'The jar is open now. Rain, snow, leaves and petals that come down over it go in, and land on the coins.',

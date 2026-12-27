@@ -4,7 +4,7 @@
 //                check-ins it had. The most logged comes first.
 //   bodyScene    your energy and how your body felt, as levels, and the days
 //                each symptom was logged
-//   goalScene    the time each goal got this week
+//   goalScene    the time each goal got in the last 7 days, and no goal without any
 //   pack         puts pictures in a space: area is the amount, the biggest in
 //                the middle, none over another, the smallest left out before
 //                any is too small to see
@@ -22,10 +22,11 @@ const back = (key, n) => { const d = new Date(key + 'T12:00:00'); d.setDate(d.ge
 const has = (v) => v != null && Number.isFinite(Number(v)), mean = (a) => a.reduce((x, y) => x + Number(y), 0) / a.length
 const step = (v) => Math.max(1, Math.min(5, Math.round(v)))
 
-// This week when it has at least 3 check-ins, or else the last 28 days.
+const WEEK = 'The last 7 days'
+// The last 7 days when they have at least 3 check-ins, or else the last 28 days.
 export function window(checkins, today, pick = () => true) {
   const all = (checkins || []).filter(c => c?.date <= today && pick(c)), week = all.filter(c => c.date > back(today, 7))
-  return week.length >= 3 ? { list: week, name: 'This week' } : { list: all.filter(c => c.date > back(today, 28)), name: 'The last 28 days' }
+  return week.length >= 3 ? { list: week, name: WEEK } : { list: all.filter(c => c.date > back(today, 28)), name: 'The last 28 days' }
 }
 
 export function moodScene(checkins, today) {
@@ -43,12 +44,12 @@ export function moodScene(checkins, today) {
 export function bodyScene({ checkins, episodeDays = [], effects = [], today }) {
   const level = (key, of) => { const pick = c => has(of(c)), w = window(checkins, today, pick); if (!w.list.length) return null
     const before = (checkins || []).filter(c => pick(c) && c.date <= back(today, 7) && c.date > back(today, 60))
-    return { kind: key, id: key, v: mean(w.list.map(of)), usual: w.name === 'This week' && before.length >= 5 ? mean(before.map(of)) : null, name: w.name } }
+    return { kind: key, id: key, v: mean(w.list.map(of)), usual: w.name === WEEK && before.length >= 5 ? mean(before.map(of)) : null, name: w.name } }
   const fx = new Map((effects || []).map(f => [f.id, f]))
   return { energy: level('energy', energyOf), health: level('health', c => c?.health), symptoms: episodeDays.filter(r => r.dates.length).map(r => ({ kind: 'symptom', id: r.id, name: r.name, n: r.dates.length, icon: fx.get(r.id)?.icon || 'pulse', color: fx.get(r.id)?.color || '#B5838D' })) }
 }
 
-export const goalScene = (progress) => (progress || []).map(g => ({ kind: 'goal', id: g.id, name: g.glance?.name || '', mins: g.mins || 0, icon: g.icon || null, ...(g.ago && { ago: g.ago }) }))
+export const goalScene = (progress) => (progress || []).filter(g => !g.ago).map(g => ({ kind: 'goal', id: g.id, name: g.glance?.name || '', mins: g.mins || 0, icon: g.icon || null }))
 
 // items: [{ size, label, sub, tall }], size relative to each other, label and sub
 // the lines under it, tall how much of its side the picture really fills. → the ones that fit, each with x, y (its middle) and s

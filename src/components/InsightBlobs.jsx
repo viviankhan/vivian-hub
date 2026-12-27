@@ -42,7 +42,7 @@ export function BlobField({ org, scene, goalsKnown, waiting, onArea, onLinks, fi
   const box = useRef(null), size = useSpace(box, fitKey)
   const w = size?.w || 0, h = size?.h || 0, top = Math.round(h * .56), low = h - top, side = Math.round(w / 2 - 6)
   const days = (id) => org.areas.find(a => a.id === id)?.recorded
-  const spot = (id, name, at) => { const all = itemsFor(id, scene, 6), items = id === 'mind' ? all : id === 'goals' ? all.slice(0, 2) : [...all.filter(x => x.kind !== 'symptom'), ...all.filter(x => x.kind === 'symptom').slice(0, 2)], none = !items.length, words = waiting ? '' : id === 'goals' && goalsKnown && days('goals') > 0 ? 'No progress logged this week' : days(id) ? 'Nothing to draw yet' : 'Nothing recorded'
+  const spot = (id, name, at) => { const all = itemsFor(id, scene, 6), items = id === 'mind' ? all : id === 'goals' ? all.slice(0, 2) : [...all.filter(x => x.kind !== 'symptom'), ...all.filter(x => x.kind === 'symptom').slice(0, 2)], none = !items.length, words = waiting ? '' : id === 'goals' && goalsKnown && days('goals') > 0 ? 'No progress logged in the last 7 days' : days(id) ? 'Nothing to draw yet' : 'Nothing recorded'
     return <button type="button" className={`bl-hit ${id}`} data-testid={`lv-go-${id}`} data-days={days(id) ?? ''} onClick={() => onArea(id)} style={{ left: at.x, top: at.y, width: at.w, height: at.h }}
       aria-label={`${name}.${none ? (words ? ` ${words}.` : '') : ` ${items.map(x => (x.sub ? `${x.label} ${x.sub}` : x.label)).join(', ')}.`}`}>
       {none && <svg className="bl-shape" aria-hidden="true" width={at.w} height={at.h}><path d={cellPath(at.w, at.h, { mind: 1, body: 2.2, goals: 5 }[id])} /></svg>}
@@ -107,7 +107,7 @@ export function AreaPage({ area, waiting, items: all, goalsKnown, before, parts,
     <h1 tabIndex={-1} className="sr-only">{area.name}</h1>
     <div ref={box} style={{ minHeight: high }}>{w > 0 && found ? <Around key={picked.id} it={picked} found={found} w={w} today={ctx.today} texts={ctx.texts} effects={ctx.effects} onClose={() => setPicked(null)} times={all.find(x => x.id === 'fx:' + picked.id)?.data} foot={id => <Marks id={id} fb={ctx.fb} mark={ctx.mark} />} /> : w > 0 && pics.length > 0 && <Scene onPick={setPicked} items={pics} w={w} h={high} most={area.id === 'mind' ? 280 : 170} animate body={{ w, h: high + 24, x: 0, y: 12, seed: area.id === 'mind' ? 1 : 2.2 }} />}</div>
     {pics.length > 0 && !found && <p className="you-quiet pic-note">{area.id === 'mind' ? `${ctx.scene.mind.name}. Bigger clouds mean you logged that mood more often.` : area.id === 'body' ? `${ctx.scene.body.symptoms.length ? 'A bigger symptom was logged on more of the last 28 days. ' : ''}${ctx.scene.body.energy?.usual != null || ctx.scene.body.health?.usual != null ? 'Marker: your usual level.' : ''}` : ''}</p>}
-    {area.id === 'goals' && ctx.scene.goals.length > 1 && <p className="you-quiet pic-note">This week. Bigger means more time.</p>}
+    {area.id === 'goals' && ctx.scene.goals.length > 1 && <p className="you-quiet pic-note">The last 7 days. Bigger means more time.</p>}
     {days?.some(d => d.v != null || d.fill) && <DayRow days={days} kind={area.id === 'mind' ? 'mood' : 'energy'} story={ctx.story} onJournal={ctx.onJournal} onSay={ctx.say[area.id]} />}
     <div className="bl-list">
       {none && <p className="bl-none" data-testid="ins-none">{waiting || (area.id === 'goals' && goalsKnown ? NO_PROGRESS : area.recorded ? `Nothing to point out for ${area.name} yet.` : `Nothing recorded for ${area.name} in the last ${SPAN} days.`)}</p>}
