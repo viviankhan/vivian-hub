@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'The night sky covers all of your sleep',
+    changes: [
+      'In the layers sidebar, the night faded in after you fell asleep and out before you woke, so some of your sleep looked blue, like you were up. Now it’s night for all of it, and the soft edges are in the time you were awake.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'No more gray block behind “Do this now”',
     changes: [
       'With the layers sidebar open, its background ran up behind “Do this now” as a solid block. The sidebar starts where your day starts now, with a rounded corner on the night sky, so nothing shows behind the cards above it.',
