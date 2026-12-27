@@ -16,7 +16,7 @@ import { InlineIcon } from './IconPicker.jsx'
 import { getThoughts, setThoughts, getLogEntries, getThoughtFolders, setThoughtFolders } from '../lib/storage.js'
 import { setItemReminders } from '../lib/notifications.js'
 import { bloomBurst } from '../lib/bloom.js'
-import { savePhotos, deletePhotos, photoIds } from '../lib/photos.js'
+import { savePhotos, removePhotosSoftly, photoIds } from '../lib/photos.js'
 import { PhotoAttacher, PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import { emailPhotoDraft } from '../lib/emailPhotoDraft.js'
 import AddItemModal from './AddItemModal.jsx'
@@ -39,7 +39,7 @@ const spotIn = (fid, notes, folders, exceptId = null) => freeSpot([...(notes || 
 const titleOf = (text) => (text || '').trim().split('\n')[0].trim()
 
 // ── One note, as a card ── a tap opens it (NoteSheet); nothing on it is a button but a photo.
-function Sticky({ t, control = null, onDelete, folderName, compact }) {
+function Sticky({ t, control = null, onDelete, folderName, compact = false }) {
   const settled = t.scheduled || t.completedAt
   return (
     <div className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: compact ? 'none' : `rotate(${(t.rot || 0) * .7}deg)` }}>
@@ -82,7 +82,7 @@ function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFil
           {!settled && <button type="button" className="mind-link" disabled={busy || empty} onClick={then(onComplete, 'Could not complete this thought. It is still on your board.')}>Mark done</button>}
           {!settled && <button type="button" className="mind-link" disabled={busy || empty} onClick={then(onSchedule)}>Schedule</button>}
           <button type="button" className="mind-link" disabled={busy || empty} onClick={then(onFile)}>Folder</button>
-          <button type="button" className="mind-link" disabled={busy} onClick={() => { if (onDelete(t.id) !== false) onClose() }}>Delete</button>
+          <button type="button" className="mind-link" disabled={busy} onClick={() => { onDelete(t.id); onClose() }}>Delete</button>
         </div>
       </div>
     </div>
@@ -90,12 +90,37 @@ function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFil
 }
 
 // ── A folder pinned to the board ───────────────────────────────
-function FolderTile({ f, count }) {
+function FolderTile({ f, count, control = null, onDelete }) {
   return (
     <div className="th-folder">
       <i className="th-pin-head" aria-hidden="true" />
       <b>{f.name || 'Folder'}</b>
       <span>{count === 1 ? '1 note' : `${count} notes`}</span>
+      {control?.shown && <PickerRemoveButton control={control} label={`the ${f.name || ''} folder`} onRemove={() => onDelete(f)} />}
+    </div>
+  )
+}
+
+// ── Which folder ── one sheet for filing a note, for a new note, and for making
+// a folder. Typing finds a folder; a name that isn't there yet can be made.
+function FolderSheet({ title, folders, current = null, making = false, onPick, onMake, onClose }) {
+  const [name, setName] = useState('')
+  const typed = name.trim(), q = typed.toLowerCase()
+  const shown = making ? [] : folders.filter(f => f.id !== current && (f.name || 'Folder').toLowerCase().includes(q))
+  const isNew = typed && !folders.some(f => (f.name || '').trim().toLowerCase() === q)
+  return (
+    <div className="mind-scrim" onClick={onClose} style={{ zIndex:1200 }}>
+      <div className="mind-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label={title}>
+        <SheetHead title={title} onClose={onClose} />
+        <label className="th-search"><InlineIcon id={making ? 'folder' : 'search'} size={15} />
+          <input value={name} onChange={e => setName(e.target.value)} autoFocus={making} aria-label={making ? 'Folder name' : 'Find or name a folder'} placeholder={making ? 'Name' : 'Find a folder, or name a new one'}
+            onKeyDown={e => { if (e.key === 'Enter' && isNew && !shown.length) onMake(typed) }} /></label>
+        {!making && <div className="sheet-picks list">
+          {current && !q && <button onClick={() => onPick(null)}><InlineIcon id="paperclip" /> The board (no folder)</button>}
+          {shown.map(f => <button key={f.id} onClick={() => onPick(f.id)}><InlineIcon id="folder" /> {f.name || 'Folder'}</button>)}
+        </div>}
+        {(making || isNew) && <button type="button" className="rail-log" disabled={!isNew} onClick={() => onMake(typed)}>{making ? 'Save' : `Make “${typed}”`}</button>}
+      </div>
     </div>
   )
 }
@@ -160,19 +185,27 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const newRef = useRef(null)
   useEffect(() => {
     if (!writing) return
-    const away = e => { if (!newRef.current?.contains(e.target)) setWriting(false) }
+    const away = e => { if (!newRef.current?.contains(e.target) && !e.target.closest?.('.mind-scrim')) setWriting(false) }
     document.addEventListener('click', away)   // after the tap, so what was tapped doesn't move away first
     return () => document.removeEventListener('click', away)
   }, [writing])
   const [dragId, setDragId] = useState(null)
   const [openId, setOpenId] = useState(null)     // the folder being looked into
-  const [filing, setFiling] = useState(null)     // the note being moved to a folder
-  const [newName, setNewName] = useState('')
+  const [filing, setFiling] = useState(null)     // the note being moved to a folder, 'new' for the one being written, 'make' for a new folder
 
   useEffect(() => {
     Promise.all([getThoughts(), getThoughtFolders()]).then(([t, f]) => {
       setThoughtsState(Array.isArray(t) ? t : []); setFoldersState(Array.isArray(f) ? f : []); setLoaded(true)
     })
+  }, [])
+
+  // Undo from another page puts something back while this may be open again.
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    const again = () => { getThoughts().then(t => { if (Array.isArray(t)) setThoughtsState(t) }); getThoughtFolders().then(f => { if (Array.isArray(f)) setFoldersState(f) }) }
+    window.addEventListener('bloom-thoughts-back', again)
+    return () => { here.current = false; window.removeEventListener('bloom-thoughts-back', again) }
   }, [])
 
   // The latest lists, for handlers that finish after a render (a drag ending,
@@ -206,7 +239,16 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     if (!board) return
     e.preventDefault()
     const rect = board.getBoundingClientRect()
-    dragRef.current = { kind, id: item.id, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, origX: item.x, origY: item.y, rect, moved: false }
+    clearTimeout(dragRef.current?.hold)
+    // Held still, it shows a × on everything, like any list in Bloom.
+    const hold = setTimeout(() => {
+      const d = dragRef.current
+      if (!d || d.moved) return
+      d.held = true
+      try { navigator.vibrate?.(12) } catch { /* no buzz, then */ }
+      removing.setShown(true)
+    }, 500)
+    dragRef.current = { hold, kind, id: item.id, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, origX: item.x, origY: item.y, rect, moved: false }
     setDragId(item.id)
     window.addEventListener('pointermove', onDragMove)
     window.addEventListener('pointerup', onDragEnd)
@@ -220,6 +262,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     const dyPct = ((e.clientY - d.startY) / d.rect.height) * 100
     const nx = Math.max(0, Math.min(92, d.origX + dxPct))
     const ny = Math.max(0, Math.min(92, d.origY + dyPct))
+    clearTimeout(d.hold)
     d.moved = true
     const place = list => list.map(x => x.id === d.id ? { ...x, x: nx, y: ny } : x)
     if (d.kind === 'folder') setFoldersState(place); else setThoughtsState(place)
@@ -231,9 +274,12 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     dragRef.current = null
     setDragId(null)
     if (!d) return
+    clearTimeout(d.hold)
+    if (!d.moved && d.held) return
+    if (!d.moved && removing.shown) { removing.done(); return }   // a tap puts the board back
     if (d.kind === 'folder') {
       // A tap opens the folder; a drag moves it.
-      if (!d.moved) { setOpenId(d.id); setQuery(''); setDraftFolder(null) }
+      if (!d.moved) lookIn(d.id)
       else setFoldersState(prev => { setThoughtFolders(prev).catch(() => {}); return prev })
       return
     }
@@ -273,17 +319,22 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     setText(''); changeDraftPhotos([]); setDraftFolder(null); setWriting(false)
   }
 
+  // Change the lists from an Undo, which can be tapped from any page.
+  const putBack = async (change) => {
+    if (here.current) { persist(change.notes(thoughtsRef.current)); if (change.folders) persistFolders(change.folders(foldersRef.current)); return }
+    const notes = await getThoughts()
+    await setThoughts(change.notes(notes), notes)
+    if (change.folders) await setThoughtFolders(change.folders(await getThoughtFolders()))
+    window.dispatchEvent(new Event('bloom-thoughts-back'))
+  }
   const deleteThought = (id) => {
-    const t = thoughts.find(x => x.id === id)
-    if (t && photoIds(t).length && !window.confirm('Remove this note and its photos?')) return false
-    if (t) deletePhotos(photoIds(t))
-    const at = thoughtsRef.current.findIndex(x => x.id === id)
-    const gone = thoughtsRef.current[at]
+    const at = thoughtsRef.current.findIndex(x => x.id === id), gone = thoughtsRef.current[at]
+    if (!gone) return
+    const photosBack = removePhotosSoftly(photoIds(gone))
     persist(thoughtsRef.current.filter(x => x.id !== id))
-    // Photos are gone for good, which is why those ask first and have no Undo.
-    if (gone && !photoIds(gone).length) pushUndo?.('removed a thought', () => {
-      const now = thoughtsRef.current
-      if (!now.some(x => x.id === id)) persist([...now.slice(0, at), gone, ...now.slice(at)])
+    pushUndo?.('removed a thought', () => {
+      photosBack()
+      return putBack({ notes: now => now.some(x => x.id === id) ? now : [...now.slice(0, at), gone, ...now.slice(at)] })
     })
   }
   const markScheduled = (id) => persist(thoughts.map(t => t.id === id ? { ...t, scheduled: true } : t))
@@ -297,19 +348,17 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     persistFolders([f, ...foldersRef.current])
     return f
   }
-  const addFolder = () => {
-    const name = window.prompt('Name this folder')
-    if (name == null) return
-    makeFolder(name)
-  }
   const renameFolder = (id, name) => persistFolders(folders.map(f => f.id === id ? { ...f, name } : f))
   // Deleting a folder keeps its notes: they go back onto the board.
   const deleteFolder = (f) => {
-    const n = countIn(f.id)
-    if (!window.confirm(n ? `Delete the "${f.name}" folder? Its ${n === 1 ? 'note goes' : `${n} notes go`} back on the board.` : `Delete the "${f.name}" folder?`)) return
-    persist(thoughts.map(t => { if (t.folderId !== f.id) return t; const { folderId, ...rest } = t; return rest }))
-    persistFolders(folders.filter(x => x.id !== f.id))
-    setOpenId(null)
+    const inside = new Set(thoughtsRef.current.filter(t => t.folderId === f.id).map(t => t.id))
+    if (inside.size) persist(thoughtsRef.current.map(t => { if (t.folderId !== f.id) return t; const { folderId, ...rest } = t; return rest }))
+    persistFolders(foldersRef.current.filter(x => x.id !== f.id))
+    if (openId === f.id) lookIn(null)
+    pushUndo?.(`removed the “${f.name || 'New'}” folder`, () => putBack({
+      notes: now => now.map(t => inside.has(t.id) && !t.folderId ? { ...t, folderId: f.id } : t),
+      folders: now => now.some(x => x.id === f.id) ? now : [...now, f],
+    }))
   }
   // Move a note into a folder, or back to the board (fid null).
   const fileNote = (noteId, fid) => {
@@ -319,7 +368,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       const spot = spotIn(fid, thoughtsRef.current, foldersRef.current, noteId)
       return fid ? { ...rest, ...spot, folderId: fid } : { ...rest, ...spot }
     }))
-    setFiling(null); setNewName('')
+    setFiling(null)
   }
 
   // Keep a photo thought on the board for reference and attach independent
@@ -371,13 +420,20 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   const q = query.trim().toLowerCase()
   const searchingAll = !!q && !openFolder
   const inScope = (t) => openFolder ? t.folderId === openFolder.id : (searchingAll || !folderOf(t))
-  const filtered = thoughts.filter(t => inScope(t) && (!q || (t.text || '').toLowerCase().includes(q)))
+  const named = (f) => (f?.name || '').toLowerCase().includes(q)
+  // From the board, a folder's name finds what's in it too.
+  const filtered = thoughts.filter(t => inScope(t) && (!q || (t.text || '').toLowerCase().includes(q) || (searchingAll && folderOf(t) && named(folderOf(t)))))
   const sorted = [...filtered].sort((a, b) =>
     sortDir === 'new' ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt))
   // Folders sit on the main board; a search shows the ones whose name matches.
-  const shownFolders = openFolder ? [] : folders.filter(f => !q || (f.name || '').toLowerCase().includes(q))
+  const shownFolders = openFolder ? [] : folders.filter(f => !q || named(f))
   const asList = view === 'list' || searchingAll
-  const removing = usePickerRemoveMode(asList ? sorted.length : 0)
+  const removing = usePickerRemoveMode(sorted.length + shownFolders.length)
+  // The ×s on the board, where a hold is startDrag's.
+  const boardControl = { shown: removing.shown, toggle: () => {} }
+  // Into a folder, or back out to the board (null).
+  const lookIn = (id) => { setOpenId(id); setQuery(''); setDraftFolder(null); removing.done() }
+  const topBar = typeof document === 'undefined' ? 0 : document.querySelector('header.header')?.offsetHeight || 0
 
   // Scheduling a thought → a real commitment on the calendar; the note is then
   // marked scheduled (kept as a record, faded out).
@@ -432,14 +488,10 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
       {/* Inside a folder: the way back, its name, and removing it */}
       {openFolder && (
-        <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:12, flexWrap:'wrap' }}>
-          <button onClick={() => { setOpenId(null); setQuery(''); setDraftFolder(null) }}
-            className="th-pill">← Board</button>
-          <InlineIcon id="folder" size={16} />
-          <input value={openFolder.name} onChange={e => renameFolder(openFolder.id, e.target.value)} aria-label="Folder name"
-            className="th-folder-name" />
-          <button onClick={() => deleteFolder(openFolder)}
-            className="th-pill">Delete folder</button>
+        <div className="th-inside" style={{ top: topBar + 6 }}>
+          <button onClick={() => lookIn(null)} className="th-back" aria-label="Back to the board">‹ Board</button>
+          <input value={openFolder.name} onChange={e => renameFolder(openFolder.id, e.target.value)} aria-label="Folder name" className="th-folder-name" />
+          <button onClick={() => deleteFolder(openFolder)} className="mind-link">Delete</button>
         </div>
       )}
 
@@ -450,11 +502,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
           placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"} />
         <div className="th-new-more">
         <PhotoPicker photos={draftPhotos} onChange={changeDraftPhotos} label="Photo" />
-        {folders.length > 0 && <select aria-label="Folder" className="th-pill" value={folders.some(f => f.id === (draftFolder ?? openFolder?.id)) ? (draftFolder ?? openFolder?.id) : ''}
-          onChange={e => setDraftFolder(e.target.value)}>
-          <option value="">No folder</option>
-          {folders.map(f => <option key={f.id} value={f.id}>{f.name || 'Folder'}</option>)}
-        </select>}
+        <button type="button" className="th-pill th-where" onClick={() => setFiling('new')}><InlineIcon id="folder" /> {folders.find(f => f.id === (draftFolder ?? openFolder?.id))?.name || 'No folder'}</button>
         <button type="button" className="rail-log th-pin" onClick={addThought} disabled={!canPin}>Pin it</button>
         </div>
         {draftPhotos.length > 0 && <div style={{ marginTop:8 }}>
@@ -481,11 +529,11 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       {/* Search · view · sort · new folder */}
       <div className="th-tools">
         <label className="th-search"><InlineIcon id="search" size={15} />
-          <input value={query} onChange={e => setQuery(e.target.value)} aria-label="Search thoughts" placeholder="Search" /></label>
-        <Segmented ariaLabel="How notes are shown" value={view} onChange={setView} items={[{ id:'board', label:'Board' }, { id:'list', label:'Grid' }]} />
+          <input value={query} onChange={e => setQuery(e.target.value)} aria-label="Search thoughts" placeholder="Notes, folders" /></label>
+        <Segmented ariaLabel="How notes are shown" value={view} onChange={v => { setView(v); removing.done() }} items={[{ id:'board', label:'Board' }, { id:'list', label:'Grid' }]} />
       </div>
       {(!openFolder || asList) && <div className="th-tools small">
-        {!openFolder && <button className="th-pill" onClick={addFolder}><InlineIcon id="folder" /> New folder</button>}
+        {!openFolder && <button className="th-pill" onClick={() => setFiling('make')}><InlineIcon id="folder" /> New folder</button>}
         {asList && <button className="th-pill" onClick={() => setSortDir(d => d === 'new' ? 'old' : 'new')}>{sortDir === 'new' ? '↓ Newest first' : '↑ Oldest first'}</button>}
       </div>}
 
@@ -500,7 +548,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         </div>
       ) : !asList ? (
         // ── Scattered board ──
-        <div ref={boardRef} className="th-board" style={{ minHeight:`max(64vh, ${Math.max(tallest + 40, roomFor)}px)` }}>
+        <><PickerRemoveBar mode={removing} /><div ref={boardRef} className="th-board" style={{ minHeight:`max(64vh, ${Math.max(tallest + 40, roomFor)}px)` }}>
           {shownFolders.map(f => {
             const dragging = dragId === f.id
             return (
@@ -509,7 +557,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
                 style={{ position:'absolute', width:112,
                   left:`min(${f.x}%, calc(100% - 132px))`, top:`min(${f.y}%, calc(100% - 100px))`,
                   touchAction:'none', cursor: dragging ? 'grabbing' : 'pointer', zIndex: dragging ? 5 : 1 }}>
-                <FolderTile f={f} count={countIn(f.id)} />
+                <FolderTile f={f} count={countIn(f.id)} control={boardControl} onDelete={deleteFolder} />
               </div>
             )
           })}
@@ -523,21 +571,19 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
                   touchAction:'none', cursor: dragging ? 'grabbing' : 'grab',
                   zIndex: dragging ? 5 : 2, transition: dragging ? 'none' : 'box-shadow .15s' }}>
                 <div style={{ position:'relative', transform: dragging ? 'scale(1.05)' : 'none', transition:'transform .12s' }}>
-                  <Sticky t={t} />
+                  <Sticky t={t} control={boardControl} onDelete={deleteThought} />
                 </div>
               </Spot>
             )
           })}
-        </div>
+        </div></>
       ) : (
         // ── Sorted list ── (hold a note and each shows a ×; on the board a hold picks it up)
         <><PickerRemoveBar mode={removing} />
           <div className="th-board flat">
           {shownFolders.length > 0 && <div className="th-folders">{shownFolders.map(f => (
-            <HoldRow key={f.id} role="button" aria-label={`Open folder ${f.name}`} onHold={() => deleteFolder(f)}
-              onClick={() => { setOpenId(f.id); setQuery(''); setDraftFolder(null) }} style={{ cursor:'pointer' }}>
-              <FolderTile f={f} count={countIn(f.id)} />
-            </HoldRow>
+            <HoldRow key={f.id} role="button" aria-label={`Open folder ${f.name}`} mode={removing} onClick={() => lookIn(f.id)} style={{ cursor:'pointer' }}>{control =>
+              <FolderTile f={f} count={countIn(f.id)} control={control} onDelete={deleteFolder} />}</HoldRow>
           ))}</div>}
           {/* Two columns, each as tall as its own notes, read across: 1 2, 3 4 */}
           <div className="th-grid">{[0, 1].map(col => <div key={col}>{sorted.filter((_, i) => i % 2 === col).map(t => (
@@ -550,27 +596,11 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         onSchedule={setScheduling} onComplete={completeThought} onFile={setFiling} onDelete={deleteThought} />}
 
       {/* Move a note: pick a folder, make a new one, or put it back on the board */}
-      {filing && (
-        <div className="mind-scrim" onClick={() => { setFiling(null); setNewName('') }} style={{ zIndex:1200 }}>
-          <div className="mind-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="Move to a folder">
-            <SheetHead title="Move this note to…" onClose={() => { setFiling(null); setNewName('') }} />
-            <div className="sheet-picks list">
-            {folderOf(filing) && (
-              <button onClick={() => fileNote(filing.id, null)}><InlineIcon id="paperclip" /> The board (out of its folder)</button>
-            )}
-            {folders.filter(f => f.id !== folderOf(filing)?.id).map(f => (
-              <button key={f.id} onClick={() => fileNote(filing.id, f.id)}><InlineIcon id="folder" /> {f.name || 'Folder'}</button>
-            ))}
-            </div>
-            <div style={{ display:'flex', gap:6, marginTop:10 }}>
-              <input value={newName} onChange={e => setNewName(e.target.value)} placeholder="New folder name"
-                onKeyDown={e => { if (e.key === 'Enter' && newName.trim()) fileNote(filing.id, makeFolder(newName).id) }}
-                style={{ flex:1, minWidth:0, fontSize:13, padding:'9px 12px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none' }} />
-              <button type="button" className="rail-log sheet-beside" disabled={!newName.trim()} onClick={() => fileNote(filing.id, makeFolder(newName).id)}>Create</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {filing && <FolderSheet key={filing.id || filing} folders={folders} making={filing === 'make'} onClose={() => setFiling(null)}
+        title={filing === 'make' ? 'New folder' : filing === 'new' ? 'Pin it in…' : 'Move this note to…'}
+        current={filing === 'new' ? (draftFolder ?? openFolder?.id) || null : filing === 'make' ? null : folderOf(filing)?.id}
+        onPick={fid => { if (filing === 'new') { setDraftFolder(fid || ''); setFiling(null) } else fileNote(filing.id, fid) }}
+        onMake={name => { const f = makeFolder(name); if (filing === 'make') setFiling(null); else if (filing === 'new') { setDraftFolder(f.id); setFiling(null) } else fileNote(filing.id, f.id) }} />}
 
       {scheduling && (
         <AddItemModal
