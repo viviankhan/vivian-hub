@@ -2984,9 +2984,8 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .behind-jar > div { border: 1px solid transparent; border-radius: 14px; padding: 0 14px; transition: transform .38s cubic-bezier(.3, 1.5, .5, 1), background .25s; }
 .behind-jar:not(.out) * { pointer-events: none; }   /* the first tap only brings it out */
 .behind-jar.out { z-index: 2; }
-.behind-jar.out > div { background: var(--sheet); border-color: var(--border); padding-block: 4px; transform: translateY(-14px); box-shadow: 0 10px 34px color-mix(in srgb, var(--forest) 20%, transparent); }
-/* Centered over the jar, and up past + and ⋯. Behind the jar the circles aren't shown: they'd be under those, and only work once it's out. */
-@media (max-width: 767px) { .behind-jar.out > div { transform: translateY(min(-14px, calc(var(--under, 0px) - 150px))); } }
+.behind-jar.out > div { background: var(--sheet); border-color: var(--border); padding-block: 4px; transform: translateY(-140px); box-shadow: 0 10px 34px color-mix(in srgb, var(--forest) 20%, transparent); }
+/* It rises clear of the jar, which nothing covers, and of + and ⋯. Behind the jar the circles aren't shown: they'd be under those, and only work once it's out. */
 .behind-jar:not(.out) [data-testid=anytime-check] { visibility: hidden; }
 .behind-jar.out [data-task-row] { opacity: .85 !important; }
 @media (prefers-reduced-motion: reduce) { .behind-jar > div { transition: none; } }

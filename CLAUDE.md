@@ -277,7 +277,7 @@ the most expensive you can buy with the merits of the day". "Only the metal. The
 colorful medals", so the metal is only the rim and the face is the day's own color; and the glowing ones (the 13th and 25th) "are for like special or productive days": everything planned done, or `isGrand`. What she says a task counts for is kept by its name (`worth` in the mind).
 
 Then (2026-12-27), of finished tasks still sitting in the Anytime list at the top: "Those completed anytime tasks should go behind the jar at the bottom". So today's go under the jar's canvas (`useBehindJar` in
-`Ground.jsx`), as the same rows; they can sink into the snow, "Selecting the list of tasks Pops out", centered ("Center it smh"), and there a tap edits one. "Didn't get to it" ones stay in the list, and so do another day's, as the jar is today's.
+`Ground.jsx`), as the same rows; they can sink into the snow, "Selecting the list of tasks Pops out", centered ("Center it smh"), and there a tap edits one. "The jar should be in front of the tasks": out or not, the list never covers the jar. "Didn't get to it" ones stay in the list, and so do another day's, as the jar is today's.
 
 ## Her name and pronouns
 

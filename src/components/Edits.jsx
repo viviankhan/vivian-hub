@@ -15,7 +15,7 @@ const EDIT_LOG = [
     summary: 'Finished Anytime tasks go behind the jar',
     changes: [
       'When you check off a task with no set time, it leaves the Anytime list at the top of Today and goes behind the coin jar at the very bottom. The list at the top is only what’s left.',
-      'Tap them and the list pops out in front of the jar. Then tap one to open it, or its circle to put it back at the top. Tap anywhere else and they go back behind.',
+      'Tap them and the list pops out above the jar. Then tap one to open it, or its circle to put it back at the top. Tap anywhere else and they go back behind.',
     ],
   },
   {
