@@ -363,35 +363,6 @@ body {
   .bloom-petal { display: none; }
 }
 
-/* Finished in Focus: back on Today a soft star of light opens on the task's circle,
-   shrinks to sit in it a moment, and fades into the done icon (lib/bloom.js shineOnce). */
-.task-shine { position: relative; animation: task-shine 1.9s ease-out; }
-@keyframes task-shine { 0%, 85% { opacity: 1; } }
-.has-glint { z-index: 6; overflow: visible; }
-.has-glint > :not(.glint) { animation: glint-mark 1.9s linear; }
-@keyframes glint-mark { 0%, 66% { opacity: 0; } 92%, 100% { opacity: 1; } }
-.glint { position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px; z-index: 6; pointer-events: none; }
-.glint-corner { left: auto; top: 26px; right: 26px; }
-.glint svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.glint-big { animation: glint-big 1.9s ease-in-out both; }
-@keyframes glint-big {
-  0%, 5%  { transform: scale(.2) rotate(-14deg); opacity: 0; }
-  30%     { transform: scale(1) rotate(4deg); opacity: 1; }
-  56%     { transform: scale(.42) rotate(10deg); opacity: 1; }
-  70%     { transform: scale(.42) rotate(12deg); opacity: 1; }
-  92%, 100% { transform: scale(.34) rotate(16deg); opacity: 0; }
-}
-.glint-ray { filter: blur(2.6px); stroke: var(--teal); stroke-width: 2; stroke-opacity: .25; }
-.glint-cross { filter: blur(3px); opacity: .55; }
-.glint-white { filter: blur(.9px); }
-.glint-small { animation: glint-small 1.9s ease-in-out both; }
-@keyframes glint-small { 0%, 22% { transform: scale(0); opacity: 0; } 38% { transform: scale(.34) rotate(8deg); opacity: 1; } 58%, 100% { transform: scale(.2); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .glint-big { animation: glint-still 1.9s linear both; }
-  .glint-small { display: none; }
-  @keyframes glint-still { 0%, 68% { transform: scale(.42); opacity: 1; } 88%, 100% { transform: scale(.42); opacity: 0; } }
-}
-
 /* ── INBOX CHEER (a task that waited in the Inbox, now done) ── */
 .inbox-cheer {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px);
