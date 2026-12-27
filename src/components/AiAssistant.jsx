@@ -806,9 +806,9 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
 
   return (
     <div onClick={onClose}
-      style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:640, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
+      style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:640, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div onClick={e => e.stopPropagation()}
-        style={{ background:'#F3F2F6', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'92vh', overflowY:'auto', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, maxHeight:'92vh', overflowY:'auto', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
         {/* Header */}
         <div style={{ background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)', padding:'16px 18px 20px' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>

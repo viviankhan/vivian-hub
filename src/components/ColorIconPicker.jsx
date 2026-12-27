@@ -54,10 +54,10 @@ export default function ColorIconPicker({ removable = true, color, icon, onColor
   }
   return (
     <div onClick={e => { e.stopPropagation(); onClose() }}
-      style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.5)', zIndex:700, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
+      style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:700, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
       {/* Fixed height so searching (fewer results) doesn't shrink the sheet. */}
       <div onClick={e => e.stopPropagation()}
-        style={{ background:'white', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, height:'86vh', display:'flex', flexDirection:'column', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, height:'86vh', display:'flex', flexDirection:'column', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* Header */}
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 18px 12px', flexShrink:0 }}>

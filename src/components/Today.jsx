@@ -446,9 +446,9 @@ function BandActionsHost() {
   if (!sheet) return null
   const close = () => { setSheet(null); setArmed(null) }
   return createPortal(
-    <div onClick={close} style={{ position:'fixed', inset:0, background:'rgba(20,28,38,.40)', zIndex:650, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
+    <div onClick={close} style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:650, display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div role="menu" data-testid="band-actions" onClick={e=>e.stopPropagation()}
-        style={{ background:'#F7F6FA', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, padding:'16px 14px calc(16px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+        style={{ background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, padding:'16px 14px calc(16px + env(safe-area-inset-bottom))', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
         {sheet.name && <div style={{ fontSize:11, letterSpacing:1.3, textTransform:'uppercase', color:'var(--muted)', fontWeight:700, margin:'2px 4px 10px' }}>{sheet.name}</div>}
         <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
           {sheet.items.map((it, i) => {
@@ -818,8 +818,8 @@ function RoutineEditor({ routine, taskCount = 0, startMins = null, onMoveStart =
     onClose()
   }
   return (
-    <div onClick={onClose} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',zIndex:610,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-      <div onClick={e=>e.stopPropagation()} style={{background:'white',borderRadius:18,width:'100%',maxWidth:380,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
+    <div onClick={onClose} style={{position:'fixed',inset:0,background:'var(--film)',zIndex:610,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+      <div onClick={e=>e.stopPropagation()} style={{background:'var(--sheet)',borderRadius:18,width:'100%',maxWidth:380,maxHeight:'86vh',overflowY:'auto',boxShadow:'0 24px 64px rgba(0,0,0,.3)',padding:20}}>
         <div className="serif" style={{fontSize:18,fontWeight:600,color:'var(--text)',marginBottom:3}}>Edit routine</div>
         <div style={{fontSize:12.5,color:'var(--muted)',marginBottom:14}}>Its name, and the film it washes behind its tasks — everywhere this routine appears.</div>
         <input value={name} onChange={e=>setName(e.target.value)} placeholder="Routine name" aria-label="Routine name"

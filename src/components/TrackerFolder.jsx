@@ -915,8 +915,8 @@ function ExportModal({ folder, entries, people, rangeText, onClose }) {
   const Check = ({ v, oc, children }) => <button onClick={oc} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, padding: '6px 12px', borderRadius: 18, cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 600, border: `1px solid ${v ? 'var(--teal)' : 'var(--border)'}`, background: v ? '#F0FDFB' : 'white', color: v ? 'var(--teal)' : 'var(--muted)' }}><InlineIcon id={v ? 'checkboxOn' : 'checkboxOff'} />{children}</button>
   const secondaryBtn = { padding: '13px 14px', borderRadius: 11, border: '1px solid var(--border)', background: 'white', color: 'var(--teal)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 13.5, width: '100%' }
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(20,28,38,.5)', zIndex: 640, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: '#F3F2F6', borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 -10px 44px rgba(20,40,60,.28)' }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'var(--film)', zIndex: 640, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background:'var(--sheet)', borderRadius: '22px 22px 0 0', width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 -10px 44px rgba(20,40,60,.28)' }}>
         <div style={{ background: 'var(--forest)', padding: '16px 20px 18px', position: 'sticky', top: 0, zIndex: 1 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div className="serif" style={{ fontSize: 19, fontWeight: 700, color: 'var(--green-light)' }}>Export “{folder.name}”</div>

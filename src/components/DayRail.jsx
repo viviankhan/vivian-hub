@@ -740,7 +740,7 @@ export default function DayRail({
   // A question: a thought first, and its sheet when that's tapped, the same one as for logging a mood. One you have open stays.
   const [heard, setHeard] = useState(null)
   const wantsAsk = isToday && !!blobAsk && !heard && !wantsMeds && !meds && !wantsName && !bedtime?.due && !menu && !sheet && !moodDetail
-  useEffect(() => { if (wantsAsk) blobAsk.onSeen() }, [wantsAsk, blobAsk?.key])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wantsAsk) blobAsk.onSeen?.() }, [wantsAsk, blobAsk?.key])   // eslint-disable-line react-hooks/exhaustive-deps
   const hush = () => setHeard(null), said = blobAsk?.key === heard?.key ? blobAsk : heard
   // It's a mood about that thing, and that thing's own note.
   const logAsked = ({ mood: m, conditions = [] }) => {
@@ -904,7 +904,7 @@ export default function DayRail({
           <button type="button" className="rail-bang" data-testid="rail-name" aria-label="Bloom wants to know what to call you." onClick={() => nameAsk.start()}><span className="rail-zzz" aria-hidden="true">Your name?</span></button>
         )}
         {wantsAsk && (
-          <button type="button" className="rail-bang" data-testid="rail-ask" aria-label={blobAsk.say} onClick={() => (blobAsk.checkinId && onEditMoment ? onEditMoment({ checkinId: blobAsk.checkinId, title: blobAsk.say, sub: blobAsk.sub, pics: blobAsk.photos, onSaved: blobAsk.onDone }) : setHeard(blobAsk))}><span className="rail-zzz" aria-hidden="true">{blobAsk.think}</span></button>
+          <button type="button" className="rail-bang" data-testid="rail-ask" aria-label={blobAsk.say} onClick={() => (blobAsk.open ? blobAsk.open() : blobAsk.checkinId && onEditMoment ? onEditMoment({ checkinId: blobAsk.checkinId, title: blobAsk.say, sub: blobAsk.sub, pics: blobAsk.photos, onSaved: blobAsk.onDone }) : setHeard(blobAsk))}><span className="rail-zzz" aria-hidden="true">{blobAsk.think}</span></button>
         )}
         {bang && (
           <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
@@ -1123,6 +1123,27 @@ function useAboveKeyboard(ref) {
 }
 
 // The same sheet for a question that's answered in words.
+// The frame of the blob's sheet, over the theme's film: the question, its ×, and whatever answers it.
+export function AskFrame({ title, sub, testId, onClose, onNo = onClose, children }) {
+  const ref = useRef(null), aboveKeys = useAboveKeyboard(ref)
+  useEffect(() => { ref.current?.focus({ preventScroll: true }) }, [])
+  const esc = useRef(null); esc.current = onClose
+  useEffect(() => {
+    const key = (e) => { if (e.key === 'Escape' && esc.current) { e.preventDefault(); esc.current() } }
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key)
+  }, [])
+  return (
+    <div className="rail-overlay"><div className="rail-film" data-testid="ask-film" onClick={onClose} />
+      <div className="rail-sheet" ref={ref} style={aboveKeys} role="dialog" aria-modal="true" aria-label={title} data-testid={testId} tabIndex={-1}>
+        <div className="rail-sheet-head"><div className="rail-sheet-title">{title}</div>
+          {onNo && <button type="button" className="rail-sheet-close" aria-label="Close" data-testid="moment-close" onClick={onNo}>×</button>}</div>
+        {sub && <div className="mind-sub">{sub}</div>}
+        {children}
+      </div>
+    </div>
+  )
+}
+
 function WordsSheet({ ask, onSave, onClose }) {
   const ref = useRef(null), aboveKeys = useAboveKeyboard(ref)
   const [text, setText] = useState(''), [found, setFound] = useState('')

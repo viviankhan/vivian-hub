@@ -187,8 +187,8 @@ function PicSheet({ x, wardrobe, onTime, onRemove, onClose }) {
   useEffect(() => { let on = true; loadPhotos(ids ? ids.split(',') : []).then(m => { if (on) setSrc(m) }); return () => { on = false } }, [ids])
   const pieces = x.kind === 'look' ? piecesOf(x.items, wardrobe) : []
   return <Sheet title={x.kind === 'look' ? 'Got dressed' : 'Photo'} testId="pic-sheet" onClose={onClose}>
-    <div className="pl-pics">{x.pics.map(id => src.get(id) && <button key={id} type="button" aria-label="See the whole photo" onClick={() => setZoom(src.get(id))}><img src={src.get(id)} alt="" /></button>)}</div>
-    {pieces.length > 0 && <div className="pl-pieces">{pieces.map(p => <button key={p.id} type="button" aria-label={`Change ${p.name}`} title={p.name} disabled={!wardrobe[p.id]} onClick={() => setEdit(p.id)}><Garment id={p.kind} piece={p.color ? p : null} size={62} /></button>)}</div>}
+    <div className={pieces.length ? 'pl-look' : undefined}><div className="pl-pics">{x.pics.map(id => src.get(id) && <button key={id} type="button" aria-label="See the whole photo" onClick={() => setZoom(src.get(id))}><img src={src.get(id)} alt="" /></button>)}</div>
+    {pieces.length > 0 && <div className="pl-pieces">{pieces.map(p => <button key={p.id} type="button" aria-label={`Change ${p.name}`} title={p.name} disabled={!wardrobe[p.id]} onClick={() => setEdit(p.id)}><Garment id={p.kind} piece={p.color ? p : null} size={62} /></button>)}</div>}</div>
     <div className="food-rows"><div className="food-time"><span>Time</span><TimeField value={hhmm(x.at)} onChange={onTime} aria-label="Time" /></div></div>
     <button type="button" className="food-quiet" data-testid="pic-remove" onClick={onRemove}>Remove</button>
     <PhotoLightbox src={zoom} onClose={() => setZoom(null)} />

@@ -23,7 +23,7 @@
 // ─────────────────────────────────────────────────────────────
 import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import PromptCheckIn, { PromptSheet, SleepSheetClose } from './PromptCheckIn.jsx'
+import PromptCheckIn, { AskClose, PromptSheet, SleepSheetClose } from './PromptCheckIn.jsx'
 import { MomentSheet, momentValues } from './DayRail.jsx'
 import { savePhotos } from '../lib/photos.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
@@ -965,7 +965,7 @@ export function useMindWatch({
     if (ask.kind === 'night') {
       const at = ask.night.bedMs || ask.night.lastSeenMs
       const reason = at ? `${ask.night.bedSrc === 'you' ? 'You logged bedtime at' : 'Last sign of activity:'} ${fmtClock(at)}.` : 'Activity was recorded overnight.'
-      return <PromptCheckIn key={ask.key} title="Last night" reason={reason} pastAt={at || undefined}
+      return <PromptCheckIn key={ask.key} title="How was last night?" reason={reason} pastAt={at || undefined}
         testId="night-sheet" saveId="night-save" checkInProps={checkInProps}
         onSave={onSave} onLater={snooze} onNever={onNever} onClose={onClose} neverId="night-never" neverLabel="Don’t ask about last night" />
     }
@@ -987,9 +987,9 @@ export function useMindWatch({
       onLater={snooze} onNever={onNever} onClose={onClose} />
   }
 
-  // Nothing opens over the day by itself. Everything Bloom would ask is an
-  // offer: one quiet line on Today (components/QuietOffers.jsx), and its sheet
-  // opens when it's tapped. What you began yourself (Goodnight) still opens.
+  // Nothing opens over the day by itself. A question waits with the blob (`asks`)
+  // until its "?" is tapped. Something to settle about the day is a line on Today
+  // (`offers`, components/QuietOffers.jsx). What you began yourself (Goodnight) still opens.
   const [openKey, setOpenKey] = useState(null)
   const [felt, setFelt] = useState(null)   // what you just said happened, while "How did it feel?" is up
   // Undo the tick, and the question about it goes too.
@@ -1003,14 +1003,12 @@ export function useMindWatch({
   // The blob asks what to call you, once. After that it's in Settings → Your name.
   const nameAsk = mind && !naming && !mind.you?.nick && !mind.you?.pronouns && !('name:off' in (mind.answered || {})) ? { start: () => setNaming(true) } : null
   const quiet = (key) => `quiet:${key}` in (mind?.answered || {})
-  // `sheet` is what a tap opens. `now` are answers that need no sheet.
-  // "Dismiss" puts that one away for good. "Not yet" and "Ask later" are the ones that come back.
-  const offer = ({ key, kind, about, text, sub = '', open = 'Open', sheet, now: quick = [], dismiss = () => markAnswered([`quiet:${key}`]) }) => {
+  // A question. The blob thinks "?" (DayRail.jsx), and a tap on that opens `sheet`, which is the blob's own.
+  // `dismiss` is its ×: that one isn't asked again.
+  const asks = []
+  const ask = ({ key, kind, about, text, sheet, dismiss = () => markAnswered([`quiet:${key}`]) }) => {
     if (quiet(key)) return
-    offers.push({ key, kind, about, text, sub, sheet, actions: [
-      { label: open, testId: 'offer-open', onClick: () => setOpenKey(key) }, ...quick,
-      { label: 'Dismiss', testId: 'offer-dismiss', onClick: dismiss },
-    ] })
+    asks.push({ key, kind, about, think: '?', say: text, sheet, dismiss, open: () => setOpenKey(key) })
   }
   let overlay = null
   if (naming && mind) overlay = (
@@ -1018,8 +1016,8 @@ export function useMindWatch({
       <CallYou you={mind.you} onYou={(you) => saveMind(m => ({ ...m, you }))} />
       <button type="button" className="rail-log" data-testid="name-done" onClick={() => { markAnswered(['name:off']); setNaming(false) }}>{mind.you?.nick || mind.you?.pronouns ? 'Done' : 'Skip'}</button>
     </div></div>)
-  else if (felt) overlay = <HowItFelt key={felt.key} item={felt} checkInProps={checkInProps} onSkip={() => setFelt(null)}
-    onSave={(moment, how) => { saveCheckIn([{ ...moment, aboutAt: felt.startMs }], { kind: 'event', key: `event:${felt.key}`, about: felt.title, eventKey: felt.key }, how); setFelt(null) }} />
+  else if (felt) overlay = <AskClose.Provider value={{ close: () => setFelt(null) }}><HowItFelt key={felt.key} item={felt} checkInProps={checkInProps}
+    onSave={(moment, how) => { saveCheckIn([{ ...moment, aboutAt: felt.startMs }], { kind: 'event', key: `event:${felt.key}`, about: felt.title, eventKey: felt.key }, how); setFelt(null) }} /></AskClose.Provider>
   else if (nightBegun && nightAsk && prompt) overlay = promptSheet(prompt, closeBedtime)
   // Bedtime's own check-in is left out when you answered one in the last half hour.
   else if (nightBegun && nightAsk && nightParts.includes('checkin') && !justCheckedIn(checkins, now)) {
@@ -1053,7 +1051,7 @@ export function useMindWatch({
 
   if (patternAsk) {
     const meal = String(patternAsk.title || '').toLowerCase()
-    offer({ key: patternAsk.key, kind: 'pattern', about: patternAsk.slot ? [`meal:${patternAsk.slot}`] : [], open: patternAsk.slot ? 'Review days' : 'Take a look',
+    ask({ key: patternAsk.key, kind: 'pattern', about: patternAsk.slot ? [`meal:${patternAsk.slot}`] : [],
       text: patternAsk.slot ? `I don’t have ${meal} logged on ${numWord(patternAsk.misses.length)} of the last ${numWord(patternAsk.of)} days. Did you have it on those days?` : `${patternAsk.title} wasn’t ticked off on ${patternAsk.misses.length} of its last ${patternAsk.of} days. Want to look at it?`,
       sheet: <PatternSheet key={patternAsk.key} ask={patternAsk} today={today} checkInProps={checkInProps}
       onDid={had => { if (!patternAsk.slot) return; if (had.some(m => !m.task)) saveMind(m => ({ ...m, hadMeals: { ...(m.hadMeals || {}), ...Object.fromEntries(had.filter(x => !x.task).map(x => [`${patternAsk.slot}:${x.date}`, 1])) } })); for (const m of had) { const t = m.task; if (t) { try { markDone?.(t) } catch {} } } markAnswered(patternAsk.keys) }}
@@ -1071,7 +1069,7 @@ export function useMindWatch({
   }
   if (nudge && allowMood(nudge.key)) {
     if (openKey === nudge.key) visibleMood = nudge.key
-    offer({ key: nudge.key, kind: 'mood', text: 'How are you feeling?', sub: nudge.reason, open: 'Check in', dismiss: () => finishMood('done'),
+    ask({ key: nudge.key, kind: 'mood', text: 'How are you feeling?', dismiss: () => finishMood('done'),
       sheet: <PromptCheckIn key={nudge.key} title="How are you?" reason={nudge.reason} pastAt={nudge.aboutAt}
       testId="nudge-sheet" saveId="nudge-save" laterId="nudge-later" neverId="nudge-never" checkInProps={checkInProps}
       onSave={(moments, how) => { saveCheckIn(moments, nudge, { ...how, marks: [`${moodOffer}:done`, `${moodOffer}:shown`] }); finishMood('done') }}
@@ -1086,7 +1084,7 @@ export function useMindWatch({
     // The same answer can be in both places, so take the larger count, not the sum.
     for (const [what, n] of Object.entries(logged)) used[what] = Math.max(used[what] || 0, n)
     const before = appAskLabels(used, mind.appLabelsOff?.[appAsk.app])
-    offer({ key: appAsk.key, kind: 'app', open: 'Tell Bloom', text: `I recorded ${appAsk.estimated ? 'about ' : ''}${spoken(appAsk.mins)} in ${appAsk.app}. What were you using it for?`, dismiss: () => markAnswered(appAsk.keys),
+    ask({ key: appAsk.key, kind: 'app', text: `I recorded ${appAsk.estimated ? 'about ' : ''}${spoken(appAsk.mins)} in ${appAsk.app}. What were you using it for?`, dismiss: () => markAnswered(appAsk.keys),
       sheet: <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
       onForget={(what) => saveMind(m => ({ ...m, appLabelsOff: { ...(m.appLabelsOff || {}), [appAsk.app]: [...new Set([...((m.appLabelsOff || {})[appAsk.app] || []), what])] } }))}
       onSave={(what) => {
@@ -1099,14 +1097,13 @@ export function useMindWatch({
         else addTimeLog({ id: 'app-' + appId, date: dayKeyOf(appAsk.s), mins: appAsk.mins, cat: '', title: `${what} · ${appAsk.app}`, what, app: appAsk.app, via: 'app', startMs: appAsk.s, endMs: appAsk.e })
         saveMind(m => ({ ...m, appLabels: { ...(m.appLabels || {}), [appAsk.app]: { ...((m.appLabels || {})[appAsk.app] || {}), [what]: (((m.appLabels || {})[appAsk.app] || {})[what] || 0) + 1 } }, answered: { ...m.answered, ...Object.fromEntries(appAsk.keys.map(k => [k, Date.now()])) } }))
       }}
-      onSkip={() => markAnswered(appAsk.keys)}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
       onNever={() => markAnswered([...appAsk.keys, `app:${today}:off`])} /> })
   }
   // One question about how you are, never two.
-  if (bodyAsk && !offers.some(o => o.kind === 'mood') && allowMood(bodyAsk.key)) {
+  if (bodyAsk && !asks.some(o => o.kind === 'mood') && allowMood(bodyAsk.key)) {
     if (openKey === bodyAsk.key) visibleMood = bodyAsk.key
-    offer({ key: bodyAsk.key, kind: 'mood', text: 'How are you feeling?', sub: bodyAsk.reason, open: 'Check in', dismiss: () => finishMood('done'),
+    ask({ key: bodyAsk.key, kind: 'mood', text: 'How are you feeling?', dismiss: () => finishMood('done'),
       sheet: <PromptCheckIn key={bodyAsk.key} title="How are you, mind and body?" reason={bodyAsk.reason} pastAt={bodyAsk.aboutAt}
       testId="body-sheet" saveId="body-save" laterId="body-later" neverId="body-never" checkInProps={checkInProps}
       onSave={(moments, how) => { saveCheckIn(moments, bodyAsk, { ...how, marks: [`${moodOffer}:done`, `${moodOffer}:shown`] }); finishMood('done') }} onLater={() => finishMood('later', [`body:${today}:later`])}
@@ -1183,18 +1180,16 @@ export function useMindWatch({
     if (careAsk.kind === 'eat') {
       const pendingFoods = Object.values(foods || {}).filter(row => row.eatenAt == null && !row.guess && row.photoSource === 'camera' && Number.isFinite(row.photoAt) && row.slot === careAsk.slot && dayKeyOf(row.photoAt) === today)
       const onePending = pendingFoods.length === 1 ? pendingFoods[0] : null
-      const meal = String(careAsk.slot || '').toLowerCase()
-      offer({ key: careAsk.key, kind: 'eat', about: [`meal:${careAsk.slot}`], text: /^(breakfast|lunch|dinner)$/.test(meal) ? `Have you had ${meal}?` : 'Have you eaten?', open: 'Log it',
-        now: [{ label: 'Not yet', testId: 'offer-not-yet', onClick: later }], dismiss: () => markAnswered(careAsk.keys),
-        sheet: foodSheet({ startId: onePending?.id || null, ask: { slot: careAsk.slot, reason: careAsk.reason, key: careAsk.key, onNo: what => saysNotYet(what) && (later(), true), onAte: answeredEat, onNever: () => markAnswered([...careAsk.keys, `care:${today}:eat-off`]) } }) })
+      const meal = String(careAsk.slot || '').toLowerCase(), eatSay = /^(breakfast|lunch|dinner)$/.test(meal) ? `Have you had ${meal}?` : 'Have you eaten?'
+      ask({ key: careAsk.key, kind: 'eat', about: [`meal:${careAsk.slot}`], text: eatSay, dismiss: () => markAnswered(careAsk.keys),
+        sheet: foodSheet({ startId: onePending?.id || null, ask: { say: eatSay, slot: careAsk.slot, reason: careAsk.reason, key: careAsk.key, onNo: what => saysNotYet(what) && (later(), true), onAte: answeredEat, onNever: () => markAnswered([...careAsk.keys, `care:${today}:eat-off`]) } }) })
     } else if (careAsk.kind === 'easy') {
-      offer({ key: careAsk.key, kind: 'easy', text: 'Want to give yourself a bit more room today?', sub: (careAsk.lines || [])[0] || '', open: 'See what could wait', dismiss: () => markAnswered(careAsk.keys),
+      ask({ key: careAsk.key, kind: 'easy', text: 'Want to give yourself a bit more room today?', dismiss: () => markAnswered(careAsk.keys),
         sheet: <EasierDaySheet key={careAsk.key} ask={careAsk} keep={easierDay((careToday?.items || []).filter(t => !t.block), now).keep} aside={careAside}
         onAside={(picked) => { setAside?.(picked, 'easier-day'); markAnswered(careAsk.keys) }}
-        onKeep={() => markAnswered(careAsk.keys)}
         onNever={() => markAnswered([...careAsk.keys, `care:${today}:off`])} /> })
     } else if (careAsk.kind === 'break') {
-      offer({ key: careAsk.key, kind: 'break', text: 'Want a break?', sub: (careAsk.lines || [])[0] || '', open: 'Take a look', dismiss: () => markAnswered(careAsk.keys),
+      ask({ key: careAsk.key, kind: 'break', text: 'Want a break?', dismiss: () => markAnswered(careAsk.keys),
         sheet: <BreakSheet key={careAsk.key} ask={careAsk}
         onBreak={() => markAnswered(careAsk.keys)}
         onLater={later}
@@ -1204,23 +1199,16 @@ export function useMindWatch({
   // Something that happened, or didn't, or last night.
   if (prompt) {
     const items = prompt.kind === 'miss' ? prompt.items : [prompt.item].filter(Boolean)
-    offer({ key: prompt.key, kind: prompt.kind, about: items.map(t => t?.key).filter(Boolean), open: prompt.kind === 'miss' ? 'Review' : 'Add a note', dismiss: () => markAnswered(prompt.keys), sheet: promptSheet(prompt),
+    ask({ key: prompt.key, kind: prompt.kind, about: items.map(t => t?.key).filter(Boolean), dismiss: () => markAnswered(prompt.keys), sheet: promptSheet(prompt),
       text: prompt.kind === 'night' ? (prompt.night?.bedSrc === 'phone' ? 'Your phone was active for part of last night. Want to add a note?' : 'It looks like you were awake for part of last night. Want to add a note?')
         : prompt.kind === 'miss' ? (items.length === 1 ? `${items[0].title} is still unchecked.` : items.length === 2 ? 'Two things from earlier are still unchecked.' : `${items.length} things from earlier are still unchecked.`)
         : `You got to ${items[0]?.title} ${items[0]?.lateMins} min late. Want to note anything about it?` })
   }
-  if (mind && rules.goodnight && nightDue && !nightSeen(nightDue.date) && !nightBegun && !nightOpen && !nightForced) {
-    const { date } = nightDue
-    if (!quiet(`bed:${date}`)) offers.push({ key: `bed:${date}`, kind: 'bed', text: 'Want to wrap up your day?', actions: [
-      { label: 'Goodnight', testId: 'offer-open', onClick: () => { setNightBegun(date); setNightAsk(true) } },
-      { label: 'Dismiss', testId: 'offer-dismiss', onClick: () => markAnswered([`quiet:bed:${date}`]) },
-    ] })
-  }
   // A reminder you tapped on your phone opens what it was about.
   const tappedKey = askedIn && nudge?.key.endsWith(':push') ? nudge.key : askedCare && careAsk?.kind === 'eat' ? careAsk.key : null
   useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
-  const opened = openKey ? offers.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
-  if (!overlay && opened) overlay = opened.sheet
+  const opened = openKey ? asks.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
+  if (!overlay && opened) overlay = <AskClose.Provider value={{ close: () => setOpenKey(null), no: () => { opened.dismiss(); setOpenKey(null) } }}>{opened.sheet}</AskClose.Provider>
   const fire = bye || (asleep && !overlay ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : null)
   if (fire && (!overlay || morningOpen)) overlay = [overlay, <SleepMode key="fire" leaving={!!bye} ask={asking && !bye} onYes={upEarly} onNo={() => setAsking(false)} now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={wakeUp} />]
   else if (overlay && morningOpen) overlay = [overlay]   // kept in the same place, so the fire can go without the morning starting over
@@ -1327,7 +1315,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -1353,30 +1341,22 @@ function AppAskSheet({ ask, before, onForget, onSave, onSkip, onLater, onNever }
   const [what, setWhat] = useState('')
   const removing = usePickerRemoveMode(before.length)
   const video = isVideoApp(ask.app)
-  const ai = /chatgpt|claude|gemini|copilot|perplexity/i.test(ask.app)
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="What was that for?" data-testid="app-ask">
-        <div className="mind-kicker">{fmtClock(ask.s)} – {fmtClock(ask.e)}</div>
-        <div className="mind-title">{ask.estimated ? 'About ' : ''}{hm(ask.mins)} in {ask.app}. {video ? 'What were you watching?' : 'What was it for?'}</div>
-        <div className="mind-sub">{ai ? 'Name the task (MCAT review, lab planning, writing…) and the time is logged under it.' : 'A few words and the time is logged under it, so it shows up in search and in your hours.'}</div>
-        <PickerRemoveBar mode={removing} />
-        {before.length > 0 && (
-          <div className="rail-emos" style={{ marginTop: 10 }}>
-            {before.map(b => <AppAskChip key={b} what={b} mode={removing} onSave={onSave} onForget={onForget} />)}
-          </div>
-        )}
-        <input className="rail-emo-input" style={{ width: '100%', marginTop: 10, boxSizing: 'border-box' }} value={what} maxLength={80} data-testid="app-ask-input"
-          placeholder={video ? 'the show or film…' : ai ? 'what you were working on…' : 'what you were doing…'}
-          onChange={e => setWhat(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && what.trim()) onSave(what.trim()) }} />
-        <button type="button" className="rail-log" data-testid="app-ask-save" disabled={!what.trim()} onClick={() => onSave(what.trim())}>Log it</button>
-        <div className="mind-links">
-          <button type="button" className="mind-link" onClick={onSkip}>Skip this one</button>
-          <button type="button" className="mind-link" onClick={onLater}>Not now</button>
-          <button type="button" className="mind-link" onClick={onNever}>Not today</button>
+    <PromptSheet title={`${ask.estimated ? 'About ' : ''}${hm(ask.mins)} in ${ask.app}. ${video ? 'What were you watching?' : 'What was it for?'}`} sub={`${fmtClock(ask.s)} – ${fmtClock(ask.e)}`} testId="app-ask">
+      <PickerRemoveBar mode={removing} />
+      {before.length > 0 && (
+        <div className="rail-emos" style={{ marginTop: 10 }}>
+          {before.map(b => <AppAskChip key={b} what={b} mode={removing} onSave={onSave} onForget={onForget} />)}
         </div>
+      )}
+      <input className="rail-note" value={what} maxLength={80} data-testid="app-ask-input" aria-label={video ? 'What you were watching' : 'What it was for'}
+        onChange={e => setWhat(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && what.trim()) onSave(what.trim()) }} />
+      {what.trim() && <div className="rail-save"><button type="button" className="rail-log" data-testid="app-ask-save" onClick={() => onSave(what.trim())}>Save</button></div>}
+      <div className="mind-links">
+        <button type="button" className="mind-link" onClick={onLater}>Not now</button>
+        <button type="button" className="mind-link" onClick={onNever}>Not today</button>
       </div>
-    </div>
+    </PromptSheet>
   )
 }
 
@@ -1386,18 +1366,14 @@ function AppAskSheet({ ask, before, onForget, onSave, onSkip, onLater, onNever }
 // else happens on a tap: the answer only stops the ask for this sitting.
 function BreakSheet({ ask, onBreak, onLater, onNever }) {
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="A break?" data-testid="break-sheet">
-        <div className="mind-kicker">Claude and ChatGPT</div>
-        <div className="mind-title">A break?</div>
-        {(ask.lines || []).map(l => <div key={l} className="mind-sub" data-testid="break-line">{l}</div>)}
-        <button type="button" className="rail-log" data-testid="break-yes" onClick={onBreak}>Taking one</button>
-        <div className="mind-links">
-          <button type="button" className="mind-link" data-testid="break-later" onClick={onLater}>Not yet</button>
-          <button type="button" className="mind-link" data-testid="break-never" onClick={onNever}>Not today</button>
-        </div>
+    <PromptSheet title="Want a break?" testId="break-sheet">
+      {(ask.lines || []).map(l => <div key={l} className="mind-sub" data-testid="break-line">{l}</div>)}
+      <button type="button" className="rail-log" data-testid="break-yes" onClick={onBreak}>Taking one</button>
+      <div className="mind-links">
+        <button type="button" className="mind-link" data-testid="break-later" onClick={onLater}>Not yet</button>
+        <button type="button" className="mind-link" data-testid="break-never" onClick={onNever}>Not today</button>
       </div>
-    </div>
+    </PromptSheet>
   )
 }
 
@@ -1405,16 +1381,13 @@ function BreakSheet({ ask, onBreak, onLater, onNever }) {
 // The morning after a rough stretch: what was logged, today's plans that stay
 // (people, places, meals, sleep), and the ones that could go to the inbox for
 // later. Nothing moves until you tap the button; untick anything to keep it.
-function EasierDaySheet({ ask, keep = [], aside = [], onAside, onKeep, onNever }) {
+function EasierDaySheet({ ask, keep = [], aside = [], onAside, onNever }) {
   const [on, setOn] = useState(() => new Set(aside.map(t => t.key)))
   const picked = aside.filter(t => on.has(t.key))
   const flip = (k) => setOn(prev => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   const time = (t) => fmtClock(t.startMs)
   return (
-    <div className="mind-scrim">
-      <div className="mind-sheet" role="dialog" aria-label="An easier day?" data-testid="easy-sheet">
-        <div className="mind-kicker">This morning</div>
-        <div className="mind-title">An easier day?</div>
+    <PromptSheet title="Want to give yourself a bit more room today?" testId="easy-sheet">
         {(ask.lines || []).map(l => <div key={l} className="mind-sub" data-testid="easy-line">{l}</div>)}
         {keep.length > 0 && (<>
           <div className="mind-kicker" style={{ marginTop: 12 }}>Still on today</div>
@@ -1433,11 +1406,9 @@ function EasierDaySheet({ ask, keep = [], aside = [], onAside, onKeep, onNever }
           {picked.length ? `Move ${picked.length} to the inbox` : 'Nothing picked'}
         </button>
         <div className="mind-links">
-          <button type="button" className="mind-link" data-testid="easy-keep" onClick={onKeep}>Keep today as it is</button>
           <button type="button" className="mind-link" data-testid="easy-never" onClick={onNever}>No more today</button>
         </div>
-      </div>
-    </div>
+    </PromptSheet>
   )
 }
 
@@ -1509,7 +1480,7 @@ function WeekCare({ week, today }) {
 // ── "Did it happen?" ───────────────────────────────────────────
 // Only the question and its answers. No mood here: that is asked after, and
 // only when it happened.
-function DidItHappen({ items, today, onDid, onMissed, onLater, onClose }) {
+export function DidItHappen({ items, today, sub, onDid, onMissed, onMove, onLater, onClose }) {
   const [busy, setBusy] = useState(false)   // one tap, one answer
   const answer = async (fn, item) => { if (busy) return; setBusy(true); try { await fn(item) } finally { setBusy(false) } }
   const when = (t) => { const d = dayName(dayKeyOf(t.startMs), today); return `${d[0].toUpperCase()}${d.slice(1)} ${fmtClock(t.startMs)}` }
@@ -1519,28 +1490,27 @@ function DidItHappen({ items, today, onDid, onMissed, onLater, onClose }) {
     <div className="did-answers">
       <button type="button" data-testid="did-happen" aria-label={one ? undefined : `${t.title}: done`} onClick={() => answer(onDid, t)}>Done</button>
       <button type="button" data-testid="missed-task" aria-label={one ? undefined : `${t.title}: ${NOT_DONE_LABEL}`} onClick={() => answer(onMissed, t)}>{NOT_DONE_LABEL}</button>
+      {onMove && <button type="button" data-testid="did-move" onClick={() => answer(onMove, t)}>Do it later</button>}
     </div>
   )
   return (
     <PromptSheet title={title} testId="miss-sheet" onClose={onClose}>
-      {one ? <><div className="mind-sub">{when(one)}</div>{buttons(one)}</>
+      {one ? <><div className="mind-sub">{when(one)}{sub}</div>{buttons(one)}</>
         : <ul className="did-list">{items.map(t => <li key={t.key}><div><b>{t.title}</b><span>{when(t)}</span></div>{buttons(t)}</li>)}</ul>}
-      <div className="mind-links"><button type="button" className="mind-link" data-testid="miss-later" onClick={onLater}>Later</button></div>
+      {onLater && <div className="mind-links"><button type="button" className="mind-link" data-testid="miss-later" onClick={onLater}>Later</button></div>}
     </PromptSheet>
   )
 }
 
 // It happened. Optional: nothing is kept unless a cloud is picked, and what is
 // kept goes at the event's own time.
-function HowItFelt({ item, checkInProps, onSave, onSkip }) {
+function HowItFelt({ item, checkInProps, onSave }) {
   const [draft, setDraft] = useState({})
   const { mood } = momentValues(draft)
   return (
-    <PromptSheet title="How did it feel?" testId="felt-sheet">
-      <div className="mind-sub">{item.title}</div>
+    <PromptSheet title="How did it feel?" sub={item.title} testId="felt-sheet">
       <MomentSheet inSheet moodOnly retrospective isToday={false} {...checkInProps} draft={draft} onDraftChange={setDraft} />
-      <button type="button" className="rail-log" data-testid="felt-save" disabled={!mood} onClick={() => onSave({ mood })}>Save</button>
-      <div className="mind-links"><button type="button" className="mind-link" data-testid="felt-skip" onClick={onSkip}>Skip</button></div>
+      {mood && <div className="rail-save"><button type="button" className="rail-log" data-testid="felt-save" onClick={() => onSave({ mood })}>Save</button></div>}
     </PromptSheet>
   )
 }

@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Questions come from the blob, and every sheet wears your theme',
+    changes: [
+      'What an app was for, being late, tasks left unchecked, a break, an easier day, meals, how you’re feeling and last night are all the “?” by the blob now, one at a time. They were lines on Today that each opened their own pop-up.',
+      'They all open in the blob’s sheet. Tap outside to leave one for later, or × so it doesn’t ask that one again.',
+      '“Want to wrap up your day?” is gone from Today, since the blob’s Zzz already does that.',
+      'Every sheet has your theme’s colors, with the theme over the page behind it. They were plain cream, white or grey.',
+      'Got dressed shows your photo bigger, with the clothes beside it.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Weekly, a week after the last one',
     changes: [
       'Weekly doesn’t need a day anymore. With no day picked, a step or a task comes back a week after you last did it and stays on every day until you do. Then it’s gone for a week, and so on. The red “Pick at least one day” is gone.',

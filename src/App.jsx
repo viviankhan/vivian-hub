@@ -133,8 +133,10 @@ import { inboxSinceOnChange, inboxCheer } from './lib/inboxWait.js'
 import { isAlreadyOver, shouldBackfillSchedule } from './lib/alreadyOver.js'
 import { usualLeaveMins } from './lib/offWork.js'
 import { spotName, PLACE_NAMES_EVENT } from './lib/placeNames.js'
-import { inboxOffer, didYouDoOffer } from './components/LocationPanel.jsx'
-import { useMindWatch, openMindSettings } from './components/Mind.jsx'
+import { inboxOffer, didYouDoAsk } from './components/LocationPanel.jsx'
+import { DidItHappen, useMindWatch, openMindSettings } from './components/Mind.jsx'
+import { AskClose } from './components/PromptCheckIn.jsx'
+import { rankLines } from './lib/oneLine.js'
 import { elsewhereDuring } from './lib/placeLog.js'
 import { useLifelogVersion } from './components/DayNote.jsx'
 import { Glyph } from './lib/glyphs.jsx'
@@ -323,7 +325,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
   const here = GROUPS.flatMap(g => g[1]).find(x => x[0] === settingsTab)
   return (
     <>
-      <div onClick={onClose} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.45)', zIndex:400 }} />
+      <div onClick={onClose} style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:400 }} />
       <div style={{ position:'fixed', top:0, right:0, bottom:0, width:Math.min(520, window.innerWidth), background:'var(--cream)', zIndex:500, display:'flex', flexDirection:'column', boxShadow:'-8px 0 40px rgba(0,0,0,.2)' }}>
         {/* Header — title only; you leave via the bottom bar, not a top ✕. */}
         <div style={{ background:'var(--forest)', padding:'max(18px, calc(env(safe-area-inset-top) + 14px)) 22px 16px', flexShrink:0 }}>
@@ -3256,7 +3258,7 @@ export default function App() {
     markDone: (t) => syncToggle(t.id, t.title, t.cat, t.kind === 'commitment' ? null : t.date, true),
     // Didn't get to it: record that, and leave the task on its day.
     markDidnt: (t) => markNotDoneRef.current?.(t),
-    // Where your phone was already answers these, or asks about them (didYouDoOffer), so not asked here.
+    // Where your phone was already answers these, or asks about them (didYouDoAsk), so not asked here.
     askedElsewhere: placeAskKeys,
     // "An easier day?": move a plan to the inbox for later (moveToInbox is set up further down).
     setAside: (list, reason) => setAsideRef.current?.(list, reason),
@@ -3675,14 +3677,21 @@ export default function App() {
   const repeats = useMemo(() => recurringTaskRows.map(r => String(r?.label || '').replace(/^\d\d?:\d\d\s*—\s*/, '')), [recurringTaskRows])
   const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
   const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, feels: mindWatch.songFeels, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo })
-  const quietOffers = [...(mindWatch.offers || []).filter(o => !(missWhy.quietMood && o.kind === 'mood')),
-    didYouDoOffer(pendingAsks, { onYes: didDo, onDidnt: didntDo, onNo: didNotDo }),
+  const quietOffers = [...(mindWatch.offers || []),
     inboxOffer(inbox.items, { onToday: inboxToday, onDone: inboxDone, onRemove: inboxRemove })].filter(Boolean)
-  // One question from the blob at a time, and not while "Did you do it?" about the same thing is waiting.
   // Meds are asked about by the blob too: its "?" stays until the dose is answered.
   const [untickedMed, clearUnticked] = useUnticked()
   const medAsk = { due: !!untickedMed || pendingMeds.length > 0, sheet: (close) => <MedDue nick={mindWatch.daybreak?.you?.nick} movedTo={medMovedTo} onPutBack={putMedBack} pending={pendingMeds} isTaken={d => completions[`${d.date}_${d.id}`] === true} onTime={timeDose} onAnswer={answerMedCheck} texts={doseTexts} unticked={untickedMed} onUnticked={clearUnticked} onEmpty={close} /> }
-  const blobAsk = [howItWent, missWhy.line].find(a => a && !quietOffers.some(o => o.kind === 'did' && o.about?.some(id => a.about.includes(id)))) || null
+  // Everything else Bloom asks comes from the blob, one at a time: what's about right now, then why something
+  // was missed or how it went, then what's from earlier. Two about the same task are one question.
+  const [didOpen, setDidOpen] = useState(null)
+  const didAsk = didYouDoAsk(pendingAsks, () => setDidOpen(pendingAsks[0].key))
+  const asks = rankLines([...(mindWatch.asks || []).filter(a => !(missWhy.quietMood && a.kind === 'mood')), didAsk], { now: medNow })
+  const nowAsk = asks.find(a => ['eat', 'break', 'easy'].includes(a.kind))
+  const aboutIt = [howItWent, missWhy.line].find(a => a && !asks.some(o => ['did', 'miss'].includes(o.kind) && o.about?.some(id => a.about.includes(id))))
+  const blobAsk = nowAsk || aboutIt || asks[0] || null
+  const didSheet = didAsk && didOpen === didAsk.item.key && <AskClose.Provider value={{ close: () => setDidOpen(null) }}>
+    <DidItHappen items={[didAsk.item]} today={dayKey(Date.now())} sub={didAsk.sub} onDid={didDo} onMissed={didntDo} onMove={didNotDo} /></AskClose.Provider>
   // ── Inbox tasks (no date, not done) ──────────────────────────
   // Published to a small shared store so the add sheet's "Inbox tasks" bubble
   // and the Thoughts page show the same list. Giving one a day, finishing it or
@@ -3998,7 +4007,7 @@ export default function App() {
         motions={motions} pickMotions={pickMotions}
         admin={admin} persistArt={persistArt} onOpenPage={id => { setSettingsOpen(false); setTab(id) }} />
 
-      {mindWatch.overlay}
+      {mindWatch.overlay || didSheet}
       <SearchOverlay
         open={searchOpen} onClose={() => setSearchOpen(false)}
         commitments={commitmentsView} events={events} log={log} notes={notes}
