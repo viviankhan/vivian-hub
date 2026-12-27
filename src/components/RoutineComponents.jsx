@@ -19,7 +19,7 @@ function PartList({ parts, locked, saving, onChange }) {
       {still(id) ? <span className="saved-ico" style={{ background:color, color:ink }}>{face}</span>
         : <button type="button" className="saved-ico" {...grip} style={{ ...style, background:color, color:ink }} aria-label={'Move ' + p.title + '. Drag, or use the arrow keys'}>{face}</button>}
       <span className="component-name">{p.title} <small>{p.dur} min</small></span>
-      {!locked && (!p.settled || p.baseTime) && <button type="button" className="component-off" disabled={saving} aria-label={'Remove ' + p.title + ' from block'} onClick={() => onChange(parts.filter(x => x.id !== id).map(x => x.id))}>×</button>}
+      {!locked && (!p.settled || p.baseTime) && <button type="button" className="component-off" disabled={saving} aria-label={'Remove ' + p.title + ''} onClick={() => onChange(parts.filter(x => x.id !== id).map(x => x.id))}>×</button>}
     </li>
   })}</ol>
 }
@@ -36,13 +36,12 @@ export default function RoutineComponents({ parts, result, notice, readOnly, sav
     {notice && <p role="status">{notice}</p>}
     {readOnly && <p>This day is over. Its schedule stays as it is.</p>}
     {readOnly && onNext && <button type="button" onClick={onNext}>Open next occurrence</button>}
-    {!parts.length && <p>No components yet.</p>}
     {parts.length > 0 && <PartList key={tries} parts={parts} locked={readOnly} saving={saving} onChange={change} />}
     {result && <p role="alert">{result.message || result}</p>}
     {result?.draft?.length > 0 && <details><summary>Your unsaved order</summary><ol>{result.draft.map((p,i)=><li key={i}>{p}</li>)}</ol></details>}
     {!readOnly && <>
-      {onFuture && <label className="routine-component-scope"><input type="checkbox" checked={future} disabled={saving} onChange={e=>onFuture(e.target.checked)} /> Apply to this and future occurrences</label>}
-      <button type="button" disabled={saving} aria-expanded={choosing} onClick={()=>setChoosing(prev=>!prev)}>Add a component</button>
+      {onFuture && (parts.length > 0 || choosing) && <label className="routine-component-scope"><input type="checkbox" checked={future} disabled={saving} onChange={e=>onFuture(e.target.checked)} /> This and future days</label>}
+      <button type="button" className="component-add" disabled={saving} aria-expanded={choosing} onClick={()=>setChoosing(prev=>!prev)}>Add a component</button>
       {choosing && <div className="routine-component-actions">
         <button type="button" disabled={saving} onClick={()=>{setChoosing(false);onCreate()}}>New component</button>
         <button type="button" disabled={saving} onClick={()=>{setChoosing(false);onChoose()}}>Existing task</button>

@@ -50,6 +50,20 @@ const newFixed = { id:'fixed',time:'08:05',durationMins:10,fixed:true,text:'Book
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[...projectedRows,newFixed] }).where.actual.start,480)
 // Nor does the block being fixed, at a place, or started.
 for (const x of [{ fixed:true }, { location:{ autoStart:true } }, { startedAt:'2026-12-14T08:05:00' }]) assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[{ ...projectedRows[0],...x },source] }).where.actual.start,480)
+// Any task can hold components, not only a time block (Vivian, 2026-12-27).
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[{ ...projectedRows[0], block:false }, source] }).where.actual.start,480)
+// One inside another goes where that puts it, and brings its own along.
+const nest = start => ({ '2026-12-14':{ inner:{ start:600, parts:[{ id:'deep', start:605, dur:10, baseTime:null }] }, outer:{ start:480, parts:[{ id:'inner', start, dur:30, baseTime:'10:00' }] } } })
+const nestRows = [{ id:'outer', time:'08:00', durationMins:60 }, { id:'inner', time:'10:00', durationMins:30 }, { id:'deep', durationMins:10 }]
+assert.equal(resolveContainerDay(nest(500),'2026-12-14',{ rows:nestRows }).where.deep.start, 505)
+assert.equal(resolveContainerDay(nest(500),'2026-12-14',{ rows:nestRows }).hosts.inner.start, 500)
+// Two that name each other don't hang it.
+assert.ok(resolveContainerDay({ '2026-12-14':{ a:{ start:480, parts:[{ id:'b', start:480, dur:5 }] }, b:{ start:480, parts:[{ id:'a', start:480, dur:5 }] } } },'2026-12-14',{ rows:[{ id:'a', time:'08:00' }, { id:'b', time:'08:00' }] }))
+// A component that gets components of its own keeps its place in the first.
+const outerDay = proposeDayLayout(null,'outer',null,{ start:480, parts:[{ id:'inner', start:480, dur:30 }] },'v1').value
+const both = proposeDayLayout(outerDay,'inner',null,{ start:480, parts:[{ id:'deep', start:480, dur:10 }] },'v2')
+assert.equal(both.status,'ready')
+assert.equal(both.value.blocks.outer.layout.parts[0].id,'inner')
 const changedHost = { ...projectedRows[0], time:'08:05' }
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[changedHost,source] }).where.actual,undefined)
 assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows, moves:{host:485} }).where.actual,undefined)

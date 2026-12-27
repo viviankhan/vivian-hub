@@ -1723,6 +1723,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     setViewDate(jumpTo.date)
     setSpotlight(jumpTo.taskId || null)
     setSpotNonce(n => n + 1)
+    if (jumpTo.components) setComponentAsk({ ...jumpTo.components, till: Date.now() + 8000 })
     onJumpConsumed && onJumpConsumed()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpTo?.nonce])
@@ -1842,6 +1843,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // rather than vanishing.
   const [componentMode, setComponentMode] = useState(null) // day | saved | create
   const pickingParts = componentMode === 'day'
+  // A task to open here and pick components for, once it's on the day (lib/openComponents.js).
+  const [componentAsk, setComponentAsk] = useState(null)
   const { where: partPositions, hosts: partHosts, savedHosts, hostStarts, inactive: inactiveParts, partMoves = {} } = containerDayFor(dateKey)
   const reservedPartIds = new Set(Object.values(savedHosts).flatMap(host => host.parts.map(p => p.id)))
   const todayCommitmentsAll = (commitments||[]).filter(c=>c.date===dateKey).map(c => {
@@ -2056,13 +2059,15 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:lenToday(c.id, c.durationMins || 0), block:!!c.block, inRoutine:inRoutine(c), ownSteps:reservedPartIds.has(c.id) || hasOwnSteps(c.id, c.subtasks), place:placeKeyOf(c) })),
     ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:lenToday(o.id, o._dur || 0), block:!!o.block, inRoutine:inRoutine(o), ownSteps:reservedPartIds.has(o.id) || hasOwnSteps(o.id, o.subtasks, true), place:placeKeyOf(o) })),
   ])
+  // One you gave components holds them, like a time block, on the days it has them.
+  if (!pickingParts) for (const id of Object.keys(partHosts)) autoBlocks.add(id)
   const isBlockLike = (x) => !!x.block || autoBlocks.has(x.id)
   const blocks = [
-    ...todayCommitments.filter(c => isBlockLike(c) && c.time && c.durationMins)
-      .map(c => { const w = blockWindow(c, c.id, hhmmToMins(c.time), partSpan(c.id, lenToday(c.id, c.durationMins))); return { id:c.id, label:(c.text||'').trim(), color: c.color || catColorOf(c.cat) || '#8AA0B8', icon: c.icon || null, cat: c.cat || null, isCommitment:true, auto: autoBlocks.has(c.id), autoComplete: !!c.autoComplete, fixed: c.fixed, routine: c.routine || null,
+    ...todayCommitments.filter(c => isBlockLike(c) && c.time && (c.durationMins || partHosts[c.id]))
+      .map(c => { const w = blockWindow(c, c.id, hhmmToMins(c.time), partSpan(c.id, lenToday(c.id, c.durationMins))); return { id:c.id, label:(c.text||'').trim(), color: c.color || catColorOf(c.cat) || '#8AA0B8', icon: c.icon || (partHosts[c.id] ? shownIconFor(c.text || '', null, (categories || []).find(x => x.id === (c.cat))?.icon) : null), cat: c.cat || null, isCommitment:true, auto: autoBlocks.has(c.id), autoComplete: !!c.autoComplete, fixed: c.fixed, routine: c.routine || null,
         ...w } }),
-    ...templateTodos.filter(o => isBlockLike(o) && o._time && o._dur)
-      .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), partSpan(o.id, lenToday(o.id, o._dur))); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || null, cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, fixed: o.fixed, routine: o.routine || null,
+    ...templateTodos.filter(o => isBlockLike(o) && o._time && (o._dur || partHosts[o.id]))
+      .map(o => { const w = blockWindow(o, o.id, hhmmToMins(o._time), partSpan(o.id, lenToday(o.id, o._dur))); return { id:o.id, label:(o.title||o.text||'').trim(), color: o.color || catColorOf(o.cat || o.tag) || '#8AA0B8', icon: o.icon || (partHosts[o.id] ? shownIconFor(o.title || o.text || '', null, (categories || []).find(x => x.id === (o.cat || o.tag))?.icon) : null), cat: o.cat || o.tag || null, isCommitment:false, auto: autoBlocks.has(o.id), autoComplete: !!o.autoComplete, fixed: o.fixed, routine: o.routine || null,
         ...w } }),
   ]
   // Two blocks with the same name whose times overlap are one block seen
@@ -5508,8 +5513,18 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const saved = (commitments || []).find(c => c.id === id) || templateTodosAll.find(t => t.id === id)
     return saved?.block && block ? block : null
   }
+  // Any task with a time can hold components, not only a time block (Vivian,
+  // 2026-12-27: "not every task or even a new task has that").
+  const anyHost = (id) => {
+    const block = blocks.find(x => x.id === id)
+    if (block) return block
+    const t = tasksWithStatus.find(x => x.id === id && !x._slot && (x.isCommitment || x.isRecurring))
+    if (t?._mins == null) return null
+    const start = partHosts[id]?.start ?? t._mins, end = partHosts[id]?.until ?? start + (t._dur || 0)
+    return { id, start, end, plannedEnd:end }
+  }
   const componentHostId = editing?.id ?? (editingRecDate === dateKey ? editingRec?.id : null)
-  const composeHost = saveContainerParts && componentHostId ? explicitHost(componentHostId) : null
+  const composeHost = saveContainerParts && componentHostId ? anyHost(componentHostId) : null
   // Everything on the day that could be a component: its one-off tasks, and the
   // ones that repeat.
   const rawPartRows = new Map([
@@ -5537,9 +5552,12 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const hostRunning = !!composeHost && !isPastDay && ((isToday && composeHost.start <= now) || originalParts.some(p => p.settled))
   const hostEnd = composeHost ? Math.max(composeHost.start + 1, Math.round(composeHost.plannedEnd ?? composeHost.end)) : 0
   const inHost = p => p.time != null && p.time >= composeHost.start && p.time < Math.max(hostEnd, composeHost.end)
+  // What this one is already inside can't also go inside it.
+  const holdsHost = new Set()
+  for (let up = composeHost && partPositions[composeHost.id]?.host; up && !holdsHost.has(up); up = partPositions[up]?.host) holdsHost.add(up)
   // Any task on the day can go in: there is no list of exceptions (Vivian,
   // 2026-12-26). One that already happened can only be in the block it happened in.
-  const canCompose = p => !p.happened || inHost(p)
+  const canCompose = p => p.id !== composeHost.id && !holdsHost.has(p.id) && (!p.happened || inHost(p))
   const chooseDayParts = partRows.filter(p => !rawPartRows.get(p.id).block && canCompose(p) && !originalParts.some(x => x.id === p.id))
   const savedPartId = templateId => 'cp:' + (currentStorageUser() || 'local') + ':' + dateKey + ':' + encodeURIComponent(templateId)
   const componentHas = id => originalParts.some(p => p.id === id)
@@ -5547,8 +5565,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     .map(t => ({ id:savedPartId(t.id), dur:t.durationMins, title:t.text || 'Task', baseTime:null, template:t }))
   const hostRepeats = !!composeHost && (recurringTasks || []).some(t => t.id === composeHost.id)
   const saveComponents = async (ids, extra) => {
-    if (!composeHost || componentBusy || !saveContainerParts) return 'This block is no longer available to rearrange.'
-    if (hostStarts[composeHost.id] == null) return 'This block is no longer available to rearrange.'
+    if (!composeHost || componentBusy || !saveContainerParts) return 'This is no longer available to rearrange.'
+    if (hostStarts[composeHost.id] == null) return 'This is no longer available to rearrange.'
     const expected = partRevision(containerPartRows?.[containerPartKey(dateKey)]?.value, composeHost.id)
     const allowed = new Set([...originalParts, ...chooseDayParts].map(p => p.id))
     if (new Set(ids).size !== ids.length || (extra && ids.includes(extra.id)) || ids.some(id => !allowed.has(id))) return 'That task is no longer available. No existing schedule was changed.'
@@ -5669,6 +5687,25 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     onNext={hostRepeats && isPastDay ? openNextComponentOccurrence : null}
     onChange={changeComponents} onCreate={() => { setComponentPreset({ id:'c-' + (crypto.randomUUID?.() || Date.now()), template:{} }); setComponentMode('create') }}
     onChoose={() => { setFabOpen(false); setComponentMode('day') }} />
+  useEffect(() => {
+    if (!componentAsk) return
+    if (Date.now() > componentAsk.till) { setComponentAsk(null); return }
+    const { id, date, kind } = componentAsk
+    if (!saveContainerParts) return
+    const tmpl = (recurringTasks || []).find(t => t.id === id)
+    if (tmpl) {
+      // A repeating one opens on the next day it's on.
+      let day = date
+      for (let i = 0; i < 370 && !recurringOccurrencesForDate(recurringTasks, day, recurringExceptions).some(t => t.id === id); i++) day = addDays(day, 1)
+      if (day !== dateKey) { setComponentAsk({ ...componentAsk, date:day }); setViewDate(day); return }
+    } else if (date !== dateKey) return
+    if (!anyHost(id)) return
+    setAddingTask(false); setAddPreset(null)
+    openContainer(id)
+    if (kind === 'create') setComponentPreset({ id:'c-' + (crypto.randomUUID?.() || Date.now()), template:{} })
+    setComponentMode(kind)
+    setComponentAsk(null)
+  })
   const openRoutineTask = (rid) => {
     const own = blocks.filter(b => b.routine === rid && ((commitments || []).some(c => c.id === b.id) || (recurringTasks || []).some(t => t.id === b.id)))
     if (own.length === 1) { openContainer(own[0].id); return }
@@ -6469,7 +6506,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       {/* The song playing now (or just played), to rate and say how it felt. */}
       <NowPlaying song={nowSong} feels={songFeels} onRate={rateSong} />
 
-      {componentMode && !composeHost && <button className="component-pick-notice" onClick={endComponentPick}>This block is no longer available. Back to task</button>}
+      {componentMode && !composeHost && <button className="component-pick-notice" onClick={endComponentPick}>This task is no longer on this day. Back to task</button>}
       {componentMode === 'day' && composeHost && <div className="component-pick-notice" data-testid="component-day-picker">
         <span role="status">{componentTargets && !componentTargets.size ? 'Nothing to add here' : 'Tap a task'}</span>
         <button type="button" data-testid="saved-open" disabled={componentSaving} onClick={() => { setComponentMode('saved'); setSavedOpen(true) }}>Saved tasks</button>

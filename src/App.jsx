@@ -41,6 +41,7 @@ import { savedMatch } from './lib/savedTasks.js'
 import useSavedRepeats from './lib/useSavedRepeats.js'
 import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
 import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock, ownTime } from './lib/containerParts.js'
+import { setOpenComponents } from './lib/openComponents.js'
 import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
@@ -742,6 +743,11 @@ export default function App() {
   // day with the task itself scrolled to and spotlighted. Today clears it once
   // it has landed, so returning to the tab later doesn't replay the jump.
   const [todayJump,    setTodayJump]    = useState(null)
+  // Adding a component from any task sheet opens that task on Today (lib/openComponents.js).
+  useEffect(() => {
+    setOpenComponents(({ id, date, kind }) => { setTodayJump({ date, components:{ id, date, kind }, nonce: Date.now() }); setTab('today') })
+    return () => setOpenComponents(null)
+  }, [])
 
   // "completions" replaces the old separate todos/weekState blobs — every
   // consumer already reads todos[k] || weekState[k], which were confirmed to
@@ -1658,7 +1664,7 @@ export default function App() {
     const blocks = out.filter(t => t.block && !partHosts[t.id])
     // One you didn't get to carries that to what is in it and has no answer
     // of its own (lib/notDone.js missedBelow), as Today shows it.
-    const missedBlocks = out.filter(b => (b.block || autoIds.has(b.id)) && marked(b.id))
+    const missedBlocks = out.filter(b => (b.block || autoIds.has(b.id) || partHosts[b.id]) && marked(b.id))
     for (const t of out) if (!t.block && !t.openTimer && !t.notDone && missedBlocks.some(b => b.id !== t.id && (partPositions[t.id] ? partPositions[t.id].host === b.id : t.startMs >= b.startMs && t.startMs < b.endMs))
       && missedBelow(true, t)) { t.notDone = true; t.hasRecord = true }
     for (const t of out) {
@@ -2594,10 +2600,10 @@ export default function App() {
       const tag = uid + ':' + date + ':' + hostId
       if (recipePending.current.has(tag) || recipeTried.current.get(tag) === epoch) continue
       const occ = occs.find(o => o.id === hostId)
-      if (!occ || !occ.block || removed.includes(hostId)) continue
+      if (!occ || removed.includes(hostId)) continue
       const plan = recipeFill({ uid, date, hostId, recipe, hostStart: day.hostStarts?.[hostId], hostLen: occ._dur || 0,
         dayEntry: containerPartRows[key]?.value?.blocks?.[hostId], existing,
-        repeats: new Map(occs.filter(o => !o.block && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: ownTime(o.id, o._time, readShifts(date)), durationMins: o._dur, fixed: isFixed(o), done: completions[`${date}_${o.id}`] === true }])) })
+        repeats: new Map(occs.filter(o => !o.block && o.id !== hostId && !removed.includes(o.id)).map(o => [o.id, { id: o.id, time: ownTime(o.id, o._time, readShifts(date)), durationMins: o._dur, fixed: isFixed(o), done: completions[`${date}_${o.id}`] === true }])) })
       if (!plan) continue
       recipeTried.current.set(tag, epoch)
       recipePending.current.add(tag)

@@ -34,6 +34,8 @@ import { predictLabel } from '../lib/predictLabel.js'
 import { geolocationSupported, getCurrentLocation, searchPlaces, reverseGeocode, RADIUS_OPTIONS, radiusLabel } from '../lib/geofence.js'
 import { getSavedPlaces, getRecentPlaces, rememberPlace } from '../lib/places.js'
 import { isFixed } from '../lib/fixed.js'
+import RoutineComponents from './RoutineComponents.jsx'
+import { openComponents } from '../lib/openComponents.js'
 import { cleanDuring } from '../lib/during.js'
 import { activeAccent } from '../lib/appearance.js'
 import { fieldType, fieldsForCats, recordLinksForCats, hasValue, recordFolders, labelMetaFor } from '../lib/labels.js'
@@ -94,7 +96,7 @@ function NotesField({ value, onChange, placeholder, style }) {
     style={{ ...style, boxSizing:'border-box', resize:'none', overflow:'hidden', minHeight:0 }} />
 }
 
-const inp = { width:'100%', fontSize:14, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', boxSizing:'border-box' }
+const inp = { background:'var(--glass)', color:'var(--text)', width:'100%', fontSize:14, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', boxSizing:'border-box' }
 const fieldLabel = { fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', marginBottom:4 }
 
 function fmt12(t) {
@@ -117,11 +119,11 @@ function prettyDur(mins) {
 }
 
 // ── Grouped detail-sheet building blocks (Structured-style) ────────
-const ROW_ACCENT = '#3E9C86'  // calm green for the row icons
+const ROW_ACCENT = 'var(--teal)'  // calm green for the row icons
 
 function IconCircle({ children, color = ROW_ACCENT }) {
   return (
-    <span style={{ width:30, height:30, borderRadius:'50%', flexShrink:0, background:`${color}20`, color, display:'inline-flex', alignItems:'center', justifyContent:'center' }}>
+    <span style={{ width:30, height:30, borderRadius:'50%', flexShrink:0, background:`color-mix(in srgb, ${color} 16%, var(--cream))`, color: `color-mix(in srgb, ${color} 72%, var(--forest))`, display:'inline-flex', alignItems:'center', justifyContent:'center' }}>
       {children}
     </span>
   )
@@ -167,7 +169,7 @@ function DetailRow({ icon, iconColor, text, textMuted, hint, open, onClick, chil
     </div>
   )
 }
-const RowDivider = () => <div style={{ height:1, background:'#EEEAF1', marginLeft:57 }} />
+const RowDivider = () => <div style={{ height:1, background:'var(--glass-edge)', marginLeft:57 }} />
 
 function localTodayStr() {
   const d = new Date()
@@ -282,7 +284,7 @@ function RecordField({ field, value, onChange, currency = '$' }) {
         <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:13 }}>
           <span style={{ flex:1, minWidth:0, fontSize:14, color:'var(--text)' }}>{field.name}</span>
           <button type="button" onClick={() => onChange(!value)} aria-pressed={!!value}
-            style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: value ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: value ? 'flex-end' : 'flex-start' }}>
+            style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: value ? 'var(--forest)' : 'color-mix(in srgb, var(--forest) 20%, var(--cream))', transition:'background .2s', display:'flex', justifyContent: value ? 'flex-end' : 'flex-start' }}>
             <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
           </button>
         </div>
@@ -731,8 +733,6 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // Happens during this (lib/during.js): names of things that sit inside this
   // task and last as long as it does (the MCAT session inside the walk).
   const [during, setDuring] = useState(() => cleanDuring(existing?.during ?? rec?.during))
-  const [duringDraft, setDuringDraft] = useState('')
-  const addDuring = () => { const next = cleanDuring([...during, duringDraft]); setDuring(next); setDuringDraft('') }
   // Medication: kept in its own synced list (lifelog.js) rather than on the
   // task, and assumed taken unless un-ticked — so turning it on turns on
   // auto-complete too.
@@ -812,7 +812,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     const at = e.target
     if (hidden || e.defaultPrevented || (at !== document.body && !root.current?.contains(at))) return
     if (menuOpen) { setMenuOpen(false); moreBtn.current?.focus() }
-    else if (scopePrompt) setScopePrompt(false)
+    else if (scopePrompt) { setScopePrompt(false); componentsNext.current = null }
     else if (showColorIcon) setShowColorIcon(false)
     else if (alertPickerOpen) setAlertPickerOpen(false)
     else if (picker || document.querySelector('.photo-lightbox') || sheet.current?.querySelector('.step-menu')) return
@@ -1048,7 +1048,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       endDate: repeatEnd || null,
       autoComplete,
       ...(typeof fixed === 'boolean' ? { fixed } : {}),
-      during: cleanDuring([...during, duringDraft]),
+      during: cleanDuring(during),
       // The checklist, as a template: each item's text and how it
       // repeats (nothing saved = whenever the task does). `subtasksComplete` tells App this is the
       // whole list, so a removed item really goes.
@@ -1070,7 +1070,31 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     }
   }
   const templateOpened = useRef(null)
+  // Everything that can be on a day can have components. A saved task isn't on one.
+  // With components in it, it is a time block (Vivian, 2026-12-27), so the switch says so.
+  const isBlock = block || !!protectLayout
+  const hasComponents = !componentOnly && !editingTemplate
   if (editingTemplate && !templateOpened.current) templateOpened.current = templateDraft()
+
+  // ── Components from a sheet that isn't on its day ───────────
+  // A new task, one with no time yet, or one opened outside Today. It's saved
+  // first, the way Focus now does, then opens on Today to pick them.
+  const componentsNext = useRef(null)
+  const thenComponents = (id, day) => {
+    const kind = componentsNext.current
+    componentsNext.current = null
+    if (kind) openComponents({ id, date: day, kind })
+  }
+  const goComponents = (kind) => {
+    if (!label.trim()) { sheet.current?.querySelector('.add-title-input')?.focus(); return }
+    if (!date || !time) { setExpanded(date ? 'time' : 'date'); sheet.current?.scrollTo?.({ top: 0, behavior: 'smooth' }); return }
+    if (!canSave) return
+    componentsNext.current = kind
+    const id = existing?.id || rec?.id
+    if (id && !edited) { onClose(); thenComponents(id, occurrenceDate || date) }
+    else if (canEditOccurrence) setScopePrompt(true)
+    else submit().finally(() => { componentsNext.current = null })
+  }
 
   const submit = async (scope) => {
     if (!canSave || primarySavePending.current) return
@@ -1123,7 +1147,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         autoComplete,
         ...(typeof fixed === 'boolean' ? { fixed } : {}),
         location: buildLocation(),
-        during: cleanDuring([...during, duringDraft]),
+        during: cleanDuring(during),
         createdAt: new Date().toISOString(),
       }
       primarySavePending.current = true
@@ -1134,7 +1158,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         if (savedId === false) { setPrimarySaveError('retry'); return }
         if (!savedId || savedId === occ.id) setItemSound(occ.id, sound)
         saveNested(savedId || occ.id, targetDate, 'once')
-        onClose()
+        onClose(); thenComponents(savedId || occ.id, targetDate)
       } catch (error) {
         setPrimarySaveError(isCommitmentIdConflict(error) ? 'occurrence-conflict' : 'retry')
       } finally {
@@ -1154,7 +1178,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       saveMed(newSeries.id)
       onSaveFuture(occurrenceDate, newSeries, useDefault ? null : reminders)
       saveNested(newSeries.id, startDate, 'future')
-      onClose()
+      onClose(); thenComponents(newSeries.id, startDate)
       return
     }
     // Repeating → create a recurring template (Recurring tab format) rather than
@@ -1178,7 +1202,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       // Converting an existing one-off into a series → remove the original
       // single task so it isn't duplicated alongside the new recurring one.
       if (isEdit && !isRecEdit && existing && onDelete) onDelete(existing)
-      onClose()
+      onClose(); thenComponents(recurringTask.id, occurrenceDate || startDate)
       return
     }
     // A recurring-edit modal only provides onSaveRecurring. If we reach here
@@ -1220,7 +1244,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       routine: routine || null,
       autoComplete,
       ...(typeof fixed === 'boolean' ? { fixed } : {}),
-      during: cleanDuring([...during, duringDraft]),
+      during: cleanDuring(during),
       extraSlots: savedSlots(),
       openEndedTimer: timerEnabled
         ? existingTimer ?? newOpenTimer({ date, time })
@@ -1238,7 +1262,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       setItemSound(commitment.id, sound)
       saveMed(commitment.id)
       saveNested(commitment.id, commitment.date, 'task')
-      onClose()
+      onClose(); thenComponents(commitment.id, commitment.date)
       return true
     } finally {
       primarySavePending.current = false
@@ -1252,7 +1276,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // changed here is saved first, the way Save changes does it. If it can't be
   // saved, the sheet stays open with your edits in it.
   const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, nestedRules, nestedOrder, newSub.trim(),
-    person, location, block, useDefault, reminders, color, icon, sound, repeatFreq, routine, autoComplete, fixed, during, duringDraft.trim(),
+    person, location, block, useDefault, reminders, color, icon, sound, repeatFreq, routine, autoComplete, fixed, during,
     medTouched.current && isMed, recordValues, extraSlots])
   const opened = useRef(draft)
   const edited = draft !== opened.current
@@ -1297,7 +1321,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const ownIcon = shownIconFor(label, effectiveIcon, '', taskPhoto(existing, null))
   const isCustomColor = !!color && !TASK_COLORS.includes(color)
   const labelNames = effectiveCats.map(id => (cats.find(c => c.id === id)?.label) || id)
-  const card = { background:'white', borderRadius:16, boxShadow:'0 1px 4px rgba(60,72,88,.06)', marginBottom:16, overflow:'hidden' }
+  const card = { background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:20, boxShadow:'var(--glass-lift)', marginBottom:14, overflow:'hidden' }
   // Spell out the actual lead times so the row tells you when you'll be
   // reminded — "1 day & 1 hour before" — instead of an opaque "Default".
   // A task reminded on arrival doesn't use lead alerts at all — say what it does.
@@ -1444,7 +1468,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
           </div>
         )}
         {addingLabel && (
-          <div style={{ marginTop:10, paddingTop:10, borderTop:'1px solid #F1EDF2' }}>
+          <div style={{ marginTop:10, paddingTop:10, borderTop:'1px solid var(--glass-edge)' }}>
             <div style={{ display:'flex', gap:6, alignItems:'center', marginBottom:9 }}>
               <span style={{ width:24, height:24, borderRadius:7, background:newLabelColor, flexShrink:0, boxShadow:'0 0 0 1px rgba(0,0,0,.12)' }} />
               <input value={newLabelText} onChange={e => { setNewLabelText(e.target.value); setNewLabelError('') }} disabled={newLabelBusy} autoFocus
@@ -1689,8 +1713,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             <div style={{ fontSize:15, fontWeight:500, color:'var(--text)' }}>Time block</div>
             <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>A labeled band behind the day (e.g. Work). Tasks scheduled inside its time stay normal.</div>
           </div>
-          <button type="button" onClick={() => setBlock(b => !b)} aria-pressed={block}
-            style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: block ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: block ? 'flex-end' : 'flex-start' }}>
+          <button type="button" onClick={() => setBlock(b => !b)} aria-pressed={isBlock} disabled={!!protectLayout}
+            style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isBlock ? 'var(--forest)' : 'color-mix(in srgb, var(--forest) 20%, var(--cream))', transition:'background .2s', display:'flex', justifyContent: isBlock ? 'flex-end' : 'flex-start' }}>
             <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
           </button>
         </div>
@@ -1706,40 +1730,10 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
           <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Stays where it is when you shift your day. Everything without this moves along.</div>
         </div>
         <button type="button" data-testid="fixed-toggle" onClick={() => setFixed(!isFixed({ fixed, tag: selectedCats[0] }))} aria-pressed={isFixed({ fixed, tag: selectedCats[0] })}
-          style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isFixed({ fixed, tag: selectedCats[0] }) ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: isFixed({ fixed, tag: selectedCats[0] }) ? 'flex-end' : 'flex-start' }}>
+          style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isFixed({ fixed, tag: selectedCats[0] }) ? 'var(--forest)' : 'color-mix(in srgb, var(--forest) 20%, var(--cream))', transition:'background .2s', display:'flex', justifyContent: isFixed({ fixed, tag: selectedCats[0] }) ? 'flex-end' : 'flex-start' }}>
           <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
         </button>
       </div>
-    ) : null,
-    // Show a matching task inside this one on the timeline (lib/during.js).
-    during: ((!!onSave || !!onSaveRecurring) && !block) ? (
-      <DetailRow icon={<InlineIcon id="subdirectory" size={15} />}
-        text={during.length ? `Shown inside: ${during.join(', ')}` : 'Show another task inside this one'} textMuted={!during.length}
-        open={expanded==='during'} onClick={() => toggleRow('during')}>
-        <div data-testid="during-row">
-          <div style={{ fontSize:11.5, color:'var(--muted)', lineHeight:1.5, marginBottom:8 }}>
-            Show a nearby task inside this one instead of in a separate timeline row. For example, show “Study session” inside “Walk”. Bloom matches the first words of the other task’s name on the same day.
-          </div>
-          {during.length > 0 && (
-            <div style={{ display:'flex', flexWrap:'wrap', gap:6, marginBottom:8 }}>
-              {during.map(n => (
-                <span key={n} data-testid="during-chip" style={{ display:'inline-flex', alignItems:'center', gap:6, padding:'5px 10px', borderRadius:999, background:'var(--card, #fff)', border:'1px solid var(--border)', fontSize:13, color:'var(--text)' }}>
-                  {n}
-                  <button type="button" aria-label={`Remove ${n}`} onClick={() => setDuring(during.filter(x => x !== n))}
-                    style={{ border:'none', background:'none', padding:0, cursor:'pointer', color:'var(--muted)', fontSize:13, lineHeight:1 }}>✕</button>
-                </span>
-              ))}
-            </div>
-          )}
-          <div style={{ display:'flex', gap:8 }}>
-            <input data-testid="during-input" value={duringDraft} onChange={e => setDuringDraft(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addDuring() } }}
-              aria-label="Other task’s name or first few words" placeholder="e.g. Study session" style={{ ...inp, flex:1, minWidth:0 }} />
-            <button type="button" data-testid="during-add" aria-label="Add task name" onClick={addDuring} disabled={!duringDraft.trim()}
-              style={{ border:'none', borderRadius:12, padding:'0 14px', cursor: duringDraft.trim() ? 'pointer' : 'default', background: duringDraft.trim() ? 'var(--forest)' : '#CBD2DA', color:'#fff', fontWeight:600, fontSize:13 }}>Add</button>
-          </div>
-        </div>
-      </DetailRow>
     ) : null,
     autodone: (!!onSave || !!onSaveRecurring) ? (
       <div style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px' }}>
@@ -1749,7 +1743,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
           <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Ticks itself off once its time has passed — good for things you'd rather not check by hand. You can still tap to undo.</div>
         </div>
         <button type="button" onClick={() => setAutoComplete(v => !v)} aria-pressed={autoComplete}
-          style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: autoComplete ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: autoComplete ? 'flex-end' : 'flex-start' }}>
+          style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: autoComplete ? 'var(--forest)' : 'color-mix(in srgb, var(--forest) 20%, var(--cream))', transition:'background .2s', display:'flex', justifyContent: autoComplete ? 'flex-end' : 'flex-start' }}>
           <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
         </button>
       </div>
@@ -1763,7 +1757,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
           <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Not ticked a little after its time, Bloom asks “Did you take it?”. If you un-tick it, Bloom asks whether you missed it, and notes like “ran out” stay on Today until you clear them. Bloom turns this on by the task’s name.</div>
         </div>
         <button type="button" onClick={toggleMed} aria-pressed={isMed} data-testid="med-toggle"
-          style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isMed ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: isMed ? 'flex-end' : 'flex-start' }}>
+          style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isMed ? 'var(--forest)' : 'color-mix(in srgb, var(--forest) 20%, var(--cream))', transition:'background .2s', display:'flex', justifyContent: isMed ? 'flex-end' : 'flex-start' }}>
           <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
         </button>
       </div>
@@ -1778,7 +1772,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         {!useDefault && reminders.length > 0 && (
           <div style={{ marginBottom:12 }}>
             {reminders.map(val => (
-              <div key={String(val)} style={{ display:'flex', alignItems:'center', gap:11, padding:'9px 2px', borderBottom:'1px solid #F1EDF2' }}>
+              <div key={String(val)} style={{ display:'flex', alignItems:'center', gap:11, padding:'9px 2px', borderBottom:'1px solid var(--glass-edge)' }}>
                 <span style={{ display:'inline-flex', color: val==='end' ? '#C77A4A' : ROW_ACCENT }}>
                   {val==='end' ? <EndAlertIcon /> : val===0 ? <StartAlertIcon /> : <LeadAlertIcon />}
                 </span>
@@ -1908,7 +1902,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             <div style={{ border:'1px solid var(--border)', borderRadius:10, overflow:'hidden', marginBottom:10 }}>
               {locResults.map((p, i) => (
                 <button key={i} type="button" onClick={() => pickPlace(p)}
-                  style={{ display:'flex', alignItems:'center', gap:8, width:'100%', textAlign:'left', padding:'9px 11px', border:'none', borderTop: i ? '1px solid #F1EDF2' : 'none', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:12.5, color:'var(--text)' }}>
+                  style={{ display:'flex', alignItems:'center', gap:8, width:'100%', textAlign:'left', padding:'9px 11px', border:'none', borderTop: i ? '1px solid var(--glass-edge)' : 'none', background:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:12.5, color:'var(--text)' }}>
                   <PinIcon /><span style={{ flex:1, minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{p.name}</span>
                 </button>
               ))}
@@ -1945,7 +1939,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                     const on = (location.radius || null) === r
                     return (
                       <button key={r ?? 'vicinity'} type="button" onClick={() => setLocRadius(r)}
-                        style={{ display:'flex', alignItems:'center', gap:8, width:'100%', textAlign:'left', padding:'9px 12px', border:'none', borderTop: i ? '1px solid #F1EDF2' : 'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:12.5, fontWeight: on ? 700 : 500, background: on ? '#F1FBF5' : 'white', color: on ? 'var(--forest)' : 'var(--text)' }}>
+                        style={{ display:'flex', alignItems:'center', gap:8, width:'100%', textAlign:'left', padding:'9px 12px', border:'none', borderTop: i ? '1px solid var(--glass-edge)' : 'none', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:12.5, fontWeight: on ? 700 : 500, background: on ? '#F1FBF5' : 'white', color: on ? 'var(--forest)' : 'var(--text)' }}>
                         <span style={{ width:14, color:'var(--forest)' }}>{on ? '✓' : ''}</span>
                         <span style={{ flex:1 }}>{r ? radiusLabel(r) : 'Vicinity'}</span>
                         {!r && <span style={{ fontSize:10.5, color:'var(--muted)' }}>Default · like “Arriving”</span>}
@@ -1956,33 +1950,32 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               </div>
             )}
             {/* Auto-start toggle — off by default (location is informative). */}
-            <div style={{ display:'flex', alignItems:'center', gap:12, marginTop:16, paddingTop:14, borderTop:'1px solid #F1EDF2' }}>
+            <div style={{ display:'flex', alignItems:'center', gap:12, marginTop:16, paddingTop:14, borderTop:'1px solid var(--glass-edge)' }}>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:13.5, fontWeight:500, color:'var(--text)' }}>Start on arrival</div>
                 <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Begin the task's progress automatically when you get here. Off keeps it as just a location.</div>
               </div>
               <button type="button" onClick={() => setLocAutoStart(!location.autoStart)} aria-pressed={!!location.autoStart}
-                style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: location.autoStart ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: location.autoStart ? 'flex-end' : 'flex-start' }}>
+                style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: location.autoStart ? 'var(--forest)' : 'color-mix(in srgb, var(--forest) 20%, var(--cream))', transition:'background .2s', display:'flex', justifyContent: location.autoStart ? 'flex-end' : 'flex-start' }}>
                 <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
               </button>
             </div>
             {/* Remind on arrival — "when I get home, or at 8 PM if I'm already
                 home". Delivered from the cloud when an iPhone check-in arrives. */}
-            <div style={{ display:'flex', alignItems:'center', gap:12, marginTop:14, paddingTop:14, borderTop:'1px solid #F1EDF2' }}>
+            <div style={{ display:'flex', alignItems:'center', gap:12, marginTop:14, paddingTop:14, borderTop:'1px solid var(--glass-edge)' }}>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:13.5, fontWeight:500, color:'var(--text)' }}>Remind me when I get here</div>
                 <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Instead of the usual alerts: a reminder when you arrive, or at its time if you’re already here. Needs location, set up in Settings → Connections.</div>
               </div>
               <button type="button" data-testid="remind-on-arrival" onClick={() => setLocRemind(!location.remindOnArrival)} aria-pressed={!!location.remindOnArrival}
-                style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: location.remindOnArrival ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: location.remindOnArrival ? 'flex-end' : 'flex-start' }}>
+                style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: location.remindOnArrival ? 'var(--forest)' : 'color-mix(in srgb, var(--forest) 20%, var(--cream))', transition:'background .2s', display:'flex', justifyContent: location.remindOnArrival ? 'flex-end' : 'flex-start' }}>
                 <span style={{ width:21, height:21, borderRadius:'50%', background:'white', boxShadow:'0 1px 3px rgba(0,0,0,.28)' }} />
               </button>
             </div>
             {location.remindOnArrival && (
               <label style={{ display:'flex', alignItems:'center', gap:10, marginTop:10, fontSize:12.5, color:'var(--text)' }}>
                 <span style={{ flex:1 }}>Not before <span style={{ color:'var(--muted)' }}>(blank = its time)</span></span>
-                <input type="time" value={location.notBefore || ''} onChange={e => setLocNotBefore(e.target.value)}
-                  style={{ padding:'6px 8px', borderRadius:10, border:'1px solid var(--border)', fontSize:13, fontFamily:'DM Sans,sans-serif' }} />
+                <TimeField value={location.notBefore || ''} onChange={setLocNotBefore} style={inp} aria-label="Not before" />
               </label>
             )}
             <button onClick={clearLocation}
@@ -2001,7 +1994,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     <Fragment key={id}>{(i > 0 || leadDivider) && <RowDivider />}{node}</Fragment>
   ))
   // The header's round buttons: 44px to touch around a 34px circle.
-  const headBtn = { width:44, height:44, margin:-5, padding:5, border:'none', background:'none', cursor:'pointer' }
+  const headBtn = { width:44, height:44, margin:'-5px -5px -5px 5px', padding:5, border:'none', background:'none', cursor:'pointer' }
   const headDot = { boxSizing:'border-box', width:34, height:34, borderRadius:'50%', background:headerBtnBg, color:headerFg, display:'flex', alignItems:'center', justifyContent:'center' }
   const primaryRows = rowPairs(menu.primary)
   const moreRows    = rowPairs(menu.more)
@@ -2011,22 +2004,22 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     <div ref={root} className="task-scrim" onClick={onClose} aria-hidden={hidden || undefined}
       style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div ref={sheet} className="task-sheet" tabIndex={-1} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
-        style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'var(--sheet)', borderRadius:'22px 22px 0 0', width:'100%', maxWidth:480, minWidth:0, maxHeight:'94vh', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+        style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'var(--sheet)', border:'1px solid var(--sheet-edge)', borderRadius:24, width:'calc(100% - 20px)', maxWidth:480, minWidth:0, maxHeight:'92dvh', marginBottom:'max(10px, env(safe-area-inset-bottom))', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
-        <div style={{ background:headerColor, backgroundImage:'linear-gradient(158deg, rgba(255,255,255,.14), rgba(0,0,0,.20))', padding:'14px 16px 20px' }}>
+        <div style={{ background: `linear-gradient(158deg, rgba(255,255,255,.14), rgba(0,0,0,.20)), ${headerColor}`, padding:'14px 16px 18px' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14, position:'relative' }}>
-            <button type="button" className="sheet-x" onClick={onClose} aria-label="Close" style={headBtn}>
-              <span style={{ ...headDot, fontSize:16 }}>✕</span></button>
-            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600 }}>{(isEdit || isRecEdit) ? 'Edit' : editingTemplate ? (newTemplate ? 'New saved task' : 'Saved task') : title}</span>
+            <span style={{ fontSize:11, letterSpacing:1.5, textTransform:'uppercase', color:headerSub, fontWeight:600, marginRight:'auto' }}>{(isEdit || isRecEdit) ? 'Edit' : editingTemplate ? (newTemplate ? 'New saved task' : 'Saved task') : title}</span>
             {hasMenu ? (
               <button ref={moreBtn} type="button" onClick={() => setMenuOpen(!menuOpen)} aria-label="More actions" aria-expanded={menuOpen} style={headBtn}>
                 <span style={{ ...headDot, fontSize:18, lineHeight:1, paddingBottom:4 }}>⋯</span></button>
-            ) : <span style={{ width:34 }} />}
+            ) : null}
+            <button type="button" className="sheet-x" onClick={onClose} aria-label="Close" style={headBtn}>
+              <span style={{ ...headDot, fontSize:16 }}>✕</span></button>
             {menuOpen && (
               <>
                 <div onClick={() => setMenuOpen(false)} style={{ position:'fixed', inset:0, zIndex:5 }} />
-                <div style={{ position:'absolute', top:42, right:0, zIndex:6, background:'white', borderRadius:14, boxShadow:'0 12px 40px rgba(20,30,45,.28)', overflow:'hidden', minWidth:196, maxWidth:'100%', paddingTop:4, paddingBottom:4 }} data-testid="task-menu">
+                <div style={{ position:'absolute', top:42, right:0, zIndex:6, background:'var(--sheet)', borderRadius:14, boxShadow:'0 12px 40px rgba(20,30,45,.28)', overflow:'hidden', minWidth:196, maxWidth:'100%', paddingTop:4, paddingBottom:4 }} data-testid="task-menu">
                   {why !== null ? (
                     <div style={{ padding:'10px 14px 12px', width:260, maxWidth:'100%', boxSizing:'border-box' }}>
                       <textarea autoFocus value={why} onChange={e => setWhy(e.target.value)} placeholder="Reason (optional)…" aria-label="Reason for deleting"
@@ -2048,7 +2041,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                   {onNotDone && <MenuRow testId="mark-not-done" icon={<SkipDayIcon />} label={notDoneOn ? CLEAR_LABEL : NOT_DONE_LABEL} onClick={() => runMenu(onNotDone)} />}
                   {/* Off the day, with no day or time: that is what Inbox tasks lists. */}
                   {onMoveToInbox && <MenuRow icon={<CalIcon />} label="Move to Inbox tasks" onClick={() => runMenu(onMoveToInbox)} />}
-                  {(onDelete || canScopedDelete || onDeleteWhy) && <div style={{ height:1, background:'#EEEAF1', margin:'4px 0' }} />}
+                  {(onDelete || canScopedDelete || onDeleteWhy) && <div style={{ height:1, background:'var(--glass-edge)', margin:'4px 0' }} />}
                   {/* For a recurring event the delete scope is chosen right here in
                       the menu — no intermediate popup. */}
                   {canScopedDelete ? <>
@@ -2068,13 +2061,13 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             {/* Icon tile — tap the palette badge to pick a color + icon */}
             <div style={{ position:'relative', flexShrink:0 }}>
               <button type="button" onClick={() => setShowColorIcon(true)} aria-label="Choose color and icon"
-                style={{ position:'relative', overflow:'hidden', width:52, height:52, borderRadius:16, background:'rgba(255,255,255,.22)', border:'2px solid rgba(255,255,255,.7)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', padding:0 }}>
+                style={{ position:'relative', overflow:'hidden', width:54, height:54, borderRadius:'50%', background:'rgba(255,255,255,.22)', border:'2px solid color-mix(in srgb, var(--cream) 80%, transparent)', boxShadow:'var(--go-lift)', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', padding:0 }}>
                 {fill && fill.show && (
                   <span style={{ position:'absolute', left:0, right:0, bottom:0, height:`${fill.frac * 100}%`, background: onLight ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.4)', transition:'height .5s ease' }} />
                 )}
                 <span style={{ position:'relative', display:'flex' }}>
                   {shownIcon
-                    ? <Icon value={shownIcon} size={isPhotoIcon(shownIcon) ? 44 : 26} color={headerFg} />
+                    ? <Icon value={shownIcon} size={isPhotoIcon(shownIcon) ? 50 : 26} color={headerFg} />
                     : <span style={{ color:headerFg, fontSize:24, fontWeight:700 }}>{(label.trim()[0] || '?').toUpperCase()}</span>}
                 </span>
               </button>
@@ -2090,7 +2083,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               <input value={label} onChange={e => setLabel(e.target.value)} placeholder={newTemplate ? 'Name this task' : block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && (!editingTemplate || newTemplate)}
                 onKeyDown={e => { if (e.key === 'Enter' && canSave) { if (canEditOccurrence) setScopePrompt(true); else submit() } }}
                 className="add-title-input"
-                style={{ width:'100%', background:'transparent', border:'none', borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:21, fontWeight:700, fontFamily:'DM Sans,sans-serif', outline:'none', padding:'3px 0',
+                style={{ width:'100%', background:'transparent', border:'none', borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:28, lineHeight:1.15, fontWeight:600, fontFamily:"'Cormorant Garamond', Georgia, serif", outline:'none', padding:'1px 0',
                   // A readable placeholder that matches the header's own foreground
                   // (light on dark accents, dark on light) instead of a stray tint.
                   '--title-ph': onLight ? 'rgba(0,0,0,.42)' : 'rgba(255,255,255,.72)' }} />
@@ -2153,12 +2146,12 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
 
           {/* ── Subtasks + notes ──────────────────────────────── */}
           <div style={{ ...card, padding:'6px 15px 14px' }}>
-            <div className={components ? 'routine-editor-columns' : undefined}>
+            <div className={hasComponents ? 'routine-editor-columns' : undefined}>
             <div>
-            {components && <h3 className="routine-editor-heading">Subtasks</h3>}
+            {hasComponents && <h3 className="routine-editor-heading">Subtasks</h3>}
             {subtasks.map((s, i) => hiddenStep(s) ? null : (
               <Fragment key={s.id}>
-              <div className={`subtask-editor-row${onSaveNested || repeatFor === s.id ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid #F1EDF2' }}>
+              <div className={`subtask-editor-row${onSaveNested || repeatFor === s.id ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid var(--glass-edge)' }}>
                 <StepBox done={stepDone(s)} {...stepMarks?.of(s.id, stepDone(s))} color={ROW_ACCENT} name={s.text} onDone={() => toggleSub(s.id)}
                   onMissed={stepMarks ? on => { if (on && s.done && !live(s.id)) toggleSub(s.id); stepMarks.set(s.id, s.text, on) } : null} />
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
@@ -2202,9 +2195,14 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               )}
             </div>
             </div>
-            {components}
+            {hasComponents && <div>
+              {components || <RoutineComponents parts={[]} saving={savingOccurrence} onCreate={() => goComponents('create')} onChoose={() => goComponents('day')} />}
+              {/* Named here before there were components: still shown inside this on the day. */}
+              {during.map(n => <div key={n} className="component-named"><span className="component-name">{n}</span>
+                <button type="button" aria-label={`Remove ${n}`} onClick={() => setDuring(during.filter(x => x !== n))}>×</button></div>)}
+            </div>}
             </div>
-            <div style={{ height:1, background:'#F1EDF2', margin:'6px 0 4px' }} />
+            <div style={{ height:1, background:'var(--glass-edge)', margin:'6px 0 4px' }} />
             <NotesField value={description} onChange={e => setDescription(e.target.value)}
               placeholder="Add notes, details, anything to remember…"
               style={{ width:'100%', fontSize:14, padding:'8px 0 2px', border:'none', background:'transparent', lineHeight:1.5, fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
@@ -2241,13 +2239,12 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               day without consent. For a block, "just this event" detaches that
               day into a one-off block (the parent handles it), which is the only
               way a per-day start/end change actually sticks. */}
-          {protectLayout && <p role="status" style={{ margin:'0 0 10px', fontSize:13 }}>The schedule stays locked while this block has components. You can still save changes to its details.</p>}
+          {protectLayout && <p role="status" style={{ margin:'0 0 10px', fontSize:13 }}>The time stays locked while this has components. You can still save changes to its details.</p>}
           {componentOnly && !durationMins && <p style={{ margin:'0 0 10px', fontSize:13 }}>Set a duration to place this component.</p>}
           {primarySaveError && <p role="alert" style={{ margin:'0 0 10px', fontSize:13, color:'var(--text)' }}>{primarySaveError === 'occurrence-conflict'
             ? 'This occurrence already has a saved copy. Nothing was overwritten, and your edits are still here. To make changes, edit the saved copy instead of the repeating task.'
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
-          <button onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave}
-            style={{ width:'100%', padding:'14px', borderRadius:14, border:'none', background: canSave ? headerColor : '#E1E1E6', color: canSave ? 'white' : '#9CA3AF', cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15, letterSpacing:.3 }}>
+          <button type="button" onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave} className="rail-log">
             {(date && saveLabel) || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : 'Save') : (isEdit || isRecEdit) ? 'Save' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title))))}
           </button>
         </div>
@@ -2255,9 +2252,9 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
 
       {/* Save-time chooser for a single occurrence of a recurring series. */}
       {scopePrompt && (
-        <div className="mind-scrim" onClick={() => setScopePrompt(false)} style={{ zIndex:700 }}>
+        <div className="mind-scrim" onClick={() => { setScopePrompt(false); componentsNext.current = null }} style={{ zIndex:700 }}>
           <div className="mind-sheet" role="dialog" aria-label="Save changes to" onClick={e => e.stopPropagation()}>
-            <SheetHead title="Save changes to…" onClose={() => setScopePrompt(false)} />
+            <SheetHead title="Save changes to…" onClose={() => { setScopePrompt(false); componentsNext.current = null }} />
             <div className="mind-sub">{protectLayout ? 'This repeating block has saved components. Apply the task details to all events without moving their schedules?' : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
             <div className="sheet-picks list">
               {!protectLayout && <button type="button" onClick={() => { setScopePrompt(false); submit('occurrence') }}>Just this event</button>}

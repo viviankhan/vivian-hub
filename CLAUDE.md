@@ -72,10 +72,11 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
   (`tests/sheetLook.test.mjs`). Before showing her one, look at it and ask what she'd say: is it in the theme, is there empty space doing nothing, is anything on it a plain box?
 - Vivian (2026-12-27), of "Got dressed", with Change, Undo and "It's something else" on it: "WHY ALL THESE FUCKING POP UPS HAVE DIFFERENT BUTTON LAYOUTS", then "Everything can just have edit, save, exit
   as the fundamental functions". So a pop-up has × at the top right to leave, one main button (Save, or Edit where something is only shown), and Delete small underneath. A question has its answers instead. No Close,
-  Cancel or Undo on it, and no buttons of its own shape: `SheetHead.jsx` and `.sheet-picks` (`TOOLS.md`). Still different: the task sheet's × is on the left with ⋯ on the right, and the campfire scene has no buttons that look like an app's.
+  Cancel or Undo on it, and no buttons of its own shape: `SheetHead.jsx` and `.sheet-picks` (`TOOLS.md`). The task sheet has ⋯ beside its ×. Still different: the campfire scene has no buttons that look like an app's.
 - Then (2026-12-27), of those buttons as flat dark bars across the sheet, under heavy titles: "I HATE IT WHY ARENT YOU BEING CONSCIOUS OF THE STYLE". Bloom's style, as Claude reads it from what she's kept: titles in Cormorant
   Garamond, rounded pills, the header's colors running softly into each other, glass, and the picture itself (a cloud, her clothes as drawn) before words about it. So the main button is a soft pill, `--go`; no dark
   slab, square corners or plain white box on a sheet. Put a new one beside the mood sheet and look before showing her.
+- Vivian (2026-12-27), before the task sheet was restyled: "Show me how you'd change it before you implement with screenshots". Shown two, she picked the one whose top is the task's full color, with a round icon.
 - Vivian (2026-12-27): "Swiping down should cancel it", "for all interfaces", and what was closed "should appear for a period of time in the lower left hand corner kind of like the way screenshots does so I can tap on it if I
   swiped away too quickly". That is `swipeSheets` in `src/lib/swipeClose.js`, one place for every pop-up, by swipe, × or a tap outside. So no "are you sure?" on closing one. A swipe on a question leaves it for later.
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
@@ -188,6 +189,10 @@ BLOCK". And of how the pick looked: "NOT IN THEME", then "THE COLOR SHOULD BE TH
 
 Then (2026-12-26), after Claude listed what still couldn't be picked: "Stop making there exceptions to the goddamn rule". So any task goes in any block, and a pick is
 never turned down. Don't add a filter back. A fixed task goes in at its time; only what already happened isn't moved (`recordedPart` in `src/lib/containerParts.js`).
+
+Then (2026-12-27), of "Show another task inside this one" on some tasks and Components on others: it's "very outdated. It should be replaced with the components", and "not every task or even a new task has that.
+Prime example of incingruency". And "if componentS are added, it automatically becomes a time block". So every task's sheet has Components, new ones too (`goComponents` in `AddItemModal.jsx` saves it first, then opens
+it on Today to pick), and it's a time block for as long as it has any. Names saved with the old row still work (`during.js`) and can be taken off under Components. Saved tasks have none: they aren't on a day.
 
 ## The circle on a task
 

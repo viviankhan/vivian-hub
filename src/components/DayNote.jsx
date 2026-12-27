@@ -10,6 +10,7 @@
 import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useEffect, useRef, useState } from 'react'
 import { getDayNote, setDayNote, snapshot, LIFELOG_EVENT } from '../lib/lifelog.js'
+import { cloudFill, MoodCloud } from '../lib/critters.jsx'
 import { MOODS } from '../lib/wellness.js'
 import { PhotoAttacher } from './PhotoAttach.jsx'
 import { MovePhotoIcon, PhotoFace } from './PhotoFace.jsx'
@@ -76,7 +77,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
   if (!date || !taskId) return null
   return (<>
     {isMed && <Doses date={date} taskId={taskId} meta={meta} />}
-    <div data-testid="day-note" style={{ marginTop:10, paddingTop:10, borderTop:'1px solid #F1EDF2' }}>
+    <div data-testid="day-note" style={{ marginTop:10, paddingTop:10, borderTop:'1px solid var(--glass-edge)' }}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', gap:8 }}>
         <div style={{ fontSize:12, fontWeight:700, letterSpacing:.3, color:'var(--muted)', textTransform:'uppercase' }}>
           {prettyDay(date)} · {isMed ? 'How are you doing?' : 'How did it go?'}
@@ -88,15 +89,8 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
         placeholder={isMed ? 'Side effects, ran out, didn’t take it on purpose… anything worth knowing.' : 'What it was like, how you felt, anything you’ll want to remember.'}
         rows={3}
         style={{ width:'100%', fontSize:14, padding:'8px 0 2px', border:'none', background:'transparent', resize:'vertical', lineHeight:1.5, fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
-      <div style={{ display:'flex', gap:6, flexWrap:'wrap', margin:'6px 0 8px' }} role="group" aria-label="Mood">
-        {MOODS.map(m => (
-          <button key={m.v} type="button" onClick={() => onMood(m.v)} aria-pressed={mood === m.v}
-            style={{ padding:'5px 11px', borderRadius:14, fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif',
-              border: mood === m.v ? '1px solid transparent' : '1px solid var(--border)',
-              background: mood === m.v ? m.color : 'white', color:'var(--text)' }}>
-            {m.label}
-          </button>
-        ))}
+      <div className="rail-moods sm" role="group" aria-label="Mood">
+        {MOODS.map(m => <button key={m.v} type="button" className={`rail-moodpick ${mood === m.v ? 'on' : ''}`} style={{ '--fx': cloudFill(m.v) }} aria-label={m.label} aria-pressed={mood === m.v} onClick={() => onMood(m.v)}><MoodCloud v={m.v} size={mood === m.v ? 46 : 38} /></button>)}
       </div>
       <PhotoAttacher ids={photos} onChange={onPhotos} label="Add a photo" />
       {/* The first one is this task's icon that day. */}

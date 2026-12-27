@@ -171,7 +171,7 @@ export function proposeDayLayout(current, host, expected, layout, rev) {
       if (other === host || !prior?.parts?.length) continue
       // A task is in one block at a time: picked for this one, it leaves that one.
       const left = prior.parts.filter(p => !ids.has(p.id))
-      if (left.some(p => layout.parts.some(q => p.start < q.start + q.dur && q.start < p.start + p.dur))) return { status:'reserved' }
+      if (left.some(p => p.id !== host && layout.parts.some(q => q.id !== other && p.start < q.start + q.dur && q.start < p.start + p.dur))) return { status:'reserved' }
       if (left.length !== prior.parts.length) live[other] = { rev, layout: left.length ? { ...prior, parts:left } : null }
     }
   }
@@ -198,18 +198,26 @@ export function resolveContainerDay(layouts, date, { rows = [], moves = {}, remo
   const wentOwnWay = r => !!r?.recurring && !r.block
   const hostStarts = Object.create(null)
   for (const r of byId.values()) {
-    if (r.block) hostStarts[r.id] = startOf(r)
+    hostStarts[r.id] = startOf(r)   // any task can hold components, not only a time block
   }
   const where = Object.create(null), hosts = Object.create(null), inactive = Object.create(null)
-  for (const [id, plan] of Object.entries(saved.hosts)) {
-    const own = new Set(plan.parts.map(p => p.id))
+  // One that is itself a component is placed after what holds it, and goes where that puts it.
+  const outer = (id, seen = []) => { const up = saved.where[id]?.host; return !up || seen.includes(up) ? seen.length : outer(up, [...seen, up]) }
+  for (const [id, kept] of Object.entries(saved.hosts).sort((a, b) => outer(a[0]) - outer(b[0]))) {
+    let plan = kept
+    if (where[id]) {
+      hostStarts[id] = where[id].start
+      const by = where[id].start - (plan.base ?? plan.start)
+      if (by) plan = { ...plan, start:plan.start + by, end:plan.end + by, parts:plan.parts.map(p => ({ ...p, start:p.start + by })),
+        ...(plan.base != null ? { base:plan.base + by } : {}), ...(plan.until != null ? { until:plan.until + by } : {}) }
+    }
     if (hostStarts[id] !== (plan.base ?? plan.start)) {
-      inactive[id] = 'The block’s scheduled start changed. Its tasks stay at their individual times until you save a new order.'
+      inactive[id] = 'Its scheduled start changed. Its tasks stay at their individual times until you save a new order.'
     } else if (plan.parts.some(p => !placedPartClock(byId.get(p.id),p) && !recordedPart(byId.get(p.id)) && !wentOwnWay(byId.get(p.id)))) {
       inactive[id] = 'One of these tasks was changed or recorded elsewhere. Their individual times take priority.'
     } else {
       hosts[id] = plan
-      for (const p of plan.parts) if (placedPartClock(byId.get(p.id),p)) where[p.id] = saved.where[p.id]
+      for (const p of plan.parts) if (placedPartClock(byId.get(p.id),p)) where[p.id] = { ...saved.where[p.id], start:p.start }
     }
   }
   // A repeating task can be a component too, as itself (Vivian, 2026-12-26). Its

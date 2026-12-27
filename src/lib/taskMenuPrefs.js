@@ -25,7 +25,6 @@ export const TASK_MENU_ROWS = [
   { id: 'date',     label: 'Date',          hint: 'Which day it lands on.' },
   { id: 'time',     label: 'Time & length', hint: 'Start, end and duration.' },
   { id: 'fixedtime', label: 'Fixed time',   hint: 'Stays put when you shift your day. Everything without it moves along.' },
-  { id: 'during',   label: 'Show another task inside this one', hint: 'Group a nearby task into this timeline row by its name.' },
   { id: 'record',   label: 'Record details', hint: 'The fields a record label asks for. Only shows when one is picked.' },
   { id: 'repeat',   label: 'Repeat',        hint: 'Turn it into a recurring task.' },
   { id: 'routine',  label: 'Routine',       hint: 'File it under a morning/night routine.' },
@@ -42,7 +41,7 @@ export function taskMenuRow(id) { return TASK_MENU_ROWS.find(r => r.id === id) |
 
 // The out-of-the-box arrangement — today's sheet, with Labels first and the
 // record fields right behind them.
-export const DEFAULT_PRIMARY = ['labels', 'record', 'date', 'time', 'fixedtime', 'during', 'repeat', 'routine', 'color']
+export const DEFAULT_PRIMARY = ['labels', 'record', 'date', 'time', 'fixedtime', 'repeat', 'routine', 'color']
 export const DEFAULT_MORE    = ['block', 'autodone', 'med', 'remind', 'person', 'location']
 
 function clean(list, taken) {

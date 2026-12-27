@@ -381,9 +381,9 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
     ])
     const shownRec = new Set(recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).map(o => o.id))
     return [
-      ...occs.filter(o => (o.block ? shownRec.has(o.id) : auto.has(o.id)) && o._dur)
+      ...occs.filter(o => (o.block ? shownRec.has(o.id) : auto.has(o.id) || layout.hosts[o.id]) && (o._dur || layout.hosts[o.id]))
         .map(o => ({ id:o.id, ...windows(o.id, o._time, o._dur) })),
-      ...dayCs.filter(c => (c.block || auto.has(c.id)) && c.durationMins)
+      ...dayCs.filter(c => (c.block || auto.has(c.id) || layout.hosts[c.id]) && (c.durationMins || layout.hosts[c.id]))
         .map(c => ({ id:c.id, ...windows(c.id, c.time, c.durationMins) })),
     ]
   }

@@ -39,7 +39,7 @@ export function repeatSummary({ freq, interval = 1, days, date }) {
   return `${every ? `Every ${interval} weeks` : 'Weekly'} · ${daysSummary(days)}`
 }
 
-const inp = { width:'100%', fontSize:14, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', boxSizing:'border-box', flex:1 }
+const inp = { background:'var(--glass)', color:'var(--text)', width:'100%', fontSize:14, padding:'10px 12px', borderRadius:10, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', boxSizing:'border-box', flex:1 }
 const heading = { fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase' }
 const clearBtn = { fontSize:11, padding:'8px 12px', borderRadius:16, cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, border:'1px solid var(--border)', background:'white', color:'var(--muted)', whiteSpace:'nowrap' }
 const FREQS = [['once','Once'],['daily','Daily'],['weekly','Weekly'],['monthly','Monthly'],['yearly','Yearly']]
