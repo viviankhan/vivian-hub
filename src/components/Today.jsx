@@ -63,7 +63,7 @@ import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes,
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
-import { driftReminders, driftWords } from '../lib/drift.js'
+import { driftReminders, driftWords, notYet, laterReminder, LATER_MINS } from '../lib/drift.js'
 import { PromptSheet } from './PromptCheckIn.jsx'
 import { savedYou } from '../lib/callYou.js'
 import CalendarLegend from './CalendarLegend.jsx'
@@ -1623,6 +1623,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
   }
   const pauseKeyFor = (task) => `${dateKey}:${task.id}`
+  // "Not yet" was tapped; and "10 more minutes", kept so a reload doesn't lose it.
+  const [notNow, setNotNow] = useState(false)
+  const [askLater, setAskLater] = useState(() => { try { const x = JSON.parse(localStorage.getItem('bloom_ask_later')); return x?.at > Date.now() ? x : null } catch { return null } })
   // What a tapped "Are you showering right now?" is about (lib/drift.js).
   const [doing, setDoing] = useState(() => { try { return new URLSearchParams(window.location.search).get('doing') } catch { return null } })
   useEffect(() => {
@@ -3573,10 +3576,12 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const doNowTask = doNow && (doNow.item || doNow.upcoming) ? doNowTasks.get((doNow.item || doNow.upcoming).key) || null : null
   // On your phone when it's time for a shower: one gentle question, sent by the
   // cloud only if you really are (lib/drift.js). Tapping it asks here (doingSheet).
-  const driftList = !isToday ? null : (() => {
+  const lastTick = (() => {
     const ticks = Object.values(stepTimes.manualChecks?.[dateKey] || {}).flatMap(x => Object.values(x || {}))
     const ran = (stepTimes.runs || []).filter(r => r.day === dateKey).map(r => r.at || 0)
-    const lastTick = Math.max(0, ...ticks, ...ran)
+    return Math.max(0, ...ticks, ...ran)
+  })()
+  const driftList = !isToday ? null : (() => {
     const open = doNowItems.filter(it => !it.done && (it === doNow?.item || it.start > now))
     return driftReminders({ now: Date.now(), nick: savedYou()?.nick || '', url: import.meta.env.BASE_URL || '/',
       items: open.map(it => {
@@ -3589,15 +3594,35 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const driftSig = driftList && JSON.stringify(driftList)
   useEffect(() => { if (driftList) setExtraReminders('drift', driftList) }, [driftSig])   // eslint-disable-line react-hooks/exhaustive-deps
   // "Are you showering right now?", from the notification, in the blob's sheet.
-  // Yes leaves you to it. Already did ticks it. Not yet asks how you are, since
-  // being stuck is often about that. Nothing is marked as missed.
-  const doingSheet = (() => {
-    const task = doing && [...doNowTasks].find(([k]) => doing === `${dateKey}/${k}` || doing.startsWith(`${dateKey}/${k}/`))
+  // Yes leaves you to it. Already did ticks it. Not yet gets an answer from what
+  // was logged (notYet), with Focus, a reminder, or "Didn't get to it" to pick.
+  const askedAbout = (at) => {
+    const task = isToday && at && [...doNowTasks].find(([k]) => at === `${dateKey}/${k}` || at.startsWith(`${dateKey}/${k}/`))
     if (!task) return null
-    const [key, t] = task, [sid, cid] = doing.slice(`${dateKey}/${key}/`.length).split('/')
+    const [key, t] = task, [sid, cid] = at.slice(`${dateKey}/${key}/`.length).split('/')
     const step = sid && stepsOf(t).find(x => x.id === sid), sub = cid && (subStepsOf(t)[sid] || []).find(c => c.id === cid)
     if (settled(t) || (sid && (!step || answered(t, sid, step))) || (cid && (!sub || answered(t, subKey(sid, cid), sub, step.done)))) return null
-    const close = () => setDoing(null)
+    return { t, sid, cid, text: sub?.text || step?.text || t.title || stripTimePrefix(t.label || '') }
+  }
+  const doingSheet = (() => {
+    const x = askedAbout(doing)
+    if (!x) return null
+    const { t, sid, cid, text } = x
+    const close = () => { setDoing(null); setNotNow(false) }
+    if (notNow) {
+      const start = t._mins == null ? 0 : dayStartMs + t._mins * 60000
+      const r = notYet({ sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [] })
+      const picks = {
+        start: ['Start it', () => { close(); openFocus(t) }],
+        later: [`${LATER_MINS} more minutes`, () => { const later = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(later); try { localStorage.setItem('bloom_ask_later', JSON.stringify(later)) } catch {} }],
+        missed: [NOT_DONE_LABEL, () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }],
+      }
+      const rest = ['start', 'later', 'missed'].filter(k => k !== r.first)
+      return <PromptSheet key="not-yet" title={r.say} sub={r.seen.join(' ')} testId="doing-next" onClose={close}>
+        <button type="button" className="rail-log" data-testid={`next-${r.first}`} onClick={picks[r.first][1]}>{picks[r.first][0]}</button>
+        <div className="mind-links">{rest.map(k => <button key={k} type="button" className="mind-link" data-testid={`next-${k}`} onClick={picks[k][1]}>{picks[k][0]}</button>)}</div>
+      </PromptSheet>
+    }
     const did = () => {
       close()
       if (cid) { markManualCheck(t, subKey(sid, cid)); setSubStep(t, sid, cid, true) }
@@ -3605,14 +3630,19 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       else if (sid) { markManualCheck(t, sid); toggleSubtask(t, sid) }
       else syncToggle(t.id, t.title || t.label, t.tag, t.isCommitment ? null : dateKey, true)
     }
-    return <PromptSheet title={driftWords(sub?.text || step?.text || t.title || stripTimePrefix(t.label || ''))} testId="doing-sheet" onClose={close}>
+    return <PromptSheet key="doing" title={driftWords(text)} testId="doing-sheet" onClose={close}>
       <button type="button" className="rail-log" data-testid="doing-yes" onClick={close}>Yes</button>
       <div className="mind-links">
         <button type="button" className="mind-link" data-testid="doing-did" onClick={did}>Already did</button>
-        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => { close(); window.dispatchEvent(new Event('bloom-how-are-you')) }}>Not yet</button>
+        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => setNotNow(true)}>Not yet</button>
       </div>
     </PromptSheet>
   })()
+  // Asked again after the ten minutes, unless it's answered by then.
+  const laterAbout = askLater && askLater.at > Date.now() ? askedAbout(askLater.key) : null
+  const laterList = laterAbout ? [laterReminder(askLater, { nick: savedYou()?.nick || '', text: laterAbout.text, url: import.meta.env.BASE_URL || '/' })] : []
+  const laterSig = JSON.stringify(laterList)
+  useEffect(() => { if (isToday) setExtraReminders('driftLater', laterList) }, [laterSig, isToday])   // eslint-disable-line react-hooks/exhaustive-deps
   // ?now=1: open Focus Now on that task once the day is worked out.
   useEffect(() => {
     if (!doNowOpen || !doNow) return

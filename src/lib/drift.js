@@ -8,6 +8,7 @@
 //
 //   offPhone(text)       → true for things like a shower, that the phone isn't part of
 //   driftWords(text)     → the question
+//   notYet(ctx)          → what to say to "Not yet", from what the phone and she already logged
 //   driftReminders(ctx)  → reminders for the cloud queue (lib/notifications.js)
 //
 // The app can't see which app you're in while it's closed, so it only queues the
@@ -16,6 +17,9 @@
 // Pure: tests/drift.test.mjs.
 import { called } from './callYou.js'
 import { GRACE_MINS } from './doNow.js'
+import { isVideoApp, isAlwaysOn } from './usage.js'
+import { energyOf } from './energy.js'
+import { isTiring } from './care.js'
 
 const MIN = 60000
 // Minutes after a step became the one to do.
@@ -53,3 +57,34 @@ export function driftReminders({ items = [], now, nick = '', url = '/' }) {
   }
   return out
 }
+
+// "Not yet." Vivian (2026-12-27), of it asking how she was: "It literally knows what
+// I'm doing from logs on me phone so it can extrapolate what to say next". So it
+// says what was logged and offers what fits, and doesn't ask what it can see.
+//   since        when it became the one to do
+//   → { seen: [lines], say, first: 'start' | 'later' }
+const clock = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const HOUR = 60 * MIN
+export function notYet({ sessions = [], since, now, checkins = [], episodes = [], effects = [] }) {
+  const used = sessions.filter(x => x.app && x.app !== 'Bloom' && !isAlwaysOn(x.app) && x.e > since && x.s <= now).sort((a, b) => a.s - b.s)
+  const apps = [...new Set(used.map(x => x.app))], last = used[used.length - 1], seen = []
+  const c = [...checkins].map(x => ({ at: Date.parse(x.ts || ''), energy: energyOf(x) })).filter(x => x.at <= now && now - x.at < 4 * HOUR && x.energy != null).sort((a, b) => b.at - a.at)[0]
+  const low = !!c && c.energy <= 2.5
+  const hard = episodes.filter(e => !e.end && now - Date.parse(e.start) < 24 * HOUR).map(e => effects.find(f => f.id === e.effectId)).filter(isTiring).map(f => f.name)
+  if (low) seen.push(`You logged low energy at ${clock(c.at)}.`)
+  if (hard.length) seen.push(`Still going: ${[...new Set(hard)].join(', ')}.`)
+  if (apps.length) {
+    const names = apps.length > 4 ? [...apps.slice(0, 3), `${apps.length - 3} more`] : apps
+    seen.push(`${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} since ${clock(Math.max(since, used[0].s))}.`)
+  }
+  const show = last && isVideoApp(last.app) ? last.app : ''
+  const say = low || hard.length ? `Want to keep it quick${show ? `, with ${show} on` : ''}?`
+    : show ? `Want to do it with ${show} on?`
+    : apps.length === 1 ? `Want to finish up in ${last.app} first?`
+    : apps.length ? 'Want me to start it for you?' : 'Want to start it now?'
+  return { seen, say, first: say.startsWith('Want to finish') ? 'later' : 'start' }
+}
+
+// "10 more minutes": the same question again then, wherever she is.
+export const LATER_MINS = 10
+export const laterReminder = ({ key, at }, { nick = '', text, url = '/' }) => ({ id: `later:${at}:${key}`, at, name: called('Hey', nick), body: driftWords(text), url: `${url}?doing=${encodeURIComponent(key)}`, trigger: true })

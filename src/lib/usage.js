@@ -201,6 +201,8 @@ export function usualMins(byDay, exceptKey = '') {
 // Video apps: time in them is watching. (Also what lib/phase.js counts as
 // passive screen time.)
 export const VIDEO_APP = /crunchyroll|netflix|prime video|youtube|hulu|disney|max\b|twitch|tiktok|plex|vlc|tubi|peacock|paramount/i
+// Music, maps, the clock: on while you do something else.
+export const isAlwaysOn = (name) => FRONT_LEAVE.test(String(name || ''))
 export const isVideoApp = (name) => VIDEO_APP.test(String(name || ''))
 
 // A steady colour for a name: a shade between the theme's own two colours, so

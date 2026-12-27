@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { drifting } from '../src/lib/usage.js'
-import { LOOK_AT, driftReminders, driftWords, offPhone } from '../src/lib/drift.js'
+import { LOOK_AT, driftReminders, driftWords, offPhone, notYet } from '../src/lib/drift.js'
 const T = Date.parse('2026-12-26T21:58:00'), MIN = 60000
 const rows = (...xs) => xs.map(([task_id, m]) => ({ task_id, at: new Date(T + m * MIN).toISOString() }))
 const on = (mins, ...xs) => drifting(rows(...xs), T, T + mins * MIN)
@@ -39,6 +39,24 @@ assert.deepEqual(q({}, { now: T + 10 * MIN }).map(r => r.id), q().slice(1).map(r
 assert.equal(new URL(q()[0].url, 'https://x.y').searchParams.get('doing'), 'd/wd/s2')
 assert.equal(q({ dose: true }).length + q({ paused: true }).length + q({ step: 'MCAT' }).length, 0)
 assert.equal(q({ title: 'Shower', step: 'Shampoo' })[0].id.endsWith(':d/wd'), true)
+
+// "Not yet", answered from what was logged.
+const use = (...xs) => xs.map(([app, a, b]) => ({ app, s: T + a * MIN, e: T + b * MIN }))
+const say = (sessions, o = {}) => notYet({ sessions, since: T, now: T + 16 * MIN, ...o })
+const tired = { checkins: [{ ts: new Date(T - 30 * MIN).toISOString(), energy: 2, energyPicked: true }] }
+const night = say(use(['Crunchyroll', 0, 2], ['Netflix', 2, 5], ['Firefox', 5, 9], ['Gmail', 9, 10], ['Bloom', 15, 16]), tired)
+assert.equal(night.say, 'Want to keep it quick?')
+assert.match(night.seen[0], /^You logged low energy at /)
+assert.match(night.seen[1], /^Crunchyroll, Netflix, Firefox and Gmail since /)
+assert.equal(say(use(['Netflix', 1, 15]), tired).say, 'Want to keep it quick, with Netflix on?')
+assert.equal(say(use(['Firefox', 1, 3], ['Netflix', 3, 15])).say, 'Want to do it with Netflix on?')
+assert.deepEqual([say(use(['Claude', 1, 15])).say, say(use(['Claude', 1, 15])).first], ['Want to finish up in Claude first?', 'later'])
+assert.equal(say(use(['Firefox', 1, 3], ['Gmail', 3, 15])).say, 'Want me to start it for you?')
+assert.deepEqual(say(use(['Spotify', 1, 15], ['Firefox', -9, -1])), { seen: [], say: 'Want to start it now?', first: 'start' }, 'claims nothing it has no record of')
+const ep = (h, end = null) => ({ episodes: [{ effectId: 'fx-nausea', start: new Date(T - h * 60 * MIN).toISOString(), end }], effects: [{ id: 'fx-nausea', name: 'Nauseous' }] })
+assert.deepEqual(say([], ep(3)).seen, ['Still going: Nauseous.'])
+assert.equal(say([], ep(3, 'x')).seen.length + say([], ep(40)).seen.length, 0, 'ended, or long forgotten')
+assert.equal(say([], { checkins: [{ ts: new Date(T).toISOString(), energy: 3 }] }).seen.length, 0)
 
 const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const cut = (f) => { const t = src(f); return t.slice(t.indexOf('// <drifting>'), t.indexOf('// </drifting>')).replace(/: (any\[\]|any|number)(?=[,)\s])/g, '').replace('export ', '').replace(/\s+/g, ' ') }

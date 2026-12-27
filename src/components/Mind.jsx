@@ -658,10 +658,7 @@ export function useMindWatch({
     } catch {}
     const onMsg = (e) => { if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('checkin=1')) setAskedIn(true); if (e.data?.type === 'notification-click' && String(e.data.url || '').includes('care=1')) setAskedCare(true) }
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
-    // "Not yet", to "Are you showering right now?" (Today.jsx doingSheet).
-    const onAsk = () => setAskedIn(true)
-    window.addEventListener('bloom-how-are-you', onAsk)
-    return () => { window.removeEventListener('bloom-how-are-you', onAsk); try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
+    return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
   // When you'd need to be asleep for the coming morning's first thing. Kept
   // on the server too, so the phone can be told while Bloom is closed.
