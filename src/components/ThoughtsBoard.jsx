@@ -6,6 +6,7 @@
 // A note can carry photos, and notes can be filed into folders: a folder is a
 // tile pinned to the board that opens onto a board of its own, holding the
 // notes placed inside it.
+import GrowField from './GrowField.jsx'
 import SheetHead from './SheetHead.jsx'
 import { freeSpot } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
@@ -32,6 +33,9 @@ function fmtStamp(iso) {
 function inkFor(color) { return '#4A4030' }
 // A clear spot on the board (no folder) or inside a folder (lib/boardSpot.js).
 const spotIn = (fid, notes, folders, exceptId = null) => freeSpot([...(notes || []).filter(t => t.id !== exceptId && (t.folderId || null) === (fid || null)), ...(fid ? [] : (folders || []))])
+
+// A task made from a note is named by its first line; the whole note goes in its notes.
+const titleOf = (text) => (text || '').trim().split('\n')[0].trim()
 
 const noteBtn = { fontSize:12, lineHeight:1, background:'rgba(255,255,255,.55)', border:'none', borderRadius:6, padding:'3px 5px', cursor:'pointer' }
 
@@ -73,8 +77,8 @@ function Sticky({ t, control = null, onSchedule, onComplete, onDelete, onAddPhot
       {folderName && <div style={{ fontSize:9.5, fontWeight:700, color:'rgba(74,64,48,.7)' }}><InlineIcon id="folder" /> {folderName}</div>}
       {draft !== null ? (
         <div style={{ display:'grid', gap:6 }}>
-          <textarea aria-label="Thought text" value={draft} disabled={editingBusy} onChange={e => setDraft(e.target.value)} rows={3}
-            style={{ width:'100%', boxSizing:'border-box', font:'inherit', resize:'vertical' }} />
+          <GrowField lists aria-label="Thought text" value={draft} disabled={editingBusy} onChange={e => setDraft(e.target.value)}
+            style={{ width:'100%', font:'inherit' }} />
           <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
             <button type="button" disabled={editingBusy || (!edited && !ids.length)} onClick={saveEdit} style={noteBtn}>Save</button>
             <button type="button" disabled={editingBusy} onClick={() => { setDraft(null); setEditError('') }} style={noteBtn}>Cancel</button>
@@ -138,6 +142,22 @@ function FolderTile({ f, count, compact }) {
       </div>
     </div>
   )
+}
+
+// ── A note's place on the board ───────────────────────────────
+// Its real height keeps a long list from running off the bottom, and the board
+// grows to hold it.
+function Spot({ t, onHeight, style, children, ...rest }) {
+  const ref = useRef(null)
+  const [h, setH] = useState(140)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { setH(el.offsetHeight); onHeight(t.id, el.offsetHeight) })
+    ro.observe(el)
+    return () => { ro.disconnect(); onHeight(t.id, 0) }
+  }, [t.id])   // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={ref} {...rest} style={{ ...style, top:`max(12px, min(${t.y}%, calc(100% - ${h + 16}px)))` }}>{children}</div>
 }
 
 // ── Board ──────────────────────────────────────────────────────
@@ -208,6 +228,9 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
   // ── Drag a sticky note or a folder around the board ──────────
   const boardRef = useRef(null)
+  const [heights, setHeights] = useState({})
+  const noteHeight = (id, h) => setHeights(now => now[id] === h ? now : { ...now, [id]: h })
+  const tallest = Math.max(0, ...Object.values(heights))
   const dragRef = useRef(null)
   const startDrag = (e, kind, item) => {
     // Let the buttons and photos work — only drag from the body.
@@ -476,10 +499,9 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
       {/* Add a thought */}
       <div style={{ display:'flex', gap:8, marginBottom: 6, alignItems:'flex-start' }}>
-        <textarea value={text} onChange={e => setText(e.target.value)}
-          placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"} rows={1}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addThought() } }}
-          style={{ flex:1, fontSize:13, padding:'11px 14px', borderRadius:12, border:'1px solid var(--border)', resize:'vertical', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.5, minHeight:0 }} />
+        <GrowField lists value={text} onChange={e => setText(e.target.value)}
+          placeholder={openFolder ? `Add a note to ${openFolder.name || 'this folder'}…` : "What's on your mind?"}
+          style={{ flex:1, fontSize:13, padding:'11px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.5 }} />
         <button onClick={addThought} disabled={!canPin}
           style={{ background: canPin ? 'linear-gradient(135deg, #F7DDB0, #FBD1DE)' : '#E5E7EB', color: canPin ? '#5A4030' : '#9CA3AF', border:'none', borderRadius:12, padding:'11px 18px', fontSize:13, fontWeight:700, cursor: canPin ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', whiteSpace:'nowrap' }}>
           + Pin it
@@ -551,7 +573,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       ) : !asList ? (
         // ── Scattered board ──
         <div ref={boardRef} style={{
-          position:'relative', minHeight:'64vh', borderRadius:16, overflow:'hidden',
+          position:'relative', minHeight:`max(64vh, ${tallest + 40}px)`, borderRadius:16, overflow:'hidden',
           border:'1px solid #D8C7A8',
           background:'repeating-linear-gradient(45deg, #E9D8B8 0 2px, #E4D2AE 2px 4px), radial-gradient(circle at 50% 40%, #EAD9B9, #DFC9A2)',
           boxShadow:'inset 0 2px 18px rgba(120,95,50,.28)',
@@ -572,16 +594,16 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
           {sorted.map(t => {
             const dragging = dragId === t.id
             return (
-              <div key={t.id}
+              <Spot key={t.id} t={t} onHeight={noteHeight}
                 onPointerDown={e => startDrag(e, 'note', t)}
                 style={{ position:'absolute', width:150,
-                  left:`min(${t.x}%, calc(100% - 158px))`, top:`min(${t.y}%, calc(100% - ${photoIds(t).length ? 230 : 140}px))`,
+                  left:`min(${t.x}%, calc(100% - 158px))`,
                   touchAction:'none', cursor: dragging ? 'grabbing' : 'grab',
                   zIndex: dragging ? 5 : 2, transition: dragging ? 'none' : 'box-shadow .15s' }}>
                 <div style={{ position:'relative', transform: dragging ? 'scale(1.05)' : 'none', transition:'transform .12s' }}>
                   <Sticky t={t} {...stickyProps} />
                 </div>
-              </div>
+              </Spot>
             )
           })}
         </div>
@@ -627,7 +649,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
 
       {scheduling && (
         <AddItemModal
-          presetText={scheduling.text || 'Photo note'}
+          presetText={titleOf(scheduling.text) || 'Photo note'}
+          presetDescription={/\n/.test((scheduling.text || '').trim()) ? scheduling.text.trim() : ''}
           categories={categories}
           routines={routines}
           templates={taskTemplates}

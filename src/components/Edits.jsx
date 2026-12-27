@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Lists in Thoughts: Enter makes a new line',
+    changes: [
+      'Enter in the Thoughts box starts a new line now. Only “Pin it” pins the note.',
+      'Start a line with “- ” or “1. ” and the next one starts by itself. Enter on an empty one ends the list. It works when you edit a pinned note too.',
+      'The box grows with what you write, and a long list on the board isn’t cut off at the bottom.',
+      'Scheduling a note with several lines names the task by its first line and puts the whole note in the task’s notes.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'No more gray block behind “Do this now”',
     changes: [
       'With the layers sidebar open, its background ran up behind “Do this now” as a solid block. The sidebar starts where your day starts now, with a rounded corner on the night sky, so nothing shows behind the cards above it.',
