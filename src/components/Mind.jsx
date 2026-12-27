@@ -117,7 +117,7 @@ export function useMindWatch({
   ready, now, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
-  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUnlistedOn = null,
+  emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUnlistedOn = null, nightDoneOn = null,
   persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null, openDaybreak = null, closeSettings = null,
   medsLeft = () => false, medsVer = '',   // is a dose planned before then still not checked off (App.jsx)
 }) {
@@ -704,7 +704,7 @@ export function useMindWatch({
   }, [mind, snoozedUntil, now, today, sessions, rules, addTimeLog])
 
   // ── Goodnight (lib/goodnight.js) ─────────────────────────────
-  // Eight and a half hours before the time you wake (or at bedtime, if that's sooner), the blob on Today thinks "Zzz".
+  // Eight and a half hours before the time you wake (or at bedtime, if that's sooner), or once the night routine or the day's last task is done, the blob on Today thinks "Zzz".
   // Nothing opens by itself. Tapping it starts the evening: any question Bloom
   // still has waiting, one check-in, the day said back, then goodnight and the
   // day's coin. `nightOpen` holds the day while its goodnight is on screen, so
@@ -720,7 +720,8 @@ export function useMindWatch({
   const [naming, setNaming] = useState(false)
   const badges = mind?.badges
   const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
-  const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, fromAt: (date) => zzzFromMs(nightPlan(date)), seen: nightSeen }) : null), [mind, rules.goodnight, askAt, nightPlan, now, nightSeen])
+  const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, fromAt: (date) => zzzFromMs(nightPlan(date)), seen: nightSeen,
+    ready: ready && nightDoneOn ? (date) => nightDoneOn(date, now) : null, wakeOn: (date) => wakeFor({ ...nightPlan(shiftDay(date, -1)), date })?.at ?? null }) : null), [mind, rules.goodnight, askAt, nightPlan, ready, nightDoneOn, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightOpen || nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
   // The day said back, as it stands now (lib/goodnight.js dayRecap). Time blocks

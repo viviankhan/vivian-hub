@@ -188,6 +188,16 @@ console.log('\n— kept —')
     eq('the Zzz comes 8½ hours before you wake, and bedtime stays put', [hm2(zzzOf(D)), hm2(bedOf(D))], ['22:30', '00:10'])
     eq('it stays until three hours after bedtime', ['2026-12-09T22:29', '2026-12-09T22:30', '2026-12-09T23:05', '2026-12-10T03:09', '2026-12-10T03:10'].map(zzz), [null, D, D, D, null])
     eq('a sooner bedtime still wins, and no plan is no Zzz', [hm2(G.zzzFromMs({ date: D, tonight: [row('Sleep', '2026-12-09T21:30')], morning: late.morning.slice(1) })), G.zzzFromMs({ date: D })], ['21:30', null])
+    const R = (items, more = {}) => ({ title: 'Night routine', block: true, startMs: 10, endMs: 90, items, ...more }), yes = { done: true }, no = { missed: true }, open = {}
+    eq('night routine done: all ticked, or answered with one done, or ticked itself', [[R([yes, yes])], [R([yes, no])], [R([], yes)], [R([yes, open])], [R([no, no])], [R([])], [R([yes], no)], []].map(G.eveningDone), [true, true, true, false, false, false, false, false])
+    const T = (title, at, more = {}) => ({ title, startMs: at, endMs: at + 5, ...more })
+    eq('the last task of the day done, though one before it is open', [G.eveningDone([T('Laundry', 1), T('Read', 100, yes)]), G.eveningDone([T('Laundry', 1, yes), T('Read', 100)])], [true, false])
+    eq('one you didn’t get to is passed over, and Sleep isn’t the last task', [G.eveningDone([T('Laundry', 1, yes), T('Read', 100, no), T('Sleep', 200, { block: true })]), G.eveningDone([T('Laundry', 1), T('Read', 100, no)])], [true, false])
+    eq('the routine is enough with something still after it', G.eveningDone([R([yes]), T('Read', 100)]), true)
+    const did = (t, seen) => G.goodnightDue({ now: ms(t), askAt: bedOf, fromAt: zzzOf, ready: (d) => d === D, wakeOn: () => ms('2026-12-10T07:00'), seen })?.date ?? null
+    eq('then the Zzz is there from two hours sooner, and until you wake', ['2026-12-09T20:29', '2026-12-09T20:30', '2026-12-10T04:30', '2026-12-10T07:00'].map(t => did(t)), [null, D, D, null])
+    eq('not once goodnight is said', did('2026-12-09T23:00', () => true), null)
+    eq('with no bedtime at all, from 8 PM', ['2026-12-09T19:59', '2026-12-09T21:00'].map(t => G.goodnightDue({ now: ms(t), askAt: () => null, ready: (d) => d === D })?.date ?? null), [null, D])
     const askAt = (d) => (d === '2026-12-09' ? ms('2026-12-09T22:30') : null)
     eq('due from then, for that night only', [G.goodnightDue({ now: ms('2026-12-09T22:29'), askAt }), G.goodnightDue({ now: ms('2026-12-10T00:25'), askAt })?.date, G.upcomingGoodnights({ now: ms('2026-12-09T12:00'), askAt }).map(g => g.date)], [null, '2026-12-09', ['2026-12-09']])
   }

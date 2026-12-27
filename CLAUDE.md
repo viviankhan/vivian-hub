@@ -257,7 +257,8 @@ should be my 'start now?' And then enter focus mode for that." The last page is 
 
 Vivian (2026-12-26): Bloom should "nudge me gently that I need to sleep soon" and "tell me to exit X app", and know that she
 hasn't taken her meds and "reschedule for when I next open the app". One bedtime, from her schedule, goes by `sleepAskMs`. The blob's
-"Zzz" doesn't wait for a late Sleep block: it comes 8½ hours before she wakes if that's sooner (`zzzFromMs`). The
+"Zzz" doesn't wait for a late Sleep block: it comes 8½ hours before she wakes if that's sooner (`zzzFromMs`), and (2026-12-27) "should ALWAYS appear after I've completed my nightly routine"
+and "after the last task" of the day (`eveningDone`), near bedtime. The
 reminders are `nightReminders` in `src/lib/goodnight.js`; `send-reminders` and `place-hook` add the app (`frontApp`, copied from
 `src/lib/usage.js`; a change there has to be copied and both functions deployed). At most one after bedtime. The meds part is `src/lib/medCheck.js`.
 
