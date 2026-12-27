@@ -192,6 +192,7 @@ interpretation of data", and "keep the general design and appearance". So the lo
 - "keep screening for that. Kind of lost information" (2026-12-27): when something is recorded, check that Insights reads it, wherever it was kept (`allMoods`), and that what it isn't (moved, skipped) isn't counted as done.
 - "Literally anything can be considered" (2026-12-27), asked about weather. So sun, warmth, rain or snow (`pastWeather`), and time with Claude or ChatGPT are looked at like anything else (`DRIVERS`). How long the day is isn't: in under a year it can't be told from time going by.
 - "A streak of deleted/missed tasks can be very informative" (2026-12-27). That is `slippedDays` (`src/lib/slipped.js`): what she skipped, moved, took off or deleted, and days in a row of it, beside mood and the rest. It's for finding patterns, never shown as a tally.
+- "Look at all the information inputs" (2026-12-27). Every kind of record was checked against what the patterns read; the ones left out were added in `src/lib/dayInputs.js`. Left out on purpose: websites (a laptop left on looks like use all day), food (too few days so far) and photos. A new input goes in there, and a day that can't be told is unknown, never 0.
 - How much she logs changes a lot from month to month. More logged isn't more of it.
 
 Then: "the blob is hungry for more information to add to the data set to flesh out who I am". That is `src/lib/whoAsk.js`: only what can't be worked out, from what Bloom has seen.

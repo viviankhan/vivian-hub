@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Insights reads more of what you already record',
+    changes: [
+      'Your conditions are now looked at beside mood, energy, phone time and the rest, both ways round and over the whole year. Before, only the last 28 days and the four most common were used. Good ones, like Well-rested, don’t count as a condition here.',
+      'So are how long you’re away from home, how much was booked besides what repeats, and how many songs you played.',
+      'A day Bloom can’t tell about is left out, not counted as zero.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Insights looks at what gets moved, the weather, and time with Claude and ChatGPT',
     changes: [
       'Tasks you skip, move, take off a day or delete are looked at beside your mood, energy and the rest, both ways round, and so is 3 days or more of that in a row. Duplicates and tests you cleared away don’t count, and an empty circle never does.',
