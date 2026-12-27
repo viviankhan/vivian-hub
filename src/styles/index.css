@@ -3377,13 +3377,13 @@ body:has(:is(.mind-sheet, .rail-overlay > .rail-sheet):not([data-put-by])) .bloo
 /* ── What you just closed ───────────────────────────────────────
    Small in the lower left for a few seconds, like a screenshot. A tap brings it back (lib/swipeClose.js). */
 [data-put-by]:not(.put-by *), [data-put-by]:not(.put-by *) * { visibility: hidden !important; pointer-events: none !important; }
-.put-by { position: fixed; left: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9500; width: 84px; padding: 0; overflow: hidden; cursor: pointer;
-  border: 2px solid var(--cream); border-radius: 16px; background: var(--sheet); box-shadow: 0 8px 26px color-mix(in srgb, var(--forest) 34%, transparent); animation: put-by .34s cubic-bezier(.2,.9,.3,1.1); transition: translate .15s; }
+.put-by { position: fixed; left: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 9500; width: 48px; padding: 0; overflow: hidden; cursor: pointer;
+  border: 2px solid var(--cream); border-radius: 11px; background: var(--sheet); box-shadow: 0 4px 14px color-mix(in srgb, var(--forest) 34%, transparent); animation: put-by .34s cubic-bezier(.2,.9,.3,1.1); transition: translate .15s; }
 .put-by > * { position: absolute !important; inset: 0 auto auto 0 !important; translate: none !important; transform: none !important; transform-origin: 0 0 !important; max-width: none !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; overflow: hidden !important; text-align: left; pointer-events: none; }
 .put-by > *, .put-by > * * { animation: none !important; transition: none !important; }
 .put-by:focus-visible { outline: 3px solid var(--forest); outline-offset: 2px; }
 @keyframes put-by { from { opacity: 0; transform: translate(60px, -140px) scale(2.4); } }
 @media (prefers-reduced-motion: reduce) { .put-by { animation: none; } }
 /* Undo sits above it. */
-body:has(.put-by) .bloom-feedback-stack { bottom: calc(236px + env(safe-area-inset-bottom)); }
-@media (min-width: 769px) { .put-by { bottom: 24px; } body:has(.put-by) .bloom-feedback-stack { bottom: 168px; } }
+body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-inset-bottom)); }
+@media (min-width: 769px) { .put-by { bottom: 24px; } body:has(.put-by) .bloom-feedback-stack { bottom: 112px; } }
