@@ -63,6 +63,15 @@ export function sleepAskMs({ date, tonight = [], morning = [], wake = '', readyM
   return up ? up.at - SLEEP_BEFORE_WAKE_MIN * MIN : null
 }
 
+// When the blob starts thinking "Zzz" that night: 8½ hours before you wake, or
+// your bedtime when that is sooner. A Sleep block that starts later (12:10 AM
+// before a 7:00 wake-up) is still your bedtime, and its reminders go by it, but
+// the Zzz doesn't wait for it. Takes what sleepAskMs takes.
+export function zzzFromMs(o = {}) {
+  const bed = sleepAskMs(o), up = bed == null ? null : wakeFor({ ...o, date: shiftDay(o.date, 1) })
+  return up ? Math.min(bed, up.at - SLEEP_BEFORE_WAKE_MIN * MIN) : bed
+}
+
 // When you wake on the morning of `date`: the time the alarm is for. Read in
 // this order:
 //   1. a wake-up on the schedule (wake up / get up / alarm / rise and shine),
@@ -121,11 +130,12 @@ export function shortcutRunLink(name, text = '') {
 //   seen(date) → true once that day's goodnight was said or waved off
 //   lead — minutes before `bedtime` that it starts
 //   askAt(date) — instead of a bedtime: the moment itself for that night (ms), or null for none
-export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => false, lead = GOODNIGHT_LEAD_MIN, askAt = null } = {}) {
+//   fromAt(date) — when it may start before that (zzzFromMs)
+export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => false, lead = GOODNIGHT_LEAD_MIN, askAt = null, fromAt = null } = {}) {
   if (!askAt && !HHMM.test(String(bedtime || ''))) return null
   const today = dayKeyOf(now)
   for (const date of [today, shiftDay(today, -1)]) {
-    const bedMs = askAt ? askAt(date) : bedMsFor(date, bedtime), at = bedMs - (askAt ? 0 : lead) * MIN
+    const bedMs = askAt ? askAt(date) : bedMsFor(date, bedtime), at = (askAt && fromAt?.(date)) || bedMs - (askAt ? 0 : lead) * MIN
     if (!Number.isFinite(bedMs)) continue
     if (now >= at && now < bedMs + GOODNIGHT_OPEN_MIN * MIN) return seen(date) ? null : { date, at, bedMs }
   }
