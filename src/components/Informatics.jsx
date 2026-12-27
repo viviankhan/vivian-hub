@@ -22,7 +22,7 @@ import HealthProfile from './HealthProfile.jsx'
 import { ScreenInsights } from './ScreenDay.jsx'
 import PlacesInsights, { usePlaceInsights, useTravels, fmtHM } from './PlacesInsights.jsx'
 import GoalsView from './GoalsView.jsx'
-import { goalProgress, lastProgress } from '../lib/goalProgress.js'
+import { goalMonths, goalProgress, lastProgress } from '../lib/goalProgress.js'
 import { useGoalTime } from '../lib/useGoalTime.js'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
 import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
@@ -204,7 +204,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const week = useMemo(() => { const d = new Date(); d.setDate(d.getDate() - 6); return { from: dayKey(d), to: todayStr() } }, [allEntries])   // eslint-disable-line react-hooks/exhaustive-deps
   const weekEntries = useMemo(() => filterByDates(allEntries, week.from, week.to), [allEntries, week])
   const { rank: goalRank, mine: goalsMine, known: goalsKnown, goals: myGoals } = useGoalTime({ entries: weekEntries, ...week, appUse, webRows, commitments, timeLogs, recurringTasks, placeStops })
-  const goalTime = useMemo(() => { const goals = goalsMine ? myGoals : [], now = goalProgress({ week: weekEntries, all: allEntries, rank: goalRank, goals, recurringTasks, today: week.to }); return { known: goalsKnown, goals, progress: [...now, ...lastProgress({ all: allEntries, goals, today: week.to, not: now.map(x => x.id) })] } }, [weekEntries, allEntries, goalRank, goalsMine, goalsKnown, myGoals, recurringTasks, week])
+  const goalTime = useMemo(() => { const goals = goalsMine ? myGoals : [], now = goalProgress({ week: weekEntries, all: allEntries, rank: goalRank, goals, recurringTasks, today: week.to }), months = goalMonths({ all: allEntries, goals, today: week.to }); return { known: goalsKnown, goals, progress: [...now, ...lastProgress({ all: allEntries, goals, today: week.to, not: now.map(x => x.id) })].map(x => ({ ...x, long: months[x.id.replace(/^goal:/, '')] })) } }, [weekEntries, allEntries, goalRank, goalsMine, goalsKnown, myGoals, recurringTasks, week])
   const answerFor = (asked) => {
     if (!asked) return null
     // "Jacob", "Jacob Ray CLL": everything logged with that person, narrowed

@@ -186,6 +186,7 @@ Vivian (2026-12-27): "from a scientists perspective please review the informatio
 interpretation of data", and "keep the general design and appearance". So the look stays, and what's said has to be true and mean something:
 - Shuffled records give about as many "first guesses" as hers do. So one isn't shown as a pattern until it stands out after counting everything tried, or new days back it up (`RULES` in `src/lib/scientist.js`). A new "goes with" line needs the same.
 - Say which it is, lately or long term. Usual is the 4 weeks before (`usual`), months are `longRun`, both in `ratingWords.js`, with how many days it's from.
+- "I have months of data" (2026-12-27), after Claude counted only her moods and called the earlier months thin. Finished tasks run from April, steadily from August. So check every kind of record before saying there's too little, and use the months: goals have theirs in `goalMonths` (`goalProgress.js`).
 - How much she logs changes a lot from month to month. More logged isn't more of it.
 
 Then: "the blob is hungry for more information to add to the data set to flesh out who I am". That is `src/lib/whoAsk.js`: only what can't be worked out, from what Bloom has seen.

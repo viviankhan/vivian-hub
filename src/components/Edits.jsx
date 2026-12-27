@@ -24,6 +24,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Insights uses your months of data',
+    changes: [
+      'Tap a goal in Insights and it also says how many days each month had something toward it, for up to the last 6 months, beside how many days you logged anything at all. The goal your work hours count toward leaves this out, as finished tasks alone would make it look much smaller than it is.',
+      'Patterns are looked for across the last year now, not the last 4 months.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Start after last, End before next',
     changes: [
       'Two new links under a task’s Start and End. “Start after last” starts it when the thing before it ends, and keeps its length. “End before next” ends it when the next thing starts. If you just picked a length, that stays and the start moves instead, like End now.',

@@ -1,7 +1,7 @@
 // What Goals may name as progress this week, on made-up records: laundry never,
 // one chore never, a saved goal or a kept commitment with what was recorded.
 import assert from 'node:assert/strict'
-import { goalProgress, lastProgress } from '../src/lib/goalProgress.js'
+import { goalMonths, goalProgress, lastProgress } from '../src/lib/goalProgress.js'
 import { computeEntries } from '../src/lib/insights.js'
 import { goalScene } from '../src/lib/scene.js'
 import { rankTime } from '../src/lib/compass.js'
@@ -60,4 +60,11 @@ assert.deepEqual(when({ recurringTasks: [{ id: 'n', title: 'Read a novel' }], lo
 assert.deepEqual(when({ commitments: [{ id: 'c', text: 'Chemistry report', date: key(-3), done: true }], log: [{ date: key(0), label: 'Chemistry report', storageKey: 'c' }] }), [key(0)])
 // Something deleted was not done.
 assert.deepEqual(when({ log: [{ date: key(1), label: 'Deleted: Chemistry report', tag: 'deleted' }] }), [])
+// Over the months: how many days each had something toward it, beside the days with anything logged.
+const chemG = goal('chem', 'Chemistry', 'chemistry'), many = (m, n, title) => Array.from({ length: n }, (_, i) => ({ date: `2026-${m}-${String(i + 1).padStart(2, '0')}`, title }))
+const months = [...many('09', 8, 'Lunch'), ...many('09', 3, 'Chemistry report'), ...many('10', 6, 'Lunch'), ...many('11', 2, 'Lunch'), ...many('12', 9, 'Chemistry report')]
+assert.deepEqual(goalMonths({ all: months, goals: [chemG], today }), { chem: 'Over the months, days with something toward it: 3 in September, none in October, and 9 in December. You logged anything at all on 8, 6, and 9 days in those months.' }, 'a month with hardly anything logged is left out')
+assert.deepEqual(goalMonths({ all: many('12', 9, 'Chemistry report'), goals: [chemG], today }), {}, 'one month is not a trend')
+assert.deepEqual(goalMonths({ all: months, goals: [{ ...chemG, atWork: true }], today }), {}, 'tasks alone are not the whole of a work goal')
+assert.deepEqual(goalMonths({ all: months, goals: [goal('art', 'Art', 'painting')], today }), {}, 'nothing toward it, nothing said')
 console.log('Goal progress: all passed')

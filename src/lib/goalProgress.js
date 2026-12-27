@@ -23,6 +23,10 @@
 //   lastProgress(input) → the goals with nothing in those days, and when each last had some.
 //                  They wait under More (`aside`), never among the last 7 days
 //
+//   goalMonths(input) → { goal id: a sentence }: on how many days each month something
+//                  went toward it, beside how many days had anything logged at all, as
+//                  how much is logged changes from month to month. Nothing when there's too little.
+//
 // Pure: tests/goalProgress.test.mjs.
 import { matchGoal } from './compass.js'
 import { fmtHours } from './insights.js'
@@ -71,4 +75,21 @@ export function lastProgress({ all = [], goals = [], today, not = [] }) {
     const ago = Math.round((new Date(today + 'T12:00:00') - new Date(e.date + 'T12:00:00')) / 86400000), when = `${ago} day${ago === 1 ? '' : 's'} ago`
     out.push({ id: 'goal:' + g.id, aside: true, mins: 0, icon: g.icon || null, last: e.date, ago: when, head: `The last progress you logged on ${g.name} was ${day(e.date)}.`, sub: `That was “${e.title}”, ${when}.`, glance: { text: `${g.name}, last ${when}`, short: `${g.name}, last ${when}`, name: g.name } }) }
   return out.sort((a, b) => b.last.localeCompare(a.last))
+}
+
+export const MONTHS = { back: 6, logged: 5, months: 3, days: 3 }
+export function goalMonths({ all = [], goals = [], today }) {
+  const past = all.filter(e => e?.date && e.date <= today), logged = new Map(), out = {}
+  for (const e of past) { const m = e.date.slice(0, 7); logged.set(m, (logged.get(m) || new Set()).add(e.date)) }
+  const months = [...logged.keys()].sort().slice(-MONTHS.back).filter(m => logged.get(m).size >= MONTHS.logged)
+  if (months.length < MONTHS.months || months.at(-1) !== today.slice(0, 7)) return out
+  const name = (m) => new Date(m + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long' }), list = (l) => new Intl.ListFormat('en-US').format(l)
+  for (const g of goals) {
+    // Hours at work count toward this one, and tasks alone would say far too little.
+    if (g.atWork) continue
+    const did = new Set(past.filter(e => e.goal === g.id || matchGoal({ ...e, cat: '' }, goals) === g.id).map(e => e.date)), n = months.map(m => [...did].filter(k => k.startsWith(m)).length)
+    if (n.reduce((a, b) => a + b, 0) < MONTHS.days) continue
+    out[g.id] = `Over the months, days with something toward it: ${list(months.map((m, i) => `${n[i] || 'none'} in ${name(m)}`))}. You logged anything at all on ${list(months.map(m => String(logged.get(m).size)))} days in those months.`
+  }
+  return out
 }

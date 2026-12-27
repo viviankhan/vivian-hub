@@ -80,6 +80,7 @@ function Item({ x, open, onOpen, onPart, ctx }) {
     {!open && <Living stretch className="cell" w={200} h={200} d={cellPath(200, 200, x.id.length)} spots={[{ x: 100, y: 70, r: 150, color: colorOf(pic || {}) }]} />}
     <button type="button" className="lv-say" aria-expanded={open} onClick={onOpen}><span className="tile-art"><Pic it={pic} size={side} /></span><span>{few(x)}</span></button>
     {open && <div className="lv-finding-in">{x.data ? <Data d={x.data} /> : <p><b>{x.head}</b>{x.sub && ` ${x.sub}`}</p>}
+      {x.long && <p>{x.long}</p>}
       {x.data && x.also && !x.id.startsWith('fx:') && <p>{x.also}</p>}
       {x.mark && <Marks id={x.mark} fb={ctx.fb} mark={ctx.mark} />}</div>}
   </div>

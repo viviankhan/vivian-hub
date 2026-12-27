@@ -10,6 +10,7 @@
 //   item: { id, head, sub, rank, glance, part?, t?, c?, mark? }
 //     head    the whole thing in one sentence        sub   what it rests on
 //     also    a sentence that follows it on the page
+//     long    the same thing over the months, a line of its own when it's opened
 //     glance  one short phrase for the blob, or null. { text, short, name } when
 //             a long name in it may be cut
 //     data    what it says when it's opened: this week beside your usual, the
