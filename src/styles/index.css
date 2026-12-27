@@ -3399,15 +3399,23 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-search input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 4px; font: 400 15px 'DM Sans', sans-serif; }
 .th-folder-name { flex: 1; min-width: 120px; border: 0; background: none; padding: 4px; font: 600 22px 'Cormorant Garamond', Georgia, serif; color: var(--forest); }
 .th-empty { border-radius: 24px; padding: 28px; text-align: center; }
-.th-board { position: relative; overflow: hidden; border-radius: 28px; border: 1px solid var(--glass-edge); box-shadow: var(--glass-lift);
-  background: linear-gradient(150deg, color-mix(in srgb, var(--bloom-header-start) 34%, transparent), color-mix(in srgb, var(--bloom-header-mid) 28%, transparent) 45%, color-mix(in srgb, var(--bloom-header-rose) 30%, transparent) 78%, color-mix(in srgb, var(--bloom-header-peach) 34%, transparent)); }
-.th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
-.th-grid > div { min-width: 0; display: grid; gap: 10px; }
+/* A corkboard: real cork's fleck (drawn as noise, so no shape repeats), in a frame of the theme's color. */
+.th-board { --cork: color-mix(in srgb, #E8CFA6 90%, var(--bloom-header-rose)); position: relative; overflow: hidden; border-radius: 22px; border: 7px solid color-mix(in srgb, var(--teal) 30%, var(--cream)); background: var(--cork);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--forest) 18%, transparent); }
+.th-board::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.38' numOctaves='3' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .17 2.4 1.6 0 0 -1.75'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23c)'/%3E%3C/svg%3E"); }
+.th-board::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 3px 14px color-mix(in srgb, var(--forest) 30%, transparent); }
+.th-board.flat { padding: 18px 12px 16px; }
+.th-board.flat > * { position: relative; z-index: 1; }
+.th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.th-grid > div { min-width: 0; display: grid; gap: 18px; }
 .th-folders { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; } .th-folders > * { width: 104px; }
-/* A folder is a round bubble, like the ones conditions are kept in. */
-.th-folder { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px; border-radius: 50%; text-align: center; color: var(--forest);
-  border: 1px solid var(--glass-edge); background: radial-gradient(circle at 32% 24%, var(--cream), color-mix(in srgb, var(--teal) 30%, var(--cream)) 85%); box-shadow: var(--glass-lift); }
-.th-folder b { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; font: 600 16px/1.05 'Cormorant Garamond', Georgia, serif; }
+/* A folder, pinned up. */
+.th-folder { position: relative; min-height: 74px; margin-top: 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 14px 11px 9px; border-radius: 0 7px 7px 7px; color: var(--forest);
+  --paper: color-mix(in srgb, var(--teal) 48%, var(--cream)); background: linear-gradient(color-mix(in srgb, var(--paper) 80%, var(--cream)), var(--paper)); box-shadow: 0 6px 12px color-mix(in srgb, var(--forest) 30%, transparent); }
+.th-folder::before { content: ''; position: absolute; left: 0; bottom: 100%; width: 48%; height: 10px; border-radius: 6px 9px 0 0; background: color-mix(in srgb, var(--paper) 88%, var(--forest)); }
+.th-pin-head { position: absolute; top: -7px; left: calc(50% - 7px); z-index: 1; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--cream), var(--teal) 45%, var(--forest)); box-shadow: 0 3px 3px color-mix(in srgb, var(--forest) 45%, transparent); }
+.th-folder b { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; font: 600 18px/1.05 'Cormorant Garamond', Georgia, serif; }
 .th-folder span { font-size: 10.5px; }
 .tone-0 { --tone: var(--bloom-header-peach); --tone2: var(--bloom-header-rose); }
 .tone-1 { --tone: var(--bloom-header-rose); --tone2: var(--bloom-header-mid); }
@@ -3416,8 +3424,10 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .tone-4 { --tone: var(--bloom-header-peach); --tone2: var(--bloom-header-start); }
 .tone-5 { --tone: var(--bloom-header-mid); --tone2: var(--bloom-header-rose); }
 .tone-6 { --tone: var(--bloom-header-rose); --tone2: var(--bloom-header-peach); }
-:is(.th-note, .th-open) { background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 62%, var(--cream)), color-mix(in srgb, var(--tone2) 46%, var(--cream))); border: 1px solid color-mix(in srgb, var(--tone) 60%, var(--cream)); color: var(--text); }
-.th-note { position: relative; border-radius: 20px; padding: 14px 15px 11px; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cream) 80%, transparent), 0 5px 16px color-mix(in srgb, var(--forest) 14%, transparent); }
+:is(.th-note, .th-open) { background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 58%, var(--cream)), color-mix(in srgb, var(--tone2) 62%, var(--cream))); border: 1px solid color-mix(in srgb, var(--tone) 60%, var(--cream)); color: var(--text); }
+/* A paper card, taped up. */
+.th-note { position: relative; border: 0 !important; border-radius: 3px; padding: 19px 14px 10px; box-shadow: 0 1px 1px color-mix(in srgb, var(--forest) 22%, transparent), 0 8px 14px color-mix(in srgb, var(--forest) 26%, transparent); }
+.th-tape { position: absolute; top: -8px; left: calc(50% - 25px); width: 50px; height: 17px; transform: rotate(-3deg); background: color-mix(in srgb, var(--cream) 62%, transparent); box-shadow: 0 1px 2px color-mix(in srgb, var(--forest) 16%, transparent); }
 .th-note.settled { opacity: .62; }
 /* A long note shows its start; opening it shows the rest. */
 .th-text { display: -webkit-box; -webkit-line-clamp: 11; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.42; font-weight: 500; }
@@ -3425,5 +3435,5 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-when { margin-top: 8px; font-size: 10.5px; color: color-mix(in srgb, var(--text) 72%, transparent); }
 .th-in { margin-bottom: 4px; font-size: 11px; font-weight: 700; }
 .th-note .picker-remove-action { position: absolute; top: 4px; right: 4px; }
-.th-open { display: block; width: 100%; margin-bottom: 12px; border-radius: 22px; padding: 16px 18px; font: 500 16px/1.5 'DM Sans', sans-serif; }
+.th-open { display: block; width: 100%; margin-bottom: 12px; border-radius: 4px; padding: 16px 18px; font: 500 16px/1.5 'DM Sans', sans-serif; }
 .th-new .photo-picker { margin: 0; } .th-new .photo-row { gap: 8px; }

@@ -42,7 +42,8 @@ const titleOf = (text) => (text || '').trim().split('\n')[0].trim()
 function Sticky({ t, control = null, onDelete, folderName, compact }) {
   const settled = t.scheduled || t.completedAt
   return (
-    <div className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: compact ? 'none' : `rotate(${(t.rot || 0) * .35}deg)` }}>
+    <div className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: compact ? 'none' : `rotate(${(t.rot || 0) * .7}deg)` }}>
+      <i className="th-tape" aria-hidden="true" />
       {folderName && <div className="th-in"><InlineIcon id="folder" /> {folderName}</div>}
       {t.text && <div className="th-text">{t.text}</div>}
       <PhotoStrip ids={photoIds(t)} className="thought-photos" />
@@ -92,7 +93,7 @@ function NoteSheet({ t, onClose, onEdit, onPhotos, onSchedule, onComplete, onFil
 function FolderTile({ f, count }) {
   return (
     <div className="th-folder">
-      <InlineIcon id="folder" size={17} />
+      <i className="th-pin-head" aria-hidden="true" />
       <b>{f.name || 'Folder'}</b>
       <span>{count === 1 ? '1 note' : `${count} notes`}</span>
     </div>
@@ -529,6 +530,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       ) : (
         // ── Sorted list ── (hold a note and each shows a ×; on the board a hold picks it up)
         <><PickerRemoveBar mode={removing} />
+          <div className="th-board flat">
           {shownFolders.length > 0 && <div className="th-folders">{shownFolders.map(f => (
             <HoldRow key={f.id} role="button" aria-label={`Open folder ${f.name}`} onHold={() => deleteFolder(f)}
               onClick={() => { setOpenId(f.id); setQuery(''); setDraftFolder(null) }} style={{ cursor:'pointer' }}>
@@ -539,7 +541,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
           <div className="th-grid">{[0, 1].map(col => <div key={col}>{sorted.filter((_, i) => i % 2 === col).map(t => (
             <HoldRow key={t.id} data-testid="thought-row" mode={removing} onClick={() => setReading(t.id)} style={{ cursor:'pointer' }}>{control =>
               <Sticky t={t} onDelete={deleteThought} control={control} compact folderName={searchingAll ? folderOf(t)?.name : undefined} />}</HoldRow>
-          ))}</div>)}</div></>
+          ))}</div>)}</div></div></>
       )}
 
       {opened && <NoteSheet key={opened.id} t={opened} onClose={() => setReading(null)} onEdit={editThought} onPhotos={setPhotosOf}
