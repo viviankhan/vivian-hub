@@ -20,6 +20,6 @@ assert.deepEqual(twoColumns([]), [[], []])
 // Every card hangs its own way, left and right, and always the same way.
 const hung = Array.from({ length: 60 }, (_, i) => hangOf({ id: 'th-' + (1798392322000 + i), rot: i % 2 ? 3 : -3 }, true))
 assert.ok(hung.filter(h => h.tape + h.lean < 0).length > 15 && hung.filter(h => h.tape + h.lean > 0).length > 15, 'tape leans both ways')
-assert.ok(hung.every(h => Math.abs(h.tape + h.lean) >= 3.99 && Math.abs(h.tape + h.lean) <= 7.01 && Math.abs(h.lean) <= 3.31))
+assert.ok(hung.every(h => Math.abs(h.tape + h.lean) <= 7.01 && Math.abs(h.lean) <= 3.31))
 assert.deepEqual(hangOf({ id: 'th-1' }), hangOf({ id: 'th-1' }))
 console.log('9 passed')

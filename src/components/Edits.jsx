@@ -14,7 +14,7 @@ const EDIT_LOG = [
     date: '2026-12-27',
     summary: 'Thoughts: the tape tilts less',
     changes: [
-      'The tape on each notecard still leans left or right, but only a little.',
+      'The tape on each notecard still leans left or right, but only a little, and some sit flat.',
     ],
   },
   {
