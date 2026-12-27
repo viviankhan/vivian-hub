@@ -19,6 +19,13 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Thoughts: left, center and right',
+    changes: [
+      'There’s one more button at the end of the formatting row. It shows how the line sits, and each tap goes left, center, right. Select a few lines to move them together.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'No clouds in the sidebar’s night, and no hard edge',
     changes: [
       'The clouds are out of the night sky in the layers sidebar. It’s stars, the moon and the dawn.',

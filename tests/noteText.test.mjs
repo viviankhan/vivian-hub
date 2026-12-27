@@ -15,6 +15,10 @@ assert.deepEqual(read(E('UL', [E('LI', ['a']), E('LI', [E('B', ['b'])]), E('LI',
 assert.equal(read(E('OL', [E('LI', ['a', E('UL', [E('LI', ['in'])])]), E('LI', ['b'])])).text, '1. a\n  - in\n2. b')
 assert.deepEqual(read(E('SPAN', ['x'], {}, { fontWeight: 'bold' }), E('STRONG', ['y'])), { text: 'xy', marks: [[0, 2, 'b']] })
 
+const mid = read(E('DIV', ['Hi'], {}, { textAlign: 'center' }), E('UL', [E('LI', [E('B', ['a'])], {}, { textAlign: 'right' })]), E('DIV', ['x']))
+assert.deepEqual(mid, { text: 'Hi\n- a\nx', marks: [[5, 6, 'b'], [0, 2, 'c'], [3, 6, 'r']] })
+assert.equal(toHtml(mid), '<div style="text-align:center">Hi</div><ul><li style="text-align:right"><b>a</b></li></ul><div>x</div>')
+
 assert.deepEqual(trimmed({ text: '\n a b\n- \n\n', marks: [[2, 5, 'b']] }), { text: 'a b', marks: [[0, 3, 'b']] })
 assert.equal(trimmed({ text: '- ' }).text, '', 'an empty bullet is an empty note')
 assert.deepEqual(putAbove('top', { text: 'low', marks: [[0, 3, 'i']] }), { text: 'top\n\nlow', marks: [[5, 8, 'i']] })
