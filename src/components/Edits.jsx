@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Finished Anytime tasks go behind the jar',
+    changes: [
+      'When you check off a task with no set time, it leaves the Anytime list at the top of Today and goes behind the coin jar at the very bottom. The list at the top is only what’s left.',
+      'You can still tap one down there to open it, or tap its circle to put it back at the top.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The rest of the day is see-through in the sidebar too',
     changes: [
       'In the layers sidebar, the hours after now were still a solid strip. With nothing logged in them they’re see-through now, like empty hours in the past, and you can tap your day through them.',

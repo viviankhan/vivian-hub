@@ -98,7 +98,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 ## Pages, and what's on them
 
-- **Today** `Today.jsx`: the timeline, the blob and its menu (`DayRail.jsx`), the layers at the side (`DayLayers.jsx`, `dayLanes.js`), where she was (`PlacesDay.jsx`, `LocationPanel.jsx`), phone use (`ScreenDay.jsx`), the ground and jar (`Ground.jsx`, `jarScene.js`), `ScrollJump.jsx`.
+- **Today** `Today.jsx`: the timeline, the blob and its menu (`DayRail.jsx`), the layers at the side (`DayLayers.jsx`, `dayLanes.js`), where she was (`PlacesDay.jsx`, `LocationPanel.jsx`), phone use (`ScreenDay.jsx`), the ground and jar (`Ground.jsx`, `jarScene.js`; finished tasks with no time are behind it, `useBehindJar`), `ScrollJump.jsx`.
 - **Calendar** `Calendar.jsx`, `RecurringFilter.jsx` (`viewFilter.js`). **Thoughts** `ThoughtsBoard.jsx` (`boardSpot.js`; Newest, Oldest or My layout, one control). **Wellness** `BloomWellness.jsx` (`critters.jsx`, `space.js`, `spaceart.jsx`). **MCAT** `McatReport.jsx` (`mcatSnapshot.js`).
 - **Papers** `Papers.jsx`, `PaperReader.jsx`, `PaperAdd.jsx` (`papers.js`, `paperImport.js`, `paperText.js`, `pdfFigures.js`, `quickVoice.js`, `notation.js`).
 - **Insights** `Informatics.jsx` around `StudyView.jsx`: `InsightBlobs.jsx`, `InsightPictures.jsx`, `StudyPortrait.jsx`, `LivingInsights.jsx`, `YouCard.jsx`, `YouLandscape.jsx`, `HealthProfile.jsx`, `LifeCards.jsx`, `WellnessInsights.jsx`, `GoalsView.jsx`, `PlacesInsights.jsx`, `TaskPatterns.jsx` (`study.js`, `insights.js`, `organism.js`, `scene.js`, `areaFacts.js`, `goalProgress.js`, `taste.js`, `blob.js`, `placeInsights.js`, `travelList.js`, `useGoalTime.js`, `insightSchedule.js`).
