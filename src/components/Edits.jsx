@@ -32,11 +32,6 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
-    summary: '“Not yet” gets you a nudge, not another question',
-    ],
-  },
-  {
-    date: '2026-12-27',
     summary: 'The blob’s thoughts are in front',
     changes: [
       '“Zzz”, “?” and anything else the blob is thinking now show in front of everything on Today. A photo or condition it was holding used to cover them.',
