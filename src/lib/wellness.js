@@ -418,8 +418,18 @@ export const EFFECT_COLORS = ['#B5838D', '#C97A6D', '#D0956B', '#89B0AE', '#6F9F
 // full searchable icon set (see IconSearchSheet) and store "glyph:<id>" values.
 export const EFFECT_ICONS = ['brain', 'droplet', 'battery', 'flame', 'cloud', 'rain', 'storm', 'sun', 'moon', 'heart', 'pulse', 'meditation', 'yoga', 'target', 'sparkle', 'bed', 'coffee', 'bulb', 'star', 'shield', 'flower', 'leaf']
 
-export function makeEffect({ name, icon, color, kind, good, folder }) {
+// Some things happen and are over: they're logged at that time and never run.
+// That is Status off (`once`). It's what you last left it on, and until then Bloom goes by the name.
+const HAPPENS = /\b(bowel|bm|poop\w*|pooed|stools?|pee(d|ing)?|urinat\w*|vomit\w*|threw up|throw(ing)? up|puk(e|ed|ing)|nose ?bleeds?|bloody nose|hot flash(es)?|sneez\w*|faint(ed)?|passed out|seizures?|fell|falls?|spotting)\b/i
+export const happensOnce = (name) => HAPPENS.test(String(name || ''))
+// Logged as one moment: it ends when it starts.
+export const isOnce = (ep) => !!ep?.end && ep.end === ep.start
+// Every strength said for one, or none. While it was going there can be several.
+export const strengthsOf = (ep) => { const all = (ep?.ratings || []).map(r => Number(r.n)).filter(n => n > 0); return all.length ? all : Number(ep?.intensity) > 0 ? [Number(ep.intensity)] : [] }
+
+export function makeEffect({ name, icon, color, kind, good, folder, once }) {
   return {
+    ...(typeof once === 'boolean' ? { once } : happensOnce(name) ? { once: true } : {}),
     ...(folder ? { folder } : {}),   // the bubble it's kept in (lib/fxFolders.js)
     // Whether it is a good thing to have (Healthy, Calm) or a bad one (Migraine):
     // you say so when you make it. Decides how its 1–10 reads.
@@ -555,9 +565,9 @@ export function checkInRecords({ mood, conditions = [], episodes = [], checkins 
   const ts = at.toISOString()
   const date = dayKey(at)
   for (const condition of conditions) {
-    if (!retrospective && isActive(episodes, condition.effectId)) continue
+    if (!retrospective && !condition.once && isActive(episodes, condition.effectId)) continue
     out.episodes = addEpisode(out.episodes || episodes, condition.effectId, {
-      start: ts, end: retrospective ? ts : null, intensity: condition.intensity,
+      start: ts, end: retrospective || condition.once ? ts : null, intensity: condition.intensity,
       note: String(condition.note || '').trim(), photos: savePhotos(condition.photos),
     })
   }
@@ -814,11 +824,11 @@ export function effectTotalsBetween(episodes, fromKey, toKey, now = Date.now()) 
     if (Number.isNaN(s)) continue
     const en = e.end ? Date.parse(e.end) : now
     const a = Math.max(s, from), b = Math.min(en, to)
-    if (b <= a) continue
+    if (isOnce(e) ? s < from || s >= to : b <= a) continue   // one moment has no length, and still counts
     const row = by.get(e.effectId) || { effectId: e.effectId, count: 0, mins: 0, peak: 0 }
     row.count += 1
     row.mins += Math.round((b - a) / 60000)
-    if (e.intensity > row.peak) row.peak = e.intensity
+    row.peak = Math.max(row.peak, ...strengthsOf(e))
     by.set(e.effectId, row)
   }
   return by

@@ -48,6 +48,8 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | To… | Use | How to reach it from somewhere else |
 |---|---|---|
 | Log mood, feelings, energy, health or conditions, for now or an earlier time | The mood sheet, `MomentSheet` in `DayRail.jsx` | It takes `title`, `begin`, `initialStart`, `retrospective` and `moodOnly`. Inside another sheet: `inSheet`. A condition that's going on, with its slider and ✕ end: `RunningCondition` there, also used in `BloomWellness.jsx`. Changing one already saved: `MomentDetails`. Its conditions and its feelings are bubbles in folders she fills, both from `BubbleFolders` in `ConditionBubbles.jsx`, rules in `fxFolders.js`; adding, removing and moving a feeling is `emotionEdits` (`wellness.js`). Naming a new one or a folder takes the whole sheet (`fx-new` there), so it fits above the keyboard |
+| Log something that just happens (a bowel movement, a nosebleed) | A condition with Status off: `StatusRow` in `DayRail.jsx`, `once` on the condition | It starts and ends at the same time (`isOnce`), so it never runs. Not a new tracker |
+| Check on a condition that's still going | The blob, with the condition's icon: `ConditionCheck` in `DayRail.jsx` | When: `conditionCheck.js`. To change, rate or end one from anywhere: `changeFx`, `rateFx`, `endFx` (`App.jsx`), with Undo |
 | Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
 | Log a photo of anything | The blob's Photo (in the bubble it shares with food), `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
 | Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |

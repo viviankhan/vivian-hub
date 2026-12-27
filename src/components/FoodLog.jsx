@@ -26,6 +26,7 @@ import IconSearchSheet from './IconSearchSheet.jsx'
 import { foodGlyph } from '../lib/glyphs.jsx'
 import { MovePhoto, PhotoFace } from './PhotoFace.jsx'
 import { photoIcon } from '../lib/photoFace.js'
+import GrowField from './GrowField.jsx'
 import TimeField from './TimeField.jsx'
 import DateField from './DateField.jsx'
 import useVisibleViewport from './useVisibleViewport.js'
@@ -222,6 +223,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
           <button type="button" className="food-when" data-testid="food-when" aria-expanded={when} aria-label={`Meal and time: ${line}. Change`} onClick={() => setWhen(v => !v)}>{line}</button>
           {others.length > 0 && !(logged && d.id === editId) && <button type="button" className="food-earlier" aria-expanded={many > 0} onClick={() => setMany(n => n ? 0 : 4)}>Earlier</button>}
         </div>
+        <GrowField className="rail-note food-own-note" rows={1} aria-label="Note" placeholder="Note" data-testid="food-note" maxLength={2000} value={d.note || ''} onChange={e => set('note', e.target.value)} />
         {when && <div className="food-rows">
           <label><span>Meal</span><select value={d.slot} onChange={e => set('slot', e.target.value)}>{FOOD_SLOTS.map(s => <option key={s} value={s}>{SLOT_WORD[s]}</option>)}</select></label>
           <div className="food-time"><span>Time</span><TimeField value={d.time} onChange={v => set('time', v)} aria-label="Time" placeholder="12:30 PM" /></div>

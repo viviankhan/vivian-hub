@@ -64,6 +64,7 @@ export function knownFoodIcon(entries, food) {
 // `face` is the id of the small round picture on the timeline, `crop` the part
 // of the photo it shows (lib/photoFace.js).
 const extras = d => ({
+  ...(String(d?.note || '').trim() ? { note: String(d.note).trim().slice(0, 2000) } : {}),   // what you wrote about it
   ...(/^glyph:\w+$/.test(d?.icon || '') ? { icon: d.icon } : {}),
   ...(d?.face ? { face: String(d.face) } : {}), ...(d?.crop ? { crop: d.crop } : {}),
   ...(FOOD_AMOUNTS.some(([id]) => id === d?.amount) ? { amount: d.amount } : {}),

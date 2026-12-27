@@ -64,7 +64,7 @@ import { webSyncAvailable, getWebSource, fetchWebVisits, webStatus } from '../li
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, patchEpisode, makeEffect, emotionEdits, checkInRecords } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, makeEffect, emotionEdits, checkInRecords } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
@@ -118,7 +118,7 @@ export function useMindWatch({
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUnlistedOn = null, nightDoneOn = null,
-  persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null, openDaybreak = null, closeSettings = null,
+  endFx, rateFx, persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null, openDaybreak = null, closeSettings = null,
   medsLeft = () => false, medsVer = '',   // is a dose planned before then still not checked off (App.jsx)
 }) {
   // ── The synced blob ──────────────────────────────────────────
@@ -911,8 +911,7 @@ export function useMindWatch({
   }
   const checkInProps = {
     emotions: options, effects: fxList, episodes,
-    onEndEffect: (id) => persistEpisodes?.(endEpisode(episodes, id)),
-    onRateEffect: (epId, n) => persistEpisodes?.(patchEpisode(episodes, epId, { intensity: n })),
+    onEndEffect: endFx, onRateEffect: rateFx,
     onAddEffect: persistEffects ? (draft) => { if (!(draft?.name || '').trim()) return; const made = makeEffect(draft); persistEffects([...fxList, made]); return made.id } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
     onEditEffects: persistEffects ? (change) => persistEffects(change(fxList)) : undefined,
@@ -1237,8 +1236,8 @@ export function useMindWatch({
   } : null
   const openMeal = id => setFoodOpen({ editId: id })
   // One of the photos from the blob is of food (PhotoLog.jsx): it goes where a food photo goes.
-  foodFromPhoto.current = foods ? async (file, dayAt, { at = null, onKept = null } = {}) => {
-    const got = await foodPhoto.take(file, { typed: !!dayAt, wait: true, at, onKept, onLocal: photo => setFoodOpen({ photo, onKept }) })
+  foodFromPhoto.current = foods ? async (file, dayAt, { at = null, onKept = null, note = '' } = {}) => {
+    const got = await foodPhoto.take(file, { typed: !!dayAt, wait: true, at, onKept, note, onLocal: photo => setFoodOpen({ photo, onKept }) })
     if (got?.same) { onKept?.(); setFoodOpen({ editId: got.same.id }) } else if (got) setFoodOpen({ photo: got, dayAt, onKept })
   } : null
   // The weather beside a date on Today, for today and the days there's a forecast for.
@@ -1257,7 +1256,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, askBody: rules.askBody, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |
@@ -1897,7 +1896,7 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
           more="Only when Bloom has gone three days without hearing how you are.">Mood check-ins</Toggle>
         <Toggle on={rules.askMissed} onChange={v => onRules({ askMissed: v })}>After a plan left empty</Toggle>
         <Toggle on={rules.askBody} onChange={v => onRules({ askBody: v })}
-          more="Asks how your body feels after a low mood, or when the day shows a rough pattern: a late night, hours of video, plans you didn’t get to. One of those by itself isn’t a reason.">Body check after a rough day</Toggle>
+          more="Asks how your body feels after a low mood, or when the day shows a rough pattern: a late night, hours of video, plans you didn’t get to. One of those by itself isn’t a reason. And while a physical condition is still going, the blob asks how strong it is, every couple of hours or longer.">Body checks</Toggle>
         <Toggle on={rules.care} onChange={v => onRules({ care: v })}
           more="“Have you eaten?” when you log hungry, or when no meal is recorded by the afternoon or evening; an easier day after a rough stretch, with plans you can move to the inbox; and Last 7 days. At most twice a day, 8 AM to 10 PM, never after goodnight.">Look after me</Toggle>
         <Toggle on={rules.askApps} onChange={v => onRules({ askApps: v })}

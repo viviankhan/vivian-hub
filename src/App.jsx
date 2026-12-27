@@ -46,7 +46,8 @@ import { setDayRows, minsOn } from './lib/nextTo.js'
 import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
-import { registerEmotionPrefs, DEFAULT_EFFECTS } from './lib/wellness.js'
+import { activeEpisode, endEpisode, registerEmotionPrefs, DEFAULT_EFFECTS } from './lib/wellness.js'
+import { dueCheck, rateEpisode, skipCheck } from './lib/conditionCheck.js'
 import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
@@ -3306,6 +3307,16 @@ export default function App() {
       undo?.()
     }, { sentence: true })
   }, [pushUndo, wlEffects, persistWlCheckins, persistWlEpisodes, persistWlGame])
+  // One condition already logged, changed from wherever it's shown. `words` says so, with Undo for that one only.
+  const changeFx = useCallback((epId, change, words = '') => {
+    const was = wlNow.current.episodes.find(e => e.id === epId)
+    if (!was) return
+    const next = change(wlNow.current.episodes); wlNow.current = { ...wlNow.current, episodes: next }; persistWlEpisodes(next)
+    if (words) pushUndo(words, () => persistWlEpisodes(wlNow.current.episodes.map(e => (e.id === epId ? was : e))), { sentence: true })
+  }, [pushUndo, persistWlEpisodes])
+  const fxName = (id) => (wlEffects?.length ? wlEffects : DEFAULT_EFFECTS).find(f => f.id === id)?.name || 'Condition'
+  const rateFx = (epId, n) => changeFx(epId, list => rateEpisode(list, epId, n))
+  const endFx = (effectId) => { const ep = activeEpisode(wlNow.current.episodes, effectId); if (ep) changeFx(ep.id, list => endEpisode(list, effectId), `${fxName(effectId)} ended`) }
   const saveMomentDetails = (next) => {
     const was = { checkins: wlCheckins, episodes: wlEpisodes }
     if (next.checkins !== was.checkins) persistWlCheckins(next.checkins)
@@ -3345,7 +3356,7 @@ export default function App() {
   // Changes when an answer about today's doses would change the reminder before bed.
   const medsVer = useMemo(() => [0, 1, 2, 3, 4, 5, 6].map(i => { const d = dayKey(new Date().setHours(12) + i * 86400000); return medsLeft(d, Infinity) ? 1 : 0 }).join(''), [medsLeft, medNow])
   const mindWatch = useMindWatch({
-    momentLogged, medsLeft, medsVer,
+    momentLogged, endFx, rateFx, medsLeft, medsVer,
     ready: !loading && placeEventsRead, now: medNow, todayVisible: tab === 'today',
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
@@ -3835,9 +3846,20 @@ export default function App() {
   const [didOpen, setDidOpen] = useState(null)
   const didAsk = didYouDoAsk(pendingAsks, () => setDidOpen(pendingAsks[0].key))
   const asks = rankLines([...(mindWatch.asks || []).filter(a => !(missWhy.quietMood && a.kind === 'mood')), didAsk], { now: medNow })
+  // A physical condition that's still going (lib/conditionCheck.js).
+  const checkNow = () => {
+    if (mindWatch.askBody === false || !wlEpisodes.some(e => !e.end)) return null
+    const day = dayKey(Date.now()), t = Date.now()
+    const wokeAt = (mindWatch.nights || []).map(n => n.wakeMs).filter(ms => ms <= t && dayKey(ms) === day).at(-1) || null
+    const busyUntil = Math.max(0, ...scheduledOn(day).filter(x => x.stays && !x.block && !x.done && !x.notDone && x.startMs <= t && x.endMs > t && x.endMs - x.startMs <= 3 * 3600000).map(x => x.endMs))
+    const due = dueCheck({ episodes: wlEpisodes, effects: wlEffects?.length ? wlEffects : DEFAULT_EFFECTS, now: t, wokeAt, busyUntil })
+    return due && { key: `fx:${due.ep.id}:${due.ep.checkedAt || ''}`, check: due.ep.id, icon: due.fx.icon, about: [], say: `Bloom is asking about ${due.fx.name}.`,
+      onSave: n => changeFx(due.ep.id, list => rateEpisode(list, due.ep.id, n), n ? `${due.fx.name}, ${n}/10` : `${due.fx.name}, still going`),
+      onClose: () => changeFx(due.ep.id, list => skipCheck(list, due.ep.id)) }
+  }
   const nowAsk = asks.find(a => ['eat', 'break', 'easy'].includes(a.kind))
   const aboutIt = [howItWent, missWhy.line].find(a => a && !asks.some(o => ['did', 'miss'].includes(o.kind) && o.about?.some(id => a.about.includes(id))))
-  const blobAsk = nowAsk || aboutIt || asks[0] || null
+  const blobAsk = nowAsk || checkNow() || aboutIt || asks[0] || null
   const didSheet = didAsk && didOpen === didAsk.item.key && <AskClose.Provider value={{ close: () => setDidOpen(null) }}>
     <DidItHappen items={[didAsk.item]} today={dayKey(Date.now())} sub={didAsk.sub} onDid={didDo} onMissed={didntDo} onMove={didNotDo} /></AskClose.Provider>
   // ── Inbox tasks (no date, not done) ──────────────────────────
@@ -4092,7 +4114,7 @@ export default function App() {
           wlEpisodes={wlEpisodes} persistWlEpisodes={persistWlEpisodes}
           wlGame={wlGame} persistWlGame={persistWlGame} wlLog={log}
           wlEmotions={wlEmotions} persistWlEmotions={persistWlEmotions}
-          wlRules={wlRules} wlAbsence={wlAbsence} onResolveAbsence={resolveWlAbsence} onLaterAbsence={laterWlAbsence} momentLogged={momentLogged} onEditMoment={setMomentEdit}
+          wlRules={wlRules} wlAbsence={wlAbsence} onResolveAbsence={resolveWlAbsence} onLaterAbsence={laterWlAbsence} momentLogged={momentLogged} changeFx={changeFx} rateFx={rateFx} endFx={endFx} onEditMoment={setMomentEdit}
           jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)} openSaved={openSaved} onSavedOpened={() => setOpenSaved(false)}
           onOpenWellness={() => setTab('wellness')} /></ScreenGuard>}
         {tab==='calendar' && <ScreenGuard name="calendar"><Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges} doneDays={mindWatch.doneDays}
@@ -4113,7 +4135,7 @@ export default function App() {
           checkins={wlCheckins} persistCheckins={persistWlCheckins}
           effects={wlEffects} persistEffects={persistWlEffects}
           episodes={wlEpisodes} persistEpisodes={persistWlEpisodes}
-          game={wlGame} persistGame={persistWlGame} momentLogged={momentLogged}
+          game={wlGame} persistGame={persistWlGame} momentLogged={momentLogged} rateFx={rateFx} endFx={endFx}
           treasures={wlTreasures} persistTreasures={persistWlTreasures}
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} persistRules={persistWlRules}

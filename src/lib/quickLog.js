@@ -66,7 +66,7 @@ export function applyDetails({ checkins = [], episodes = [], checkinId, mood, co
   for (const f of conditions) {
     out.episodes = addEpisode(out.episodes, f.effectId, {
       note: String(f.note || '').trim(), intensity: f.intensity ?? null, photos: savePhotos(f.photos),
-      start, end: endTs || (date === dayKey() && !c.retrospective ? null : start),
+      start, end: endTs || (date === dayKey() && !c.retrospective && !f.once ? null : start),
     })
   }
   return out

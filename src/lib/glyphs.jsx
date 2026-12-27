@@ -106,11 +106,14 @@ export function iconColorOn(bg, dark = '#20242E', light = '#FFFFFF') {
 }
 
 // Render a glyph by id in a single color (defaults to the current text color).
+// A few of these were drawn off the middle of their square, which shows once
+// they're in a circle: how far each one's middle is from it, across and down.
+const OFF = { sparkle: [0, -2], brain: [0, -1.4], droplet: [0, -.65], flame: [0, -2.2], cloud: [-.76, .35], rain: [-.76, -.15], storm: [-.76, -.65], pulse: [0, -1], yoga: [0, -.5], bed: [-.5, 1.5], coffee: [.35, -2], bulb: [0, 1] }
 export function Glyph({ id, size = 22, color = 'currentColor', style }) {
   const g = GLYPHS[id]
   if (!g) return null
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size}
+    <svg viewBox={`${(OFF[id] || [0, 0]).join(' ')} 24 24`} width={size} height={size}
       fill={g.solid ? color : 'none'} stroke={g.solid ? 'none' : color}
       strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"
       style={{ display:'block', ...style }} aria-hidden="true">

@@ -22,7 +22,7 @@
 import { drugLike, NOT_DRUG } from './medName.js'
 import { recurringOccurrencesForDate, splitTimePrefix } from './occurrences.js'
 import { medTasks, medAdherence } from './recall.js'
-import { isGoodState, DEFAULT_EFFECTS, emotionMeta } from './wellness.js'
+import { isGoodState, DEFAULT_EFFECTS, emotionMeta, strengthsOf } from './wellness.js'
 import { mealRecord, SLOTS } from './meals.js'
 import { mealTexts } from './care.js'
 import { calorieEstimate, mealEvidenceFromFood, nutritionWords } from './foodIntake.js'
@@ -109,6 +109,7 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
   for (const n of Object.values(data.dayNotes || {})) addText(n.at || (n.date ? n.date + 'T12:00:00' : ''), n.text, n.title || 'a task')
   for (const c of data.checkins || []) addText(c.ts, c.note, 'mood')
   for (const e of data.episodes || []) addText(e.start, e.note, 'condition')
+  for (const f of data.foodLog || []) { const at = f?.eatenAt ?? f?.photoAt; if (f?.note && Number.isFinite(at)) addText(new Date(at).toISOString(), f.note, 'food note') }
   // What you said you ate, from the food log and the "Have you eaten?" answers.
   const foods = (data.foodLog || []).filter(f => f && Number.isFinite(f.eatenAt))
   for (const x of [...mealEvidenceFromFood(foods, () => true), ...(data.mealAnswers || []).filter(m => Number.isFinite(m?.at)).flatMap(m => mealTexts([m], keyOf(m.at)))]) addText(new Date(x.at).toISOString(), x.text, 'food')
@@ -189,7 +190,8 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
   for (const [id, eps] of byFx) {
     const fx = fxById.get(id) || { id, name: 'A condition', kind: 'physical' }
     eps.sort((x, y) => x.s - y.s)
-    const rated = eps.map(e => Number(e.intensity)).filter(n => n > 0)
+    // Asked about while it was going, one can have several. It counts as its average.
+    const strong = eps.map(strengthsOf).filter(l => l.length), rated = strong.map(l => l.reduce((s, x) => s + x, 0) / l.length)
     const parts = { morning: 0, afternoon: 0, evening: 0, night: 0 }
     for (const e of eps) parts[partOfDay(e.s)]++
     const usual = Object.entries(parts).sort((x, y) => y[1] - x[1])[0]
@@ -214,7 +216,7 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
       // One that ran 16 hours or more was most likely left on: its length isn't counted.
       mins: Math.round(eps.filter(e => e.end - e.s < LEFT_ON).reduce((s, e) => s + Math.max(0, Math.min(e.end, b) - Math.max(e.s, a)), 0) / 60000),
       leftOn: eps.filter(e => e.end - e.s >= LEFT_ON).length,
-      intensity: rated.length ? { avg: Math.round(rated.reduce((s, x) => s + x, 0) / rated.length * 10) / 10, peak: Math.max(...rated), rated: rated.length } : null,
+      intensity: rated.length ? { avg: Math.round(rated.reduce((s, x) => s + x, 0) / rated.length * 10) / 10, peak: Math.max(...strong.flat()), rated: rated.length } : null,
       usual: usual && usual[1] >= 2 && usual[1] >= n / 2 ? usual[0] : null,
       last: eps[eps.length - 1].start, running: eps.some(e => !e.end),
       notes: eps.filter(e => (e.note || '').trim()).map(e => ({ at: e.start, text: e.note.trim(), intensity: e.intensity ?? null })).reverse(),

@@ -4,7 +4,7 @@
 //
 //   at        the exact moment, as long as the time shown is still that one
 //   day, time what's shown, as 'YYYY-MM-DD' and 'HH:MM'
-//   touched   what you set yourself: 'food', 'slot', 'when', 'place', 'amount'
+//   touched   what you set yourself: 'food', 'slot', 'when', 'place', 'amount', 'note'
 //   keepSlot  the meal is settled, so a new time doesn't change it
 //   updatedAt only there when the entry is already in the log
 //
@@ -18,7 +18,7 @@ const NO_PHOTO = { guess: null, photoAt: null, photoSource: null, nutrition: nul
 
 export function newDraft({ now = Date.now(), slot = 'meal', keepSlot = false } = {}) {
   const id = newId()
-  return { key: id, id, food: '', slot, keepSlot, amount: '', touched: [], image: '', fresh: true, ...shown(now), ...NO_LABEL, ...NO_PHOTO }
+  return { key: id, id, food: '', note: '', slot, keepSlot, amount: '', touched: [], image: '', fresh: true, ...shown(now), ...NO_LABEL, ...NO_PHOTO }
 }
 
 // An "I ate" that says no more than that: the meal and the time.
@@ -29,7 +29,7 @@ export const isBare = r => !!r && !!r.foodNameMissing && !r.guess && r.eatenAt !
 export function draftOf(r) {
   const known = r.guess ? r.timeFrom !== 'added' : r.photoSource === 'camera'
   return {
-    ...NO_PHOTO, ...r, key: r.id, food: r.foodNameMissing ? '' : r.food, keepSlot: !r.guess, touched: [], image: '',
+    ...NO_PHOTO, note: '', ...r, key: r.id, food: r.foodNameMissing ? '' : r.food, keepSlot: !r.guess, touched: [], image: '',
     amount: r.answer === 'no' ? 'none' : r.amount || '', savedPhoto: r.photoAt != null, bare: isBare(r), ...shown(r.eatenAt ?? (known ? r.photoAt : null)),
     servings: r.servings ?? '', labelKcal: r.labelKcal ?? '', servingSize: r.servingSize || '', labelConfirmed: r.labelSource === 'package-confirmed',
   }
@@ -70,7 +70,7 @@ export function withPhoto(d, photo, image) {
   const base = d.guess ? withoutPhoto(d) : d
   const timed = photo.timeFrom !== 'added' && !base.touched.includes('when') && !base.updatedAt
   return {
-    ...base, id: base.updatedAt ? base.id : photo.id, image, noPhoto: { at: base.at, day: base.day, time: base.time, slot: base.slot },
+    ...base, note: base.note || photo.note || '', id: base.updatedAt ? base.id : photo.id, image, noPhoto: { at: base.at, day: base.day, time: base.time, slot: base.slot },
     guess: photo.guess, nutrition: photo.nutrition || base.nutrition, face: null, crop: null, inferred: true, photoAt: photo.photoAt, photoSource: photo.photoSource, place: photo.place, placeNear: photo.placeNear,
     timeFrom: base.updatedAt ? 'you' : photo.timeFrom, checked: base.updatedAt ? ['slot', 'when'] : [],
     ...(timed ? { ...shown(photo.photoAt), slot: base.keepSlot || base.touched.includes('slot') ? base.slot : photo.slot } : {}),

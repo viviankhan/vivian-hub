@@ -29,7 +29,7 @@ function Condition({ c }) {
       <button type="button" className="hp-row-head" onClick={() => setOpen(o => !o)} aria-expanded={open}>
         <span className="hp-ico" style={{ background: c.color || '#9AA7B2', color: iconColorOn(c.color || '#9AA7B2') }}><EffectIcon icon={c.icon} size={13} /></span>
         <b>{c.name}</b>
-        <span className="hp-row-meta">{times(c.times)} · {fmtDuration(c.mins)}{c.running ? ' · still going' : ''}</span>
+        <span className="hp-row-meta">{times(c.times)}{c.mins > 0 && ` · ${fmtDuration(c.mins)}`}{c.running ? ' · still going' : ''}</span>
       </button>
       {open && <>
       <div className="hp-facts">

@@ -2008,6 +2008,10 @@ button.fx-new-pic { cursor: pointer; } div.fx-new-pic { width: 90px; height: 90p
 .fx-new-pic .pic-disc { display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 20%, var(--cream)); }
 .fx-new-pen { position: absolute; right: 8px; bottom: 0; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--cream); color: var(--teal); box-shadow: var(--glass-lift); }
 .fx-new > .rail-emo-input { flex: none; width: min(300px, 100%); box-sizing: border-box; padding: 11px 16px; font-size: 16px; text-align: center; }
+.db-switch { flex: none; position: relative; width: 52px; height: 44px; border: 0; background: none; cursor: pointer; } .db-switch::before { content: ''; position: absolute; inset: 7px 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 26%, #fff); transition: background .2s; } .db-switch.on::before { background: var(--forest); } .db-switch i { position: absolute; top: 10px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--green-light); transition: transform .2s; } .db-switch.on i { transform: translateX(22px); }
+.fx-status { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 4px; font: 600 14px/1 'DM Sans', sans-serif; color: var(--text); }
+.food-own-note, .pl-body .rail-note { min-height: 44px; margin: 4px 0 8px; resize: none; }
+.fx-own-name { margin-top: 6px; font: 600 20px/1.2 'Cormorant Garamond', serif; color: var(--forest); }
 .fx-new-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; }
 
 /* ── Marker detail popover ────────────────────────────────────── */
@@ -2599,6 +2603,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
    an invisible track, so only its thumb shows. */
 .mood-grad.slide { padding-top: 26px; margin-top: 2px; }
 .mood-grad.slide i { top: 9px; height: 8px; }
+.mood-grad.three > span { flex: 1 1 0; text-align: center; white-space: nowrap; } .mood-grad.three > input + span { text-align: left; } .mood-grad.three > span:last-child { text-align: right; }
 .mood-slide { position: absolute; left: -11px; right: -11px; top: 0; width: calc(100% + 22px); height: 26px; margin: 0; padding: 0;
   background: transparent !important; border: none !important; box-shadow: none !important; border-radius: 0; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: pan-y; }
 .mood-slide:focus { outline: none; }
@@ -3045,6 +3050,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .rail-zzz { position: absolute; left: calc(12px - var(--in, 0px)); bottom: calc(16px - var(--up, 0px)); padding: 3px 8px 4px; border-radius: 999px; background: var(--think); border: 1px solid var(--think-edge);
   --think: color-mix(in srgb, var(--teal) 12%, var(--cream)); --think-edge: color-mix(in srgb, var(--teal) 34%, var(--cream)); color: var(--forest); font-size: 12px; line-height: 1; font-weight: 800; font-style: italic; white-space: nowrap;
   box-shadow: 0 3px 10px rgba(40,60,90,.18); animation: rail-zzz 3.2s ease-in-out infinite; }
+.rail-zzz.pic { padding: 5px 7px; }   /* a condition it's asking about: its own icon */
 .rail-zzz small { font-size: .8em; }
 .rail-zzz small + small { font-size: .62em; }
 .rail-zzz::before, .rail-zzz::after { content: ''; position: absolute; background: var(--think); border: 1px solid var(--think-edge); border-radius: 50%; }

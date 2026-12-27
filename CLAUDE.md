@@ -198,6 +198,13 @@ relate to most commons vs least common", "I should be able to add them my fuckin
 mode to turn on first. No condition is ever left off for room.
 The feelings under a mood are the same (2026-12-27): "The mental should be similar to the physical", in the "Organization of them". So both use `BubbleFolders`, and a change to one is a change to both.
 
+## Things that just happen, and checking on what's going
+
+Vivian (2026-12-27): "if I had the ability to add photos and notes about random stuff. Food, outfits, bowel movements ... similar to the way clouds and mood are transient and not statuses", then "'status' should be
+toggleable", and "There should still be a 1-10". So it's a condition with Status off, in the same sheet, with the same slider, note and photos (`StatusRow` in `DayRail.jsx`); don't make a tracker for it. Photos added there never go to the photo reader.
+Then: "Bloom should check in on a physical condition that's a status effect every couple of hours ... via the blob having a thought bubble with the icon of the condition. You tap on it and the scale appears. Slide it to zero and the condition stops", and "Couple of
+hours or longer, it should be smart about those check ins". When it asks is `src/lib/conditionCheck.js`, from how long that one usually lasts and what she's answered. Of an icon a little too high in its circle: "it's driving me nuts". So look that things are centered.
+
 ## Components in a block
 
 Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing

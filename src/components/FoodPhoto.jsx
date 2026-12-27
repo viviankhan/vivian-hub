@@ -72,7 +72,7 @@ export function useFoodPhoto({ foods, save, known, onEdit, onFilled }) {
     const near = draft.eatenAt != null ? ateNear(draft.eatenAt) : null
     // Cut once, and again only if the reader said where the food is.
     const face = job.saved?.face && !draft.box ? { face: job.saved.face, crop: job.saved.crop } : await mealFace(job.image, null, draft.box)
-    const record = photoRecord({ ...draft, ...face, ...(near ? { eatenAt: null, maybe: near.id } : {}), recordedAt: job.saved?.recordedAt })
+    const record = photoRecord({ ...draft, ...face, note: job.saved?.note || job.note || '', ...(near ? { eatenAt: null, maybe: near.id } : {}), recordedAt: job.saved?.recordedAt })
     record.updatedAt = Math.max(record.updatedAt, (job.saved?.updatedAt || 0) + 1)
     if ((await save(record.id, record, job.saved?.updatedAt ?? null)) === false) throw new Error('Write failed')
     writeFoodPhoto(job.owner, record.id, record.photoAt, job.image, allowed(job.owner)).catch(() => {})
@@ -102,14 +102,14 @@ export function useFoodPhoto({ foods, save, known, onEdit, onFilled }) {
   //   → null: Bloom is reading it, or asking whether it may, and the sheet closes
   // typed: you've said what it was, so there is nothing to read.
   // wait: finish this one first; more photos are coming.
-  const take = async (file, { typed = false, wait = false, at = null, onKept = null, onLogged = null, onLocal = null } = {}) => {
+  const take = async (file, { typed = false, wait = false, at = null, onKept = null, onLogged = null, onLocal = null, note = '' } = {}) => {
     const mine = ++run.current, owner = currentStorageUser(), addedAt = Date.now()
     const opened = await openFoodPhoto(file)
     const same = Object.values(foodsNow.current || {}).find(r => r.id === opened.id || r.guess?.photo === opened.id)
     if (same) return { same }
     // at: when it was of, when the file itself doesn't say. onKept: it's in the food log.
-    const job = { ...opened, ...(at && !opened.facts?.takenAt ? { facts: { ...opened.facts, takenAt: at } } : {}), owner, addedAt, onKept }
-    const plain = () => ({ image: job.image, photo: guessFood({ id: job.id, facts: job.facts, source: job.source, addedAt, entries: foodsNow.current, ...context() }) })
+    const job = { ...opened, ...(at && !opened.facts?.takenAt ? { facts: { ...opened.facts, takenAt: at } } : {}), owner, addedAt, onKept, note }
+    const plain = () => ({ image: job.image, photo: { note, ...guessFood({ id: job.id, facts: job.facts, source: job.source, addedAt, entries: foodsNow.current, ...context() }) } })
     if (typed || !(await foodAiReady()) || mine !== run.current) return plain()
     logged.current = onLogged
     if (foodAiOn(owner)) { const read = go(job); if (wait) await read }

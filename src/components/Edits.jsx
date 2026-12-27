@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Log things that just happen, and the blob checks on what’s still going',
+    changes: [
+      'Conditions have a Status switch. On, it keeps going until you end it, like before. Off, it’s logged once, at that time: a bowel movement, a nosebleed. It’s one mark on the timeline with no tail, and you can log it as often as it happens. The 1 to 10, note and photos are there either way.',
+      'It remembers how you left the switch for each one, and a new one’s name can turn it off for you. You can also change it on the mark, for something from today.',
+      'While a physical condition is still going, the blob thinks of its icon. Tap it, slide the 1 to 10 and save. Slide it to gone and it ends, with Undo. That works anywhere you see that slider for one that’s going.',
+      'It asks two hours after at the soonest. It waits longer if that one usually lasts longer for you, if it’s staying the same, or if you close it with ×. It holds off during things with a fixed time, and asks about overnight ones after you’re up. Going for days, it’s once a day. Settings → Check-ins → Body checks turns it off.',
+      'Food, outfits and other photos from the blob have a place for a note.',
+      'Icons that sat too high in their circles are in the middle now, like the sparkle on a new condition.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Start after last, End before next',
     changes: [
       'Two new links under a task’s Start and End. “Start after last” starts it when the thing before it ends, and keeps its length. “End before next” ends it when the next thing starts. If you just picked a length, that stays and the start moves instead, like End now.',

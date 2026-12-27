@@ -24,7 +24,7 @@ import { EffectIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
 import { shiftKey } from '../lib/timeframe.js'
-import { MomentSheet, RunningCondition, GoodOrBad } from './DayRail.jsx'
+import { MomentSheet, RunningCondition, GoodOrBad, StatusRow } from './DayRail.jsx'
 import { PhotoStrip, PhotoAttacher } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { photoIds, savePhotos } from '../lib/photos.js'
@@ -37,7 +37,7 @@ import {
   selectableEmotions, emotionMeta, emotionEdits, checkinsForDay, daySegments, emotionWeights, effectOnDay,
   stageForLevel, nextStage, levelFromXp, liveStreak, checkInRecords, awardPetals, REWARDS,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
-  activeEpisode, isActive, startEpisode, endEpisode, patchEpisode, episodeMinutes, fmtDuration,
+  activeEpisode, isActive, startEpisode, patchEpisode, episodeMinutes, happensOnce, fmtDuration,
   INTENSITY_MAX, intensityColor, conditionIntensityColor,
   calendarWeeks, shareText,
 } from '../lib/wellness.js'
@@ -124,7 +124,7 @@ function EffectChip({ effect, active, since, onToggle, onEdit }) {
       <span className="fx-chip-body">
         <span className="fx-chip-name">{effect.name}</span>
         <span className="fx-chip-meta" style={{ color: active ? fg : 'var(--muted)', opacity: active ? .9 : 1 }}>
-          {active ? `on · ${fmtDuration(since)}` : (good ? 'tap when it starts' : 'off')}
+          {active ? `on · ${fmtDuration(since)}` : (effect.once ? 'tap to log' : good ? 'tap when it starts' : 'off')}
         </span>
       </span>
       {onEdit && (
@@ -137,7 +137,7 @@ function EffectChip({ effect, active, since, onToggle, onEdit }) {
 }
 
 // The create/edit sheet for a custom condition.
-function EffectEditor({ draft, onChange, onSave, onDelete, onClose }) {
+function EffectEditor({ fresh = false, draft, onChange, onSave, onDelete, onClose }) {
   const canSave = (draft.name || '').trim().length > 0
   const [pickIcon, setPickIcon] = useState(false)
   return (
@@ -157,6 +157,7 @@ function EffectEditor({ draft, onChange, onSave, onDelete, onClose }) {
           ))}
         </div>
 
+        <StatusRow on={!(draft.once ?? (fresh && happensOnce(draft.name)))} onChange={on => onChange({ ...draft, once: !on })} />
         <div style={{ marginTop: 8 }}><GoodOrBad draft={draft} onChange={onChange} look="wl-seg" /></div>
 
         <label className="wl-field-label">Color</label>
@@ -494,7 +495,7 @@ function CloudCalendar({ checkins, treasures, episodes, weeks, today, onOpen }) 
 export default function BloomWellness({
   checkins, persistCheckins,
   effects, persistEffects,
-  episodes, persistEpisodes,
+  episodes, persistEpisodes, rateFx, endFx,
   game, persistGame, momentLogged = null,
   treasures = [], persistTreasures,
   emotionPrefs, persistEmotionPrefs,
@@ -545,12 +546,14 @@ export default function BloomWellness({
   const [share, setShare] = useState(false)
 
   const [rating, setRating] = useState(null)     // the running condition whose slider is open
-  const rateEffect = (epId, n) => persistEpisodes(patchEpisode(episodes, epId, { intensity: n }))
-  const endEffect = (id) => persistEpisodes(endEpisode(episodes, id))
+  const rateEffect = rateFx, endEffect = endFx
   // Tapping one that's off starts it. One that's on opens its slider, and only its ✕ ends it.
   const tapEffect = (effectId) => {
     if (isActive(episodes, effectId)) { setRating(effectId); return }
-    persistEpisodes(startEpisode(episodes, effectId))
+    if (byId.get(effectId)?.once) {
+      const out = checkInRecords({ conditions: [{ effectId, once: true }], episodes, checkins })
+      persistEpisodes(out.episodes); momentLogged?.({ checkins, episodes, game }, out)
+    } else persistEpisodes(startEpisode(episodes, effectId))
     // A small nudge-reward the first time each condition is turned on today, to
     // reinforce the self-awareness habit.
     persistGame(awardPetals(game, REWARDS.logEffect))
@@ -560,7 +563,8 @@ export default function BloomWellness({
   const saveEditor = () => {
     const base = (effects && effects.length) ? effects : DEFAULT_EFFECTS
     const exists = base.some(f => f.id === editor.id)
-    const next = exists ? base.map(f => f.id === editor.id ? editor : f) : [...base, editor]
+    const made = { ...editor, once: editor.once ?? (!exists && happensOnce(editor.name)) }
+    const next = exists ? base.map(f => f.id === editor.id ? made : f) : [...base, made]
     persistEffects(next)
     setEditor(null)
   }
@@ -813,7 +817,7 @@ export default function BloomWellness({
       )}
 
       {editor && (
-        <EffectEditor draft={editor} onChange={setEditor} onSave={saveEditor}
+        <EffectEditor fresh={!effectList.some(f => f.id === editor.id)} draft={editor} onChange={setEditor} onSave={saveEditor}
           onDelete={deleteEditor} onClose={() => setEditor(null)} />
       )}
       {share && <ShareSheet game={game} tracked={weekDays} stage={stage} onClose={() => setShare(false)} />}

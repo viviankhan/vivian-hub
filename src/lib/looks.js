@@ -1,12 +1,12 @@
 // What you had on, from a photo: kept with the day's outfit (lib/daybreak.js),
 // at the time you got dressed. Changing clothes later is another look, so a day
 // can hold a few, and `items` is always the one you're in now.
-//   outfit.looks: [{ id, at, items, pics }]   pics: photo ids (lib/photos.js)
+//   outfit.looks: [{ id, at, items, pics, note }]   pics: photo ids (lib/photos.js)   note: what you wrote about it
 // Pure: tests/looks.test.mjs.
 const HOUR = 3600000
 const list = (v) => (Array.isArray(v) ? v : [])
 export function normalizeLooks(v) {
-  return list(v).filter(l => l && typeof l.id === 'string' && Number(l.at) > 0).map(l => ({ id: l.id, at: Number(l.at), items: list(l.items).map(String).slice(0, 14), pics: list(l.pics).map(String).slice(0, 8) })).sort((a, b) => a.at - b.at).slice(-8)
+  return list(v).filter(l => l && typeof l.id === 'string' && Number(l.at) > 0).map(l => ({ id: l.id, at: Number(l.at), items: list(l.items).map(String).slice(0, 14), pics: list(l.pics).map(String).slice(0, 8), ...(l.note ? { note: String(l.note) } : {}) })).sort((a, b) => a.at - b.at).slice(-8)
 }
 const withLooks = (o, looks) => { const l = normalizeLooks(looks); return { ...o, items: l.at(-1)?.items.length ? l.at(-1).items : list(o?.items), note: o?.note || '', looks: l } }
 
@@ -26,7 +26,7 @@ export function byTime(shots, gap = HOUR) {
 // More photos within an hour of a look join it. Its time stays the earlier one.
 export function addLook(outfit, look) {
   const all = normalizeLooks(outfit?.looks), near = all.find(l => Math.abs(l.at - look.at) < HOUR)
-  const next = near ? { ...near, at: Math.min(near.at, look.at), items: [...new Set([...near.items, ...look.items])], pics: [...near.pics, ...look.pics] } : look
+  const next = near ? { ...near, at: Math.min(near.at, look.at), items: [...new Set([...near.items, ...look.items])], pics: [...near.pics, ...look.pics], note: near.note || look.note } : look
   // What was picked last night was the plan. The photo is what you wore.
   return { outfit: withLooks(outfit, [...all.filter(l => l !== near), next]), id: next.id }
 }
