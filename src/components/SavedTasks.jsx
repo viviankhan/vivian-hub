@@ -53,7 +53,7 @@ function SavedRow({ kind, item, componentPick = false, where = '', onPick, onEdi
     : null
   const control = usePickerRemove(!!remove, mode)
   return <div className="picker-saved-wrap">
-    <button type="button" {...control.buttonProps} className={'saved-row ' + (control.buttonProps.className || '') + (componentPick ? ' component-pulse' : '')}
+    <button type="button" {...control.buttonProps} className={'saved-row ' + (control.buttonProps.className || '') + (componentPick ? ' component-pulse' : '') + (kind === 'tpl' && onEdit && control.shown ? ' editing' : '')}
       data-testid="saved-row" data-kind={kind} onClick={e => { if (control.allow(e)) onPick(kind, item) }}>
       <SavedBadge item={item} categories={categories} />
       <span className="saved-name">{item.text || item.title}</span>

@@ -29,7 +29,7 @@ export function InboxTaskRow({ t, categories = [], onOpen, openVerb = 'Schedule'
     t.person ? `for ${t.person}` : '',
   ].filter(Boolean).join(' · ')
   return (
-    <div data-testid="inbox-task" data-taken-off={t.takenOff ? 'true' : undefined} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 0', borderTop:'1px solid #F1EDF2' }}>
+    <div className="inbox-row" data-testid="inbox-task" data-taken-off={t.takenOff ? 'true' : undefined} style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 0', borderTop:'1px solid #F1EDF2' }}>
       <button type="button" {...control.buttonProps} onClick={e => { if (control.allow(e)) onOpen(t) }} aria-label={`${openVerb} ${t.text || 'task'}`}
         style={{ flex:1, minWidth:0, display:'flex', alignItems:'center', gap:10, border:'none', background:'none', padding:0, cursor:'pointer', textAlign:'left', fontFamily:'DM Sans,sans-serif' }}>
         <span style={{ width:32, height:32, borderRadius:10, flexShrink:0, background:accent, display:'flex', alignItems:'center', justifyContent:'center' }}>
