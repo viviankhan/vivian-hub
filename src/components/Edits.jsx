@@ -11,6 +11,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-27',
+    summary: 'Bloom stopped asking what it already knows',
+    changes: [
+      '“How was last night?” is gone, and so is asking about being late. Bloom already had both. Late nights still count in your sleep and your patterns.',
+      'A late night, a long video, coming back from the gym or being up past bedtime no longer get you a “How are you feeling?”, in Bloom or as a notification.',
+      'It still asks how you are after a low mood, on a day with more than one rough thing in it, or when it hasn’t heard for three days.',
+      'It doesn’t ask what a video or scrolling app was for, or an app you’ve given mostly the same answer for. For the rest, it asks twice a day at most.',
+      'The time a night counts as late from is now in Insights → How you’re running → Settings → Sleep & evenings.',
+    ],
+  },
+  {
     date: '2026-12-26',
     summary: 'Bloom asks when you’re on your phone and it’s time to shower',
     changes: [
