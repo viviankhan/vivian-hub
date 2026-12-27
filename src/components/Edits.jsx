@@ -12,9 +12,19 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Good conditions count in Insights as much as hard ones',
+    changes: ['Healthy, Well-rested and any other good condition are now in the Body page, the last 28 days, what Bloom says about you, and the patterns. Good and hard ones are looked at separately, so you can see what goes with each.'],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Websites off on your phone isn’t a problem',
+    changes: ['A device that has sent no websites for 8 days, while another still does, now says Off under Connections. Bloom no longer says it’s missing reports from it.'],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Insights reads more of what you already record',
     changes: [
-      'Your conditions are now looked at beside mood, energy, phone time and the rest, both ways round and over the whole year. Before, only the last 28 days and the four most common were used. Good ones, like Well-rested, don’t count as a condition here.',
+      'Your conditions are now looked at beside mood, energy, phone time and the rest, both ways round and over the whole year. Before, only the last 28 days and the four most common were used.',
       'So are how long you’re away from home, how much was booked besides what repeats, and how many songs you played.',
       'A day Bloom can’t tell about is left out, not counted as zero.',
     ],

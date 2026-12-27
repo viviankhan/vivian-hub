@@ -129,7 +129,7 @@ export function dayTable(input) {
   const things = dayThings({ entries, texts: input.texts, meds: input.medDays, keep, from: shift(today, 1 - days), skip: null, places: placeStops, workName, goals: input.goals, results: resultsFrom(input.data?.dayNotes), today })
   const slips = slippedDays({ log: input.data?.log, dayNotes: input.data?.dayNotes, exceptions: input.data?.exceptions, commitments: input.data?.commitments, recurring: input.data?.recurring, entries, from: shift(today, 1 - days), today })
   // The rest of what Bloom keeps (lib/dayInputs.js).
-  const sore = conditionDays({ episodes: input.episodes, effects: input.effects, checkins, now }), away = awayMinutes(placeStops, homeSpot(placeStops, { dayStartMs: new Date(today + 'T00:00:00').getTime(), days: 60 }), { now })
+  const states = conditionDays({ episodes: input.episodes, effects: input.effects, checkins, now }), away = awayMinutes(placeStops, homeSpot(placeStops, { dayStartMs: new Date(today + 'T00:00:00').getTime(), days: 60 }), { now })
   const booked = bookedMinutes(input.data?.commitments), songs = playCounts(input.plays)
   const out = []
   for (let i = days - 1; i >= 0; i--) {
@@ -149,7 +149,7 @@ export function dayTable(input) {
     for (const t of THEMES) row['did:' + t.id] = yes(e => t.re.test(`${e.title} ${e.desc || ''}`) || (t.id === 'people' && (e.people || []).length > 0))
     row.wrote = date >= wroteFrom && (r || es.length) ? (wrote.has(date) ? 1 : 0) : null
     row.dose = skippedDoses?.known?.has(date) ? (skippedDoses.skipped.has(date) ? 1 : 0) : null
-    row.sore = sore[date] ?? null; row.away = away[date] ?? null; row.songs = date < today ? songs[date] ?? null : null
+    row.sore = states.sore[date] ?? null; row.well = states.well[date] ?? null; row.away = away[date] ?? null; row.songs = date < today ? songs[date] ?? null : null
     row.planned = r || es.length || ms.length ? booked[date] ?? 0 : null
     // Skipped, moved, taken off or deleted (lib/slipped.js): how many, and whether it's the 3rd day in a row or more.
     row.slip = slips[date]?.n ?? null
@@ -239,7 +239,8 @@ const DRIVERS = [
   { key: 'ai', cut: true, lags: [1], fmt: dur, did: 'you had more than {t} with Claude or ChatGPT on your phone', do: 'you have more than {t} with Claude or ChatGPT on your phone', other: 'days with less' },
   { key: 'slip', cut: true, logs: true, lags: [0, 1], fmt: v => `${Math.floor(v) + 1}`, did: '{t} or more tasks were skipped, moved or taken off', do: '{t} or more tasks are skipped, moved or taken off', other: 'other days' },
   { key: 'sliprow', logs: true, lags: [0, 1], did: 'tasks had been skipped, moved or taken off 3 days or more in a row', do: 'tasks have been skipped, moved or taken off 3 days or more in a row', other: 'other days' },
-  { key: 'sore', logs: true, lags: [0, 1], did: 'you logged a body condition that isn’t a good one', do: 'you log a body condition that isn’t a good one', other: 'other days you logged' },
+  { key: 'sore', logs: true, lags: [0, 1], did: 'you logged a hard body condition', do: 'you log a hard body condition', other: 'other days you logged' },
+  { key: 'well', logs: true, lags: [0, 1], did: 'you logged a good condition, like Well-rested', do: 'you log a good condition, like Well-rested', other: 'other days you logged' },
   { key: 'away', cut: true, lags: [0, 1], fmt: dur, did: 'you were away from home more than {t} between 8 AM and 10 PM', do: 'you’re away from home more than {t} between 8 AM and 10 PM', other: 'days nearer home' },
   { key: 'planned', cut: true, logs: true, lags: [0, 1], fmt: v => (v < 1 ? 'something' : `more than ${dur(v)}`), did: '{t} was booked besides what repeats', do: '{t} is booked besides what repeats', other: 'lighter days' },
   { key: 'songs', cut: true, lags: [0, 1], fmt: v => `${Math.floor(v)}`, did: 'you played more than {t} songs', do: 'you play more than {t} songs', other: 'days with fewer' },
@@ -276,11 +277,11 @@ export const driverOf = (key) => isThing(key) ? thingDriver(key) : (String(key).
 // something a day leads to, but only from these.
 const BEFORE_MUSIC = ['mood', 'energy', 'work', 'done', 'quiet']
 // A sore day and how your body felt are the same thing said twice.
-const SAME = ['sore', 'body']
+const SAME = ['sore', 'well', 'body']
 const compared = (d, o) => d.key !== o.key && !(SAME.includes(d.key) && SAME.includes(o.key)) && !(d.logs && (['done', 'slip'].includes(o.key) || /^(goal|task):/.test(o.key))) && !(o.key.startsWith('genre:') && !BEFORE_MUSIC.includes(d.key))
 // How a day can go, with the smallest gap worth a word.
 const outcomesOf = (table) => [
-  { key: 'mood', min: 0.4 }, { key: 'energy', min: 0.4 }, { key: 'body', min: 0.4 }, { key: 'phone', min: 40 }, { key: 'done', min: 1.5 }, { key: 'slip', min: 0.5 }, { key: 'sore', min: 0.25 },
+  { key: 'mood', min: 0.4 }, { key: 'energy', min: 0.4 }, { key: 'body', min: 0.4 }, { key: 'phone', min: 40 }, { key: 'done', min: 1.5 }, { key: 'slip', min: 0.5 }, { key: 'sore', min: 0.25 }, { key: 'well', min: 0.25 },
   ...[...Object.keys(table.names || {}), ...(table.genres || []).map(g => 'genre:' + g)].map(key => ({ key, min: 0.25 })),
   ...(table.things || []).filter(k => k.startsWith('goal:')).slice(0, 2).map(key => ({ key, min: 0.25 })),
   // What you do counts as much as how you feel (Vivian, 2026-12-26: "Behavior matters a lot").
@@ -370,7 +371,8 @@ function outcomeWords(key, name) {
   if (key === 'body') return { up: 'your body tends to feel better', down: 'your body tends to feel worse', say: (a) => `you rated how your body felt as ${rated(a, 'body')} on average`, vs: (b, a) => beside(b, a, 'body') }
   if (key === 'phone') return { up: 'your phone time tends to be longer', down: 'your phone time tends to be shorter', say: (a) => `your recorded phone time averaged ${dur(a)}`, vs: (b) => dur(b) }
   if (key === 'done') return { up: 'you tend to finish or log more', down: 'you tend to finish or log less', say: (a) => `you finished or logged ${short(a)} things on average`, vs: (b) => short(b) }
-  if (key === 'sore') return { up: 'body conditions tend to come up more', down: 'body conditions tend to come up less', say: (a) => `you logged a body condition that isn’t a good one on ${pct0(a)} of days`, vs: pct0 }
+  if (key === 'sore') return { up: 'hard body conditions tend to come up more', down: 'hard body conditions tend to come up less', say: (a) => `you logged a hard body condition on ${pct0(a)} of days`, vs: pct0 }
+  if (key === 'well') return { up: 'good conditions tend to come up more', down: 'good conditions tend to come up less', say: (a) => `you logged a good condition on ${pct0(a)} of days`, vs: pct0 }
   if (key === 'slip') return { up: 'more tasks tend to be skipped, moved or taken off', down: 'fewer tasks tend to be skipped, moved or taken off', say: (a) => `${short(a)} tasks were skipped, moved or taken off on average`, vs: (b) => short(b) }
   if (key.startsWith('genre:')) { const g = key.slice(6); return { up: `${g} tends to show up more in your music`, down: `${g} tends to show up less in your music`, say: (a) => `${g} showed up on ${pct0(a)} of days with enough music recorded`, vs: pct0 } }
   if (key.startsWith('goal:')) { const n = key.slice(5); return { up: `you tend to make progress on ${n} more often`, down: `you tend to make progress on ${n} less often`, say: (a) => `you logged progress on ${n} on ${pct0(a)} of days`, vs: pct0 } }
@@ -387,7 +389,8 @@ const WHEN = {
   bed: ['', 'after late nights on your phone'],
   phone: ['', 'the day after longer stretches on your phone'],
   video: ['', 'the day after more video'],
-  sore: ['on days you log a body condition', 'the day after you log a body condition'],
+  sore: ['on days you log a hard body condition', 'the day after you log a hard body condition'],
+  well: ['on days you log a good condition', 'the day after you log a good condition'],
   away: ['on days you’re away from home longer', 'the day after you’re away from home longer'],
   planned: ['on days with more booked besides your usual', 'the day after more was booked besides your usual'],
   songs: ['on days you play more music', 'the day after you play more music'],
@@ -500,7 +503,7 @@ export function progress(t, table, today) {
 // Where each kind of record comes from, so a pattern can say what it rests on.
 const OBSERVED = 'observed by your phone', TOLD = 'logged by you', GUESSED = 'matched from words in what you logged', TAGGED = 'plays recorded by ListenBrainz, with genres listeners tagged on MusicBrainz'
 const sourceOf = (key) => (key.startsWith('task:') ? 'tasks you finished or logged' : key.startsWith('with:') || key === 'people' ? 'names found in what you logged and wrote' : key.startsWith('at:') ? 'places your phone was' : /^(goal|since):/.test(key) ? 'things you logged that match a goal’s words' : key.startsWith('said:') ? 'phrases found in what you wrote' : key.startsWith('genre:') ? TAGGED : ['sun', 'warm', 'wet'].includes(key) ? 'weather from Open-Meteo.com' : ['bed', 'phone', 'video', 'ai', 'away', 'wake', 'quiet', 'work'].includes(key) ? OBSERVED : ['moved', 'people'].includes(key) || /^(did|meal):/.test(key) ? GUESSED : TOLD)
-const DRIVER_NAMES = { bed: 'late phone activity', phone: 'more phone time', video: 'more video', ai: 'more time with Claude or ChatGPT', sore: 'a body condition', away: 'more time away from home', planned: 'more booked besides the usual', songs: 'more music', slip: 'more tasks skipped or moved', sliprow: 'tasks skipped or moved 3 days in a row', sun: 'more sun', warm: 'a warmer day', wet: 'rain or snow', wake: 'later first phone use', quiet: 'a longer quiet stretch overnight', done: 'more logged or ticked off', mood: 'a higher logged mood', energy: 'higher logged energy', 'meal:breakfast': 'breakfast recorded', 'meal:lunch': 'lunch recorded', work: 'more time at work', moved: 'exercise logged', people: 'someone named', wrote: 'a thought-journal entry', dose: 'a skipped dose' }
+const DRIVER_NAMES = { bed: 'late phone activity', phone: 'more phone time', video: 'more video', ai: 'more time with Claude or ChatGPT', sore: 'a hard body condition', well: 'a good condition', away: 'more time away from home', planned: 'more booked besides the usual', songs: 'more music', slip: 'more tasks skipped or moved', sliprow: 'tasks skipped or moved 3 days in a row', sun: 'more sun', warm: 'a warmer day', wet: 'rain or snow', wake: 'later first phone use', quiet: 'a longer quiet stretch overnight', done: 'more logged or ticked off', mood: 'a higher logged mood', energy: 'higher logged energy', 'meal:breakfast': 'breakfast recorded', 'meal:lunch': 'lunch recorded', work: 'more time at work', moved: 'exercise logged', people: 'someone named', wrote: 'a thought-journal entry', dose: 'a skipped dose' }
 export const driverName = (key) => isSpell(key) ? driverOf(key).did : isThing(key) ? (key.startsWith('said:') ? `writing about “${key.slice(5)}”` : key.startsWith('med:') ? `${key.slice(4)} taken` : key.startsWith('with:') ? key.slice(5) : key.startsWith('at:') ? `time at ${key.slice(3)}` : key.startsWith('goal:') ? `progress on ${key.slice(5)}` : key.startsWith('since:') ? `3 days or more without progress on ${key.slice(6)}` : `“${key.slice(5)}” done`) : DRIVER_NAMES[key] || (key.startsWith('genre:') && `music tagged “${key.slice(6)}”`) || `“${(THEMES.find(t => 'did:' + t.id === key)?.name || key).toLowerCase()}” logged`
 // The exact days in one comparison: each side, the days on each that went
 // against the pattern, and how many days there were to choose from.
@@ -695,12 +698,12 @@ export function strata(episodes = [], effects = [], { today, days = 28, now = Da
   const from = shift(today, 1 - days), fx = new Map((effects || []).map(f => [f.id, f])), by = new Map()
   for (const e of episodes || []) {
     const f = fx.get(e?.effectId), s = Date.parse(e?.start)
-    if (!f || f.kind === 'mental' || isGoodState(f) || !has(s)) continue
+    if (!f || f.kind === 'mental' || !has(s)) continue
     // Past 16 hours it was most likely left on, so later days don't count.
     const end = Math.max(s, Math.min(e.end ? Date.parse(e.end) || s : now, s + 16 * HOUR))
     for (const k of new Set([dayKey(s), dayKey(end)])) if (k >= from && k <= today) by.set(f.id, (by.get(f.id) || new Set()).add(k))
   }
-  return { from, days, keys: Array.from({ length: days }, (_, i) => shift(from, i)), rows: [...by].map(([id, d]) => ({ id, name: fx.get(id).name, dates: [...d].sort() })).sort((a, b) => b.dates.length - a.dates.length).slice(0, 4) }
+  return { from, days, keys: Array.from({ length: days }, (_, i) => shift(from, i)), rows: [...by].map(([id, d]) => ({ id, name: fx.get(id).name, dates: [...d].sort() })).sort((a, b) => b.dates.length - a.dates.length).slice(0, 6) }
 }
 
 // ── The one thing worth saying first ──────────────────────────
@@ -766,7 +769,7 @@ export function study(input, { ledger = {}, feedback = {}, told = {} } = {}) {
   const chains = chainsOf(theories, table, today), others = [...kept.filter(t => !said(t) && !t.verdict), ...review.others].filter(t => !String(t.driver).startsWith('meal:')).sort((a, b) => (a.p ?? 1) - (b.p ?? 1)).slice(0, 6).map(t => ({ ...t, outcomeName: table.names?.[t.outcome] || null })).map(t => ({ ...t, head: theoryHead(t), text: theoryText(t) }))
   const values = valuesPortrait(texts, entries, { from, to: today })
   const changed = changes(table, { today })
-  const body = health ? [...health.physical, ...health.mental].filter(c => !c.good).slice(0, 5).map(c => ({ id: c.id, name: c.name, text: `Logged ${plural(c.times, 'time')} on ${plural(c.days, 'day')}${c.usual ? `, mostly in the ${c.usual}` : ''}.`, with: c.with.map(w => w.line) })) : []
+  const body = health ? [...health.physical, ...health.mental].sort((a, b) => b.days - a.days).slice(0, 8).map(c => ({ id: c.id, name: c.name, text: `Logged ${plural(c.times, 'time')} on ${plural(c.days, 'day')}${c.usual ? `, mostly in the ${c.usual}` : ''}.`, with: c.with.map(w => w.line) })) : []
   return {
     texts, who: youProfile({ ...input, table, texts, health, answers: told?.answers || {}, picks: told?.picks || {} }),
     table, ledger: review.ledger, ledgerChanged: review.changed, tried: review.tried, theories, chains, others,

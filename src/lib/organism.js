@@ -7,7 +7,7 @@ export const AREAS = [{ id: 'body', name: 'Body' }, { id: 'mind', name: 'Mind' }
 // Which of the three something recorded belongs to.
 export function areaOf(key) {
   const k = String(key || '')
-  if (['wake', 'bed', 'quiet', 'energy', 'body', 'sore', 'dose', 'moved', 'did:body'].includes(k) || k.startsWith('meal:') || k.startsWith('med:')) return 'body'
+  if (['wake', 'bed', 'quiet', 'energy', 'body', 'sore', 'well', 'dose', 'moved', 'did:body'].includes(k) || k.startsWith('meal:') || k.startsWith('med:')) return 'body'
   if (['done', 'slip', 'sliprow', 'planned', 'work', 'did:learning', 'did:making', 'did:achieve', 'did:helping'].includes(k) || /^(task|goal|since|before|wait|after):/.test(k)) return 'goals'
   return 'mind'
 }

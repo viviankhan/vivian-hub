@@ -202,7 +202,7 @@ export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], 
     if (f.level !== 4 || f.sure === 'first guess' || f.days < 5 || (s.theories || []).some(t => f.factor === 'move' && t.driver === 'moved' && t.outcome === 'mood' && !t.lag)) continue
     const when = /on average (.*), compared with/.exec(f.text)?.[1]
     if (!when) continue
-    const from = ['move', 'tiring'].includes(f.factor) ? 'body' : 'mind'
+    const from = ['move', 'tiring', 'well'].includes(f.factor) ? 'body' : 'mind'
     add('links', { id: f.id, mark: f.id, from, to: 'mind', days: f.days, head: `Your moods were ${f.diff > 0 ? 'higher' : 'lower'} ${when}.`, sub: `Early evidence, ${span(dayKey(f.first), dayKey(f.last))}. Your mood was ${rated(f.withMean)} on average across ${plural(f.nWith, 'mood')} on ${plural(f.days, 'day')}, and ${beside(f.withoutMean, f.withMean)} across the ${f.nWithout} at other times.`, rank: f.sure === 'likely' ? 76 : 66 })
   }
   for (const v of (s.values?.rows || []).filter(v => v.saidDays >= 2 && !off('value:' + v.id)).slice(0, 2)) if (!(v.gap && v.didDays === 0)) add('mind', { id: 'said:' + v.id, mark: 'value:' + v.id, head: `You wrote about ${v.name[0].toLowerCase() + v.name.slice(1)} on ${plural(v.saidDays, 'day')}.`, sub: `In the last 60 days, matched by words. Logged on ${plural(v.didDays, 'day')}.`, aside: true, rank: 45, part: 'study' })

@@ -66,7 +66,10 @@ assert.deepEqual(lastHeard(now - 5 * 60000, now), { quiet: false, words: 'Seen i
 assert.deepEqual(lastHeard(now - 12 * day, now), { quiet: true, words: 'Last seen Dec 14' })
 assert.deepEqual([5 / 60, 3, 288].map(h => lastReport(now - h * 3600000, now)), ['Last report within the hour', 'Last report 3 h ago', 'Last report Dec 14'])
 const src = { last_ok: new Date(now).toISOString() }
-assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: 'iPhone', at: now - 12 * day }], now).word, 'No reports from iPhone for 12 days')
+assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: 'iPhone', at: now - 6 * day }], now).word, 'No reports from iPhone for 6 days')
+// Longer than that, while another still reports, it was turned off: nothing is wrong.
+assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: 'iPhone', at: now - 12 * day }], now).word, 'Connected')
+assert.equal(webStatusWith(src, [{ name: 'iPhone', at: now - 12 * day }], now).word, 'No reports from iPhone for 12 days')
 assert.equal(webStatusWith(src, [{ name: 'iPad', at: now - 5.5 * day }, { name: 'iPhone', at: now - 12 * day }], now).word, '2 devices haven’t reported for 5 days')
 assert.equal(webStatusWith(src, [{ name: 'Laptop', at: now }, { name: '', at: now - 12 * day }], now).word, 'Connected')
 assert.equal(webStatusWith({ last_error: 'NextDNS answered 403' }, [{ name: 'iPhone', at: 0 }], now).tone, 'bad')

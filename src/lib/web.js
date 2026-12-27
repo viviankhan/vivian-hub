@@ -132,6 +132,10 @@ export const dnsAddress = (profileId, name) => `https://dns.nextdns.io/${profile
 
 // Longer than a weekend with the laptop shut.
 export const QUIET_DAYS = 4
+// Quiet this long while another device still reports: turned off on purpose, not broken (Vivian turned
+// it off on her phone, 2026-12-27: "The dns logger was slowing down my internet connection").
+export const OFF_DAYS = 8
+export const turnedOff = (d, devices, now = Date.now()) => now - d.at >= OFF_DAYS * 86400000 && (devices || []).some(x => x !== d && !lastHeard(x.at, now).quiet)
 // When a device was last in the log, in words. `quiet`: long enough ago to show.
 export function lastHeard(at, now = Date.now()) {
   const mins = Math.max(0, Math.round((now - at) / 60000))
@@ -146,7 +150,7 @@ export const lastReport = (at, now = Date.now()) => lastHeard(at, now).words.rep
 // that went quiet shows, even while another is still reporting.
 export function webStatusWith(src, devices, now = Date.now()) {
   const st = webStatus(src)
-  const gone = st.tone === 'ok' ? (devices || []).filter(d => d.name && lastHeard(d.at, now).quiet) : []
+  const gone = st.tone === 'ok' ? (devices || []).filter(d => d.name && lastHeard(d.at, now).quiet && !turnedOff(d, devices, now)) : []
   if (!gone.length) return st
   // Whole days since the last report; for several, the days that are true of all of them.
   const days = Math.floor((now - Math.max(...gone.map(d => d.at))) / 86400000)

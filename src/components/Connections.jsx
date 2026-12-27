@@ -5,7 +5,7 @@
 // the How you're running card's own settings.
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { webSyncAvailable, getWebSource, connectWeb, deviceProfileUrl, fetchWebDevices } from '../lib/webSync.js'
-import { webStatus, webStatusWith, thisDevice, dnsAddress, lastHeard, deviceLabel } from '../lib/web.js'
+import { webStatus, webStatusWith, thisDevice, dnsAddress, lastHeard, turnedOff, deviceLabel } from '../lib/web.js'
 import { placeHooksAvailable } from '../lib/placeHooks.js'
 import PlaceHookSetup from './PlaceHookSetup.jsx'
 import VisitMemory from './VisitMemory.jsx'
@@ -82,10 +82,10 @@ export function WebConnect({ onChange, onStatus }) {
           {devices === null ? <span>Bloom couldn’t check your devices just now.</span>
             : !devices.length ? <span data-testid="web-devices-none">No devices have reported yet.</span>
             : <div data-testid="web-devices-heard">{devices.map(d => {
-                const h = lastHeard(d.at)
+                const h = lastHeard(d.at), off = turnedOff(d, devices)
                 return <div key={d.name} data-testid="web-device" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13, color: 'var(--text)' }}>
                   <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{deviceLabel(d.name)}</span>
-                  <StatusPill tone={h.quiet ? 'wait' : 'ok'}>{h.words}</StatusPill>
+                  <StatusPill tone={off ? 'off' : h.quiet ? 'wait' : 'ok'}>{off ? 'Off' : h.words}</StatusPill>
                 </div>
               })}</div>}
 

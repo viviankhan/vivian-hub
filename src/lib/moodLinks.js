@@ -34,6 +34,7 @@
 // ─────────────────────────────────────────────────────────────
 import { rated, beside } from './ratingWords.js'
 import { isTiring } from './care.js'
+import { isGoodState } from './wellness.js'
 import { aiSessions } from './aiTime.js'
 import { songTone, answerTones } from './songFeel.js'
 import { trackKey } from './music.js'
@@ -104,6 +105,14 @@ export function linkFactors({ sittings = [], timeLogs = [], episodes = [], effec
     return { s, e: Number.isFinite(end) ? end : s + 12 * HOUR }
   }).filter(x => Number.isFinite(x.s))
   out.push({ id: 'tiring', when: 'while a tiring state such as Sleepy or Under the weather was on', spans: body, windowH: 0, from: first((episodes || []).map(e => Date.parse(e?.start)).filter(Number.isFinite)) })
+  // Good ones say as much as hard ones (Vivian, 2026-12-27).
+  const goodOnes = new Map((effects || []).filter(f => isGoodState(f) && !tiringIds.has(f.id)).map(f => [f.id, f.name]))
+  const well = (episodes || []).filter(e => e && goodOnes.has(e.effectId) && Number.isFinite(Date.parse(e.start))).map(e => {
+    const s = Date.parse(e.start), end = e.end ? Date.parse(e.end) : NaN
+    return { s, e: Math.min(Number.isFinite(end) ? end : now, s + 16 * HOUR), name: goodOnes.get(e.effectId) }
+  })
+  const most = [...well.reduce((m, x) => m.set(x.name, (m.get(x.name) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1])[0]
+  if (most) out.push({ id: 'well', when: `while a good state such as ${most[0]} was on`, spans: well, windowH: 0, from: first((episodes || []).map(e => Date.parse(e?.start)).filter(Number.isFinite)), check: true })
   // Music: each play stands for the few minutes around it.
   const music = (plays || []).filter(p => Number.isFinite(p?.at)).map(p => ({ s: p.at, e: p.at + 4 * MIN }))
   out.push({ id: 'music', when: 'within an hour of music playing', spans: music, windowH: 1, from: first(music.map(x => x.s)) })

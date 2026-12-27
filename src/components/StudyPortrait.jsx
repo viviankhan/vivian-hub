@@ -208,7 +208,7 @@ export default function StudyPortrait({ s, fb, mark }) {
       </Fold>}
 
       {s.body.length > 0 && <Fold title="How you’ve been feeling" count={s.body.length} testid="portrait-body">
-        <p className="you-quiet">These are the symptoms and ratings you logged, not a diagnosis.</p>
+        <p className="you-quiet">These are the conditions and ratings you logged, not a diagnosis.</p>
         {s.body.map(b => <div key={b.id} className="study-card"><p>{b.name}</p><div className="you-quiet">{[b.text, ...b.with].join(' ')}</div></div>)}
       </Fold>}
 
