@@ -479,6 +479,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     : Array.isArray(presetSubtasks) ? presetSubtasks.map((t, i) => ({ id: 'st-' + Date.now() + '-' + i, text: (typeof t === 'string' ? t : (t?.text || '')).trim(), done: false })).filter(s => s.text)
     : [])
   const [nestedDraft, setNestedDraft] = useState({})
+  const [nestedRules, setNestedRules] = useState({})   // how often a saved one comes, changed here: { stepId: { id: entry } }
   // Any task's steps can hold steps, wherever the sheet is opened. A saved task
   // and a new component can't keep them.
   const ownNested = useEditorNested(existing || rec, occurrenceDate || existing?.date || localTodayStr(), !givenSaveNested && !editingTemplate && !componentOnly)
@@ -489,7 +490,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     setNestedDraft(p => ({ ...p, [parent]: [...(p[parent] || []), { id, text }] }))
   }
   const saveNested = (id, day, scope) => onSaveNested?.({
-    id, day, scope, parents: subtasks.filter(s => s.text.trim()).map(s => s.id), draft: nestedDraft,
+    id, day, scope, parents: subtasks.filter(s => s.text.trim()).map(s => s.id), draft: nestedDraft, rules: nestedRules,
   })
   const [newSub, setNewSub]       = useState('')
   // A step for one other day, that starts later, or that you took off: kept, but not shown here.
@@ -658,26 +659,50 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // A step's own repeat, with the task's Repeat controls. Until it has one it
   // comes whenever the task does, so that is what it shows and starts from.
   const [repeatFor, setRepeatFor] = useState(null)   // the step whose repeat is open
-  const stepRepeat = (s) => {
-    const r = stepRule(s)
+  // `within`: the step one is inside of, whose repeat it has until it gets its own.
+  const stepRepeat = (s, within = null) => {
+    const r = stepRule(s) || (within && stepRule(within))
     return r ? { freq: r.freq, interval: r.interval || 1, days: r.days || [], date: r.startDate || '', end: r.endDate || '' }
       // The task has its own start and end. A step only needs the day to count from.
       : { freq: repeatFreq, interval: repeatInterval, days: repeatDays, end: '',
         date: repeatInterval > 1 || !['daily', 'weekly'].includes(repeatFreq) ? (rec?.startDate || date) : '' }
   }
   const stepDay = isRecEdit ? (occurrenceDate || localTodayStr()) : (date || localTodayStr())
-  const setStepRepeat = (s, change) => {
-    const cur = stepRepeat(s)
+  const changedStep = (s, change, was, within = null) => {
+    const cur = stepRepeat(s, within)
     const next = { ...cur, ...change }
     if (next.freq !== cur.freq) {
       next.interval = 1
       if (!stepRule(s) || cur.date === stepDay) next.date = ''
       if (next.freq === 'weekly' && !next.days.length) next.days = [weekdayOf(stepDay)]
     }
-    const was = rec?.subtasks?.find(x => x.id === s.id) || null
-    setSubtasks(prev => prev.map(x => x.id !== s.id ? x
-      : withStepRule(x, { freq: next.freq, interval: next.interval, days: WEEKDAY_ORDER.filter(d => next.days.includes(d)), startDate: next.date, endDate: next.end }, was, stepDay)))
+    return withStepRule(s, { freq: next.freq, interval: next.interval, days: WEEKDAY_ORDER.filter(d => next.days.includes(d)), startDate: next.date, endDate: next.end }, was, stepDay)
   }
+  const setStepRepeat = (s, change) => setSubtasks(prev => prev.map(x => x.id !== s.id ? x : changedStep(x, change, rec?.subtasks?.find(y => y.id === s.id) || null)))
+  // The same for one inside a step: one just typed, or one already saved.
+  const nestedNow = (s, c) => nestedRules[s.id]?.[c.id] || c
+  const setNestedRepeat = (s, c, change) => (nestedDraft[s.id] || []).some(x => x.id === c.id)
+    ? setNestedDraft(p => ({ ...p, [s.id]: p[s.id].map(x => x.id === c.id ? changedStep(x, change, null, s) : x) }))
+    : setNestedRules(p => ({ ...p, [s.id]: { ...p[s.id], [c.id]: changedStep(nestedNow(s, c), change, c, s) } }))
+  const repeatPill = (key, s, within = null) => repeatOn && (
+    <button type="button" data-testid={within ? 'nested-repeat' : 'sub-repeat'} aria-expanded={repeatFor === key} aria-label={`${s.text || 'Step'} repeats: ${repeatSummary(stepRepeat(s, within))}`}
+      onClick={() => setRepeatFor(repeatFor === key ? null : key)}
+      style={{ flexShrink:0, maxWidth:'46%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', fontSize:11, fontWeight:700, padding:'3px 8px', borderRadius:10, border:'1px solid var(--border)', background: stepRule(s) ? 'var(--green-light)' : 'white', color: stepRule(s) ? 'var(--forest)' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+      {repeatSummary(stepRepeat(s, within))}
+    </button>
+  )
+  const repeatFields = (key, s, set, within = null) => {
+    if (!repeatOn || repeatFor !== key) return null
+    const r = stepRepeat(s, within)
+    return <div data-testid={within ? 'nested-repeat-fields' : 'sub-repeat-fields'} data-no-swipe="" style={{ flexBasis:'100%', minWidth:0, padding:'6px 0 10px' }}>
+      <RepeatFields value={r} canClearDate={r.interval === 1 && ['daily', 'weekly'].includes(r.freq)}
+        onFreq={freq => set({ freq })} onInterval={interval => set({ interval })}
+        onDay={d => set({ days: r.days.includes(d) ? r.days.filter(x => x !== d) : [...r.days, d] })}
+        onDate={date => set({ date })} onEnd={end => set({ end })}
+        dateNote="Starts with the task if left blank." endNote="Ends with the task if left blank." />
+    </div>
+  }
+  const stepX = { background:'none', border:'none', cursor:'pointer', color:'#CBD0D8', fontSize:16, padding:'0 2px', flexShrink:0 }
   // Routine group this recurring task belongs to ('' = none). Files it under a
   // Morning/Night (or custom) group in the Recurring tab + tints its timeline
   // block with that group's film.
@@ -1210,7 +1235,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // while the task, as this sheet shows it, is happening now. Anything you
   // changed here is saved first, the way Save changes does it. If it can't be
   // saved, the sheet stays open with your edits in it.
-  const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, newSub.trim(),
+  const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, nestedRules, newSub.trim(),
     person, location, block, useDefault, reminders, color, icon, sound, repeatFreq, routine, autoComplete, fixed, during, duringDraft.trim(),
     medTouched.current && isMed, recordValues, extraSlots])
   const opened = useRef(draft)
@@ -2132,43 +2157,27 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                   onMissed={stepMarks ? on => { if (on && s.done) toggleSub(s.id); stepMarks.set(s.id, s.text, on) } : null} />
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
                   style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', textDecoration: s.done ? 'line-through' : 'none', color: s.done ? 'var(--muted)' : 'var(--text)' }} />
-                {repeatOn && (
-                  <button type="button" data-testid="sub-repeat" aria-expanded={repeatFor === s.id} aria-label={`${s.text || 'Step'} repeats: ${repeatSummary(stepRepeat(s))}`}
-                    onClick={() => setRepeatFor(repeatFor === s.id ? null : s.id)}
-                    style={{ flexShrink:0, maxWidth:'46%', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', fontSize:11, fontWeight:700, padding:'3px 8px', borderRadius:10, border:'1px solid var(--border)', background: stepRule(s) ? 'var(--green-light)' : 'white', color: stepRule(s) ? 'var(--forest)' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-                    {repeatSummary(stepRepeat(s))}
-                  </button>
-                )}
-                <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={{ background:'none', border:'none', cursor:'pointer', color:'#CBD0D8', fontSize:16, padding:'0 2px', flexShrink:0 }}>✕</button>
+                {repeatPill(s.id, s)}
+                <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={stepX}>✕</button>
                 {!onSaveNested && subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
-              {repeatOn && repeatFor === s.id && (() => {
-                const r = stepRepeat(s)
-                return <div data-testid="sub-repeat-fields" data-no-swipe="" style={{ flexBasis:'100%', minWidth:0, padding:'6px 0 10px' }}>
-                  <RepeatFields value={r} canClearDate={r.interval === 1 && ['daily', 'weekly'].includes(r.freq)}
-                    onFreq={freq => setStepRepeat(s, { freq })} onInterval={interval => setStepRepeat(s, { interval })}
-                    onDay={d => setStepRepeat(s, { days: r.days.includes(d) ? r.days.filter(x => x !== d) : [...r.days, d] })}
-                    onDate={date => setStepRepeat(s, { date })} onEnd={end => setStepRepeat(s, { end })}
-                    dateNote="Starts with the task if left blank." endNote="Ends with the task if left blank." />
-                </div>
-              })()}
+              {repeatFields(s.id, s, change => setStepRepeat(s, change))}
               {onSaveNested && <div className="editor-nested" data-testid="editor-nested" aria-label={`Steps inside ${s.text}`}>
                 {/* The steps inside this one, ticked for the day the editor is
                     open on (the same ticks as the checklist on Today). */}
-                {(nestedSteps[s.id] || []).map(c => onToggleNested
-                  ? <div key={c.id} style={{ display:'flex', alignItems:'center' }}><div className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox}
-                      style={{ display:'flex', alignItems:'center', gap:6, width:'100%', textAlign:'left', background:'none', border:'none', padding:'4px 0', minHeight:36, cursor:'pointer', color:'inherit', font:'inherit' }}>
-                      <StepBox done={!!c.done} {...stepMarks?.of(`${s.id}/${c.id}`, !!c.done, { stepDone: !!s.done })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
-                        onMissed={stepMarks ? on => stepMarks.set(`${s.id}/${c.id}`, c.text, on) : null} /><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
-                    </div>
-                    {onRemoveNested && <button type="button" aria-label={`Remove ${c.text} from ${s.text}`} onClick={() => onRemoveNested(s.id, c.id)}
-                      style={{ width:44, minHeight:44, flexShrink:0, background:'none', border:'none', color:'var(--muted)', fontSize:15, cursor:'pointer' }}>✕</button>}</div>
-                  : <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
-                      <span aria-hidden="true">{c.done ? '✓' : '↳'}</span><span style={{ textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
-                    </div>)}
-                {(nestedDraft[s.id] || []).map(c => <div key={c.id} className="editor-nested-item" data-testid="editor-nested-item">
-                  <span aria-hidden="true">↳</span><span>{c.text}</span>
-                  <button type="button" aria-label={`Remove new step ${c.text}`} onClick={() => setNestedDraft(p=>({ ...p, [s.id]:p[s.id].filter(x=>x.id!==c.id) }))}>✕</button>
-                </div>)}
+                {[...(nestedSteps[s.id] || []), ...(nestedDraft[s.id] || []).map(c => ({ ...c, fresh:true }))].map(c => {
+                  const key = `${s.id}/${c.id}`, ticks = onToggleNested && !c.fresh
+                  const remove = c.fresh ? () => setNestedDraft(p => ({ ...p, [s.id]:p[s.id].filter(x => x.id !== c.id) })) : onRemoveNested && (() => onRemoveNested(s.id, c.id))
+                  const said = <span style={{ flex:1, minWidth:0, textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
+                  return <div key={c.id} className="editor-nested-row">
+                    {ticks ? <div className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox} style={{ cursor:'pointer' }}>
+                      <StepBox done={!!c.done} {...stepMarks?.of(key, !!c.done, { stepDone: !!s.done })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
+                        onMissed={stepMarks ? on => stepMarks.set(key, c.text, on) : null} />{said}</div>
+                      : <div className="editor-nested-item" data-testid="editor-nested-item"><span aria-hidden="true" className="editor-nested-box">{c.done ? '✓' : ''}</span>{said}</div>}
+                    {repeatPill(key, nestedNow(s, c), s)}
+                    {remove && <button type="button" aria-label={`Remove ${c.text} from ${s.text}`} onClick={remove} style={stepX}>✕</button>}
+                    {repeatFields(key, nestedNow(s, c), change => setNestedRepeat(s, c, change), s)}
+                  </div>
+                })}
                 <div className="editor-step-actions">
                   <NestedStepEntry variant="editor" label={s.text} onDraft={text=>{ typedInside.current[s.id] = text }} onAdd={text=>stageNested(s.id,text)} />
                   {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}

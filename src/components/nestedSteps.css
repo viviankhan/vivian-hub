@@ -15,7 +15,7 @@
   padding: 8px; font-size: 16px; font-family: inherit;
   background: var(--card, white); color: var(--text);
 }
-.nested-step-form button, .editor-nested-item button {
+.nested-step-form button {
   min-height: 44px; min-width: 44px; border-radius: 10px;
   border: 1px solid var(--border); background: var(--card, white);
   color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
@@ -25,12 +25,13 @@
   flex-basis: 100%; margin: 0 0 0 10px; padding: 0 0 0 12px;
   border-inline-start: 2px solid var(--border); min-width: 0;
 }
+.editor-nested-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .editor-nested-item {
-  display: grid; grid-template-columns: 14px minmax(0,1fr) auto;
-  align-items: center; gap: 6px; min-height: 24px;
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px;
   font-size: 13px; color: var(--text); overflow-wrap: anywhere;
 }
-.editor-nested-item > :first-child { color: var(--muted); }
+/* A step not saved yet, or opened where it can't be ticked. */
+.editor-nested-box { flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 5px; border: 2px solid #DBDFE5; font-size: 9px; line-height: 12px; text-align: center; color: var(--muted); }
 
 .subtask-with-nesting { flex-wrap: wrap; }
 .editor-step-actions { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }

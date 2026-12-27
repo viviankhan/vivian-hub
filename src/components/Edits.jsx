@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Steps inside a step have their own Repeat',
+    changes: [
+      'Tap how often on a step inside a step (each med in Take meds) and pick Daily, Weekly, every 2 days and so on, the same as any step. On days it isn’t due it’s not on Today or in Focus.',
+      'Their boxes and ×s look like the ones on the steps above them now.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Focus Now moves the task to when you start',
     changes: [
       'Tap Focus Now and the task starts right then and moves to that time, with no second Start now. If it runs into what’s after it, that moves along. One Undo puts it all back.',

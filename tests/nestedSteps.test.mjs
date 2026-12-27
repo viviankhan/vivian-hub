@@ -118,3 +118,20 @@ console.log('hiding a nested step for one day passed')
   assert.deepEqual(insideIds(subs, 'r', ['a'], '2026-12-10'), ['r~a/x'])
   assert.deepEqual(insideIds(subs, 'r', ['a', 'b'], '2026-12-21'), ['r~a/x', 'r~a/y', 'r~b/z'])
 }
+
+// How often one comes: only on its days, from every screen that lists them; the sheet still shows it.
+{
+  const rule = { days:['monday'] }, had = { r:{ a:[{ id:'x', text:'Calcium', day:'2026-12-01', reuse:'task' }, { id:'y', text:'Iron' }] } }
+  const save = { id:'r', day:'2026-12-20', parents:['a'], draft:{ a:[{ id:'z', text:'Zinc', repeat:{ freq:'daily', interval:2, startDate:'2026-12-20' } }] }, rules:{ a:{ x:{ text:'Calcium', ...rule } } } }
+  const on = (subs, id, day, o) => (nestedFor(subs, id, day, o).a || []).map(c => c.id).join()
+  const got = addFromEditor(had, 'r', '2026-12-20', { ...save, scope:'future' })
+  assert.equal(on(got, 'r', '2026-12-21'), 'x,y')      // a Monday; Zinc is every 2 days
+  assert.equal(on(got, 'r', '2026-12-22'), 'y,z')
+  assert.equal(on(got, 'r', '2026-12-23', { all:true }), 'x,y,z')
+  assert.deepEqual(insideIds(got, 'r', ['a'], '2026-12-23'), ['r~a/y'])
+  const once = addFromEditor(had, 'r', '2026-12-20', { ...save, draft:{}, scope:'once' })
+  assert.deepEqual([on(once, 'r', '2026-12-20'), on(once, 'r', '2026-12-22')], ['y', 'x,y'])
+  // A copy made for one day shows there, and doesn't bring it back on days it skips.
+  const copied = addFromEditor(got, 'r', '2026-12-21', { id:'occ-r-2026-12-21', day:'2026-12-21', scope:'once', parents:['a'], draft:{} })
+  assert.deepEqual([on(copied, 'occ-r-2026-12-21', '2026-12-21'), on(copied, 'r', '2026-12-23')], ['x,y', 'y'])
+}

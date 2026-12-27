@@ -97,7 +97,7 @@ one thing is held or reached in several places, and fixes patched one place or a
 
 Vivian (2026-12-27), of a row of weekdays that opened under a step: "We already have a way to determine how frequently tasks are done. I HATE IT WHEN YOU
 REDESIGN SOMETHING THAT ALREADY FUNCTIONS WONDERFULLY IN A DIFFERENT PLACE. Reuse your goddamn code". So how often is picked in one component, `RepeatFields.jsx`,
-for a task and for a step (`withStepRule` in `src/lib/stepList.js`). The same day: a medication's steps can hold steps like any other; checking a step checks what is
+for a task, a step and a step inside a step (`withStepRule` in `src/lib/stepList.js`). The same day: a medication's steps can hold steps like any other; checking a step checks what is
 inside it (`checkOffInside` in `App.jsx`); and "complete tasks should automatically collapse when done".
 
 ## Questions come from the blob

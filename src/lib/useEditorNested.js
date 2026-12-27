@@ -16,10 +16,10 @@ export function useEditorNested(source, day, on) {
   }, [on, id])
   if (!on) return null
   return {
-    steps: id && subs ? nestedFor(subs, id, day) : {},
+    steps: id && subs ? nestedFor(subs, id, day, { all: true }) : {},
     save: async (draft) => {
       const from = id || draft.id
-      if (from === draft.id && !draft.parents.some(sid => (draft.draft[sid] || []).length)) return
+      if (from === draft.id && !draft.parents.some(sid => (draft.draft[sid] || []).length) && !Object.keys(draft.rules || {}).length) return
       const saved = await getStepTimes()
       await setStepTimes({ ...saved, subs: addFromEditor(saved.subs, from, day, draft) }, null, saved)
     },

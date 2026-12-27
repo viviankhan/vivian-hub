@@ -3264,19 +3264,19 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // teeth shows on every Rise and Shine, moved or not.
   const addedSubs = (task) => Object.fromEntries(Object.entries(nestedFor(stepTimes.subs, task.id, dateKey)).map(([sid, list]) => [sid,
     list.map(c => ({ id: c.id, text: c.text, ask: repeats(task) && c.reuse !== 'once', done: !!(todos || {})[`${dateKey}_${subTickId(task, sid, c.id)}`] }))]))
-  const editorNested = (task, day) => Object.fromEntries(Object.entries(nestedFor(stepTimes.subs, task.id, day))
+  const editorNested = (task, day, all = false) => Object.fromEntries(Object.entries(nestedFor(stepTimes.subs, task.id, day, { all }))
     .map(([sid, list]) => [sid, list.map(c => ({
       ...c, done: !!(todos || {})[`${day}_${subTickId(task,sid,c.id)}`],
     }))]))
   // Tick or untick a nested step from the task's editor, for the day it shows.
   const toggleEditorNested = (task, day, stepId, subId, next) => {
-    const c = (nestedFor(stepTimes.subs, task.id, day)[stepId] || []).find(x => x.id === subId)
+    const c = (nestedFor(stepTimes.subs, task.id, day, { all:true })[stepId] || []).find(x => x.id === subId)
     if (!c) return
     syncToggle(subTickId(task, stepId, subId), c.text, task.tag || task.cat || null, day, !!next, { quiet: true })
   }
-  const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft }) => {
-    if (!parents.some(sid => (draft[sid] || []).length) && source.id === id) return
-    saveStepTimes(p => ({ ...p, subs: addFromEditor(p.subs, source.id, originalDay, { id, day, scope, parents, draft }) }))
+  const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft, rules = {} }) => {
+    if (!parents.some(sid => (draft[sid] || []).length) && !Object.keys(rules).length && source.id === id) return
+    saveStepTimes(p => ({ ...p, subs: addFromEditor(p.subs, source.id, originalDay, { id, day, scope, parents, draft, rules }) }))
   }
   // The record as it is now, for an Undo tapped later.
   const stepTimesNow = useRef(stepTimes)
@@ -3302,7 +3302,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   }
   // Take a nested step off from this day on. Earlier days keep it.
   const removeNestedStep = (task, stepId, subId, day = dateKey) => {
-    const c = (nestedFor(stepTimes.subs, task.id, day)[stepId] || []).find(x => x.id === subId)
+    const c = (nestedFor(stepTimes.subs, task.id, day, { all:true })[stepId] || []).find(x => x.id === subId)
     if (!c) return
     saveStepTimes(p => ({ ...p, subs: removeNested(p.subs, task.id, stepId, c, day) }))
     if (pushUndo) pushUndo(`Removed ${c.text}.${!repeats(task) ? '' : c.reuse === 'once' ? DAYS.today : DAYS.later}`, () => {
@@ -6536,7 +6536,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         notDoneOn={saidIt(notDoneRowFor(editing.id, editing.date))} stepMarks={sheetMarks(editing, editing.date)}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
       {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
-        nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
+        nestedSteps={editorNested(editingRec,editingRecDate || dateKey,true)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editingRec, editingRecDate || dateKey, sid, cid, next)}
         onRemoveNested={(sid, cid)=>removeNestedStep(editingRec, sid, cid, editingRecDate || dateKey)}
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}
