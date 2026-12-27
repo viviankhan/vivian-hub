@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Inbox tasks open all the way, and clouds stay at the top',
+    changes: [
+      'A task opened from Inbox tasks on Thoughts was stuck inside the Inbox card, with its top cut off. It opens over the whole screen now, like it does everywhere else.',
+      'Scrolling back up in any pop-up doesn’t close it any more. Swiping down still does, once you’re at the top and have stopped scrolling.',
+      'The clouds stay just under the header, not down over the page.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Feelings are bubbles in folders, like your conditions',
     changes: [
       '“What kind?” under a mood works like the conditions below it now. Each feeling is its own cloud, bigger the more days you tagged it in the last 28.',

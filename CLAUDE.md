@@ -78,7 +78,8 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
   slab, square corners or plain white box on a sheet. Put a new one beside the mood sheet and look before showing her.
 - Vivian (2026-12-27), before the task sheet was restyled: "Show me how you'd change it before you implement with screenshots". Shown two, she picked the one whose top is the task's full color, with a round icon.
 - Vivian (2026-12-27): "Swiping down should cancel it", "for all interfaces", and what was closed "should appear for a period of time in the lower left hand corner kind of like the way screenshots does so I can tap on it if I
-  swiped away too quickly". That is `swipeSheets` in `src/lib/swipeClose.js`, one place for every pop-up, by swipe, × or a tap outside. So no "are you sure?" on closing one. A swipe on a question leaves it for later.
+  swiped away too quickly". That is `swipeSheets` in `src/lib/swipeClose.js`, one place for every pop-up, by swipe, × or a tap outside. So no "are you sure?" on closing one. A swipe on a question leaves it for later. Scrolling back up must never close one (2026-12-27: "When I try to scroll up, it closes"),
+  and a sheet is never drawn inside a glass card (`backdrop-filter` traps it there and cuts it off): put it beside the card.
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 
@@ -240,6 +241,9 @@ others". That is Settings → Look → Motion (`src/lib/motion.js`, `AppWeather.
 Then (2026-12-26): the weather belongs "near the top most part of the screen that you can scroll away from". Snow or water should move with "the
 tilt of the phone" and "accumulate faithfully", "At the very bottom of the interface ... so no one notices unless they scroll to the very bottom",
 with flowers "during spring time after a shower". That is `Ground.jsx`, from what really fell (`src/lib/ground.js`). Don't point to it on the page.
+
+Then (2026-12-27), of clouds that reached most of the way down the screen: "the cloudy thing over my screen is supposed to be at the very top not over my screen". So clouds, mist and
+sun are a strip just under the header (`.wash` in `index.css`), never over what's on the page.
 
 Of a draft of those pages (2026-12-26): "Not gorgeous love… We want a LITTLE TO NO text. As little text as possible. The clothing
 should be layered and kitty cornered with a gentl 'dress warm. Layer up, X'", and "there's clearly a glitching repeated picture". So
