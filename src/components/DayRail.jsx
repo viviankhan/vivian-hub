@@ -1060,10 +1060,21 @@ function IntensityScale({ value, onChange, label = 'How strong is it?', good = f
   )
 }
 
-// The same slider, asking about one condition by name.
+// The same slider, headed by the condition's own name, so it reads right whatever it's called.
 function ConditionScale({ fx, value, onChange }) {
-  const name = (fx?.name || '').toLowerCase()
-  return <IntensityScale value={value} onChange={onChange} good={isGoodState(fx)} label={isGoodState(fx) ? `How ${name}?` : `How strong is the ${name}?`} />
+  return <IntensityScale value={value} onChange={onChange} good={isGoodState(fx)} label={fx?.name || ''} />
+}
+
+// Whether a condition is a good thing to have. Bloom goes by its name until you say.
+export function GoodOrBad({ draft, onChange, look = 'rail-fx-seg' }) {
+  const good = isGoodState(draft)
+  return (
+    <div className={look} data-testid="fx-good-seg">
+      {[[false, 'Negative'], [true, 'Positive']].map(([g, word]) => (
+        <button type="button" key={word} className={`${look}-btn ${good === g ? 'on' : ''}`} aria-pressed={good === g} onClick={() => onChange({ ...draft, good: g })}>{word}</button>
+      ))}
+    </div>
+  )
 }
 
 // A condition that's going on now. Tapping it opens its slider, and what you
@@ -1622,7 +1633,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
 
   const [draft, setDraft] = useState(null)   // { name, kind, color, icon } while adding
   const [pickIcon, setPickIcon] = useState(false)   // icon-search sheet open
-  const openAdd = () => { setArmed(null); setDraft({ name: '', kind: 'physical', good: false, color: EFFECT_COLORS[3], icon: 'sparkle' }) }
+  const openAdd = () => { setArmed(null); setDraft({ name: '', kind: 'physical', color: EFFECT_COLORS[3], icon: 'sparkle' }) }
   const commitAdd = () => { if (draft && draft.name.trim()) onAddEffect?.(draft); setDraft(null) }
 
   return (
@@ -1686,11 +1697,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
               onKeyDown={ev => { if (ev.key === 'Enter') commitAdd(); if (ev.key === 'Escape') setDraft(null) }} />
             <button className="rail-emo-ok" disabled={!draft.name.trim()} onClick={commitAdd}>Add</button>
           </div>
-          <div className="rail-fx-seg" data-testid="fx-good-seg">
-            {[[false, 'Negative'], [true, 'Positive']].map(([g, word]) => (
-              <button key={word} className={`rail-fx-seg-btn ${!!draft.good === g ? 'on' : ''}`} aria-pressed={!!draft.good === g} onClick={() => setDraft({ ...draft, good: g })}>{word}</button>
-            ))}
-          </div>
+          <GoodOrBad draft={draft} onChange={setDraft} />
           <div className="rail-fx-seg">
             {['physical', 'mental'].map(k => (
               <button key={k} className={`rail-fx-seg-btn ${draft.kind === k ? 'on' : ''}`} onClick={() => setDraft({ ...draft, kind: k })}>{k === 'physical' ? 'Physical' : 'Mental'}</button>
