@@ -1615,7 +1615,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const pauseKeyFor = (task) => `${dateKey}:${task.id}`
   // "Not yet" was tapped; and "10 more minutes", kept so a reload doesn't lose it.
   const [notNow, setNotNow] = useState(false)
-  const [askLater, setAskLater] = useState(() => { try { const x = JSON.parse(localStorage.getItem('bloom_ask_later')); return x?.at > Date.now() ? x : null } catch { return null } })
+  const [askLater, setAskLater] = useState(() => { try { const x = JSON.parse(localStorage.getItem('bloom_doing_later')); return x?.key && x.at ? x : null } catch { return null } })
   // What a tapped "Are you showering right now?" is about (lib/drift.js).
   const [doing, setDoing] = useState(() => { try { return new URLSearchParams(window.location.search).get('doing') } catch { return null } })
   useEffect(() => {
@@ -3601,8 +3601,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   const driftSig = driftList && JSON.stringify(driftList)
   useEffect(() => { if (driftList) setExtraReminders('drift', driftList) }, [driftSig])   // eslint-disable-line react-hooks/exhaustive-deps
   // "Are you showering right now?", from the notification, in the blob's sheet.
-  // Yes leaves you to it. Already did ticks it. Not yet gets an answer from what
-  // was logged (notYet), with Focus, a reminder, or "Didn't get to it" to pick.
+  // Yes leaves you to it. Already did ticks it. Not yet gets a nudge, from what
+  // was logged (notYet), with Focus, ten more minutes once, or "Didn't get to it".
   const askedAbout = (at) => {
     const task = isToday && at && [...doNowTasks].find(([k]) => at === `${dateKey}/${k}` || at.startsWith(`${dateKey}/${k}/`))
     if (!task) return null
@@ -3618,19 +3618,20 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     const close = () => { setDoing(null); setNotNow(false) }
     if (notNow) {
       const start = t._mins == null ? 0 : dayStartMs + t._mins * 60000
-      const r = notYet({ sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [],
+      const putOff = askLater?.key === doing && Date.now() - askLater.at < 3 * 3600000 ? askLater.at - LATER_MINS * 60000 : 0
+      const r = notYet({ text, putOff, sessions: appUse, since: Math.min(Date.now(), Math.max(start, lastTick, Date.parse(t.startedAt) || 0) || Date.now()), now: Date.now(), checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects || [],
         late: lateNow({ now: Date.now(), bedAt: sleepPlan?.bedAt, firstStart: sleepPlan?.firstStart, night: !!campfire }) })
-      const picks = {
-        start: ['Start it', () => { close(); openFocus(t) }],
-        later: [`${LATER_MINS} more minutes`, () => { const later = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(later); try { localStorage.setItem('bloom_ask_later', JSON.stringify(later)) } catch {} }],
-        missed: [NOT_DONE_LABEL, () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }],
-      }
-      if (bedtime?.start) picks.bed = ['Goodnight', () => { close(); bedtime.start({ ask: false }) }]
-      const first = picks[r.first] ? r.first : 'missed'
-      const rest = ['start', 'later', 'missed'].filter(k => k !== first && !(k === 'later' && r.first === 'bed'))
+      const later = () => { const at = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(at); try { localStorage.setItem('bloom_doing_later', JSON.stringify(at)) } catch {} }
+      const missed = () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }
+      const begin = () => { close(); openFocus(t) }, bed = r.bed && bedtime?.start
       return <PromptSheet key="not-yet" title={r.say} sub={r.seen.join(' ')} testId="doing-next" onClose={close}>
-        <button type="button" className="rail-log" data-testid={`next-${first}`} onClick={picks[first][1]}>{picks[first][0]}</button>
-        <div className="mind-links">{rest.map(k => <button key={k} type="button" className="mind-link" data-testid={`next-${k}`} onClick={picks[k][1]}>{picks[k][0]}</button>)}</div>
+        {bed ? <button type="button" className="rail-log" data-testid="next-bed" onClick={() => { close(); bedtime.start({ ask: false }) }}>Goodnight</button>
+          : <button type="button" className="rail-log" data-testid="next-start" onClick={begin}>Start {text}</button>}
+        <div className="mind-links">
+          {bed && <button type="button" className="mind-link" data-testid="next-start" onClick={begin}>Start {text}</button>}
+          {r.more && <button type="button" className="mind-link" data-testid="next-later" onClick={later}>{LATER_MINS} more minutes</button>}
+          <button type="button" className="mind-link" data-testid="next-missed" onClick={missed}>{NOT_DONE_LABEL}</button>
+        </div>
       </PromptSheet>
     }
     const did = () => {

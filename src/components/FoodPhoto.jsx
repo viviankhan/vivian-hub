@@ -186,7 +186,7 @@ export function useFoodPhoto({ foods, save, known, onEdit, onFilled }) {
 }
 
 function Consent({ onAi, onLocal, onClose, local = 'Log without AI' }) {
-  return <div className="mind-scrim"><div className="mind-sheet food-consent" role="dialog" aria-label="Fill in food">
+  return <div className="mind-scrim" data-stay=""><div className="mind-sheet food-consent" role="dialog" aria-label="Fill in food">
     <SheetHead title="Fill in food" onClose={onClose} />
     <p>Bloom can fill in the food, calories and nutrients using Gemma, an open AI model run by a company called Cloudflare, from a photo or from what you type. Only a copy of the photo, or the food you typed, is sent through Bloom’s server. Your meal history, sleep and location aren’t sent.</p>
     <p>Cloudflare says it doesn’t train AI on what’s sent. <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noreferrer">How Cloudflare handles data</a></p>
