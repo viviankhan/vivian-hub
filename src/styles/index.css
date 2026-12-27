@@ -363,6 +363,38 @@ body {
   .bloom-petal { display: none; }
 }
 
+/* Finished in Focus: back on Today the task's box lights up in its own color, light
+   crosses it to a sparkle on its upper right corner, and a small star in the
+   circle fades into the done icon (lib/bloom.js shineOnce). */
+.task-shine { --shine-deep: color-mix(in oklab, var(--shine), #000 9%); animation: task-shine 2.2s ease-in-out; }
+@keyframes task-shine { 0%, 80% { opacity: 1; } }
+.shine-card, .shine-sweep { position: absolute; top: 2px; bottom: 2px; left: 44px; right: 0; border-radius: 20px; pointer-events: none; }
+.shine-card { z-index: -1; background: linear-gradient(100deg, color-mix(in srgb, var(--shine) 34%, transparent), color-mix(in srgb, var(--shine) 78%, transparent)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--shine) 70%, transparent), 0 4px 22px color-mix(in srgb, var(--shine) 65%, transparent); animation: shine-card 2.2s ease-in-out both; }
+@keyframes shine-card { 0% { opacity: 0; transform: scale(.985); } 16% { opacity: 1; transform: scale(1.006); } 30%, 62% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+.shine-sweep { z-index: 4; overflow: hidden; }
+.shine-sweep i { position: absolute; top: -40%; bottom: -40%; left: 0; width: 46%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.28) 25%, rgba(255,255,255,.9) 62%, rgba(255,255,255,.35) 78%, transparent); animation: shine-sweep 2.2s cubic-bezier(.45,.05,.35,1) both; }
+@keyframes shine-sweep { 0%, 6% { transform: translateX(-120%) skewX(-20deg); } 42%, 100% { transform: translateX(250%) skewX(-20deg); } }
+.shine-corner { position: absolute; top: 8px; right: 18px; width: 0; height: 0; z-index: 7; pointer-events: none; }
+.shine-star { position: absolute; width: 76px; height: 76px; left: -38px; top: -38px; overflow: visible; }
+.shine-haze { fill: var(--shine-deep); stroke: var(--shine-deep); stroke-width: 4; filter: blur(3px); }
+.shine-lit { fill: #fff; }
+.is-big { animation: shine-ping 2.2s ease-out both; }
+@keyframes shine-ping { 0%, 32% { transform: scale(0) rotate(-25deg); opacity: 0; } 34% { opacity: 1; } 45% { transform: scale(1.08) rotate(6deg); } 56% { transform: scale(.86) rotate(9deg); opacity: 1; } 76%, 100% { transform: scale(0) rotate(30deg); opacity: 0; } }
+.is-near { width: 28px; height: 28px; left: -56px; top: -6px; animation: shine-tiny 2.2s ease-in-out both .12s; }
+.is-far { width: 20px; height: 20px; left: -34px; top: -34px; animation: shine-tiny 2.2s ease-in-out both .24s; }
+@keyframes shine-tiny { 0%, 38% { transform: scale(0); } 48%, 54% { transform: scale(1); } 68%, 100% { transform: scale(0); } }
+.has-cherry { overflow: visible; }
+.has-cherry > :not(.shine-cherry) { animation: shine-mark 2.2s linear; }
+@keyframes shine-mark { 0%, 72% { opacity: 0; } 90%, 100% { opacity: 1; } }
+.shine-cherry { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; animation: shine-cherry 2.2s ease-in-out both; }
+.shine-cherry .shine-star { width: 20px; height: 20px; left: -10px; top: -10px; }
+@keyframes shine-cherry { 0%, 44% { transform: scale(0) rotate(-30deg); opacity: 1; } 56% { transform: scale(1.15); opacity: 1; } 62%, 72% { transform: none; opacity: 1; } 90%, 100% { transform: none; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .shine-sweep, .shine-corner { display: none; }
+  .shine-card { animation-name: shine-calm; }
+  @keyframes shine-calm { 0%, 100% { opacity: 0; } 25%, 60% { opacity: 1; } }
+}
+
 /* ── INBOX CHEER (a task that waited in the Inbox, now done) ── */
 .inbox-cheer {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 18px);
