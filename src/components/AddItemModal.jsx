@@ -1,3 +1,4 @@
+import GrowField from './GrowField.jsx'
 import SheetHead from './SheetHead.jsx'
 import { PhotoStrip } from './PhotoAttach.jsx'
 import { isCommitmentIdConflict } from '../lib/storage.js'
@@ -58,29 +59,6 @@ import { getMedIds, setMedTask } from '../lib/lifelog.js'
 import { namesMeds } from '../lib/medName.js'
 
 const DEFAULT_CATEGORIES = [{ id:'other', label:'Other', color:'#8899AA' }]
-
-// A one-line-looking text field that WRAPS long text onto more lines and grows
-// to fit, instead of the old <input> that let a long subtask run off the edge
-// of its container. Used for subtask rows.
-function GrowField({ value, onChange, placeholder, style, onKeyDown }) {
-  const ref = useRef(null)
-  // Re-measure after every render (before paint, so no flicker): collapse to 0
-  // then grow to the content's scroll height. minHeight:0 is essential — the
-  // global `textarea { min-height:160px }` rule would otherwise pin every
-  // subtask field to a giant 160px box. With both, the field sits at one line
-  // and grows only as the text wraps.
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = '0px'
-    el.style.height = el.scrollHeight + 'px'
-  })
-  return (
-    <textarea ref={ref} rows={1} value={value} placeholder={placeholder} onKeyDown={onKeyDown}
-      onChange={onChange}
-      style={{ ...style, boxSizing:'border-box', resize:'none', overflow:'hidden', lineHeight:1.4, minHeight:0 }} />
-  )
-}
 
 // The task's notes. It grows to show every line, so a room or a join link
 // further down is never hidden behind a small scrolling box.

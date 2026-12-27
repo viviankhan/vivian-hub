@@ -22,6 +22,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Lists in Thoughts: Enter makes a new line',
+    changes: [
+      'Enter in the Thoughts box starts a new line now. Only “Pin it” pins the note.',
+      'Start a line with “- ” or “1. ” and the next one starts by itself. Enter on an empty one ends the list. It works when you edit a pinned note too.',
+      'The box grows with what you write, and a long list on the board isn’t cut off at the bottom.',
+      'Scheduling a note with several lines names the task by its first line and puts the whole note in the task’s notes.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The night sky covers all of your sleep',
     changes: [
       'In the layers sidebar, the night faded in after you fell asleep and out before you woke, so some of your sleep looked blue, like you were up. Now it’s night for all of it, and the soft edges are in the time you were awake.',
