@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Today’s tasks first in Saved tasks',
+    changes: [
+      'In +, Saved tasks starts with what’s on today with no time yet, above everything saved. When you search, today’s matches come first too.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Drag steps inside a step',
     changes: [
       'In a task’s sheet, hold a step that’s inside another step (Floss, under Dental hygiene) and drag it up or down to change the order. Save keeps it, and Today and Focus follow the same order.',

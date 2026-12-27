@@ -3,7 +3,7 @@
 // Your saved and Inbox tasks, from the + sheet on the day (AddItemModal.jsx).
 // Tapping a saved task fills in the new task, so only its time is left; the
 // saved one stays for next time. Tapping an Inbox task opens that task to give
-// it a day. It also lists anything on today that has no time yet.
+// it a day. Anything on today that has no time yet is at the top of the list.
 //
 // The same sheet picks a saved task to be a component of a block.
 //
@@ -90,8 +90,8 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
   const saved = !!q || !onInbox
   const groups = saved ? savedGroups(templates, { query: q, folder: q ? '' : shown }) : []
   const inboxRows = onInbox || (q && !onlySaved) ? inboxShown(inbox, q) : []
-  // Today's own two groups sit with everything saved: what came off today while
-  // you were still at work (Today.jsx, After work), and today's untimed tasks.
+  // Today's own two groups sit above everything saved: today's untimed tasks, then what came off today while
+  // you were still at work (Today.jsx, After work). A search puts them first too.
   const whole = !onInbox && !shown && !q
   const showLoose = whole && unscheduled.length > 0
   const showAfterWork = whole && afterWork.length > 0
@@ -173,6 +173,18 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
           )}
           <PickerRemoveBar mode={removing} />
           <div className="song-rows saved-rows" ref={rows} onScroll={e => { at.current[view] = e.currentTarget.scrollTop }}>
+            {showLoose && (
+              <div className="saved-group" data-testid="saved-today">
+                <div className="app-sep">On today, no time yet</div>
+                {unscheduled.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
+              </div>
+            )}
+            {(foundAfterWork.length > 0 || foundLoose.length > 0) && (
+              <div className="saved-group" data-testid="saved-found-day">
+                {foundLoose.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="Today, no time" />)}
+                {foundAfterWork.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="After work" />)}
+              </div>
+            )}
             {showAfterWork && (
               <div className="saved-group" data-testid="saved-after-work">
                 <div className="app-sep"><InlineIcon id="moon" /> After work · back on your day when you get home, as many as fit before bed</div>
@@ -195,14 +207,6 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
                 {inboxRows.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="inbox" item={t} />)}
               </div>
             )}
-            {(foundAfterWork.length > 0 || foundLoose.length > 0) && (
-              <div className="saved-group" data-testid="saved-found-day">
-                {foundAfterWork.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="After work" />)}
-                {foundLoose.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} where="Today, no time" />)}
-              </div>
-            )}
-            {showLoose && <div className="app-sep">On today, no time yet</div>}
-            {showLoose && unscheduled.map(t => <SavedRow key={t.id} categories={categories} mode={removing} onPick={pickRow} onDelete={onDelete} kind="task" item={t} />)}
           </div>
           {/* While searching the space goes to the results; Back is up by the field. */}
           {!searching && <div className="mind-links saved-footer">
