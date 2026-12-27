@@ -49,6 +49,13 @@ be the creative direction manager and bug finder while you implement."
   charge of granting permission"; "Some lines also claim more than the app knows"; "At bedtime, I'd prefer one grounded
   observation or a simple goodnight."
 
+**Read this before writing any line Bloom says to her.** After an order ("Time to put the phone down and shower.", 2026-12-27) she said: "BOSSY AS FUCK", and "FROM ALL MY MODELING I TOL YOU EXPLICITLY HOW TO HANDLE THIS".
+She had. So look for her own sentence first, in her bug doc (Open and Solved) and here, and use it as it is. What she has already said:
+- "gently check in on me 'hey... nickname, you wanted to shower right now, right?'" It reminds her what *she* wanted. "soft and non punishing but clear".
+- Don't say what's obvious or already known: "4:10 AM LIKE ISNT IT OBVIOUS", "ITS HELLA REDUNDANT". "If it's an update, it should tell me something new and not ask for redundant data."
+- Don't bring old hard moments back up: some answers were "mentally harmful to look at".
+- "in a NON OVERWHELMING WAY": "A shit ton of these interfaces are so intense it's annoying".
+
 Claude's reading of that, for anything Bloom says to her: say what was recorded, don't interpret it, don't tell her
 how to feel, don't grant permission, don't claim more than the app knows. Wording the person reads goes past ChatGPT
 in the thread before it is treated as settled.
@@ -157,8 +164,10 @@ When it asks (2026-12-27), of "How was last night?" after a late one: "ITS HELLA
 be checked in on", "Or that it is curious" and "needs info about me". So what Bloom recorded is never by itself a reason to ask: not a late night, being late, a long video, the gym or being up past bedtime, on Today or as a
 notification. `nudgeFor`, `bodyAskFor`, `appAskFor` and `nextPrompt` in `src/lib/mind.js` hold what's left. A new question has to pass that first.
 
-Nudges are different. Vivian (2026-12-27), of "Want to keep it quick?" after "Not yet" to a shower: "Bloom needs to basically nudge me when I need help coming to my senses". So when she's stuck on her phone,
-Bloom says what to do, by name, and what it saw (`notYet` in `src/lib/drift.js`). It doesn't ask, and it can't be put off again and again.
+Nudges are different. Vivian (2026-12-27), of "Want to keep it quick?" after "Not yet" to a shower: "Bloom needs to basically nudge me when I need help coming to my senses". Then, of "Time to put the phone down
+and shower." over a list of her apps: "BOSSY AS FUCK". She had already said how (2026-12-26): "gently check in on me
+'hey... nickname, you wanted to shower right now, right?'". So a nudge is that sentence (`wantedWords` in `src/lib/drift.js`), and when she has given the words for something, find them and use them as they are. It never gives an order,
+lists what she's been on, says she's tired, or limits how often she can put it off.
 
 ## Conditions in folders
 

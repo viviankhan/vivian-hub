@@ -901,6 +901,9 @@ export default function DayRail({
           aria-expanded={menu} aria-label={isToday ? 'Log something' : `Log something for ${dayLabel(dateKey)}`}>
           <GuideBlob size={54} tint="#8FB0D8" speaking={menu} />
         </button>
+      </div>
+      {/* What it's thinking, apart from the blob so it's in front of everything, what the blob is holding too. */}
+      {isToday && <div className="rail-think" style={{ top: `${blobFrac * 100}%` }}>
         {wantsMeds && (
           <button type="button" className="rail-bang" data-testid="rail-meds" aria-label="Bloom is asking about your meds." onClick={() => setMeds(true)}><span className="rail-zzz" aria-hidden="true">?</span></button>
         )}
@@ -913,7 +916,7 @@ export default function DayRail({
         {bang && (
           <button type="button" className="rail-bang" data-testid="rail-bang" aria-label="Bloom wants to go to sleep. Start goodnight." onClick={() => bedtime.start()}><span className="rail-zzz" aria-hidden="true">Z<small>z</small><small>z</small></span></button>
         )}
-      </div>
+      </div>}
       </div>
 
       {lineHold && (() => {
