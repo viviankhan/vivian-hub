@@ -22,6 +22,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Thoughts: the notecards sort',
+    changes: [
+      'Newest, Oldest and My layout are right above the corkboard. They replace Board and Grid, where sorting only showed up once you were in Grid.',
+      'It opens on Newest: straight columns with no notes on top of each other. It remembers what you pick, in folders too.',
+      'My layout is the notes where you put them, untouched. That’s where you can drag them around.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: the box you write in stays above the keyboard',
     changes: [
       'Tap “What’s on your mind?” and it moves up under the title bar, with Photo, the folder and Pin it all in sight. It was ending up behind the keyboard. Search does the same.',
