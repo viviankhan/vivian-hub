@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Focus Now moves the task to when you start',
+    changes: [
+      'Tap Focus Now and the task starts right then and moves to that time, with no second Start now. If it runs into what’s after it, that moves along. One Undo puts it all back.',
+      'Meds move too, and so does a task inside a block. Before, both stayed at their planned time. Something with a fixed time, like a class, still stays put.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Your meds question comes from the blob',
     changes: [
       'The meds card at the top of every page is gone. When a dose is waiting, the blob on Today thinks “?”, and tapping it asks, with the same Taken, Missed, Start now and Reschedule.',

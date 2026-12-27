@@ -1,5 +1,5 @@
 import RoutineComponents from './RoutineComponents.jsx'
-import { ownTime, partLen, packRunning, slideLayout, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
+import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import { partKeyOf, recurringPartKey, recipePart, makeRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
@@ -76,6 +76,7 @@ import ColorSwatchRow from './ColorSwatchRow.jsx'
 import { useMedNotes } from './MedCare.jsx'
 import Journal from './Journal.jsx'
 import { useLifelogVersion } from './DayNote.jsx'
+import { moveDose, plannedMins as doseAsked } from '../lib/medCheck.js'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { stepMarks } from '../lib/stepMarks.js'
 import { noteKey } from '../lib/lifelogPure.js'
@@ -4252,10 +4253,30 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     })
   }
   // "Start now", on the day and in Focus Now. The task moves to now, unless it
-  // keeps its time (fixed, a medication, or set in a container's order) or is
-  // already there. If that runs it into something after it that can move, it
+  // has a fixed time or is already there. A medication moves like any other, and
+  // so does a component of a block, in its block (startInBlock). If that runs it into something after it that can move, it
   // asks first what else should move, and nothing changes until you answer.
   // From good morning nothing is asked: what comes after just moves along with it.
+  const partRowsNow = useRef(null)
+  partRowsNow.current = containerPartRows
+  const saveOrder = (day, host, layout) => saveContainerParts(day, host, layout, partRevision(partRowsNow.current?.[containerPartKey(day)]?.value, host))
+  // The order with this one begun at `to`, or null when it isn't in one.
+  const startInBlock = (row, to) => {
+    const host = partHosts[row.id] ? row.id : partPositions[row.id]?.host, plan = host && partHosts[host]
+    if (!plan || !saveContainerParts || isFixed(row)) return null
+    const happened = new Set(plan.parts.filter(p => { const t = tasksWithStatus.find(x => x.id === p.id); return !t || tickedByHand(t) || markedNotDone(t) || t.startedAt || isFixed(t) || (p.id !== row.id && isRunning(t)) }).map(p => p.id))
+    const band = blocks.find(b => b.id === host)
+    const layout = host !== row.id ? startPart(plan, hostStarts[host], row.id, to, happened, band ? Math.round(band.plannedEnd ?? band.end) : null)
+      : happened.size ? null : movedLayout(plan, hostStarts[host], to)
+    if (!layout) return null
+    const { start, parts, base, until, auto } = plan, day = dateKey
+    const before = { start, parts: parts.map(({ host: _, ...p }) => p), ...(base != null ? { base } : {}), ...(until != null ? { until } : {}), ...(auto ? { auto } : {}) }
+    return () => {
+      // Another save may still be on its way: once more in a moment.
+      const saved = saveOrder(day, host, layout).then(async status => status === 'saved' ? status : (await new Promise(r => setTimeout(r, 900)), saveOrder(day, host, layout)))
+      pushUndo?.(`moved “${row.title || stripTimePrefix(row.label || '') || 'task'}” to ${fmtTimeLabel(to)}`, () => { saved.then(status => { if (status === 'saved') saveOrder(day, host, before) }) })
+    }
+  }
   const handleShiftToNow = (task, { ask = true } = {}) => {
     const mins = task?._mins ?? parseTimeMins(task?.label)
     if (mins == null || !isToday) return
@@ -4264,7 +4285,9 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     // the others keep their order around it.
     const row = task.isPart ? blockRowOf(task.partOf) : task
     const delta = now - mins
-    if (!row || Math.abs(delta) < 2 || keepsManualTime(row) || isMedSync(row.id) || tickedByHand(row)) {
+    const order = row && Math.abs(delta) >= 2 && !tickedByHand(row) ? startInBlock(row, row._mins + delta) : null
+    if (order) { beginTask(task, order); return }
+    if (!row || Math.abs(delta) < 2 || keepsManualTime(row) || tickedByHand(row)) {
       const rec = focusPauses[pauseKeyFor(task)]
       if (!isRunning(task) || rec?.pausedAt) beginTask(task)
       return
@@ -4320,6 +4343,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       if (!t._slot) pos[t.id] = mins
       if (t._slot && updateCommitment) moveSlot(t, mins)
       else if (t.isCommitment && updateCommitment) { commitReverts.push({ id: t.id, time: savedTime(t) }); updateCommitment(t.id, { time: minsToHHMM(mins) }) }
+      // A dose keeps the time it was planned for beside its new one, so it's still asked about then (lib/medCheck.js).
+      else if (isMedSync(t.id)) Object.assign(overrides, moveDose(overrides, t.id, doseAsked(t.id, overrides) ?? t._mins, mins))
       else overrides[t.id] = mins
     }
     // Timeline tasks plus blocks (e.g. "Work") — a block can ride along with the
@@ -4831,8 +4856,10 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     deleteRecurringTask(id)
     if (tmpl && addRecurringTask) pushUndo?.(`deleted “${stripTimePrefix(tmpl.label || tmpl.text || '') || 'task'}” on every day`, () => addRecurringTask(tmpl))
   }
-  // Focus Now only opens the screen: nothing moves and nothing is recorded.
-  // A task already started carries on; any other waits there for Start now.
+  // Focus Now starts the task: it moves to now, what it runs into moves along,
+  // and one Undo puts it all back (Vivian, 2026-12-27: "focus now is supposed to
+  // shift that task to the time the focus now starts"). One already started
+  // carries on, and one that's done is only looked at.
   const openFocus = (task) => {
     if (!task) return
     const key = pauseKeyFor(task)
@@ -4841,11 +4868,12 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       persistFocusPauses({ ...focusPauses, [key]:{ ...cur, closedAt:null } })
     }
     setFocusTask(task)
+    if (isToday && !isRunning(task) && !effectiveDone(task)) handleShiftToNow(task, { ask:false })
   }
   // The last page of good morning (lib/firstUp.js): Start begins that task and opens Focus on it.
   const firstUp = doNow ? firstUpFrom(doNow.item || doNow.upcoming, now) : null, firstTask = firstUp && doNowTask
   const startFirst = useRef(null)
-  startFirst.current = (key) => { const t = doNowTasks.get(key); if (!t) return; openFocus(t); if (!isRunning(t)) handleShiftToNow(t, { ask:false }) }
+  startFirst.current = (key) => { const t = doNowTasks.get(key); if (!t) return; openFocus(t) }
   const firstSig = JSON.stringify(firstTask ? { ...firstUp, icon: firstTask.icon || (categories || []).find(x => x.id === firstTask.tag)?.icon || '' } : null)
   useEffect(() => { if (isToday) publishFirstUp(JSON.parse(firstSig), (key) => startFirst.current(key)) }, [firstSig, isToday])
   useEffect(() => () => publishFirstUp(null, null), [])

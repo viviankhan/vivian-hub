@@ -152,6 +152,9 @@ any screen she already likes: match what is there, and show a picture before cha
 Then, of the ring (2026-12-26): "sub segments are beneath and when they are completed, they fuse and commit to the bigger segment piece", which "expands or
 shrinks ti accommodate the extra or less time it took", and "The full completed ring can do a spin". That is `FocusRing.jsx`, from `src/lib/focusRing.js`.
 
+Vivian (2026-12-27): "focus now is supposed to shift that task to the time the focus now starts". So tapping Focus Now starts the task and moves it to now, meds and components
+of a block included (`openFocus` and `startInBlock` in `Today.jsx`), and asks nothing.
+
 ## Weather and the sky
 
 Vivian (2026-12-26): "why is weather drifting across the page…?", of a version that moved clouds and rain over Today; pages of

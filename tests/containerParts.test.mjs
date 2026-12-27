@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { slideLayout, packContainer, packRunning, partsForDay, partsClock, containerPartKey, parsePartKey, containerLayoutMap, proposeDayLayout, partRevision, placedPartClock, resolveContainerDay } from '../src/lib/containerParts.js'
+import { slideLayout, movedLayout, startPart, packContainer, packRunning, partsForDay, partsClock, containerPartKey, parsePartKey, containerLayoutMap, proposeDayLayout, partRevision, placedPartClock, resolveContainerDay } from '../src/lib/containerParts.js'
 const A = { id:'a', dur:20 }, B = { id:'b', dur:35 }
 const { layout } = packContainer(480, [B, A], [{ id:'f', start:540, end:560 }])
 assert.deepEqual(layout, { start:480, parts:[{ id:'b', start:480, dur:35 }, {id:'a', start:515, dur:20}] })
@@ -88,3 +88,13 @@ const reps = [projectedRows[0], { id:'r', time:'07:00', durationMins:20, recurri
 assert.deepEqual({ ...resolveContainerDay(repTwo, '2026-12-14', { rows:reps }).partMoves }, { r:485, s:505 })
 assert.deepEqual({ ...resolveContainerDay(repTwo, '2026-12-14', { rows:reps, moves:{ s:1300 } }).partMoves }, { r:485 })
 console.log('container parts: 47 checks passed')
+// Focus Now on a component: it begins then, in its block, and only what it runs into moves.
+{
+  const plan = { start:570, parts:[{ id:'m', start:570, dur:5, host:'n' }, { id:'w', start:575, dur:20, host:'n' }, { id:'z', start:630, dur:20, host:'n' }] }
+  const early = startPart(plan, 570, 'm', 556, new Set(), 650)
+  assert.deepEqual(early, { start:556, parts:[{ id:'m', start:556, dur:5 }, { id:'w', start:575, dur:20 }, { id:'z', start:630, dur:20 }], until:650, base:570 })
+  assert.equal(partsForDay({ d:{ n:early } }, 'd').where.m.start, 556)
+  assert.deepEqual(startPart(plan, 570, 'm', 580, new Set(), 650).parts.map(p => [p.id, p.start]), [['m', 580], ['w', 585], ['z', 630]])
+  assert.deepEqual(startPart(plan, 570, 'm', 580, new Set(['w']), 650).parts.map(p => [p.id, p.start]), [['w', 575], ['m', 580], ['z', 630]])
+  assert.deepEqual(movedLayout(plan, 570, 556).parts.map(p => p.start), [556, 561, 616])
+}

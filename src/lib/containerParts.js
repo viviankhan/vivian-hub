@@ -83,11 +83,35 @@ export function packRunning(start, ordered, occupied, { min = 0, base = start, u
 // A block Bloom filled in for the day follows a late morning: the whole order
 // slides to when the block really begins, once, unless something in it is done.
 export function slideLayout(plan, scheduled, start) {
-  if (!plan?.auto || !validMinute(start) || !validMinute(scheduled) || start <= plan.start) return null
+  return plan?.auto && start > plan.start ? movedLayout(plan, scheduled, start) : null
+}
+// The whole order, begun at `start` instead.
+export function movedLayout(plan, scheduled, start) {
+  if (!validMinute(start) || !validMinute(scheduled)) return null
   const by = start - plan.start
   const parts = plan.parts.map(({ host, ...p }) => ({ ...p, start: p.start + by }))
   if (parts.some(p => p.start + p.dur > 1440)) return null
   return { start, parts, base: scheduled, ...(Number.isInteger(plan.until) ? { until: plan.until + by } : {}) }
+}
+
+// One component begun at `at`, whatever time it had (Vivian, 2026-12-27: Focus Now
+// "is supposed to shift that task to the time the focus now starts"). It stays in
+// its block, which reaches back to it if that's earlier. What it would run into
+// goes right after it; `settled` ones already happened and aren't moved.
+export function startPart(plan, scheduled, id, at, settled = new Set(), end = null) {
+  const mine = plan?.parts?.find(p => p.id === id)
+  if (!mine || !validMinute(at) || !validMinute(scheduled)) return null
+  const bare = ({ host, ...p }) => p
+  let next = at + mine.dur
+  const parts = [{ ...bare(mine), start: at }]
+  for (const p of plan.parts.filter(p => p.id !== id).sort((a, b) => a.start - b.start)) {
+    const late = !settled.has(p.id) && p.start + p.dur > at && p.start < next
+    parts.push({ ...bare(p), start: late ? next : p.start })
+    if (late) next += p.dur
+  }
+  if (parts.some(p => p.start + p.dur > 1440)) return null
+  const start = Math.min(plan.start, at), until = plan.until ?? end
+  return { start, parts: parts.sort((a, b) => a.start - b.start), ...(Number.isInteger(until) ? { until } : {}), ...(start !== scheduled ? { base: scheduled } : {}) }
 }
 
 // One owner/day record makes a component reservation atomic even across
