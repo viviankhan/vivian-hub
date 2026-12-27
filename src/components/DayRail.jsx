@@ -665,7 +665,7 @@ export default function DayRail({
   // Re-rate a span after the fact — a migraine you called a 4 that turned into
   // an 8 is exactly the kind of thing worth correcting before an appointment.
   const saveFxIntensity = (epId, n) => {
-    persistEpisodes(patchEpisode(episodes, epId, { intensity: n }))
+    rateStatus(epId, n)
     setMoodDetail(d => (d && d.epId === epId ? { ...d, intensity: n } : d))
   }
   // Correct either end of something already on the rail, from its detail card.
@@ -695,6 +695,7 @@ export default function DayRail({
     deletePhoto(photoId)
     setMoodDetail(d => (d && d.epId === epId ? { ...d, photos: photoIds(d).filter(p => p !== photoId) } : d))
   }
+  const rateStatus = (epId, n) => persistEpisodes(patchEpisode(episodes, epId, { intensity: n }))
   const endStatus = (effectId) => {
     persistEpisodes(endEpisode(episodes, effectId))
   }
@@ -937,7 +938,7 @@ export default function DayRail({
       {heard && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
         {heard.clouds
           ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} pics={heard.photos} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly={!heard.full} retrospective={!!heard.full} begin={heard.begin} timed={false} isToday saveLabel="Save"
-              emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} />
+              emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion} effects={effectList} episodes={episodes} byId={byId} onEndEffect={endStatus} onRateEffect={rateStatus} />
           : <WordsSheet key={heard.key} ask={heard} onClose={() => { said.onClose(); hush() }} onSave={(v) => { said.onSave(v); hush() }} />}</div>}
 
       {/* One fixed overlay holds the accent film AND everything that must sit on
@@ -963,7 +964,7 @@ export default function DayRail({
             initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
             emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
             effects={effectList} episodes={episodes} byId={byId}
-            onEndEffect={(id) => endStatus(id)} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
+            onEndEffect={(id) => endStatus(id)} onRateEffect={rateStatus} onAddEffect={addEffect} onDeleteEffect={deleteEffect} />}
           {sheet === 'catchup' && absence && (
             <CatchUpSheet gap={absence} rule={rules} effects={effectList}
               onLog={logCatchUp} onSkip={dismissAbsence} onCreateEffect={createEffect}
@@ -1046,6 +1047,30 @@ function IntensityScale({ value, onChange, label = 'How strong is it?', good = f
           onChange={e => { const n = Number(e.target.value); onChange(n > 0 ? n : null) }} />
         <span aria-hidden="true">barely there</span><span aria-hidden="true">5 · average</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
       </div>
+    </div>
+  )
+}
+
+// The same slider, asking about one condition by name.
+function ConditionScale({ fx, value, onChange }) {
+  const name = (fx?.name || '').toLowerCase()
+  return <IntensityScale value={value} onChange={onChange} good={isGoodState(fx)} label={isGoodState(fx) ? `How ${name}?` : `How strong is the ${name}?`} />
+}
+
+// A condition that's going on now. Tapping it opens its slider, and what you
+// slide to is saved on it as it is. Only its ✕ ends it.
+export function RunningCondition({ fx, ep, open, onOpen, onRate, onEnd }) {
+  const ref = useRef(null)
+  useEffect(() => { if (open) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [open])
+  return (
+    <div className="rail-running" ref={ref} data-testid={`fx-running-${fx.id}`} onClick={e => e.stopPropagation()}>
+      <div className="rail-active-chip" style={{ background: fx.color, color: iconColorOn(fx.color) }}>
+        <button type="button" className="rail-active-open" aria-expanded={open} onClick={() => onOpen(open ? null : fx.id)}>
+          <EffectIcon icon={fx.icon} size={14} /> {fx.name} · {fmtDuration(episodeMinutes(ep))}
+        </button>
+        <button type="button" className="rail-x" aria-label={`End ${fx.name}`} onClick={() => { if (open) onOpen(null); onEnd(fx.id) }}>✕ end</button>
+      </div>
+      {open && <ConditionScale fx={fx} value={ep.intensity || null} onChange={n => onRate(ep.id, n)} />}
     </div>
   )
 }
@@ -1142,7 +1167,7 @@ function WordsSheet({ ask, onSave, onClose }) {
 }
 
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
-  effects = [], episodes = [], byId, onEndEffect, onAddEffect, onDeleteEffect, inSheet = false,
+  effects = [], episodes = [], byId, onEndEffect, onRateEffect, onAddEffect, onDeleteEffect, inSheet = false,
   initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
   const sheetRef = useRef(null)
   const aboveKeys = useAboveKeyboard(sheetRef)
@@ -1266,8 +1291,8 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
         </>
       )}
       {!moodOnly && <ConditionPart effects={effects} episodes={episodes} byId={byId} timed={timed} isToday={isToday} retrospective={retrospective}
-        conditions={conditions} setConditions={conditions => change({ conditions })} clash={clash}
-        onEnd={onEndEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />}
+        conditions={conditions} setConditions={conditions => change({ conditions })} clash={clash} ended={!!end}
+        onEnd={onEndEffect} onRate={onRateEffect} onAddEffect={onAddEffect} onDeleteEffect={onDeleteEffect} />}
       {onLog && things > 0 && (
         <>
           {timed && (
@@ -1547,12 +1572,13 @@ function shortDay(key) {
 // Pick as many conditions as you have, and rate or say something about each;
 // or end one that is running. The sheet around it (MomentSheet) holds the state, the "when" row
 // and the one log button, so a feeling and a condition go down together.
-function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective, conditions, setConditions, clash, onEnd, onAddEffect, onDeleteEffect }) {
+function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective, conditions, setConditions, clash, ended, onEnd, onRate, onAddEffect, onDeleteEffect }) {
   const isPicked = id => conditions.some(c => c.effectId === id)
   const letGo = id => setConditions(conditions.filter(c => c.effectId !== id))
   const toggle = id => (isPicked(id) ? letGo(id) : setConditions([...conditions, { effectId: id, intensity: null, note: '', photos: [] }]))
   const patch = (id, own) => setConditions(conditions.map(c => (c.effectId === id ? { ...c, ...own } : c)))
   const active = effects.filter(f => isActive(episodes, f.id))
+  const [rating, setRating] = useState(null)   // the running condition whose slider is open
   const options = effects.filter(f => !f.hidden)   // deleted conditions drop out of the picker
 
   // Long-press a condition tile to arm its delete ✕; the "＋" tile opens a
@@ -1573,27 +1599,20 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
     <div className="rail-fx-part" role="group" aria-label="Conditions" data-testid="fx-part" onClick={() => setArmed(null)}>
       {isToday && active.length > 0 && (
         <div className="rail-active">
-          {active.map(f => {
-            const ep = activeEpisode(episodes, f.id)
-            return (
-              <button key={f.id} className="rail-active-chip" style={{ background: f.color, color: iconColorOn(f.color) }} onClick={() => onEnd(f.id)}>
-                <EffectIcon icon={f.icon} size={14} /> {f.name} · {fmtDuration(episodeMinutes(ep))} <span className="rail-x">✕ end</span>
-              </button>
-            )
-          })}
+          {active.map(f => <RunningCondition key={f.id} fx={f} ep={activeEpisode(episodes, f.id)} open={rating === f.id} onOpen={setRating} onRate={onRate} onEnd={onEnd} />)}
         </div>
       )}
       <div className={`rail-fxgrid ${editing ? 'editing' : ''}`}>
         {options.map(f => {
           const on = isActive(episodes, f.id)
-          // Untimed, picking a running condition is meaningless — it's already
-          // on. Timed, you may well be recording a *different*, finished stretch
-          // of it, so the tile stays live and the log button does the checking.
-          const lock = on && !timed && !retrospective
+          // One that's running opens its own slider, above. With an end time
+          // set, it's a different, finished stretch of it, so it's picked.
+          const running = on && isToday && !retrospective && !ended && !isPicked(f.id)
+          const lock = on && !timed && !retrospective && !running
           return (
             <span key={f.id} className="rail-fxpick-wrap">
               <button className={`rail-fxpick ${isPicked(f.id) ? 'sel' : ''} ${on ? 'on' : ''} ${armed === f.id ? 'armed' : ''}`} disabled={lock} aria-pressed={isPicked(f.id)}
-                onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } toggle(f.id) }}
+                onClick={() => { if (longFired.current) { longFired.current = false; return } if (editing) return; if (armed) { setArmed(null); return } if (running) setRating(f.id); else toggle(f.id) }}
                 onPointerDown={() => !lock && startHold(f.id)} onPointerUp={endHold} onPointerLeave={endHold}
                 onContextMenu={ev => ev.preventDefault()}
                 style={{ '--fx': f.color }}>
@@ -1663,8 +1682,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
         const f = byId.get(c.effectId), name = (f?.name || '').toLowerCase()
         return (
           <div key={c.effectId} data-testid={`fx-own-${c.effectId}`}>
-            <IntensityScale value={c.intensity} onChange={intensity => patch(c.effectId, { intensity })} good={isGoodState(f)}
-              label={isGoodState(f) ? `How ${name}?` : `How strong is the ${name}?`} />
+            <ConditionScale fx={f} value={c.intensity} onChange={intensity => patch(c.effectId, { intensity })} />
             <textarea className="rail-note" aria-label={`About ${name}`} placeholder={`Anything about it? As much or as little as you like`} value={c.note} onChange={e => patch(c.effectId, { note: e.target.value })} rows={2} />
             <PhotoPicker photos={c.photos} onChange={photos => patch(c.effectId, { photos })} label="Add a photo" />
             {clash && isActive(episodes, c.effectId) && <div className="rail-when-warn">{f?.name} is already running. Give this stretch an end time, or end the running one first.</div>}

@@ -567,9 +567,6 @@ export function endEpisode(episodes, effectId, at = new Date()) {
     return e
   })
 }
-export function toggleEpisode(episodes, effectId, at = new Date()) {
-  return isActive(episodes, effectId) ? endEpisode(episodes, effectId, at) : startEpisode(episodes, effectId, at)
-}
 // Total open-ended or closed duration of an episode, in minutes.
 export function episodeMinutes(ep, now = Date.now()) {
   const start = Date.parse(ep.start)

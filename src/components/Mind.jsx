@@ -65,7 +65,7 @@ import { webSyncAvailable, getWebSource, fetchWebVisits, webStatus } from '../li
 import { WebConnect, MusicConnect } from './Connections.jsx'
 import { SONG_STATES, fetchRecent, mergePlays, musicByDay, songSigns, suggestTags, fetchListens, readFrom, fetchNowPlaying, pickNowPlaying } from '../lib/music.js'
 import { setFeel, normalizeFeels, feelSummary, normalizeChoices, normalizeArt, makeChoice, ownMatch, setArt } from '../lib/songFeel.js'
-import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, makeEffect, makeEmotion, checkInRecords } from '../lib/wellness.js'
+import { DEFAULT_EFFECTS, effectOnDay, emotionMeta, selectableEmotions, endEpisode, patchEpisode, makeEffect, makeEmotion, checkInRecords } from '../lib/wellness.js'
 import {
   buildMarks, findNight, recentNights, isLateNight, lateStreak, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
@@ -938,6 +938,7 @@ export function useMindWatch({
   const checkInProps = {
     emotions: options, effects: fxList, episodes,
     onEndEffect: (id) => persistEpisodes?.(endEpisode(episodes, id)),
+    onRateEffect: (epId, n) => persistEpisodes?.(patchEpisode(episodes, epId, { intensity: n })),
     onAddEffect: persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
     onAddEmotion: persistEmotionPrefs ? (name, color) => {

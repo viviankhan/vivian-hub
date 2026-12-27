@@ -23,7 +23,7 @@ import { EffectIcon } from './IconPicker.jsx'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
 import { shiftKey } from '../lib/timeframe.js'
-import { MomentSheet } from './DayRail.jsx'
+import { MomentSheet, RunningCondition } from './DayRail.jsx'
 import { PhotoStrip, PhotoAttacher } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { photoIds, savePhotos } from '../lib/photos.js'
@@ -36,7 +36,7 @@ import {
   selectableEmotions, emotionMeta, makeEmotion, checkinsForDay, daySegments, emotionWeights, effectOnDay,
   stageForLevel, nextStage, levelFromXp, liveStreak, checkInRecords, awardPetals, REWARDS,
   DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
-  activeEpisode, isActive, toggleEpisode, endEpisode, patchEpisode, episodeMinutes, fmtDuration,
+  activeEpisode, isActive, startEpisode, endEpisode, patchEpisode, episodeMinutes, fmtDuration,
   INTENSITY_MAX, intensityColor, conditionIntensityColor,
   calendarWeeks, shareText,
 } from '../lib/wellness.js'
@@ -115,7 +115,7 @@ function EffectChip({ effect, active, since, onToggle, onEdit }) {
     <button onClick={onToggle}
       onContextMenu={(e) => { e.preventDefault(); onEdit && onEdit() }}
       className={`fx-chip ${active ? 'active' : ''}`}
-      title={active ? `Active for ${fmtDuration(since)} — tap to end` : `Tap to start${good ? '' : ' tracking'}`}
+      title={active ? `Active for ${fmtDuration(since)} — tap to say how strong` : `Tap to start${good ? '' : ' tracking'}`}
       style={{ background: bg, color: fg, borderColor: active ? effect.color : 'var(--border)' }}>
       <span className="fx-chip-icon" style={{ background: active ? 'rgba(255,255,255,.22)' : effect.color + '22', color: active ? fg : effect.color }}>
         <EffectIcon icon={effect.icon} size={18} />
@@ -556,12 +556,16 @@ export default function BloomWellness({
   const [editor, setEditor] = useState(null)     // draft for the create/edit sheet
   const [share, setShare] = useState(false)
 
-  const toggleEffect = (effectId) => {
-    const wasActive = isActive(episodes, effectId)
-    persistEpisodes(toggleEpisode(episodes, effectId))
+  const [rating, setRating] = useState(null)     // the running condition whose slider is open
+  const rateEffect = (epId, n) => persistEpisodes(patchEpisode(episodes, epId, { intensity: n }))
+  const endEffect = (id) => persistEpisodes(endEpisode(episodes, id))
+  // Tapping one that's off starts it. One that's on opens its slider, and only its ✕ ends it.
+  const tapEffect = (effectId) => {
+    if (isActive(episodes, effectId)) { setRating(effectId); return }
+    persistEpisodes(startEpisode(episodes, effectId))
     // A small nudge-reward the first time each condition is turned on today, to
-    // reinforce the self-awareness habit (never for turning one off).
-    if (!wasActive) persistGame(awardPetals(game, REWARDS.logEffect))
+    // reinforce the self-awareness habit.
+    persistGame(awardPetals(game, REWARDS.logEffect))
   }
   const openNew = () => setEditor(makeEffect({ name: '', kind: 'physical', color: EFFECT_COLORS[3], icon: 'sparkle' }))
   const openEdit = (fx) => setEditor({ ...fx })
@@ -669,13 +673,9 @@ export default function BloomWellness({
         {view !== 'conditions' && <button type="button" className="wl-link sm" onClick={() => setView('conditions')}>All conditions ›</button>}
       </div>
       <div className="wl-active-list">
-        {activeNow.map(({ fx, ep, since }) => (
-          <div key={fx.id} className="wl-active-item">
-            <button type="button" className="wl-active-pill" style={{ background: fx.color, color: iconColorOn(fx.color) }} onClick={() => toggleEffect(fx.id)} title="Tap to end">
-              <EffectIcon icon={fx.icon} size={14} color={iconColorOn(fx.color)} /> {fx.name}
-              <b>{fmtDuration(since)}</b>
-              <span className="wl-active-x">✕</span>
-            </button>
+        {activeNow.map(({ fx, ep }) => (
+          <div key={fx.id} className={`wl-active-item ${rating === fx.id ? 'open' : ''}`}>
+            <RunningCondition fx={fx} ep={ep} open={rating === fx.id} onOpen={setRating} onRate={rateEffect} onEnd={endEffect} />
             {/* A condition flipped on from this tab never passed through the
                 rail's sheet, so this is where it gets a photo — straight onto
                 the span that's running. */}
@@ -756,7 +756,7 @@ export default function BloomWellness({
             {editing ? (
               <MomentSheet inSheet isToday onLog={submitCheckIn} effects={effectList} episodes={episodes} byId={byId}
                 emotions={emotionOptions} onAddEmotion={addEmotion} onDeleteEmotion={deleteEmotion}
-                onEndEffect={id => persistEpisodes(endEpisode(episodes, id))}
+                onEndEffect={endEffect} onRateEffect={rateEffect}
                 onAddEffect={draft => persistEffects([...effectList, makeEffect(draft)])}
                 onDeleteEffect={id => persistEffects(effectList.map(fx => fx.id === id ? { ...fx, hidden: true } : fx))} />
             ) : todayRecord}
@@ -800,14 +800,14 @@ export default function BloomWellness({
               <h3 className="serif">Conditions</h3>
               <button type="button" className="wl-link" onClick={openNew}>+ New</button>
             </div>
-            <p className="wl-card-sub">Flip one on when it starts and off when it lifts — Bloom records how long it lasts, like a status effect you can toggle. The pencil on a tile edits it.</p>
+            <p className="wl-card-sub">Tap one when it starts, and ✕ end when it lifts. Bloom records how long it lasts. Tap one that’s on to say how strong it is. The pencil on a tile edits it.</p>
 
             <div className="wl-fx-group-label"><Glyph id="pulse" size={14} /> Physical</div>
             <div className="wl-fx-grid">
               {physical.map(fx => (
                 <EffectChip key={fx.id} effect={fx} active={isActive(episodes, fx.id)}
                   since={isActive(episodes, fx.id) ? episodeMinutes(activeEpisode(episodes, fx.id)) : 0}
-                  onToggle={() => toggleEffect(fx.id)} onEdit={() => openEdit(fx)} />
+                  onToggle={() => tapEffect(fx.id)} onEdit={() => openEdit(fx)} />
               ))}
             </div>
 
@@ -816,7 +816,7 @@ export default function BloomWellness({
               {mental.map(fx => (
                 <EffectChip key={fx.id} effect={fx} active={isActive(episodes, fx.id)}
                   since={isActive(episodes, fx.id) ? episodeMinutes(activeEpisode(episodes, fx.id)) : 0}
-                  onToggle={() => toggleEffect(fx.id)} onEdit={() => openEdit(fx)} />
+                  onToggle={() => tapEffect(fx.id)} onEdit={() => openEdit(fx)} />
               ))}
             </div>
           </section>

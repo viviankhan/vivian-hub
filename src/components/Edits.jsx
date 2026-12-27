@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Tapping a condition opens its slider',
+    changes: [
+      'Tap a condition that’s going on, like Nauseous, and its slider opens right under it. What you slide to is saved on it. Before, a tap anywhere on it ended it. Now only “✕ end” does.',
+      'Tapping its tile further down opens the same slider. To log a separate, finished stretch of something that’s still going, set the end time first.',
+      'Wellness works the same way, in “Active right now” and on the Conditions tab.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Bloom knows a meds task by its name',
     changes: [
       'Name a task “Take meds”, “Morning pills” or “Take ibuprofen” and its Medication switch comes on by itself. An errand like “Refill meds” doesn’t count. Tasks you already have are included, and Bloom says so once, with Undo.',
