@@ -924,6 +924,7 @@ export function useMindWatch({
     onRateEffect: (epId, n) => persistEpisodes?.(patchEpisode(episodes, epId, { intensity: n })),
     onAddEffect: persistEffects ? (draft) => { if (draft && (draft.name || '').trim()) persistEffects([...fxList, makeEffect(draft)]) } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
+    onEditEffects: persistEffects ? (change) => persistEffects(change(fxList)) : undefined,
     onAddEmotion: persistEmotionPrefs ? (name, color) => {
       const nm = (name || '').trim(), prefs = emotionPrefs || { custom: [], hidden: [] }
       if (!nm || options.some(e => e.name.toLowerCase() === nm.toLowerCase())) return

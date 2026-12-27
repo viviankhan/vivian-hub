@@ -56,16 +56,16 @@ export const goalScene = (progress) => (progress || []).map(g => ({ kind: 'goal'
 export const twoLines = (s) => { const at = [...String(s)].map((c, i) => (c === ' ' ? i : -1)).filter(i => i > 0).sort((a, b) => Math.abs(a - s.length / 2) - Math.abs(b - s.length / 2))[0]; return s.length > 16 && at ? s.slice(0, at) + '\n' + s.slice(at + 1) : s }
 const LETTER = 6.6, LINE = 16
 export const boxOf = (it, s) => ({ w: Math.max(s * (it.wide || .92), Math.max(...(it.label || '').split('\n').map(l => l.length), it.sub?.length || 0) * LETTER + 6), h: s * (it.tall || .84) + (it.label ? LINE * it.label.split('\n').length : 0) + (it.sub ? LINE : 0) })
-export function pack(items, w, h, { most = 220, least = 34, gap = 4, tap = 0 } = {}) {   // tap: the least room each has, when it's a button
+export function pack(items, w, h, { most = 220, least = 34, gap = 4, tap = 0, all = false } = {}) {   // tap: the least room each has, when it's a button. all: leave nothing out, or give back nothing. One can have a `least` of its own.
   let list = [...items].sort((a, b) => b.size - a.size)
-  for (; list.length; list = list.slice(0, -1)) {
+  for (; list.length; list = all ? [] : list.slice(0, -1)) {
     const top = list[0].size, ratio = list.at(-1).size / top
-    for (let big = Math.min(most, w, h * 1.4); big * ratio >= least || big >= 44; big -= 3) {
+    for (let big = Math.min(most, w, h * 1.4); big * ratio >= least || big >= 44; big -= all ? 8 : 3) {
      // In the middle when that leaves room for the rest, or else to one side.
      for (const [ax, ay] of [[.5, .5], [.5, .36], [.34, .5], [.32, .34]]) {
       const out = []
       for (const it of list) {
-        const s = Math.max(least, big * it.size / top), z = boxOf(it, s), b = { w: Math.max(tap, z.w), h: Math.max(tap, z.h) }; let found = null
+        const s = Math.max(it.least || least, big * it.size / top), z = boxOf(it, s), b = { w: Math.max(tap, z.w), h: Math.max(tap, z.h) }; let found = null
         for (let r = 0; r < Math.hypot(w, h) * .7 && !found; r += 5) for (let k = 0, n = r ? 28 : 1; k < n; k++) {
           const a = k / n * 6.2832 + .5 + out.length * 2.4, x = w * ax + Math.cos(a) * r * (w >= h ? 1.25 : 1), y = h * ay + Math.sin(a) * r
           if (x - b.w / 2 < 0 || x + b.w / 2 > w || y - b.h / 2 < 0 || y + b.h / 2 > h) continue
