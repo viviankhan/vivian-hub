@@ -2112,7 +2112,7 @@ body {
 }
 .day-rail > .rail-layers { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; z-index: 4; }
 .day-rail > .layer-bar { z-index: 101; }
-.layer-panel { position: absolute; right: 0; top: -8px; bottom: -8px; border-radius: 18px 0 0 18px; background: color-mix(in srgb, var(--side) 92%, transparent); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; mask-clip: no-clip; }
+.layer-panel { position: absolute; right: 0; top: 0; /* DayLayers sets it to where the day starts */ bottom: -8px; border-radius: 18px 0 0 18px; background: color-mix(in srgb, var(--side) 92%, transparent); box-shadow: -3px 0 16px rgba(20,30,40,.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: auto; z-index: 0; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; mask-clip: no-clip; }
 .layer-solid { position: absolute; left: 0; right: 0; pointer-events: auto; }
 /* Open, the sidebar is in front of the whole day: these cards sit above
    everything else on the page, and must not stick out over it. */

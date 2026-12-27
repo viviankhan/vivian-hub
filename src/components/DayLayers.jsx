@@ -292,31 +292,33 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // (and can be tapped) through it. Asleep counts as something; what's still to
   // come stays as it was.
   const px = (t) => frac(t) * high
-  const nowY = nowMs <= from ? 0 : nowMs >= to ? high : px(nowMs)
+  // The sidebar starts where the day does. Above that are Look back, the
+  // calendars and Bloom's line, and it must never show behind those.
+  const dayTop = px(from), down = (t) => px(t) - dayTop, tall = high - dayTop
+  const nowY = nowMs <= from ? 0 : nowMs >= to ? tall : down(nowMs)
   const clear = clearStretches([
-    ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [px(m.s), Math.max(px(m.e), px(m.s) + 24)]),
-    ...sleeps.map(z => [px(z.s), Math.max(px(z.e), px(z.s) + 26)]),
-    ...moods.map(run => [px(run[0].at) - MELT / 2, px(run[run.length - 1].at) + MELT / 2]),
-  ], nowY, high)
-  const PANEL_OVER = 8   // how far the panel reaches past the day, top and bottom
-  const mask = clear.length ? fadeMask(clear, PANEL_OVER) : null
+    ...shown.flatMap(l => ({ apps, places, songs })[l.id]).map(m => [down(m.s), Math.max(down(m.e), down(m.s) + 24)]),
+    ...sleeps.map(z => [down(z.s), Math.max(down(z.e), down(z.s) + 26)]),
+    ...moods.map(run => [down(run[0].at) - MELT / 2, down(run[run.length - 1].at) + MELT / 2]),
+  ], nowY, tall)
+  const mask = clear.length ? fadeMask(clear) : null
   const rightOf = (id) => BTN_STRIP + shown.findIndex(l => l.id === id) * laneW
   return (
     <div className="rail-layers" ref={root} data-testid="rail-layers" style={{ width }}>
       {/* The tab's own space: a frosted column down the right of the day. The
           lanes sit in it, lined up with the tasks beside it, not on them. */}
       <div className="layer-panel" data-testid="layer-panel" data-clear={clear.length || undefined}
-        style={{ width: panelW, ...(mask && { pointerEvents: 'none', WebkitMaskImage: mask, maskImage: mask }) }}>
+        style={{ top: dayTop, width: panelW, ...(mask && { pointerEvents: 'none', WebkitMaskImage: mask, maskImage: mask }) }}>
         {/* Only the part you can see takes taps. */}
         {mask && [...clear, null].map((c, i) => {
-          const y0 = i ? clear[i - 1].y1 - clear[i - 1].fadeOut / 2 + PANEL_OVER : 0
-          return <div key={i} className="layer-solid" style={{ top: y0, ...(c ? { height: Math.max(0, c.y0 + c.fadeIn / 2 + PANEL_OVER - y0) } : { bottom: 0 }) }} />
+          const y0 = i ? clear[i - 1].y1 - clear[i - 1].fadeOut / 2 : 0
+          return <div key={i} className="layer-solid" style={{ top: y0, ...(c ? { height: Math.max(0, c.y0 + c.fadeIn / 2 - y0) } : { bottom: 0 }) }} />
         })}
       </div>
       {/* Your moods, behind everything: a faint wash the full width, and the
           swell over it. Only to look at. */}
       {moods.length > 0 && (
-        <svg className="layer-moods" data-testid="layer-moods" aria-hidden="true" viewBox={`0 0 100 ${high || 1}`} preserveAspectRatio="none" style={{ width: panelW }}>
+        <svg className="layer-moods" data-testid="layer-moods" aria-hidden="true" viewBox={`0 0 100 ${high || 1}`} preserveAspectRatio="none" style={{ width: panelW, clipPath: `inset(${dayTop}px 0 0 0 round 18px 0 0 0)` }}>
           {high > 0 && moods.map((run, i) => {
             const pts = meltRun(run.map(p => ({ ...p, y: px(p.at) }))), y0 = pts[0].y, y1 = pts[pts.length - 1].y
             const id = `mood-wash-${i}`
@@ -339,7 +341,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
         const a = frac(z.s), b = frac(z.e), tall = Math.max(26, (b - a) * high), soft = (cut, most) => (cut ? '0px' : `${Math.round(Math.min(most, tall * .38))}px`), mins = Math.round((z.fullE - z.fullS) / 60000)
         return (
           <button key={'z' + i} type="button" className="layer-night" data-testid="layer-night" aria-label={`Asleep, ${clock(z.fullS)} – ${clock(z.fullE)}`}
-            style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW, '--in': soft(z.fullS < from, 120), '--out': soft(z.fullE > to, 220) }}
+            style={{ top: `${a * 100}%`, height: `max(26px, ${(b - a) * 100}%)`, width: panelW, borderRadius: down(z.s) < 18 ? '18px 0 0 0' : 0, '--in': soft(z.fullS < from, 120), '--out': soft(z.fullE > to, 220) }}
             onClick={(e) => { e.stopPropagation(); setTip({ top: besideTap(e, skyNote(z.sky) ? 110 : 60), right: panelW + 6, text: [`Asleep ${clock(z.fullS)} – ${clock(z.fullE)} · ${Math.floor(mins / 60)}h ${mins % 60}m`, ...skyWords(z.sky, clock)].join('\n'), note: skyNote(z.sky) }) }}>
             <NightSky sky={z.sky} />
           </button>
