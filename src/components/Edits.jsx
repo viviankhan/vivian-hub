@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Your meds question comes from the blob',
+    changes: [
+      'The meds card at the top of every page is gone. When a dose is waiting, the blob on Today thinks “?”, and tapping it asks, with the same Taken, Missed, Start now and Reschedule.',
+      'Un-ticking a med asks there too, and so does why, after Missed.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Meds drop a coin in the jar',
     changes: [
       'Checking off your meds never made a coin, and neither did a task that waits until you get somewhere. Both do now, including the ones you already checked today.',

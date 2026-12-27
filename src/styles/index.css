@@ -2086,7 +2086,7 @@ body {
 .layer-solid { position: absolute; left: 0; right: 0; pointer-events: auto; }
 /* Open, the sidebar is in front of the whole day: these cards sit above
    everything else on the page, and must not stick out over it. */
-.today-root:has(.layer-bar.open) :is(.do-now, .work-off, .med-due, .offer-more, .move-list) { z-index: 0; }
+.today-root:has(.layer-bar.open) :is(.do-now, .work-off, .offer-more, .move-list) { z-index: 0; }
 .layer-lane { position: absolute; z-index: 1; top: 0; bottom: 0; width: 38px; pointer-events: none; }
 .layer-mark { position: absolute; margin-right: 4px; width: 22px; padding: 0; border: none; background: none; cursor: pointer; pointer-events: auto; }
 .layer-trail { position: absolute; left: 9.5px; top: 11px; bottom: 0; width: 3px; border-radius: 3px; background: linear-gradient(var(--c), color-mix(in srgb, var(--c) 30%, transparent)); opacity: .85; }
@@ -3237,7 +3237,7 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 /* The line on a day Work came off (components/WorkOff.jsx). */
 .work-off { margin: 10px 0 12px; padding: 11px 14px; border-radius: 14px; border: 0; background: var(--line-wash); font-size: 13px; line-height: 1.45; color: var(--text); }
 /* The blob and the mood clouds drift down the left edge: these stay above them, so their buttons can be tapped. */
-.work-off, .med-due, .offer-more { position: relative; z-index: 46; }
+.work-off, .offer-more { position: relative; z-index: 46; }
 .work-off p { margin: 0; }
 .offer-more { display: block; margin: 0 0 12px; padding: 10px 4px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
 /* Off the day for now, still in sight. */
@@ -3255,11 +3255,9 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .work-off button:disabled { opacity: .5; cursor: default; }
 .work-off-more label { flex: 1; min-width: 150px; font-size: 12px; color: var(--muted); }
 .work-off-more input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 4px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text); font: 16px 'DM Sans', sans-serif; }
-/* A dose that's due: hard to miss, never in the way (components/MedCare.jsx). */
-/* The theme's own wash, like the header: no outline, soft pills. */
-.med-due { margin: 10px 0 14px; padding: 18px 16px 14px; border-radius: 24px; border: 0; font-size: 14px; line-height: 1.45; color: var(--text);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--bloom-header-start) 55%, var(--cream)), color-mix(in srgb, var(--bloom-header-mid) 45%, var(--cream)) 52%, color-mix(in srgb, var(--bloom-header-peach) 55%, var(--cream)));
-  box-shadow: 0 8px 26px color-mix(in srgb, var(--teal) 16%, transparent); }
+/* A dose that's due, in the blob's sheet (components/MedCare.jsx). */
+.med-due { font-size: 14px; line-height: 1.45; color: var(--text); }
+.meds-close { position: absolute; top: 14px; right: 14px; } .meds-close + .med-due > p:first-child { padding-right: 52px; }
 .med-orb { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 6px; border-radius: 50%; color: var(--forest);
   background: radial-gradient(circle at 32% 28%, var(--cream), color-mix(in srgb, var(--teal) 34%, var(--cream)) 78%); box-shadow: 0 3px 10px color-mix(in srgb, var(--teal) 28%, transparent); }
 .med-ask { margin: 0; text-align: center; font: 500 27px/1.15 'Cormorant Garamond', serif; color: var(--forest); text-wrap: balance; }
@@ -3311,8 +3309,6 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 /* A timer is running: this is its display. */
 .do-now.timing { border: 0; color: #fff; }
 .do-now.timing :is(small, .offer-sub, .line-fold-mark) { color: #fff; }
-/* One card about a dose at a time: the one you just unticked is asked first. */
-.content:has([data-testid="med-unticked"], [data-testid="med-missed"]) :is([data-testid="med-due"], [data-testid="med-said"]) { display: none; }
 
 /* The weather is at the top of the page and scrolls away with it: a wash over the page, and what falls. */
 .motion { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; } .motion[data-motion=weather] { position: static; overflow: visible; z-index: auto; }
@@ -3335,5 +3331,5 @@ body:has(.check-in-sheet, .rail-overlay > .rail-sheet) .bloom-feedback-stack { t
 .set-group span { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-group i { font-style: normal; font-size: 18px; color: var(--muted); }
 .set-back { height: 100%; min-height: 44px; border: none; background: none; padding: 0 14px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; color: var(--teal); cursor: pointer; }
-:is([data-testid="rail-name"], [data-testid="rail-ask"]) .rail-zzz { bottom: 4px; }   /* the card above would cover its top */
+:is([data-testid="rail-name"], [data-testid="rail-ask"], [data-testid="rail-meds"]) .rail-zzz { bottom: 4px; }   /* the card above would cover its top */
 .med-plan .nb { white-space: nowrap; }

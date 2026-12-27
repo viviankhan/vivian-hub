@@ -1516,7 +1516,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ campfire = null, nameAsk = null, blobAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, editInventory = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, onPhoto = null, pics = [], onOpenPic = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ campfire = null, nameAsk = null, blobAsk = null, medAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, editInventory = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, onPhoto = null, pics = [], onOpenPic = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlLog = [], wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -5709,8 +5709,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   }
   // ── The one line above the timeline (lib/oneLine.js) ──────────
   // Everything Today would say or ask, with what the rest of Bloom sent. One
-  // is the line; the others wait under "Things to check". A dose that's due
-  // keeps its own card above all this (components/MedCare.jsx MedDue).
+  // is the line; the others wait under "Things to check". A dose that's due is
+  // the blob's to ask about (components/MedCare.jsx MedDue).
   const lineName = (t) => String(t.title || t.label || '').replace(/^~?\d{1,2}:\d{2}\s*(?:AM|PM)?\s*[—–-]\s*/i, '')
   const lineClock = (m) => fmtTimeLabel(((Math.round(m) % 1440) + 1440) % 1440)
   const lineAt = (m) => dayStartMs + m * 60000
@@ -5902,7 +5902,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
           emotionPrefs={wlEmotions} persistEmotionPrefs={persistWlEmotions}
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
-          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} campfire={campfire} nameAsk={nameAsk} blobAsk={timing ? null : blobAsk}
+          media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong }} bedtime={bedtime} campfire={campfire} nameAsk={nameAsk} blobAsk={timing ? null : blobAsk} medAsk={medAsk}
           dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} onPhoto={componentMode ? null : onPhoto} pics={pics} onOpenPic={onOpenPic} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}

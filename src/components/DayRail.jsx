@@ -140,6 +140,7 @@ export default function DayRail({
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
   campfire = null,  // { visit } at night, to sit by the fire; null by day (components/Mind.jsx)
   nameAsk = null,   // { start } until the blob has asked what to call you (components/Mind.jsx)
+  medAsk = null,   // { due, sheet(close) }: `due` while a dose hasn't been answered (MedCare.jsx MedDue). It comes before anything else.
   blobAsk = null,   // a question it has for you, or null (FollowUp.jsx, MissWhy.jsx)
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
   foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
@@ -731,10 +732,14 @@ export default function DayRail({
   }
 
   // Time to sleep: the blob thinks "Zzz" until the thought is tapped.
-  const wantsName = isToday && !!nameAsk && !bedtime?.due && !menu && !sheet && !moodDetail
+  const [meds, setMeds] = useState(false)   // its sheet is open. It stays while its last answer finishes.
+  const medsRef = useRef(null), medKeys = useAboveKeyboard(medsRef)
+  useEffect(() => { if (meds) medsRef.current?.focus({ preventScroll: true }) }, [meds])   // eslint-disable-line react-hooks/exhaustive-deps
+  const wantsMeds = isToday && !!medAsk?.due && !meds && !menu && !sheet && !moodDetail
+  const wantsName = isToday && !wantsMeds && !meds && !!nameAsk && !bedtime?.due && !menu && !sheet && !moodDetail
   // A question: a thought first, and its sheet when that's tapped, the same one as for logging a mood. One you have open stays.
   const [heard, setHeard] = useState(null)
-  const wantsAsk = isToday && !!blobAsk && !heard && !wantsName && !bedtime?.due && !menu && !sheet && !moodDetail
+  const wantsAsk = isToday && !!blobAsk && !heard && !wantsMeds && !meds && !wantsName && !bedtime?.due && !menu && !sheet && !moodDetail
   useEffect(() => { if (wantsAsk) blobAsk.onSeen() }, [wantsAsk, blobAsk?.key])   // eslint-disable-line react-hooks/exhaustive-deps
   const hush = () => setHeard(null), said = blobAsk?.key === heard?.key ? blobAsk : heard
   // It's a mood about that thing, and that thing's own note.
@@ -744,7 +749,7 @@ export default function DayRail({
     if (next.checkins) persistCheckins?.(next.checkins); if (next.episodes) persistEpisodes?.(next.episodes); if (next.game) persistGame?.(next.game)
     hush(); momentLogged?.({ checkins, episodes, game }, next, () => saved.then(undo => undo?.()))
   }
-  const bang = isToday && !!bedtime?.due && !menu && !sheet && !moodDetail
+  const bang = isToday && !wantsMeds && !meds && !!bedtime?.due && !menu && !sheet && !moodDetail
 
   return (
     <>
@@ -892,6 +897,9 @@ export default function DayRail({
           aria-expanded={menu} aria-label={isToday ? 'Log something' : `Log something for ${dayLabel(dateKey)}`}>
           <GuideBlob size={54} tint="#8FB0D8" speaking={menu} />
         </button>
+        {wantsMeds && (
+          <button type="button" className="rail-bang" data-testid="rail-meds" aria-label="Bloom is asking about your meds." onClick={() => setMeds(true)}><span className="rail-zzz" aria-hidden="true">?</span></button>
+        )}
         {wantsName && (
           <button type="button" className="rail-bang" data-testid="rail-name" aria-label="Bloom wants to know what to call you." onClick={() => nameAsk.start()}><span className="rail-zzz" aria-hidden="true">Your name?</span></button>
         )}
@@ -920,6 +928,11 @@ export default function DayRail({
           </>
         )
       })()}
+
+      {meds && <div className="rail-overlay" data-testid="meds-ask"><div className="rail-film" onClick={() => setMeds(false)} />
+        <div className="rail-sheet" role="dialog" aria-label="Your meds" style={medKeys} ref={medsRef} tabIndex={-1}>
+          <button type="button" className="rail-sheet-close meds-close" aria-label="Close" onClick={() => setMeds(false)}>×</button>
+          {medAsk?.sheet(() => setMeds(false))}</div></div>}
 
       {heard && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
         {heard.clouds

@@ -114,6 +114,9 @@ can write or keep a photo goes in `joyful` there.
 Of "How was this?": "dumb. Bloom is supposed to be growing and learning about you. It should be a question mark with the normal menu". So every question's thought is
 just "?", it opens the normal menu, and it asks about the thing itself, from what Bloom knows ("What is it about snow?"), never a line that fits anything.
 
+Meds too (2026-12-27): "the did you take your meds question is supposed to be from the blob". So `MedDue` is in the blob's sheet (`medAsk` in `DayRail.jsx`), before any other
+question, and nothing about a dose sits at the top of a page.
+
 ## Components in a block
 
 Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing
