@@ -2976,11 +2976,11 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .coin-of-stardust .coin-face { background: radial-gradient(circle at 50% 4.5%, #fff 0 1.3%, transparent 2.2%), radial-gradient(circle at 83% 17%, #fff 0 1%, transparent 1.8%), radial-gradient(circle at 95% 58%, #fff 0 1.3%, transparent 2.2%), radial-gradient(circle at 68% 92%, #fff 0 1%, transparent 1.8%), radial-gradient(circle at 24% 88%, #fff 0 1.3%, transparent 2.2%), radial-gradient(circle at 5% 45%, #fff 0 1%, transparent 1.8%),
   conic-gradient(from calc(var(--tx) * 160deg + 200deg), #4b2fa8, #8a4fe0 16%, #f07ac8 34%, #ffd48a 46%, #f07ac8 58%, #8a4fe0 76%, #4b2fa8); }
 /* The coin jar at the bottom of Today (components/Ground.jsx). */
-.ground-box { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none; }
+.ground-box { position: absolute; left: 0; right: 0; bottom: 0; z-index: 45; pointer-events: none; }
 .ground-box .ground, .ground-box button, .jar-word { pointer-events: auto; }
 .has-jar .app-page { padding-bottom: max(260px, var(--behind-jar, 0px)); min-height: calc(100vh + max(260px, var(--behind-jar, 0px))); }
 /* Finished tasks with no time, behind the jar. */
-.behind-jar { position: absolute; z-index: 1; left: 0; right: 0; max-width: 860px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; pointer-events: auto; }
+.behind-jar { position: absolute; z-index: 44; left: 0; right: 0; max-width: 860px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; pointer-events: auto; }
 .behind-jar > div { background: var(--sheet); border: 1px solid var(--border); border-radius: 14px; padding: 4px 14px; box-shadow: 0 4px 16px color-mix(in srgb, var(--forest) 10%, transparent); transition: transform .38s cubic-bezier(.3, 1.5, .5, 1), box-shadow .25s; }
 .behind-jar [data-task-row] { opacity: .85 !important; }
 .behind-jar:not(.out) * { pointer-events: none; }   /* the first tap only brings it out */

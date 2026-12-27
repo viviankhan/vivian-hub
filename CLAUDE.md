@@ -280,6 +280,9 @@ colorful medals", so the metal is only the rim and the face is the day's own col
 Then (2026-12-27), of finished tasks still sitting in the Anytime list at the top: "Those completed anytime tasks should go behind the jar at the bottom". So today's go under the jar's canvas (`useBehindJar` in
 `Ground.jsx`), as the same rows; they can sink into the snow, "Selecting the list of tasks Pops out", centered ("Center it smh"), and there a tap edits one. "The jar should be in front of the tasks": out or not, the list never covers the jar. Then: "the jar is higher up" with the box behind it, so the ground under the jar always comes up to `HIGH`. "Didn't get to it" ones stay in the list, and so do another day's, as the jar is today's.
 
+Then (2026-12-27): "The jar itself needs better snow and water or weather physics. The weather can get in the jar. Leaves during fall and petals in the spring can accumulate over time". So what falls over the jar goes in it (`jarWeather.js`), how much is
+there comes from what really fell and the time of year (`src/lib/ground.js`), and nothing in it ever hides all the coins. And of the box of finished tasks when it's out: "layered in front" "Of everything".
+
 ## Her name and pronouns
 
 Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to
