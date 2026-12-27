@@ -3415,7 +3415,7 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-said { display: block; margin: -6px 0 12px 14px; color: var(--text); }
 .th-pill { width: auto; min-height: 40px; max-width: 170px; padding: 8px 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); box-shadow: var(--glass-lift); color: var(--forest); font: 600 12.5px/1.2 'DM Sans', sans-serif; cursor: pointer; }
 .th-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.th-tools .seg { flex: 0 0 148px; }
+.th-tools .seg { flex: 1; }
 .th-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 14px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass); box-shadow: var(--glass-lift); color: var(--forest); }
 .th-search input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 4px; font: 400 15px 'DM Sans', sans-serif; }
 /* Inside a folder: the way out, its name and Delete. It stays under the title bar however far down you are. */

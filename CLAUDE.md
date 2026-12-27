@@ -89,6 +89,7 @@ Vivian (2026-12-27): "I want this to behave more like Google keep", and the page
 what about the corkboard background", and of the cork it already had, "Only the pattern is fine and the depth"; then, of the same board in the theme's blue, "hella depressing. Just a typical corkboard is fine". So it's the weave and shadow in cork brown on every theme (`.th-board`), notes are square paper cards with tape and a tilt in the theme's colors,
 a tap opens one (`NoteSheet` in `ThoughtsBoard.jsx`), and nothing on a card is a button. Enter is always a new line there. Of the phone's own "Delete the folder?" box: "LOOK AT BLOOM AND HOW IT HANDLES DELETING". So deleting, anywhere, is a hold that shows ×s (`PickerRemove.jsx`)
 and an Undo, never `window.confirm` or `window.prompt`. The way out of a folder is always in sight.
+Of the board (2026-12-27): "No sorting of the notecards wtf". So it opens sorted, with Newest, Oldest and My layout in sight above it; sorting never changes where she put them.
 
 ## How Bloom should think
 

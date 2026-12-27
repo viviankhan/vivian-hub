@@ -16,3 +16,12 @@ export function freeSpot(taken = [], random = Math.random, tries = 60) {
   }
   return { x: best.x, y: best.y }
 }
+
+// Sorted notes in two columns. Each goes in the column with more room, so the order still
+// reads from the top down when one note is long. Heights are a guess, in lines of a card.
+const linesOf = (t) => 4 + Math.min(11, (t.text || '').split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 18)), 0)) + (t.photos?.length || t.photo ? 5 : 0)
+export function twoColumns(notes = []) {
+  const cols = [[], []], tall = [0, 0]
+  for (const t of notes) { const c = tall[1] < tall[0] ? 1 : 0; cols[c].push(t); tall[c] += linesOf(t) }
+  return cols
+}
