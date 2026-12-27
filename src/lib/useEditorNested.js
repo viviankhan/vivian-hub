@@ -2,8 +2,8 @@
 // day page (Calendar, Recurring, a thought). Today passes its own, from the copy
 // it already holds; here they are read and saved directly.
 import { useEffect, useState } from 'react'
-import { getStepTimes, setStepTimes } from './storage.js'
-import { nestedFor, addFromEditor } from './nestedSteps.js'
+import { getStepTimes, setStepTimes, getCompletions } from './storage.js'
+import { nestedFor, addFromEditor, nestedWithLast } from './nestedSteps.js'
 
 export function useEditorNested(source, day, on) {
   const [subs, setSubs] = useState(null)
@@ -11,17 +11,17 @@ export function useEditorNested(source, day, on) {
   useEffect(() => {
     if (!on || !id) return
     let live = true
-    getStepTimes().then(v => { if (live) setSubs(v.subs) }).catch(() => {})
+    Promise.all([getStepTimes(), getCompletions()]).then(([v, ticks]) => { if (live) setSubs(nestedWithLast(v.subs, ticks)) }).catch(() => {})
     return () => { live = false }
   }, [on, id])
   if (!on) return null
   return {
-    steps: id && subs ? nestedFor(subs, id, day) : {},
+    steps: id && subs ? nestedFor(subs, id, day, { all: true }) : {},
     save: async (draft) => {
       const from = id || draft.id
-      if (from === draft.id && !draft.parents.some(sid => (draft.draft[sid] || []).length)) return
+      if (from === draft.id && !draft.parents.some(sid => (draft.draft[sid] || []).length) && !Object.keys(draft.rules || {}).length) return
       const saved = await getStepTimes()
-      await setStepTimes({ ...saved, subs: addFromEditor(saved.subs, from, day, draft) }, null, saved)
+      await setStepTimes({ ...saved, subs: addFromEditor(saved.subs, from, day, draft, subs || saved.subs) }, null, saved)
     },
   }
 }

@@ -91,6 +91,26 @@ console.log('splitting a listed step passed')
   assert.deepEqual(nestedFor(off, 'r', prev).a.map(c => c.id), ['c1'])
   assert.deepEqual(showNestedOn(off, 'r', 'a', c1, d), all)
 }
+// Weekly on no particular day, inside a step: a week after its last tick, until it's ticked.
+{
+  const { nestedWithLast, setNestedRule } = await import('../src/lib/nestedSteps.js'), { withStepRule } = await import('../src/lib/stepList.js')
+  const real = Date.now; Date.now = () => new Date(2026, 11, 30, 12).getTime()
+  const c = { id: 'c', text: 'Zentrol' }, set = withStepRule(c, { freq: 'weekly', days: [] }, c, '2026-12-28')
+  const kept = setNestedRule({ m: { s: [c] }, 'occ-m-2026-12-20': { s: [{ ...c, id: 'c2' }] } }, 'm', 's', c, set)
+  assert.equal(kept.m.s[0].fromLast, '2026-12-28')
+  const shows = (ticks, ds) => ds.filter(d => (nestedFor(nestedWithLast(kept, ticks), 'm', d).s || []).length)
+  const week = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-05', '2027-01-06']
+  assert.deepEqual(shows({}, week), ['2026-12-28', '2026-12-29', '2026-12-30', '2027-01-06'])
+  assert.deepEqual(shows({ '2026-12-29_m~s/c': true }, week), ['2026-12-28', '2026-12-29', '2027-01-05'])
+  assert.deepEqual(shows({ '2026-12-29_occ-m-2026-12-29~s/c2': true }, week), ['2026-12-28', '2026-12-29', '2027-01-05'])
+  // A copy of one day leaves out what isn't due then, and nothing saved carries `last`.
+  const ticks = { '2026-12-29_m~s/c': true }
+  const one = (day) => addFromEditor(kept, 'm', day, { id: 'occ-m-' + day, day, scope: 'once', parents: ['s'], draft: {} }, nestedWithLast(kept, ticks))
+  assert.equal(one('2026-12-30')['occ-m-2026-12-30'].s, undefined)
+  assert.deepEqual(one('2026-12-29')['occ-m-2026-12-29'].s, [{ ...c, day: '2026-12-29', reuse: 'task' }])
+  assert.ok(!JSON.stringify(one('2026-12-29')).includes('"last"'))
+  Date.now = real
+}
 console.log('hiding a nested step for one day passed')
 
 // Splitting is undone only while the pieces are as it left them; kept
@@ -117,4 +137,21 @@ console.log('hiding a nested step for one day passed')
   const subs = { r:{ a:[{ id:'x', text:'Calcium' }, { id:'y', text:'Folic acid', day:'2026-12-20', reuse:'future' }], b:[{ id:'z', text:'Ice' }] } }
   assert.deepEqual(insideIds(subs, 'r', ['a'], '2026-12-10'), ['r~a/x'])
   assert.deepEqual(insideIds(subs, 'r', ['a', 'b'], '2026-12-21'), ['r~a/x', 'r~a/y', 'r~b/z'])
+}
+
+// How often one comes: only on its days, from every screen that lists them; the sheet still shows it.
+{
+  const rule = { days:['monday'] }, had = { r:{ a:[{ id:'x', text:'Calcium', day:'2026-12-01', reuse:'task' }, { id:'y', text:'Iron' }] } }
+  const save = { id:'r', day:'2026-12-20', parents:['a'], draft:{ a:[{ id:'z', text:'Zinc', repeat:{ freq:'daily', interval:2, startDate:'2026-12-20' } }] }, rules:{ a:{ x:{ text:'Calcium', ...rule } } } }
+  const on = (subs, id, day, o) => (nestedFor(subs, id, day, o).a || []).map(c => c.id).join()
+  const got = addFromEditor(had, 'r', '2026-12-20', { ...save, scope:'future' })
+  assert.equal(on(got, 'r', '2026-12-21'), 'x,y')      // a Monday; Zinc is every 2 days
+  assert.equal(on(got, 'r', '2026-12-22'), 'y,z')
+  assert.equal(on(got, 'r', '2026-12-23', { all:true }), 'x,y,z')
+  assert.deepEqual(insideIds(got, 'r', ['a'], '2026-12-23'), ['r~a/y'])
+  const once = addFromEditor(had, 'r', '2026-12-20', { ...save, draft:{}, scope:'once' })
+  assert.deepEqual([on(once, 'r', '2026-12-20'), on(once, 'r', '2026-12-22')], ['y', 'x,y'])
+  // A copy made for one day shows there, and doesn't bring it back on days it skips.
+  const copied = addFromEditor(got, 'r', '2026-12-21', { id:'occ-r-2026-12-21', day:'2026-12-21', scope:'once', parents:['a'], draft:{} })
+  assert.deepEqual([on(copied, 'occ-r-2026-12-21', '2026-12-21'), on(copied, 'r', '2026-12-23')], ['x,y', 'y'])
 }

@@ -55,7 +55,7 @@ import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControls.jsx'
 import { putStep, takeStep, dropStep, undropStep, restoreStep } from '../lib/stepList.js'
-import { nestedStepOn, nestedFor, addFromEditor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession, putFocusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
@@ -1593,6 +1593,8 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     window.addEventListener(STEP_TIMES_EVENT, on)
     return () => window.removeEventListener(STEP_TIMES_EVENT, on)
   }, [])
+  // For reading: with when each that counts from its last time was last done.
+  const datedSubs = useMemo(() => nestedWithLast(stepTimes.subs, todos), [stepTimes.subs, todos])
   const saveStepTimes = (fn) => setStepTimesState(prev => { const next = fn(prev); setStepTimes(next, null, prev).catch(() => {}); return next })
   // Focus pauses — the wall-clock spans a task was paused in Focus mode, keyed
   // by "<date>:<taskId>". They drive the unshaded gaps in the pill (a task's
@@ -3262,21 +3264,21 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // A one-day copy of a repeating task shares them with its series and the
   // series' other copies (lib/nestedSteps.js nestedFor), so Floss under Brush
   // teeth shows on every Rise and Shine, moved or not.
-  const addedSubs = (task) => Object.fromEntries(Object.entries(nestedFor(stepTimes.subs, task.id, dateKey)).map(([sid, list]) => [sid,
+  const addedSubs = (task) => Object.fromEntries(Object.entries(nestedFor(datedSubs, task.id, dateKey)).map(([sid, list]) => [sid,
     list.map(c => ({ id: c.id, text: c.text, ask: repeats(task) && c.reuse !== 'once', done: !!(todos || {})[`${dateKey}_${subTickId(task, sid, c.id)}`] }))]))
-  const editorNested = (task, day) => Object.fromEntries(Object.entries(nestedFor(stepTimes.subs, task.id, day))
+  const editorNested = (task, day, all = false) => Object.fromEntries(Object.entries(nestedFor(datedSubs, task.id, day, { all }))
     .map(([sid, list]) => [sid, list.map(c => ({
       ...c, done: !!(todos || {})[`${day}_${subTickId(task,sid,c.id)}`],
     }))]))
   // Tick or untick a nested step from the task's editor, for the day it shows.
   const toggleEditorNested = (task, day, stepId, subId, next) => {
-    const c = (nestedFor(stepTimes.subs, task.id, day)[stepId] || []).find(x => x.id === subId)
+    const c = (nestedFor(datedSubs, task.id, day, { all:true })[stepId] || []).find(x => x.id === subId)
     if (!c) return
     syncToggle(subTickId(task, stepId, subId), c.text, task.tag || task.cat || null, day, !!next, { quiet: true })
   }
-  const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft }) => {
-    if (!parents.some(sid => (draft[sid] || []).length) && source.id === id) return
-    saveStepTimes(p => ({ ...p, subs: addFromEditor(p.subs, source.id, originalDay, { id, day, scope, parents, draft }) }))
+  const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft, rules = {} }) => {
+    if (!parents.some(sid => (draft[sid] || []).length) && !Object.keys(rules).length && source.id === id) return
+    saveStepTimes(p => ({ ...p, subs: addFromEditor(p.subs, source.id, originalDay, { id, day, scope, parents, draft, rules }, nestedWithLast(p.subs, todos)) }))
   }
   // The record as it is now, for an Undo tapped later.
   const stepTimesNow = useRef(stepTimes)
@@ -3302,7 +3304,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   }
   // Take a nested step off from this day on. Earlier days keep it.
   const removeNestedStep = (task, stepId, subId, day = dateKey) => {
-    const c = (nestedFor(stepTimes.subs, task.id, day)[stepId] || []).find(x => x.id === subId)
+    const c = (nestedFor(datedSubs, task.id, day, { all:true })[stepId] || []).find(x => x.id === subId)
     if (!c) return
     saveStepTimes(p => ({ ...p, subs: removeNested(p.subs, task.id, stepId, c, day) }))
     if (pushUndo) pushUndo(`Removed ${c.text}.${!repeats(task) ? '' : c.reuse === 'once' ? DAYS.today : DAYS.later}`, () => {
@@ -3356,7 +3358,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
   // Take a nested step out of the step it sits in and put it right after it, as
   // a step of its own with the same id, so its times and tick stay its own.
   const makeOwnStep = (task, stepId, subId, chosen = null) => {
-    const c = (nestedFor(stepTimes.subs, task.id, dateKey)[stepId] || []).find(x => x.id === subId)
+    const c = (nestedFor(datedSubs, task.id, dateKey)[stepId] || []).find(x => x.id === subId)
     if (!c) return
     const scope = chosen || (c.reuse === 'once' ? 'today' : 'later')
     // Just today: tomorrow it is inside again, where it was.
@@ -3411,7 +3413,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
     if (!isToday || focusTask) return null
     for (const t of renderTasks) {
       if (!(t.subtasks || []).length) continue
-      for (const [sid, list] of Object.entries(nestedFor(stepTimes.subs, t.id, dateKey))) for (const c of list) {
+      for (const [sid, list] of Object.entries(nestedFor(datedSubs, t.id, dateKey))) for (const c of list) {
         if (c.whole || !listedSteps(c.text) || !t.subtasks.some(x => x.id === sid)) continue
         const key = subKey(sid, c.id), sess = focusSession(pauseKeyFor(t))
         if ((todos || {})[`${dateKey}_${subTickId(t, sid, c.id)}`] || sess?.cur === key || sess?.acc?.[key] > 0 || sess?.done?.[key] != null) continue
@@ -3608,7 +3610,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
       return [key, manual[key] != null && manual[key] >= at ? 0 : fromLocal ? local.done[key] : run?.ms]
     }))
     // Timed as a step of its own, then put back inside one: still its time.
-    for (const [sid, list] of Object.entries(nestedFor(stepTimes.subs, task.id, dateKey))) {
+    for (const [sid, list] of Object.entries(nestedFor(datedSubs, task.id, dateKey))) {
       for (const c of list) if (out[subKey(sid, c.id)] == null && out[c.id] != null) out[subKey(sid, c.id)] = out[c.id]
     }
     return out
@@ -6536,7 +6538,7 @@ export default function Today({ campfire = null, nameAsk = null, blobAsk = null,
         notDoneOn={saidIt(notDoneRowFor(editing.id, editing.date))} stepMarks={sheetMarks(editing, editing.date)}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
       {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
-        nestedSteps={editorNested(editingRec,editingRecDate || dateKey)}
+        nestedSteps={editorNested(editingRec,editingRecDate || dateKey,true)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editingRec, editingRecDate || dateKey, sid, cid, next)}
         onRemoveNested={(sid, cid)=>removeNestedStep(editingRec, sid, cid, editingRecDate || dateKey)}
         onSaveNested={draft=>saveEditorNested(editingRec,editingRecDate || dateKey,draft)} categories={categories} routines={routines} clashCheck={clashNoteFor}

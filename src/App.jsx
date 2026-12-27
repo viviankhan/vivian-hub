@@ -49,7 +49,7 @@ import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { stepOnDay, stepDates } from './lib/stepList.js'
-import { insideIds } from './lib/nestedSteps.js'
+import { insideIds, nestedWithLast } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
 import { withLast, waits } from './lib/fromLast.js'
 import { hasOwnSteps } from './lib/autoBlocks.js'
@@ -3303,7 +3303,7 @@ export default function App() {
     }
     getStepTimes().then(({ subs }) => {
       if (takenBack) return
-      keys = insideIds(subs, id, stepIds, day).filter(x => !saidNotDone(lifelogSnapshot().dayNotes[noteKey(day, x)]))
+      keys = insideIds(nestedWithLast(subs, completionsRef.current), id, stepIds, day).filter(x => !saidNotDone(lifelogSnapshot().dayNotes[noteKey(day, x)]))
         .map(x => `${day}_${x}`).filter(k => !completionsRef.current[k])
       if (keys.length) setTicks(true)
     }).catch(reportSaveError)

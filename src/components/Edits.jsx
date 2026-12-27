@@ -17,6 +17,16 @@ const EDIT_LOG = [
       'Weekly doesn’t need a day anymore. With no day picked, a step or a task comes back a week after you last did it and stays on every day until you do. Then it’s gone for a week, and so on. The red “Pick at least one day” is gone.',
       'To use it, open how often on a step, tap its day off, save, and pick “Apply to all events”. If it’s late one week, the next one counts from when you really did it. However many days it waits, it counts once, so Bloom asks about it once and not for each day.',
       'For a medication, the task says when the next one is on days it isn’t due, and “I took it today” is there if you’re early.',
+      'It works for a step inside a step too.',
+      'Medication tasks say “Add subtask” like every other task. They said “Add a med”, even for steps that aren’t one.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Steps inside a step have their own Repeat',
+    changes: [
+      'Tap how often on a step inside a step (each med in Take meds) and pick Daily, Weekly, every 2 days and so on, the same as any step. On days it isn’t due it’s not on Today or in Focus.',
+      'Their boxes and ×s look like the ones on the steps above them now.',
     ],
   },
   {

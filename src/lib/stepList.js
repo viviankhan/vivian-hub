@@ -48,7 +48,10 @@ export function withStepRule(step, rule, was, day) {
 
 export function stepOnDay(step, day) {
   if (!step?.id || !stepInUse(step, day)) return false
-  if (step.only) return true
+  return step.only ? true : ruleOnDay(step, day)
+}
+// Only its own repeat, for a step or one inside a step (nestedSteps.js).
+export function ruleOnDay(step, day) {
   const { repeat } = step, days = Array.isArray(step.days) && step.days.length ? step.days : null
   const rule = repeat && !(repeat.since && day < repeat.since) ? repeat : days && { freq: 'weekly', days }
   // `last`: counted from the last time it was done (lib/fromLast.js).

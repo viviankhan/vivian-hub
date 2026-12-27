@@ -23,6 +23,7 @@ import { seriesOf } from '../stepTimer.js'
 import { trackKey } from '../music.js'
 import { doseRecords, doseReport, recordedDose, doseId, ownDoseSteps } from '../doseRecords.js'
 import { stepOnDay } from '../stepList.js'
+import { nestedWithLast } from '../nestedSteps.js'
 import { missedBelow } from '../notDone.js'
 import { nodesOf, roleOf } from './tree.js'
 import { readText, unitOf } from './text.js'
@@ -56,7 +57,7 @@ export function episodes(input) {
   // ── Tasks, with everything inside them ──
   const runs = (stepTimes?.runs || []).filter(r => r && has(r.ms) && r.day)
   // Each task's own steps-in-steps only: looking through everyone's for each task is slow.
-  const family = new Map(); for (const [k, v] of Object.entries(stepTimes?.subs || {})) { const f = seriesOf(k); family.set(f, { ...family.get(f), [k]: v }) }
+  const family = new Map(); for (const [k, v] of Object.entries(nestedWithLast(stepTimes?.subs, comp) || {})) { const f = seriesOf(k); family.set(f, { ...family.get(f), [k]: v }) }
   const subsOf = (id) => family.get(seriesOf(id)) || {}
   const ran = new Map(); for (const r of runs) { const k = `${r.day}|${seriesOf(r.task)}`; ran.set(k, [...(ran.get(k) || []), r]) }
   const task = (t, date, key, done) => {

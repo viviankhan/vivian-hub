@@ -5,7 +5,10 @@
 // only, 'pending' while you haven't been asked yet. `gone` is the day you took
 // it off: it shows on the days before that, with their ticks, and not after.
 // `off` lists single days it is hidden on (it is a step of its own that day).
+// `days` and `repeat` say how often it comes, as for any step (stepList.js).
 import { seriesOf } from './stepTimer.js'
+import { ruleOnDay } from './stepList.js'
+import { waits } from './fromLast.js'
 
 const isGone = (entry, day) => (!!entry.gone && day >= entry.gone) || (Array.isArray(entry.off) && entry.off.includes(day))
 
@@ -29,7 +32,8 @@ const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ')
 // one kept to its own day). The same step twice (same id, or same words under
 // the same step) shows once.
 //   → { [stepId]: [entry, …] }
-export function nestedFor(subs, taskId, day) {
+// `all`: also the ones whose repeat skips this day, for the task sheet.
+export function nestedFor(subs, taskId, day, { all: every = false } = {}) {
   const all = subs || {}
   const fam = seriesOf(taskId)
   const keys = [taskId, ...(fam !== taskId ? [fam] : []),
@@ -47,11 +51,32 @@ export function nestedFor(subs, taskId, day) {
         const k1 = 'id:' + c.id, k2 = 'tx:' + sid + '\u0000' + norm(c.text)
         if (seen.has(k1) || seen.has(k2)) continue
         seen.add(k1); seen.add(k2)
-        ;(out[sid] ||= []).push(c)
+        // Not due by its own repeat: another copy of it doesn't show instead.
+        if (every || ruleOnDay(c, day)) (out[sid] ||= []).push(c)
       }
     }
   }
   return out
+}
+
+// The same, with when each one that waits a week from its last time was last
+// ticked (lib/fromLast.js). For reading only: `last` is never saved.
+export function nestedWithLast(subs, completions) {
+  const all = subs || {}, waiting = (c) => !!c && waits({ ...(c.repeat || { days: c.days }), fromLast: c.fromLast })
+  if (!Object.values(all).some(steps => Object.values(steps || {}).some(list => (list || []).some(waiting)))) return subs
+  const done = new Map()   // '<step>/<inside>' → days it was ticked on
+  for (const [k, v] of Object.entries(completions || {})) {
+    const m = v === true && /^(\d{4}-\d{2}-\d{2})_.*~([^~]+\/[^~]+)$/.exec(k)
+    if (m) done.set(m[2], [...(done.get(m[2]) || []), m[1]])
+  }
+  return Object.fromEntries(Object.entries(all).map(([key, steps]) => [key, Object.fromEntries(Object.entries(steps || {}).map(([sid, list]) => [sid, (list || []).map(c => {
+    if (!waiting(c)) return c
+    // Its copies on the same task, by their words, are the same step.
+    const ids = new Set([c.id])
+    for (const [k, other] of Object.entries(all)) if (seriesOf(k) === seriesOf(key)) for (const x of other?.[sid] || []) if (x && norm(x.text) === norm(c.text)) ids.add(x.id)
+    const days = [...new Set([...ids].flatMap(id => done.get(`${sid}/${id}`) || []))].sort()
+    return { ...c, last: days.map(d => ({ from: d, at: d })) }
+  })]))]))
 }
 
 // Take one nested step off, from `day` on. A repeating task and its one-day
@@ -148,7 +173,9 @@ export function unsplitNested(subs, taskId, stepId, entry, day) {
 
 // What was typed inside steps in the task sheet, saved with the task. `sourceId`
 // and `originalDay`: the task the sheet was opened on, and its day.
-export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, parents, draft }) {
+export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, parents, draft, rules = {} }, dated = subs) {
+  // `dated`: the same steps from nestedWithLast, to know which are due that day.
+  const due = (sid, c) => ruleOnDay((dated?.[sourceId]?.[sid] || []).find(x => x?.id === c.id) || c, originalDay)
   const current = subs?.[id] || {}, sourceSteps = subs?.[sourceId] || {}
   const next = { ...current }
   for (const sid of parents) {
@@ -157,14 +184,36 @@ export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, par
     // must not be promoted into a future series on a different date.
     const inherited = sourceId !== id ? (sourceSteps[sid] || [])
       .filter(c => scope === 'future' ? !c.gone && (!c.day || c.reuse === 'task' || c.reuse === 'future')
-        : nestedStepOn(c, originalDay))
-      .map(c => scope === 'once' ? { ...c, day, reuse: 'task' } : c) : []
+        : nestedStepOn(c, originalDay) && due(sid, c))
+      .map(c => {
+        if (scope !== 'once') return c
+        const { days, repeat, fromLast, ...one } = c   // a copy for one day has no repeat of its own
+        return { ...one, day, reuse: 'task' }
+      }) : []
     const additions = (draft[sid] || []).map(c => ({ ...c, day, reuse: scope }))
     const known = new Set((current[sid] || []).map(c => c.id))
     const fresh = [...inherited, ...additions].filter(c => !known.has(c.id))
     if (fresh.length) next[sid] = [...(current[sid] || []), ...fresh]
   }
-  return { ...subs, [id]: next }
+  // How often one comes, changed in the sheet: { stepId: { entryId: { text, days, repeat } } }.
+  // Saved for this occurrence only, it's just whether it shows that day.
+  let all = { ...subs, [id]: next }
+  for (const [sid, list] of Object.entries(rules)) for (const [cid, r] of Object.entries(list)) {
+    if (scope === 'once') { if (!ruleOnDay(r, day)) all = hideNestedOn(all, id, sid, { id: cid, text: r.text }, day) }
+    else all = setNestedRule(all, id, sid, { id: cid, text: r.text }, r)
+  }
+  return all
+}
+
+// How often one comes, for the task and its copies.
+export function setNestedRule(subs, taskId, stepId, entry, { days, repeat, fromLast }) {
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
+    : [key, { ...steps, [stepId]: steps[stepId].map(c => {
+      if (!c || (c.id !== entry.id && norm(c.text) !== norm(entry.text))) return c
+      const { days: _d, repeat: _r, fromLast: _f, ...rest } = c
+      return { ...rest, ...(days?.length ? { days } : {}), ...(repeat ? { repeat } : {}), ...(fromLast ? { fromLast } : {}) }
+    }) }]))
 }
 
 // The ticks kept for everything inside these steps on `day`: checking a step
