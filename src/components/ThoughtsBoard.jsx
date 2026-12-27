@@ -1,17 +1,17 @@
 // src/components/ThoughtsBoard.jsx
 // A sticky-note "thoughts" board. Jot a thought → it lands on the board as a
 // sticky note, randomly placed and stamped with the date + time. Search the
-// pool, sort by date, and schedule any note straight into your calendar.
+// pool, sort by date (or keep them where you put them), and schedule any note straight into your calendar.
 //
 // A note can carry photos, and notes can be filed into folders: a folder is a
 // tile pinned to the board that opens onto a board of its own, holding the
 // notes placed inside it.
 import GrowField from './GrowField.jsx'
 import SheetHead from './SheetHead.jsx'
-import { freeSpot } from '../lib/boardSpot.js'
+import { freeSpot, twoColumns } from '../lib/boardSpot.js'
 import { useState, useEffect, useRef } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
-import Segmented from './Segmented.jsx'
+import Segmented, { useRememberedView } from './Segmented.jsx'
 import { InlineIcon } from './IconPicker.jsx'
 import { getThoughts, setThoughts, getLogEntries, getThoughtFolders, setThoughtFolders } from '../lib/storage.js'
 import { setItemReminders } from '../lib/notifications.js'
@@ -42,7 +42,7 @@ const titleOf = (text) => (text || '').trim().split('\n')[0].trim()
 function Sticky({ t, control = null, onDelete, folderName, compact = false }) {
   const settled = t.scheduled || t.completedAt
   return (
-    <div className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: compact ? 'none' : `rotate(${(t.rot || 0) * .7}deg)` }}>
+    <div className={`th-note ${toneOf(t)}${settled ? ' settled' : ''}`} style={{ transform: `rotate(${(t.rot || 0) * (compact ? .25 : .7)}deg)` }}>
       <i className="th-tape" aria-hidden="true" />
       {folderName && <div className="th-in"><InlineIcon id="folder" /> {folderName}</div>}
       {t.text && <div className="th-text">{t.text}</div>}
@@ -177,8 +177,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
     }
   }
   const [query, setQuery] = useState('')
-  const [view, setView]   = useState('board')   // 'board' | 'list'
-  const [sortDir, setSortDir] = useState('new')  // 'new' | 'old'
+  // 'new' | 'old' sorts the notes; 'mine' is where she put them. Sorting never changes her places.
+  const [view, setView] = useRememberedView('bloom_thoughts_order', 'new', ['new', 'old', 'mine'])
   const [scheduling, setScheduling] = useState(null)
   const [reading, setReading] = useState(null)   // the note that's open
   const [writing, setWriting] = useState(false)  // the box at the top is in use
@@ -424,10 +424,10 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
   // From the board, a folder's name finds what's in it too.
   const filtered = thoughts.filter(t => inScope(t) && (!q || (t.text || '').toLowerCase().includes(q) || (searchingAll && folderOf(t) && named(folderOf(t)))))
   const sorted = [...filtered].sort((a, b) =>
-    sortDir === 'new' ? b.createdAt.localeCompare(a.createdAt) : a.createdAt.localeCompare(b.createdAt))
+    view === 'old' ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt))
   // Folders sit on the main board; a search shows the ones whose name matches.
   const shownFolders = openFolder ? [] : folders.filter(f => !q || named(f))
-  const asList = view === 'list' || searchingAll
+  const asList = view !== 'mine' || searchingAll
   const removing = usePickerRemoveMode(sorted.length + shownFolders.length)
   // The ×s on the board, where a hold is startDrag's.
   const boardControl = { shown: removing.shown, toggle: () => {} }
@@ -526,16 +526,15 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
       </div>
       {pinMessage && <small role="status" className="th-said">{pinMessage}</small>}
 
-      {/* Search · view · sort · new folder */}
+      {/* Search · new folder · how they're sorted */}
       <div className="th-tools">
         <label className="th-search"><InlineIcon id="search" size={15} />
           <input value={query} onChange={e => setQuery(e.target.value)} aria-label="Search thoughts" placeholder="Notes, folders" /></label>
-        <Segmented ariaLabel="How notes are shown" value={view} onChange={v => { setView(v); removing.done() }} items={[{ id:'board', label:'Board' }, { id:'list', label:'Grid' }]} />
-      </div>
-      {(!openFolder || asList) && <div className="th-tools small">
         {!openFolder && <button className="th-pill" onClick={() => setFiling('make')}><InlineIcon id="folder" /> New folder</button>}
-        {asList && <button className="th-pill" onClick={() => setSortDir(d => d === 'new' ? 'old' : 'new')}>{sortDir === 'new' ? '↓ Newest first' : '↑ Oldest first'}</button>}
-      </div>}
+      </div>
+      <div className="th-tools">
+        <Segmented ariaLabel="Sort notes" value={view} onChange={v => { setView(v); removing.done() }} items={[{ id:'new', label:'Newest' }, { id:'old', label:'Oldest' }, { id:'mine', label:'My layout' }]} />
+      </div>
 
       {!loaded ? (
         <div style={{ textAlign:'center', padding:'40px 0', color:'var(--muted)', fontSize:13 }}>Loading your board…</div>
@@ -543,7 +542,7 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
         <div className="th-empty">
           <div style={{ marginBottom:8, color:'var(--muted)' }}><InlineIcon id="note" size={30} /></div>
           <div style={{ fontSize:13, color:'var(--muted)' }}>
-            {q ? 'No thoughts match your search.' : openFolder ? 'This folder is empty — add a note above, or drag one onto it from the board.' : 'Nothing here yet — jot your first thought above.'}
+            {q ? 'No thoughts match your search.' : openFolder ? 'This folder is empty — add a note above, or open one and pick Folder.' : 'Nothing here yet — jot your first thought above.'}
           </div>
         </div>
       ) : !asList ? (
@@ -585,8 +584,8 @@ export default function ThoughtsBoard({ addCommitment, addRecurringTask, categor
             <HoldRow key={f.id} role="button" aria-label={`Open folder ${f.name}`} mode={removing} onClick={() => lookIn(f.id)} style={{ cursor:'pointer' }}>{control =>
               <FolderTile f={f} count={countIn(f.id)} control={control} onDelete={deleteFolder} />}</HoldRow>
           ))}</div>}
-          {/* Two columns, each as tall as its own notes, read across: 1 2, 3 4 */}
-          <div className="th-grid">{[0, 1].map(col => <div key={col}>{sorted.filter((_, i) => i % 2 === col).map(t => (
+          {/* Two columns, read from the top down (twoColumns) */}
+          <div className="th-grid">{twoColumns(sorted).map((col, i) => <div key={i}>{col.map(t => (
             <HoldRow key={t.id} data-testid="thought-row" mode={removing} onClick={() => setReading(t.id)} style={{ cursor:'pointer' }}>{control =>
               <Sticky t={t} onDelete={deleteThought} control={control} compact folderName={searchingAll ? folderOf(t)?.name : undefined} />}</HoldRow>
           ))}</div>)}</div></div></>

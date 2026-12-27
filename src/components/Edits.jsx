@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Thoughts: the notecards sort',
+    changes: [
+      'Newest, Oldest and My layout are right above the corkboard. They replace Board and Grid, where sorting only showed up once you were in Grid.',
+      'It opens on Newest: straight columns with no notes on top of each other. It remembers what you pick, in folders too.',
+      'My layout is the notes where you put them, untouched. That’s where you can drag them around.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Thoughts: deleting, folders and the corkboard',
     changes: [
       'Hold a note or a folder, on the Board or the Grid, and a × shows on each one. Tap × and it’s gone, with Undo. No more “Delete the folder?” box. A photo note comes back with its photos.',
