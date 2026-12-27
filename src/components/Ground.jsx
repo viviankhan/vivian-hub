@@ -23,6 +23,9 @@ let place = null; const placeFns = new Set()
 const setPlace = (el) => { place = el; placeFns.forEach(f => f()) }
 export const useBehindJar = () => useSyncExternalStore(f => { placeFns.add(f); return () => placeFns.delete(f) }, () => place)
 const DEEP = 96, wetOf = (g) => g.water * DEEP * (1 - .82 * g.flowers)
+// Vivian (2026-12-27) wants the jar "higher up", as deep snow puts it. With less than that on the
+// ground, the ground itself comes up to there (a soft rise), so the box behind the jar clears + and ⋯.
+const HIGH = 84, riseOf = (g) => Math.max(0, HIGH - Math.max(g.snow * DEEP, wetOf(g))), BOX = 144
 
 // The coins that had already dropped in, so each one drops once.
 const SEEN = 'bloom_jar_seen'
@@ -46,7 +49,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     const setUp = () => {
       const w = el.clientWidth; if (!w || w === W) return
       const k = Math.min(2, devicePixelRatio || 1); W = w; el.width = W * k; el.height = H * k; x.setTransform(k, 0, 0, k, 0, 0)
-      const nav = document.querySelector('.bottom-nav'); floor = H - (nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0)
+      const nav = document.querySelector('.bottom-nav'); floor = H - (nav && getComputedStyle(nav).display !== 'none' ? nav.offsetHeight : 0) - (jar ? riseOf(want.current.ground) : 0)
       el.parentNode.style.setProperty('--nav', `${H - floor}px`)
       n = Math.ceil(W / STEP) + 1; const g = want.current.ground, a = rnd() * 9, b = rnd() * 9
       h = Array(n).fill(wet(g)); v = Array(n).fill(0)
@@ -119,6 +122,10 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     }
     const paint = (ms) => {
       const g = want.current.ground; x.clearRect(0, 0, W, H); const before = (p) => jar && p.tall <= 62 && Math.abs(p.x - W / 2) > 66   // some grow in front of the jar, none over the coins
+      if (jar && riseOf(g) > 0) {
+        const f = x.createLinearGradient(0, floor - 10, 0, H), hill = Array.from({ length: n }, (_, i) => 3 + Math.sin(i * .05 + 1) * 5 * Math.min(1, Math.abs(i * STEP - W / 2) / 90)), tint = mix(mix(C.teal, C.lav, .45), WHITE, .45)
+        f.addColorStop(0, css(mix(tint, WHITE, .45), .75)); f.addColorStop(1, css(tint, .6)); body(hill); x.fillStyle = f; x.fill(); line(hill); x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 1.6; x.stroke()
+      }
       for (const p of plants) if (!before(p)) plant(p, ms)
       if (jar && scene.current) { jarNow(ms); for (const p of plants) if (before(p)) plant(p, ms) }
       if (g.water > 0 && !isSnow()) {
@@ -169,8 +176,8 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
     scene.current.set(jar.coins, seenOn(jar.date)); stirred.current?.(); redraw.current?.()
   }, [inJar, jar?.date, ready])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { stirred.current?.(); redraw.current?.() }, [picked?.id, rain, snowing, wind, storm, sun])
-  // What's behind the jar stands on the ground too, and the page makes room for all of it.
-  const back = useRef(null), [hold] = useState(() => (el) => { back.current = el; setPlace(el) }), under = Math.round(Math.max(ground.snow * DEEP, wetOf(ground)))
+  // The box behind the jar, and the page makes room for all of it.
+  const back = useRef(null), [hold] = useState(() => (el) => { back.current = el; setPlace(el) })
   // Vivian (2026-12-27): "it's okay if it sinks. Selecting the list of tasks Pops out". So a tap
   // on it lifts it out above the jar, where its rows work as usual. A tap anywhere else puts it back.
   const [out, setOut] = useState(false)
@@ -181,10 +188,10 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
   }, [out])
   useEffect(() => {
     const el = back.current, root = document.documentElement; if (!el) return
-    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.bottom = `${(nav?.offsetHeight || 0) + under + 6}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + under + 14 : 0}px`) }
+    const fit = () => { if (!el.offsetHeight) setOut(false); const nav = document.querySelector('.bottom-nav'); el.style.bottom = `${(nav?.offsetHeight || 0) + BOX}px`; root.style.setProperty('--behind-jar', `${el.offsetHeight ? el.offsetHeight + BOX + 8 : 0}px`) }
     const size = new ResizeObserver(fit); size.observe(el); addEventListener('resize', fit); fit()
     return () => { size.disconnect(); removeEventListener('resize', fit); root.style.removeProperty('--behind-jar') }
-  }, [under, some])
+  }, [some])
   // An iPhone only reports its tilt after a tap and a yes; the tap is this one.
   const asked = useRef(false)
   const tap = (e) => {
