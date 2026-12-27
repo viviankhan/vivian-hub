@@ -1982,7 +1982,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     <div ref={root} className="task-scrim" onClick={onClose} aria-hidden={hidden || undefined}
       style={{ position:'fixed', inset:0, background:'var(--film)', zIndex:600, display:hidden ? 'none' : 'flex', alignItems:'flex-end', justifyContent:'center' }}>
       <div ref={sheet} className="task-sheet" tabIndex={-1} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={componentOnly ? title : (isEdit || isRecEdit || editingTemplate) ? "Edit task" : title}
-        style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'var(--sheet)', border:'1px solid var(--sheet-edge)', borderRadius:24, width:'calc(100% - 20px)', maxWidth:480, minWidth:0, maxHeight:'92dvh', marginBottom:'max(10px, env(safe-area-inset-bottom))', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
+        style={{ outline:'none', display:listOnly ? 'none' : undefined, background:'var(--sheet)', border:'1px solid var(--sheet-edge)', borderRadius:24, width:'calc(100% - 20px)', maxWidth:480, minWidth:0, marginBottom:'max(10px, env(safe-area-inset-bottom))', overflowY:'auto', overflowX:'hidden', boxShadow:'0 -10px 44px rgba(20,40,60,.28)' }}>
 
         {/* ── Colored header band ─────────────────────────────── */}
         <div style={{ background: `linear-gradient(158deg, rgba(255,255,255,.14), rgba(0,0,0,.20)), ${headerColor}`, padding:'14px 16px 18px' }}>
@@ -2058,10 +2058,10 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               {timeProg
                 ? <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{timeProg.remaining}m remaining</div>
                 : (time && <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{fmt12(time)}{endTime && durationMins ? ` – ${fmt12(endTime)}` : ''}</div>)}
-              <input value={label} onChange={e => setLabel(e.target.value)} placeholder={newTemplate ? 'Name this task' : block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && (!editingTemplate || newTemplate)}
-                onKeyDown={e => { if (e.key === 'Enter' && canSave) { if (canEditOccurrence) setScopePrompt(true); else submit() } }}
+              <GrowField value={label} onChange={e => setLabel(e.target.value.replace(/\s*\n\s*/g, ' '))} aria-label="Name" enterKeyHint="done" placeholder={newTemplate ? 'Name this task' : block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && (!editingTemplate || newTemplate)}
+                onKeyDown={e => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; e.preventDefault(); if (canSave) { if (canEditOccurrence) setScopePrompt(true); else submit() } }}
                 className="add-title-input"
-                style={{ width:'100%', background:'transparent', border:'none', borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:28, lineHeight:1.15, fontWeight:600, fontFamily:"'Cormorant Garamond', Georgia, serif", outline:'none', padding:'1px 0',
+                style={{ width:'100%', background:'transparent', border:'none', borderRadius:0, borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:28, lineHeight:1.15, fontWeight:600, fontFamily:"'Cormorant Garamond', Georgia, serif", outline:'none', padding:'1px 0',
                   // A readable placeholder that matches the header's own foreground
                   // (light on dark accents, dark on light) instead of a stray tint.
                   '--title-ph': onLight ? 'rgba(0,0,0,.42)' : 'rgba(255,255,255,.72)' }} />
@@ -2088,7 +2088,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
           )}
         </div>
 
-        <div style={{ padding:'16px 14px calc(20px + env(safe-area-inset-bottom))' }}>
+        <div style={{ padding:'16px 14px 0' }}>
           {(canUseTemplates || canUseInbox) && (
             <div className="saved-pick in-add" data-testid="add-from">
               <button type="button" className="saved-search-open" data-testid="saved-search-open" aria-label={canUseInbox ? 'Search saved and inbox tasks' : 'Search saved tasks'} onClick={() => setPicker({ list:'saved', search:true })}><SearchGlyph /></button>
@@ -2165,7 +2165,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             ))}
             <div style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 0 6px' }}>
               <div style={{ width:20, height:20, borderRadius:6, flexShrink:0, border:'2px solid #DBDFE5' }} />
-              <input value={newSub} onChange={e => setNewSub(e.target.value)} placeholder={addWords(label, subtasks.filter(s => !hiddenStep(s)), 'subtask')}
+              <input className="bare" value={newSub} onChange={e => setNewSub(e.target.value)} placeholder={addWords(label, subtasks.filter(s => !hiddenStep(s)), 'subtask')}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub() } }}
                 style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
               {newSub.trim() && (
@@ -2219,12 +2219,15 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               way a per-day start/end change actually sticks. */}
           {protectLayout && <p role="status" style={{ margin:'0 0 10px', fontSize:13 }}>The time stays locked while this has components. You can still save changes to its details.</p>}
           {componentOnly && !durationMins && <p style={{ margin:'0 0 10px', fontSize:13 }}>Set a duration to place this component.</p>}
+          {/* Always in reach at the bottom, like Save on the mood sheet. */}
+          <div className="task-save">
           {primarySaveError && <p role="alert" style={{ margin:'0 0 10px', fontSize:13, color:'var(--text)' }}>{primarySaveError === 'occurrence-conflict'
             ? 'This occurrence already has a saved copy. Nothing was overwritten, and your edits are still here. To make changes, edit the saved copy instead of the repeating task.'
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
           <button type="button" onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave} className="rail-log">
             {(date && saveLabel) || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : 'Save') : (isEdit || isRecEdit) ? 'Save' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title))))}
           </button>
+          </div>
         </div>
       </div>
 
