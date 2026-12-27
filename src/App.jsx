@@ -51,6 +51,8 @@ import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.
 import { stepOnDay, stepDates } from './lib/stepList.js'
 import { insideIds, nestedWithLast } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
+import { medsToMark } from './lib/medName.js'
+import { coverageOf } from './lib/coverage.js'
 import { withLast, waits } from './lib/fromLast.js'
 import { hasOwnSteps } from './lib/autoBlocks.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, checkInGap } from './lib/absence.js'
@@ -116,7 +118,7 @@ import { startBloomUse, pullBloomUse, bloomUseNow, BLOOM_USE_EVENT } from './lib
 import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
-import { LIFELOG_EVENT, loadLifelog, isMedSync, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
+import { LIFELOG_EVENT, loadLifelog, isMedSync, getMedIds, setMedTask, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
 import { noteKey, doseMarks, dosePlan } from './lib/lifelogPure.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
 import { NOT_DONE_LABEL, saidNotDone, missedBelow } from './lib/notDone.js'
@@ -2339,6 +2341,22 @@ export default function App() {
     // Surface the "Undo" affordance the moment the change lands.
     showToast(label, true, sentence)
   }, [showToast])
+  // A task named for taking meds is one, however it was made, unless the switch
+  // was set (lib/medName.js). Undo turns it off for good.
+  const medMarking = useRef(false)
+  useEffect(() => {
+    if (loading || medMarking.current) return
+    const find = (medIds) => medsToMark({ recurring: recurringTaskRows.map(t => ({ ...t, block: savedRecurringMeta[t.id]?.block })), commitments: commitments.map(c => ({ ...c, block: commitmentMeta[c.id]?.block })), medIds, today: dayKey(Date.now()) })
+    if (!find(lifelogSnapshot().medIds).length) return
+    medMarking.current = true
+    getMedIds().then(async medIds => {
+      // One that couldn't be read looks like an empty one: don't save over it.
+      if (coverageOf('kv:med_tasks')?.status === 'unknown') return
+      const found = find(medIds)
+      for (const t of found) await setMedTask(t.id, true)
+      if (found.length) pushUndo(`Keeping “${found[0].title}”${found.length > 1 ? ` and ${found.length - 1} more` : ''} as a medication.`, () => { (async () => { for (const t of found) await setMedTask(t.id, false) })().catch(reportSaveError) }, { sentence: true })
+    }).catch(reportSaveError).finally(() => { medMarking.current = false })
+  }, [loading, recurringTaskRows, savedRecurringMeta, commitments, commitmentMeta, pushUndo])
   // One tap that changes several things (a delete, and what moves up after it)
   // gets one Undo that puts all of it back, last change first. It's named
   // after the first change, the one you asked for.

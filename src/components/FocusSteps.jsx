@@ -9,6 +9,7 @@
 // takes, or up when it has neither. A step can hold sub-steps, each timed too;
 // ticking the step itself records it as one time. The arithmetic is
 // lib/stepTimer.js.
+import { addWords } from './addWords.js'
 import { InlineIcon } from './IconPicker.jsx'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import './focusSteps.css'
@@ -412,7 +413,7 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
                   <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label="Step name" placeholder="Step inside this one" data-testid="focus-add-name" />
                   <button type="submit">Add</button>
                 </form>)
-                : isCur && addTo && <button type="button" className="fs-add" data-testid="focus-add-step" onClick={() => setAdding({ step: { id: s.id, text: s.text }, phase: 'name' })}>+ Add subtask</button>}
+                : isCur && addTo && <button type="button" className="fs-add" data-testid="focus-add-step" onClick={() => setAdding({ step: { id: s.id, text: s.text }, phase: 'name' })}>+ {addWords(s.text, s.subs, 'subtask')}</button>}
             </div>
           )
         })}

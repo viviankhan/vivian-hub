@@ -1,3 +1,4 @@
+import { addWords } from './addWords.js'
 import { useEffect, useRef, useState } from 'react'
 import StepMinutes from './StepMinutes.jsx'
 import './nestedSteps.css'
@@ -34,7 +35,7 @@ export function StepScope({ heading, onPick, onCancel }) {
 // `ask`: on a repeating task, which days it is for. onAdd(text, scope).
 // `startOpen`, `onClose`: opened from a step's ⋯ instead of its own +.
 // `onDraft`: told what is typed so far, for a screen that may close first.
-export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline', onDraft = null, startOpen = false, onClose = null }) {
+export function NestedStepEntry({ label, items = [], onAdd, ask = false, variant = 'timeline', onDraft = null, startOpen = false, onClose = null }) {
   const [open, setOpen] = useState(startOpen)
   const [draft, setDraft] = useState('')
   const [when, setWhen] = useState(false)
@@ -43,7 +44,7 @@ export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline
   if (!open) return <button type="button" data-testid={variant === 'editor' ? 'editor-nested-add' : 'timeline-nested-add'} className={`nested-step-add nested-step-add--${variant}`}
     aria-label={`Add nested step to ${label}`} title="Add nested step"
     onClick={e => { e.stopPropagation(); setOpen(true) }}
-    >{variant === 'editor' ? '+ Add step inside' : '+'}</button>
+    >{variant === 'editor' ? `+ ${addWords(label, items, 'step inside')}` : '+'}</button>
   if (when) return <div className="step-menu" data-testid="step-scope" onClick={e => e.stopPropagation()}>
     <StepScope heading="Add this step to your routine?" onCancel={close} onPick={scope => { onAdd(draft.trim(), scope); close() }} />
   </div>
@@ -63,7 +64,7 @@ export function NestedStepEntry({ label, onAdd, ask = false, variant = 'timeline
 // asks for which days; `askRemove`: so does removing it, onRemove(scope).
 // `own`: one of the task's own steps on Today; `onAdd`: to put a step inside it.
 // `time`: { minutes, onSave } to offer Set time.
-export function NestedStepMenu({ label, parent = '', ask = false, askRemove = false, own = false, onOwnStep = null, onAdd = null, onRemove, time = null }) {
+export function NestedStepMenu({ label, items = [], parent = '', ask = false, askRemove = false, own = false, onOwnStep = null, onAdd = null, onRemove, time = null }) {
   const [mode, setMode] = useState(null)   // null | 'menu' | 'when' | 'remove' | 'time' | 'add'
   const box = useRef(null)
   const close = () => setMode(null)
@@ -82,7 +83,7 @@ export function NestedStepMenu({ label, parent = '', ask = false, askRemove = fa
         : <>
           {time && row(() => setMode('time'), 'Set time')}
           {onOwnStep && row(() => { if (ask) setMode('when'); else { close(); onOwnStep() } }, 'Move out', { 'aria-label': `Move ${label} out of ${parent}` })}
-          {onAdd && row(() => setMode('add'), 'Add a step inside')}
+          {onAdd && row(() => setMode('add'), addWords(label, items, 'a step inside'))}
           {row(() => { if (askRemove) setMode('remove'); else { close(); onRemove() } }, 'Remove', { 'data-remove': '' })}
         </>}
     </div>}

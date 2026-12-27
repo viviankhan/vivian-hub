@@ -45,13 +45,15 @@ import { useEditorNested } from '../lib/useEditorNested.js'
 import { waits } from '../lib/fromLast.js'
 import { stepInUse, stepOnDay, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
 import { NestedStepEntry } from './NestedStepControls.jsx'
+import { addWords } from './addWords.js'
 import { Glyph } from '../lib/glyphs.jsx'
 import { compressImage } from '../lib/trackers.js'
 import { getTaskMenu, taskMenuRow, TASK_MENU_EVENT } from '../lib/taskMenuPrefs.js'
 import { useInboxTasks, inboxActions, takenOffCopyId } from '../lib/inboxTasks.js'
 import SavedTasks, { SearchGlyph } from './SavedTasks.jsx'
 import DayNote from './DayNote.jsx'
-import { isMedSync, getMedIds, setMedTask } from '../lib/lifelog.js'
+import { getMedIds, setMedTask } from '../lib/lifelog.js'
+import { namesMeds } from '../lib/medName.js'
 
 const DEFAULT_CATEGORIES = [{ id:'other', label:'Other', color:'#8899AA' }]
 
@@ -724,13 +726,15 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // task, and assumed taken unless un-ticked — so turning it on turns on
   // auto-complete too.
   const medId = existing?.id || rec?.id || null
-  const [isMed, setIsMed] = useState(() => isMedSync(medId))
+  // What you set it to; until then, what the name says (lib/medName.js).
+  const [medSaid, setMedSaid] = useState(() => (medId ? lifelogSnapshot().medIds[medId] : null) ?? null)
+  const isMed = medSaid ?? (!block && namesMeds(label))
   const medTouched = useRef(false)
   useEffect(() => {
     if (!medId) return
-    getMedIds().then(m => { if (!medTouched.current) setIsMed(!!m[medId]) }).catch(() => {})
+    getMedIds().then(m => { if (!medTouched.current) setMedSaid(m[medId] ?? null) }).catch(() => {})
   }, [medId])
-  const toggleMed = () => { medTouched.current = true; setIsMed(v => { if (!v) setAutoComplete(true); return !v }) }
+  const toggleMed = () => { medTouched.current = true; if (!isMed) setAutoComplete(true); setMedSaid(!isMed) }
   const saveMed = (id) => { if (id && (medTouched.current || isMed)) setMedTask(id, isMed).catch(() => {}) }
 
   // Which grouped row is expanded for editing (only one open at a time). On the
@@ -1755,7 +1759,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         <IconCircle color={ROW_ACCENT}><InlineIcon id="capsule" size={15} /></IconCircle>
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:15, fontWeight:500, color:'var(--text)' }}>Medication</div>
-          <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Not ticked a little after its time, Bloom asks “Did you take it?”. If you un-tick it, Bloom asks whether you missed it, and notes like “ran out” stay on Today until you clear them. List each med as a checklist item below.</div>
+          <div style={{ fontSize:11, color:'var(--muted)', marginTop:1, lineHeight:1.35 }}>Not ticked a little after its time, Bloom asks “Did you take it?”. If you un-tick it, Bloom asks whether you missed it, and notes like “ran out” stay on Today until you clear them. Bloom turns this on by the task’s name.</div>
         </div>
         <button type="button" onClick={toggleMed} aria-pressed={isMed} data-testid="med-toggle"
           style={{ width:46, height:27, borderRadius:14, border:'none', cursor:'pointer', padding:3, flexShrink:0, background: isMed ? 'var(--forest)' : '#CBD2DA', transition:'background .2s', display:'flex', justifyContent: isMed ? 'flex-end' : 'flex-start' }}>
@@ -2180,7 +2184,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                   </div>
                 })}
                 <div className="editor-step-actions">
-                  <NestedStepEntry variant="editor" label={s.text} onDraft={text=>{ typedInside.current[s.id] = text }} onAdd={text=>stageNested(s.id,text)} />
+                  <NestedStepEntry variant="editor" label={s.text} items={[...(nestedSteps[s.id] || []), ...(nestedDraft[s.id] || [])]} onDraft={text=>{ typedInside.current[s.id] = text }} onAdd={text=>stageNested(s.id,text)} />
                   {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
                 </div>
               </div>}
@@ -2189,7 +2193,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             ))}
             <div style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 0 6px' }}>
               <div style={{ width:20, height:20, borderRadius:6, flexShrink:0, border:'2px solid #DBDFE5' }} />
-              <input value={newSub} onChange={e => setNewSub(e.target.value)} placeholder="Add subtask"
+              <input value={newSub} onChange={e => setNewSub(e.target.value)} placeholder={addWords(label, subtasks.filter(s => !hiddenStep(s)), 'subtask')}
                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub() } }}
                 style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', color:'var(--text)' }} />
               {newSub.trim() && (
