@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Un-ticking a task un-ticks its steps too',
+    changes: [
+      'Ticking a task ticks all its steps, but un-ticking it left every step ticked, so Wind down said 5/5 when you hadn’t done any of it. Now they open again with it, and so does anything inside them.',
+      'A step you ticked yourself stays ticked. Undo puts it all back.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Questions come from the blob, and every sheet wears your theme',
     changes: [
       'What an app was for, being late, tasks left unchecked, a break, an easier day, meals, how you’re feeling and last night are all the “?” by the blob now, one at a time. They were lines on Today that each opened their own pop-up.',

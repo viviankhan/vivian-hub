@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { stepOnDay, putStep, takeStep, dropStep, undropStep, restoreStep, stepDates, stepRule, withStepRule } from '../src/lib/stepList.js'
+import { stepOnDay, putStep, takeStep, dropStep, undropStep, restoreStep, stepDates, stepRule, withStepRule, tickedWithIt, tickedByHand } from '../src/lib/stepList.js'
 import { computeTimeEntries } from '../src/lib/insights.js'
 const a = { id:'a', text:'A' }, b = { id:'b', text:'B' }, n = { id:'n', text:'New' }
 assert.deepEqual(putStep([a, b], 'a', n), [a, n, b])
@@ -58,3 +58,12 @@ const one = computeTimeEntries({ recurringTasks:t, completions:{ '2026-12-16_r':
 assert.equal(computeTimeEntries({ recurringTasks:t, completions:{ '2026-12-16_r':true, '2026-12-16_r~a':true, '2026-12-16_r~s/a':false } }).length, one)
 assert.equal(one, 1)
 console.log('step days, exact Undo and single counting passed')
+
+// Un-ticking a task opens the steps its tick ticked, and keeps the ones you tapped.
+{
+  const day = '2026-12-26_r~', ticks = { [day + 'a']: true, [day + 'b']: true, [day + 'c']: false }
+  assert.deepEqual(tickedWithIt(['a', 'b', 'c', 'd'].map(x => day + x), ticks, [{ storageKey: day + 'a' }]), [day + 'b'])
+  const was = [{ id:'a', done:true, withTask:true }, { id:'b', done:true, withTask:true }]
+  assert.deepEqual(tickedByHand([{ ...was[0], done:false }, was[1]], was), [{ id:'a', done:false }, was[1]])
+  assert.deepEqual(tickedByHand(was, was), was)
+}

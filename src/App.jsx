@@ -48,7 +48,7 @@ import { registerEmotionPrefs, DEFAULT_EFFECTS } from './lib/wellness.js'
 import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
-import { stepOnDay, stepDates } from './lib/stepList.js'
+import { stepOnDay, stepDates, tickedWithIt, tickedByHand } from './lib/stepList.js'
 import { insideIds, nestedWithLast } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
 import { medsToMark } from './lib/medName.js'
@@ -2638,12 +2638,13 @@ export default function App() {
     markImportedAdopted(key, cid)
   }, [importedAdoptions, addCommitment, markImportedAdopted])
   const updateCommitment = useCallback(async (id, changes, opts = {}) => {
-    const { description, subtasks, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, parked, openEndedTimer: nextOpenTimer, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
+    const { description, subtasks: stepsIn, cats, color, icon, location, startedAt, endedAt, block, routine, autoComplete, fixed, recordValues, extraSlots, during, parked, openEndedTimer: nextOpenTimer, inboxSince: _inboxSince, startExact: _shownExact, ...core } = changes   // startExact: display-only, never stored
     // Snapshot the prior values of exactly the fields being changed, so this
     // edit can be reversed later. Pure check-offs (only `done`) and pure subtask
     // check-offs (same subtask count) are skipped — they're not "edits".
     const beforeC = commitmentsRef.current.find(x => x.id === id) || {}
     const beforeMeta = commitmentMetaRef.current[id] || {}
+    const subtasks = tickedByHand(stepsIn, beforeMeta.subtasks)
     let openEndedTimer = nextOpenTimer
     if (openEndedTimer === undefined && beforeMeta.openEndedTimer && beforeMeta.openEndedTimer.endAt == null) {
       if (block || core.durationMins > 0) openEndedTimer = null
@@ -2677,6 +2678,8 @@ export default function App() {
     }
     const ticked = opts.silent || !Array.isArray(subtasks) ? [] : subtasks.filter(s => s.done && beforeMeta.subtasks?.some(x => x.id === s.id && !x.done))
     if (ticked.length) checkOffInside(id, beforeC.date || dayKey(new Date()), ticked.map(s => s.id))
+    const opened = opts.silent || !Array.isArray(subtasks) ? [] : subtasks.filter(s => !s.done && beforeMeta.subtasks?.some(x => x.id === s.id && x.done))
+    if (opened.length) openInside(id, beforeC.date || dayKey(new Date()), opened.map(s => s.id))
     const meaningful =
       coreKeys.some(k => k !== 'done') ||
       (description !== undefined && (beforeMeta.description || '') !== (description || '')) ||
@@ -3293,7 +3296,7 @@ export default function App() {
   // Checking a task off checks off its checklist too. A one-off's subtasks
   // live in its meta; a repeating task's are ticked for that day only (the
   // same per-day keys the timeline writes, `${date}_${id}~${subId}`), and only
-  // the ones that apply on that weekday. Unchecking the task leaves them be.
+  // the ones that apply on that weekday. Unchecking it: openSubtasks, below.
   // Returns how to open again exactly the steps this ticked, for its Undo.
   // Except a weekly dose inside a medication: it is its own dose, and ticking
   // the medication doesn't say you took it (lib/doseRecords.js).
@@ -3336,7 +3339,7 @@ export default function App() {
       const setSteps = (which, done) => setCommitmentMeta_(prev => {
         const cur = prev[id]
         if (!cur || !Array.isArray(cur.subtasks)) return prev
-        const next = { ...prev, [id]: { ...cur, subtasks: cur.subtasks.map(s => which(s) ? { ...s, done } : s) } }
+        const next = { ...prev, [id]: { ...cur, subtasks: cur.subtasks.map(s => { if (!which(s)) return s; const { withTask, ...x } = s; return done ? { ...x, done, withTask: true } : { ...x, done } }) } }
         setCommitmentMeta(next, prev).catch(reportSaveError)
         return next
       })
@@ -3356,6 +3359,47 @@ export default function App() {
     setTicks(true)
     return () => setTicks(false)
   }, [])
+
+  // Un-ticking a task or a step opens what its tick had ticked with it, and
+  // leaves what you ticked yourself. Vivian (2026-12-26), of a routine whose
+  // steps all stayed ticked: "I hadn't done any of it". Each returns how to tick
+  // those again, for Undo.
+  const openTicks = useCallback((keys) => {
+    const setTicks = (done) => {
+      setCompletions_(prev => ({ ...prev, ...Object.fromEntries(keys.map(k => [k, done])) }))
+      keys.forEach(k => setCompletion(k, done, { keep: true }).catch(reportSaveError))
+    }
+    if (keys.length) setTicks(false)
+    return () => { if (keys.length) setTicks(true) }
+  }, [])
+  const openInside = useCallback((id, day, stepIds) => {
+    let takenBack = false, again = null
+    const ticks = completionsRef.current, taps = logRef.current   // as they were at the tap
+    getStepTimes().then(({ subs }) => {
+      if (!takenBack) again = openTicks(tickedWithIt(insideIds(nestedWithLast(subs, ticks), id, stepIds, day).map(x => `${day}_${x}`), ticks, taps))
+    }).catch(reportSaveError)
+    return () => { takenBack = true; again?.() }
+  }, [openTicks])
+  const openSubtasks = useCallback((id, date, day) => {
+    if (date) {
+      const own = `${date}_${id}~`
+      const keys = tickedWithIt(stepsTickedWith(id, date).map(s => own + s.id), completionsRef.current, logRef.current)
+      const back = [openTicks(keys), keys.length ? openInside(id, day, keys.map(k => k.slice(own.length))) : null]
+      return () => back.forEach(f => f?.())
+    }
+    const ids = new Set((commitmentMetaRef.current[id]?.subtasks || []).filter(s => s.done && s.withTask).map(s => s.id))
+    if (!ids.size) return null
+    const setSteps = (done) => setCommitmentMeta_(prev => {
+      const cur = prev[id]
+      if (!Array.isArray(cur?.subtasks)) return prev
+      const next = { ...prev, [id]: { ...cur, subtasks: cur.subtasks.map(s => { if (!ids.has(s.id)) return s; const { withTask, ...x } = s; return done ? { ...x, done, withTask: true } : { ...x, done } }) } }
+      setCommitmentMeta(next, prev).catch(reportSaveError)
+      return next
+    })
+    setSteps(false)
+    const inside = openInside(id, day, [...ids])
+    return () => { setSteps(true); inside() }
+  }, [openTicks, openInside, stepsTickedWith])
 
   // Change one task's steps, from what they are now (not from what a screen
   // showed earlier), so nothing else changed since is lost. fn: list → list.
@@ -3476,6 +3520,12 @@ export default function App() {
       const steps = step ? [id.slice(cut + 1)] : stepsTickedWith(id, date).map(s => s.id)
       const reopen = [step ? null : checkOffSubtasks(id, date), steps.length ? checkOffInside(task, day, steps) : null]
       reopenSteps = () => reopen.forEach(f => f?.())
+    }
+    // And un-ticking it opens those again, with Undo ticking them back.
+    if (!nowDone && !opts.keepSteps && !takenBack && !String(id).includes('/')) {
+      const step = isStepTickId(id), cut = String(id).lastIndexOf('~'), task = step ? id.slice(0, cut) : id
+      const day = date || opts.day || commitments.find(c => c.id === task)?.date || dayKey(new Date())
+      reopenSteps = step ? openInside(task, day, [id.slice(cut + 1)]) : openSubtasks(id, date, day)
     }
     // Ticked after all: the day's "Didn't get to it" (lib/notDone.js) comes off.
     if (nowDone) {

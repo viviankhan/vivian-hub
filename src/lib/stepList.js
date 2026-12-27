@@ -100,3 +100,20 @@ export function takeStep(list, step) {
   const all = list || []
   return all.some(x => x.id === step.id && x.text === step.text) ? all.filter(x => x.id !== step.id) : all
 }
+
+// Which of these ticks came with the tick of what holds them, and not from a tap
+// of their own: a tap is written in the log, a tick that came along isn't.
+export function tickedWithIt(keys, completions, log) {
+  const tapped = new Set((log || []).map(e => e?.storageKey))
+  return keys.filter(k => completions?.[k] === true && !tapped.has(k))
+}
+// A one-off task keeps its ticks in its own list, so there the ones that came
+// along say so (`withTask`). One you then tap yourself is yours.
+export function tickedByHand(list, was) {
+  if (!Array.isArray(list) || !list.some(s => s?.withTask)) return list
+  return list.map(s => {
+    if (!s?.withTask || !!was?.find(x => x.id === s.id)?.done === !!s.done) return s
+    const { withTask, ...rest } = s
+    return rest
+  })
+}
