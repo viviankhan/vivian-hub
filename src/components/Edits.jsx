@@ -12,6 +12,11 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Dry ground doesn’t splash',
+    changes: ['At the very bottom of Today, tapping, tilting or scrolling threw up water drops even when no rain had fallen. Now it only splashes when there’s rain or a puddle. Snow still scatters.'],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The popped-out box is in front of everything',
     changes: ['When you tap the box behind the jar and it pops out, nothing on the page is drawn over it any more: not the dashed line, the snow, the blob’s thought or the sidebar’s tab.'],
   },

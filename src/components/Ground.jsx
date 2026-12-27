@@ -64,6 +64,7 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
       const i = clamp(Math.round(px / STEP), 0, n - 1), y = floor - top(i)
       if (want.current.ground.water > 0 && !isSnow()) for (let d = -4; d <= 4; d++) if (v[i + d] != null) v[i + d] -= hard * 150 * Math.cos(d / 4 * Math.PI / 2)
       if (isSnow() && hard > .5) for (let d = -5; d <= 5; d++) { const j = i + d, to = j + Math.sign(d || 1) * 6; if (s[j] > 6 && s[to] != null) { const m = Math.min(s[j] * .22, 6) * (1 - Math.abs(d) / 6); s[j] -= m; s[to] += m } }
+      if (!isSnow() && !want.current.ground.water && !want.current.rain) return   // dry ground has nothing to splash
       for (let k = 0; k < count && bits.length < 160; k++) bits.push({ x: px + (Math.random() - .5) * 10, y, vx: (Math.random() - .5) * 150 * (.4 + hard), vy: -(50 + Math.random() * 190) * (.35 + hard), r: isSnow() ? 1.2 + Math.random() * 2.4 : 1 + Math.random() * 2.2 })
     }
     poke.current = (px) => splash(px, .9, 16)
