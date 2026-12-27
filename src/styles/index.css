@@ -2937,26 +2937,28 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .coin-spark.s3 { bottom: 16%; left: 58%; animation-delay: 1.7s; }
 @keyframes coin-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 45% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .coin-spark { animation: none; opacity: .7; } }
-/* What the coin jar bought (lib/coinJar.js): the medal is that metal or stone, and
-   the day's own color is struck into its pattern and symbol. */
-.coin-stuff .coin-pattern { --m-3: var(--day); --m-hi: var(--day); opacity: .5; }
-.coin-stuff-face { position: absolute; inset: 7%; border-radius: 50%; pointer-events: none; }
-.coin-of-copper    { --m-hi: #FFE3CF; --m-1: #F0B088; --m-2: #C9764A; --m-3: #7C3F20; }
-.coin-of-silver    { --m-hi: #FFFFFF; --m-1: #E4E8EE; --m-2: #AEB6C2; --m-3: #6C7684; }
-.coin-of-gold      { --m-hi: #FFF6C9; --m-1: #F7D774; --m-2: #D9A520; --m-3: #9A6B0A; }
-.coin-of-rosegold  { --m-hi: #FFEDE6; --m-1: #F7C6B8; --m-2: #DE9584; --m-3: #9C5548; }
-.coin-of-platinum  { --m-hi: #FFFFFF; --m-1: #F3F6F8; --m-2: #CFD9DF; --m-3: #8B9AA3; }
-.coin-of-opal      { --m-hi: #FFFFFF; --m-1: #F5F0FA; --m-2: #D5DFF0; --m-3: #9D97C6; }
-.coin-of-moonstone { --m-hi: #F6FBFF; --m-1: #D3E3F6; --m-2: #9DB6DC; --m-3: #56699A; }
-.coin-of-meteorite { --m-hi: #D8D6DC; --m-1: #9A98A4; --m-2: #66646F; --m-3: #33323C; }
-.coin-of-aurora    { --m-hi: #D9FFF0; --m-1: #7FE3C4; --m-2: #4C9FB8; --m-3: #3B3A7E; }
-.coin-of-stardust  { --m-hi: #E3DBFF; --m-1: #8F7FD6; --m-2: #4A3F92; --m-3: #1E1A4A; }
-.coin-of-opal .coin-stuff-face { background: conic-gradient(from calc(var(--tx) * 160deg + 20deg), #ffc4dc, #ffe9b0, #c2f5d8, #b7dcff, #d9c4ff, #ffc4dc); opacity: .75; }
-.coin-of-moonstone .coin-stuff-face { background: radial-gradient(circle at calc(50% - var(--tx) * 30%) calc(58% - var(--ty) * 30%), #ffffffd9, #a9d0ff99 34%, transparent 66%); }
-.coin-of-meteorite .coin-stuff-face { background: repeating-linear-gradient(62deg, #ffffff2e 0 1px, transparent 1px 7%), repeating-linear-gradient(-58deg, #ffffff24 0 1.5px, transparent 1.5px 9%), repeating-linear-gradient(2deg, #0000002e 0 1px, transparent 1px 8%); }
-.coin-of-aurora .coin-stuff-face { background: linear-gradient(calc(100deg + var(--tx) * 40deg), #1f2a6a99, #58f0b4b3 32%, #7fd6ff80 48%, #c77dffb3 70%, #1f2a6a99); filter: blur(calc(var(--s) * .02)); }
-.coin-of-stardust .coin-stuff-face { background: radial-gradient(circle at 26% 34%, #fff 0 1.6%, transparent 2.6%), radial-gradient(circle at 70% 24%, #ffe6b0 0 1.4%, transparent 2.4%), radial-gradient(circle at 80% 62%, #fff 0 1.8%, transparent 2.8%), radial-gradient(circle at 36% 78%, #cfe0ff 0 1.6%, transparent 2.6%), radial-gradient(circle at 18% 60%, #fff 0 1%, transparent 2%), linear-gradient(130deg, #1b1748, #5a3f9e 45%, #c56fb0 60%, #241d5c); }
-.coin:is(.coin-of-meteorite, .coin-of-aurora, .coin-of-stardust) .coin-glyph { color: #fff; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+/* What the coin jar bought (lib/coinJar.js) is the rim. The face stays the day's own
+   color: Vivian (2026-12-27), the metals "shouldn't take away the joys of those
+   colorful medals". No stripes on these: of the striped one, it "isn't hitting". */
+.coin-stuff .coin-face::after, .coin-stuff .coin-holo { inset: 10%; }
+.coin-stuff .coin-pattern { display: none; }
+.coin-stuff.coin-of-copper    { --r-hi: #FFE3CF; --r-1: #F0B088; --r-2: #C9764A; --r-3: #7C3F20; }
+.coin-stuff.coin-of-silver    { --r-hi: #F4F6F9; --r-1: #C3CAD4; --r-2: #8C96A4; --r-3: #525C6A; }
+.coin-stuff.coin-of-gold      { --r-hi: #FFF6C9; --r-1: #F7D774; --r-2: #D9A520; --r-3: #9A6B0A; }
+.coin-stuff.coin-of-rosegold  { --r-hi: #FFEDE6; --r-1: #F9BFB4; --r-2: #E58F8A; --r-3: #A8525A; }
+.coin-stuff.coin-of-platinum  { --r-hi: #FFFFFF; --r-1: #E2F8FF; --r-2: #A5DDF0; --r-3: #5AA5C4; }
+.coin-stuff.coin-of-opal      { --r-3: #B79AD0; }
+.coin-stuff.coin-of-moonstone { --r-hi: #FFFFFF; --r-1: #DCDDFF; --r-2: #A6A8EE; --r-3: #6668B8; }
+.coin-stuff.coin-of-meteorite { --r-hi: #C9C4D6; --r-1: #7D788C; --r-2: #4A4658; --r-3: #24212E; }
+.coin-stuff.coin-of-aurora    { --r-3: #3B3A7E; }
+.coin-stuff.coin-of-stardust  { --r-3: #3A2370; }
+/* Platinum is icy and cut like a gem, so it isn't silver again. */
+.coin-of-platinum .coin-face { background: conic-gradient(from calc(var(--tx) * 140deg + var(--ty) * 70deg), #fff, #a5ddf0 6%, #fff 12.5%, #7cc3de 19%, #fff 25%, #a5ddf0 31%, #fff 37.5%, #7cc3de 44%, #fff 50%, #a5ddf0 56%, #fff 62.5%, #7cc3de 69%, #fff 75%, #a5ddf0 81%, #fff 87.5%, #7cc3de 94%, #fff); }
+.coin-of-opal .coin-face { background: conic-gradient(from calc(var(--tx) * 160deg + 20deg), #ffb3d1, #ffe39a, #aef0cb, #a3d2ff, #cfb2ff, #ffb3d1); }
+.coin-of-aurora .coin-face { background: conic-gradient(from calc(var(--tx) * 160deg), #58f0b4, #6fd0ff, #b77dff, #4b48a8, #58f0b4, #6fd0ff, #b77dff, #58f0b4); }
+/* Stardust: a night sky running from violet through rose to gold, with stars in it. */
+.coin-of-stardust .coin-face { background: radial-gradient(circle at 50% 4.5%, #fff 0 1.3%, transparent 2.2%), radial-gradient(circle at 83% 17%, #fff 0 1%, transparent 1.8%), radial-gradient(circle at 95% 58%, #fff 0 1.3%, transparent 2.2%), radial-gradient(circle at 68% 92%, #fff 0 1%, transparent 1.8%), radial-gradient(circle at 24% 88%, #fff 0 1.3%, transparent 2.2%), radial-gradient(circle at 5% 45%, #fff 0 1%, transparent 1.8%),
+  conic-gradient(from calc(var(--tx) * 160deg + 200deg), #4b2fa8, #8a4fe0 16%, #f07ac8 34%, #ffd48a 46%, #f07ac8 58%, #8a4fe0 76%, #4b2fa8); }
 /* The coin jar at the bottom of Today (components/Ground.jsx). */
 .ground-box { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none; }
 .ground-box .ground, .ground-box button, .jar-word { pointer-events: auto; }
@@ -2984,7 +2986,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .cal-coin .coin-glyph { color: var(--m-ink, #2B313B); filter: none; }
 .cal-coin .coin-silver .coin-glyph, .cal-coin .coin-gold .coin-glyph, .cal-coin .coin-rose .coin-glyph { color: #2B313B; }
 /* Small on the calendar, the finished-day coin keeps its gold ring and glow; the twinkles would only be noise. */
-.cal-coin .coin-full .coin-body { box-shadow: 0 0 0 1.5px #D9A520, 0 1px 3px rgba(0,0,0,.35); }
+.cal-coin .coin-full:not(.coin-stuff) .coin-body { box-shadow: 0 0 0 1.5px #D9A520, 0 1px 3px rgba(0,0,0,.35); }
 .cal-coin .coin-spark { display: none; }
 .cal-cell:focus-visible { outline: 2px solid var(--sea-deep); outline-offset: 1px; }
 .cal-cell.has-coin .cal-info { opacity: 0; transition: opacity .18s ease; }

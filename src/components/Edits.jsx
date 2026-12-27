@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Medals keep their colors',
+    changes: [
+      'A medal is its day’s own color again. What you earned, copper up to stardust, is the rim around it.',
+      'The deep, glowing look of the 13th and the 25th is for days when everything planned got done, or when you did well over your usual (moonstone and up).',
+      'Platinum is icy and cut like a gem, so it doesn’t look like silver. Stardust runs from violet through rose to gold, with stars in it. Medals with an earned rim have no stripes.',
+      'Medals from before the jar look the same as they did, and how you earn them hasn’t changed.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Today’s tasks first in Saved tasks',
     changes: [
       'In +, Saved tasks starts with what’s on today with no time yet, above everything saved. When you search, today’s matches come first too.',

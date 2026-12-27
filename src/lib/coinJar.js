@@ -3,8 +3,8 @@
 // added to a coin jar at the bottom of the page that adds up tasks, weighted by
 // importance to the user, to buy the end of the day medal", and the medal "can be
 // different precious metals or other fantastical things". The jar only decides what
-// the medal is made of; its symbol, its day's color and pattern, and the finished-day
-// look stay as they are (lib/goodnight.js). Pure: tests/coinJar.test.mjs.
+// the medal's rim is made of; its symbol and its day's color stay as they are
+// (lib/goodnight.js). Pure: tests/coinJar.test.mjs.
 
 // What a medal can be made of, cheapest first. `at` is the share of a usual day of hers.
 export const STUFFS = [
@@ -14,6 +14,11 @@ export const STUFFS = [
 ]
 export const stuffRank = (id) => STUFFS.findIndex(s => s.id === id)
 export const stuffName = (id) => STUFFS[stuffRank(id)]?.name || ''
+
+// Vivian (2026-12-27): the glowing medals "are for like special or productive days". So
+// that look is for a day everything planned got done, or one well over her usual: this and up.
+export const GRAND = 'moonstone'
+export const isGrand = (id) => stuffRank(id) >= stuffRank(GRAND)
 
 export const worthKey = (title) => String(title || '').toLowerCase().replace(/\s+/g, ' ').trim()
 // How much a finished task counts, 1 to 5: what she said, if she did (tap the coin).

@@ -1,5 +1,5 @@
 // The coin jar (lib/coinJar.js): what counts, how much, and what it buys.
-import { STUFFS, coinsFrom, jarOf, pricesFor, stuffRank, usualTotal, worthOf } from '../src/lib/coinJar.js'
+import { STUFFS, coinsFrom, isGrand, jarOf, pricesFor, stuffRank, usualTotal, worthOf } from '../src/lib/coinJar.js'
 import { dayRecap, goodnightCoin, normalizeBadge } from '../src/lib/goodnight.js'
 let pass = 0, fail = 0
 const eq = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, JSON.stringify(a), 'not', JSON.stringify(b)) } }
@@ -17,6 +17,7 @@ const coins = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i), title
 eq('nothing done buys nothing', [jarOf([], 20).best, jarOf([], 20).next], [null, { id: 'copper', name: 'Copper', needs: 2 }])
 eq('a usual day buys opal', jarOf(coins(20), 20).best, 'opal')
 eq('the best there is has nothing after it', [jarOf(coins(60), 20).best, jarOf(coins(60), 20).next], ['stardust', null])
+eq('only a day well over her usual glows for its material', [isGrand('moonstone'), isGrand('stardust'), isGrand('opal'), isGrand('copper'), isGrand('')], [true, true, false, false, false])
 eq('ten materials', [STUFFS.length, stuffRank('gold') > stuffRank('silver'), stuffRank('tin')], [10, true, -1])
 { const day = (stuffs) => dayRecap({ date: '2026-12-26', tasks: [], now: at(22), stuffs })
   eq('goodnight gives the best it can buy', day(['copper', 'silver']).badge.stuff, 'silver')
