@@ -3,6 +3,9 @@
 // moving with the weather, "a board of medals off to the left" for the days before,
 // and the day's moods as clouds that are "cute pets", whose "behaviors reflect what
 // they are". Only what was logged is there: no clothes, no medal, no clouds without it.
+// Vivian (2026-12-28): "Only by tapping on it when it's by the campfire is the little synopsis
+// available". So a tap on the medal shows the day's lines (`synopsis`, from lib/goodnight.js
+// dayRecap), and a tap anywhere puts them away. Nothing here looks like an app's button.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
 import { asleepPet, cast, climateOf, makePets, poseOf, stepPets } from '../lib/pets.js'
@@ -123,14 +126,18 @@ function Pets({ list, camp, climate, since, talk, over, naps, deep, onPet }) {
     {talk && list.length > 0 && <p key={talk.n} ref={said} className="cl-tale" data-testid="camp-tale"><span>{talk.line}</span></p>}</>
 }
 
-export default function CampLife({ camp, temp = null, date, outfit, wardrobe, badges, checkins, since, talk = null, over = false, onPet, onPool, onMedal }) {
-  const root = useRef(null), [k, setK] = useState(1), [deep, setDeep] = useState(0), [open, setOpen] = useState(false)
+export default function CampLife({ camp, temp = null, date, outfit, wardrobe, badges, checkins, since, talk = null, over = false, onPet, onPool, synopsis = null, hush = false, onSyn }) {
+  const root = useRef(null), [k, setK] = useState(1), [deep, setDeep] = useState(0), [open, setOpen] = useState(false), [syn, setSyn] = useState(false)
+  useEffect(() => { if (!syn) return; const off = () => setSyn(false); document.addEventListener('click', off); return () => document.removeEventListener('click', off) }, [syn])
+  // One thing speaks at a time over the trees: the day's lines, or whatever else was tapped.
+  useEffect(() => { onSyn?.(syn) }, [syn])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (hush) setSyn(false) }, [hush])
   useEffect(() => { const see = () => { const w = Math.min(1.25, Math.max(.84, window.innerWidth / 390)); setK(w)
     // The clouds have the ground down to just above the buttons.
     setDeep(Math.max(62, Math.min(130, ((parseFloat(getComputedStyle(root.current).bottom) || 138) - 122) / w))) }; see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see) }, [])
   const ids = (outfit?.items || []).join(), pieces = useMemo(() => piecesOf(ids ? ids.split(',') : [], wardrobe), [ids, wardrobe]), pile = folded(pieces), top = pile.length ? pile.at(-1).y + pile.at(-1).h : 0
   // The same clouds until something about today changes, so they aren't set down afresh each minute.
-  const who = JSON.stringify(cast(checkins, date)), list = useMemo(() => JSON.parse(who), [who]), medal = normalizeBadge(badges?.[date]), month = monthOf(badges, date), climate = climateOf({ temp, camp }), green = !camp.snow && (camp.season === 'spring' || camp.season === 'summer')
+  const who = JSON.stringify(cast(checkins, date)), list = useMemo(() => JSON.parse(who), [who]), medal = normalizeBadge(badges?.[date]), month = monthOf(badges, date), lines = synopsis ? [...(medal?.stuff ? [`${stuffName(medal.stuff)}, ${saysWorth(valueOf(medal.stuff))}`] : []), ...synopsis] : [], climate = climateOf({ temp, camp }), green = !camp.snow && (camp.season === 'spring' || camp.season === 'summer')
   const naps = [...(top ? [{ x: LOG_R.x - 6, y: LOG_R.y - SEAT + 2 - top }] : [{ x: LOG_R.x - 8, y: LOG_R.y - SEAT + 3 }]), { x: LOG_L.x + 22, y: LOG_L.y - SEAT + 6 }, { x: LOG_L.x - 24, y: LOG_L.y - SEAT + 1 }]
   return <>
     <div ref={root} className={`cl${camp.light > .5 ? ' day' : ''}`} data-testid="camp-life" data-climate={climate} style={{ scale: k, '--fire': camp.fire }}>
@@ -143,11 +150,13 @@ export default function CampLife({ camp, temp = null, date, outfit, wardrobe, ba
           {[[34, 26], [52, 17], [62, 32], [104, 27], [46, 34]].map(([x, y], i) => <circle key={i} className="star" cx={x} cy={y} r={i % 2 ? .9 : 1.3} style={{ '--i': i }} />)}<ellipse className="wave" cx="62" cy="24" rx="30" ry="9" /><ellipse className="wave b" cx="62" cy="24" rx="30" ry="9" /></g></svg></button>}
       {medal && <div className={`cl-medal ${camp.wind >= .8 ? 'fly' : camp.snowing ? 'twist' : camp.rain ? 'rain' : ''}`} data-testid="camp-medal" style={{ left: MEDAL.x, top: MEDAL.y }}>
         <svg viewBox="-34 -112 50 114" width="50" height="114" aria-hidden="true"><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#3a2a30" strokeWidth="5.4" strokeLinecap="round" /><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#8d6652" strokeWidth="3" strokeLinecap="round" /></svg>
-        <span className="cl-swing"><i /><DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live /></span>
-        {onMedal && medal.stuff && <button type="button" className="cl-hold" data-testid="camp-medal-tap" aria-label="What tonight’s medal is worth" onClick={e => { e.stopPropagation(); onMedal({ big: stuffName(medal.stuff), small: saysWorth(valueOf(medal.stuff)) }) }} />}
+        <span className="cl-swing"><i />{lines.length > 0
+          ? <button type="button" className="cl-tap" disabled={!onPet} data-testid="camp-medal-tap" aria-label="Your medal. Tap for the day’s synopsis" aria-expanded={syn} onClick={e => { e.stopPropagation(); setSyn(!syn); setOpen(false) }}><DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live /></button>
+          : <DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live />}</span>
       </div>}
       {deep > 0 && <Pets list={list} camp={camp} climate={climate} since={since} talk={talk} over={over} naps={naps} deep={deep} onPet={onPet} />}
     </div>
     {open && <BigBoard badges={badges} month={month} date={date} onClose={() => setOpen(false)} />}
+    {syn && lines.length > 0 && <div className="cl-syn" data-testid="camp-synopsis" onClick={e => { e.stopPropagation(); setSyn(false) }}>{lines.map((l, n) => <p key={n} style={{ '--n': n }}>{l}</p>)}</div>}
   </>
 }

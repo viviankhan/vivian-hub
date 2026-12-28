@@ -26,6 +26,25 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'Goodnight briefs tomorrow, the fire keeps the day’s synopsis behind the medal, and the campfire’s sound on an iPhone',
+    changes: [
+      'Goodnight didn’t brief you on tomorrow: after the clothes it only had a small line with the first thing. Now tomorrow has the same page the morning has for today: the path of beads, one per thing, tap one to read it, with the first thing, anything big, a busy run and free time. Settings → Morning & night → Goodnight → Tomorrow’s day turns it off.',
+      'At the fire, “You got to Breakfast, Grit and 11 more.” and “You logged Car ride.” were lame, and the second was Bloom’s own place-log said back as yours. Neither is read out now. The day’s little synopsis is behind a tap on your medal where it hangs by the fire: how many you ticked beside your usual (the 4 weeks before, on days you ticked something), where the most time went, and, when everything planned got done, how many days in a row. Tap anywhere to put it away. The medal isn’t explained: its symbol is its own.',
+      'The fire’s sound on an iPhone: the phone’s ring/silent switch mutes the kind of sound Bloom plays, so a silent track now loops beside the fire while the sound is on, the usual way round that, and the sound is woken by the tap itself. It stops with the fire’s sound, so your music isn’t held off. Not tried on your phone; if it’s still quiet, check the switch on the side and the volume.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Insights reads everything Bloom keeps',
+    changes: [
+      'The patterns in Insights now read every record Bloom has, not only the phone, moods, tasks and weather. New in the day table: the stars and effects you give songs (soothed, lifted, agitated…), songs you tagged manic or depressive, the days you named yourself, how far your timed steps ran over their plan, minutes worked in Focus and how many pauses, time in Bloom, calories, caffeine and added sugar from the food log, money out from Records, days off and remote days, minutes on the move and on foot, timed study, minutes on each goal, and how full the moon was.',
+      'Your own bed and wake times for a night now stand in for what the phone showed, in the patterns too.',
+      'Each new thing is tested like the rest: a difference has to be big enough and hard to get by shuffling the days, and nothing is said until it holds up on new days. Something unrecorded stays unknown, never 0, and a number from a log is said as “recorded”.',
+      'There is now one list of everything Bloom keeps about you and what Insights does with each thing, or why it leaves it out. A test fails when something is saved and not on the list, so nothing gets missed again.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The last step in Focus finishes the task, and a task you’re still on isn’t ticked by the clock',
     changes: [
       'Tick the last step in Focus and that’s it: the ring closes and spins, the task is ticked and ends now, and Focus closes to Today, where the task shines and its coin goes in the jar. No Mark done to tap after. Exit during the spin leaves it open.',

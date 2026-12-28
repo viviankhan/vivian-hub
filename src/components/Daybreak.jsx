@@ -21,7 +21,7 @@ import { emotionMeta, moodMeta } from '../lib/wellness.js'
 import { saysWorth, stuffName, valueOf } from '../lib/coinJar.js'
 import { campNow } from '../lib/camp.js'
 import { audio } from '../lib/sounds.js'
-import { crackleOn, playCrackle, setCrackleOn } from '../lib/crackle.js'
+import { crackleOn, playCrackle, setCrackleOn, unlock } from '../lib/crackle.js'
 import { groundNow } from '../lib/ground.js'
 import { Outfit } from './Clothes.jsx'
 import { PieceEditor, Rack, useCloset } from './Wardrobe.jsx'
@@ -193,9 +193,9 @@ function WearPage({ wx, date, now, prefs, outfits, ahead = false, plain = false,
 
 // ── The day as a path ─────────────────────────────────────────
 // A bead for each thing, spaced by when it is. Tap one to read it.
-function DayPath({ beads, said }) {
+function DayPath({ beads, said, none = 'Nothing planned.' }) {
   const [at, setAt] = useState(() => beads.find(b => b.big)?.id ?? beads[0]?.id), on = beads.find(b => b.id === at) || beads[0]
-  if (!on) return <p className="db-line" data-testid="ahead">Nothing planned.</p>
+  if (!on) return <p className="db-line" data-testid="ahead">{none}</p>
   const n = beads.length, t0 = beads[0].at, span = Math.max(1, beads[n - 1].at - t0), GAP = n > 1 ? Math.min(.17, .9 / (n - 1)) : 0
   const xs = beads.map(b => (n === 1 ? .5 : (b.at - t0) / span))
   for (let i = 1; i < n; i++) xs[i] = Math.max(xs[i], xs[i - 1] + GAP)
@@ -265,7 +265,10 @@ export function WeatherSheet({ date, today, now, prefs, outfits, onOutfit, onSpo
 // ── Goodnight (lib/goodnight.js) ──────────────────────────────
 // Vivian (2026-12-27): the last button "should say, campfire with an arrow. Then, when you get there, it shows
 // you your medal, recaps your day, and says goodnight". So the pages are only what's ahead, and how the day
-// went is told at the fire (Closing, below).
+// went is at the fire, behind a tap on the medal (CampLife.jsx).
+// Then (2026-12-28): it "didn't brief me on what was happening tomorrow". So tomorrow is briefed the way the
+// morning briefs today: the clothes, then the same path of beads (DayPath, from lib/daybreak.js aheadFor).
+//   next: { date, first, beads, ahead } for tomorrow
 export function GoodnightSheet({ recap, parts, next = null, prefs, outfits, onOutfit, onSpot, onFire, onSkip, onClose, onEdit }) {
   const wx = useWeather(), has = (id) => parts.includes(id), now = Date.now(), outside = useSky(wx, now)
   // A new quote each time the sheet opens, fitted to the day (lib/blobSays.js).
@@ -273,8 +276,10 @@ export function GoodnightSheet({ recap, parts, next = null, prefs, outfits, onOu
   const day = next ? dayWeather(wx.fc, ...dayHours(next.date, now)) : null, sees = has('sunset')
   const cur = nowWeather(wx.fc, now), look = (id) => lookOf(outside, id === 'tomorrow' ? day || cur : cur), shows = (id) => sees || id === 'tomorrow'
   const says = has('quote') && (recap.lift ? <p className="gn-lift" data-testid="goodnight-lift">{recap.lift}</p> : quote && <Quote quote={quote} testId="goodnight-quote" />)
+  const path = next && has('ahead') ? { id: 'ahead', node: <DayPath beads={next.beads || []} said={(next.ahead || []).map(x => x.text).join(' ') || 'Nothing planned tomorrow.'} none="Nothing planned tomorrow." /> } : null
   const pages = [
-    next && has('tomorrow') && { id: 'tomorrow', node: <WearPage wx={wx} date={next.date} now={now} prefs={prefs} outfits={outfits} ahead onOutfit={onOutfit} first={next.first ? next.first.text.replace(' is first, at ', ', ').replace(/\.$/, '') : ''} onSpot={onSpot} /> },
+    next && has('tomorrow') && { id: 'tomorrow', node: <WearPage wx={wx} date={next.date} now={now} prefs={prefs} outfits={outfits} ahead onOutfit={onOutfit} first={!path && next.first ? next.first.text.replace(' is first, at ', ', ').replace(/\.$/, '') : ''} onSpot={onSpot} /> },
+    path,
     says && { id: 'quote', node: says },
   ].filter(Boolean)
   if (!pages.length) pages.push({ id: 'quote', node: null })
@@ -286,15 +291,15 @@ export function GoodnightSheet({ recap, parts, next = null, prefs, outfits, onOu
 }
 
 // ── The day's end, at the fire ────────────────────────────────
-// Your medal, held up, then it goes to its stick; the day, a line at a time; and
-// "Sleep tight". It goes on by itself, and a tap goes on sooner. A tap on the
-// medal changes its symbol, and holds it there until you've picked.
-//   told: { date, badge, lines, finished, choices, medal, shortcut, alarm }
+// Your medal, held up, then it goes to its stick; and "Sleep tight". It goes on by
+// itself, and a tap goes on sooner. A tap on the medal changes its symbol, and holds
+// it there until you've picked. The day itself isn't read out: Vivian (2026-12-28),
+// of its lines here, "Lame"; it's a tap on the medal by the fire (CampLife.jsx).
+//   told: { date, badge, choices, medal, shortcut, alarm }
 function Closing({ told, nick, rare, onStep, onPick, onEnd }) {
-  const steps = useMemo(() => [told.medal && 'medal', (told.lines.length > 0 || told.finished) && 'day', 'night'].filter(Boolean), [told]), [i, setI] = useState(0), step = steps[i]
+  const steps = useMemo(() => [told.medal && 'medal', 'night'].filter(Boolean), [told]), [i, setI] = useState(0), step = steps[i]
   const [picking, setPicking] = useState(false), [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none')), coin = useRef(null), [to, setTo] = useState(null), badge = told.badge
   const link = told.alarm ? shortcutRunLink(told.alarm.name, told.alarm.label) : told.shortcut ? shortcutLink(told.shortcut) : ''
-  const lines = [...told.lines, ...(told.finished ? ['Everything you planned is done.'] : [])]
   const on = () => {
     // To the stick beside the fire, wherever that is on this screen.
     if (step === 'medal') { const a = coin.current?.getBoundingClientRect(), b = document.querySelector('.slp [data-testid="camp-medal"] .coin')?.getBoundingClientRect(); setTo(a && b ? { x: b.x + b.width / 2 - a.x - a.width / 2, y: b.y + b.height / 2 - a.y - a.height / 2, s: b.width / a.width } : { x: 0, y: 0, s: .6 }) }
@@ -302,7 +307,7 @@ function Closing({ told, nick, rare, onStep, onPick, onEnd }) {
   }
   const go = useRef(null); go.current = on
   useLayoutEffect(() => { onStep(step) }, [step])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (picking || (step === 'night' && link)) return; const t = setTimeout(() => go.current(), step === 'medal' ? 6500 : step === 'day' ? 3200 + lines.length * 2300 : 7000); return () => clearTimeout(t) }, [step, picking])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (picking || (step === 'night' && link)) return; const t = setTimeout(() => go.current(), step === 'medal' ? 6500 : 7000); return () => clearTimeout(t) }, [step, picking])   // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="cz" data-testid="goodnight-close-scene" data-step={step} onClick={e => { e.stopPropagation(); if (picking) setPicking(false); else on() }}>
     {told.medal && (step === 'medal' || to) && <div className={`cz-medal${step === 'medal' ? '' : ' off'}`} data-testid="goodnight-coin" inert={step === 'medal' ? undefined : ''}>
       <button ref={coin} type="button" aria-label="Your medal for today. Change its symbol" data-testid="goodnight-change" style={to ? { transform: `translate(${to.x}px, ${to.y}px) scale(${to.s})` } : undefined} onClick={e => { e.stopPropagation(); setPicking(!picking) }}><DayCoin key={tilt} glyph={badge.glyph} metal={badge.metal} stuff={badge.stuff} date={told.date} full={badge.full === true} size={148} live /></button>
@@ -312,7 +317,6 @@ function Closing({ told, nick, rare, onStep, onPick, onEnd }) {
         {tilt === 'ask' && <button type="button" className="fl-word" data-testid="goodnight-tilt" onClick={async () => setTilt((await askTilt()) ? 'on' : 'no')}>Tilt</button>}
       </div>}
     </div>}
-    {step === 'day' && <div className="cz-day" data-testid="goodnight-lines">{lines.map((l, n) => <p key={n} style={{ '--n': n }}>{l}</p>)}</div>}
     {step === 'night' && <div className="cz-night"><h1 data-testid="goodnight-word">Sleep tight{nick && <>,<br />{nick}</>}</h1>{rare && <p data-testid="goodnight-over">{rare}</p>}
       {link && <button type="button" className="fl-word" data-testid="goodnight-close" data-shortcut={(told.alarm ? told.alarm.name : told.shortcut) || undefined} data-alarm={told.alarm ? told.alarm.label : undefined} onClick={e => { e.stopPropagation(); onEnd(); try { window.location.href = link } catch {} }}>Done</button>}</div>}
   </div>
@@ -327,9 +331,10 @@ function Closing({ told, nick, rare, onStep, onPick, onEnd }) {
 // `ask`: opened before the waking time, it asks "Good morning?". Yes starts the morning, No, or a tap anywhere
 // else, leaves you by the fire. The other buttons wait until it's answered.
 // Tapped, things there answer (CampTouch.jsx): a cloud says what was going on when it was logged, and again for
-// the time before that; the moon and the medal say what they are; the puddle has the coming day's horoscope.
+// the time before that; the moon says its phase, the medal its worth and the day; the puddle has the coming day's horoscope.
 // That's while the clouds tell their story, the first five minutes. After, a touch brings up only Open Bloom and the sound.
-export function SleepMode({ was, birth, onBirthday, told = null, nick, onPick, onTold, ask = false, onYes, onNo, leaving = false, now, date, since, outfit, wardrobe, badges, checkins, onWake }) {
+// `synopsis`: the day's lines (lib/goodnight.js dayRecap), shown by a tap on the medal hanging by the fire.
+export function SleepMode({ was, birth, onBirthday, told = null, nick, onPick, onTold, ask = false, onYes, onNo, leaving = false, now, date, since, outfit, wardrobe, badges, checkins, synopsis = null, onWake }) {
   const box = useRef(null), wx = useWeather(), outside = useSky(wx, now), weather = nowWeather(wx.fc, now), look = lookOf(outside, weather)
   // The clouds' bedtime story is the timer: while it's told, things can be tapped (lib/bedtimeStory.js).
   const [tale, setTale] = useState(() => ({ open: tapsOpen(since, Date.now()), talk: null }))
@@ -343,7 +348,7 @@ export function SleepMode({ was, birth, onBirthday, told = null, nick, onPick, o
   const [step, setStep] = useState(null), { out, sky } = outside, rare = told && out.moon != null && (sky.eclipse || sky.supermoon || sky.bluemoon || sky.meteors) ? skyWords(sky, clock).at(-1) : ''
   const [stir, setStir] = useState(1), wake = () => setStir(n => Math.abs(n) + 1)
   useSheet(box, onWake, 'sleep')
-  const [says, setSays] = useState(null), [pool, setPool] = useState(false), calm = !ask && !told && !leaving, free = calm && tale.open, nth = useRef({})
+  const [says, setSays] = useState(null), [pool, setPool] = useState(false), [reading, setReading] = useState(false), calm = !ask && !told && !leaving, free = calm && tale.open, nth = useRef({})
   const say = (s) => { wake(); setSays({ ...s, key: Date.now() }) }
   useEffect(() => { if (!says) return; const t = setTimeout(() => setSays(null), 7000); return () => clearTimeout(t) }, [says])
   const onPet = (p) => { const all = cloudSays(p, { checkins, date, ...was?.(date) }); if (!all.length) return; const i = says?.pet === p.id ? ((nth.current[p.id] || 0) + 1) % all.length : 0; nth.current[p.id] = i; say({ ...all[i], pet: p.id, voice: voiceOf(p), color: (p.kind === 'mood' ? moodMeta(p.v) : emotionMeta(p.id))?.color }) }
@@ -355,8 +360,9 @@ export function SleepMode({ was, birth, onBirthday, told = null, nick, onPick, o
     if (!heard) return
     const go = () => { if (!sound.current) sound.current = playCrackle(low.current) }, el = box.current
     if (navigator.userActivation?.hasBeenActive ?? true) go()
-    // Tapped, or back from another app: a sound the phone had paused goes on.
-    const again = () => { if (document.visibilityState === 'visible') { go(); audio() } }
+    // Tapped, or back from another app: a sound the phone had paused goes on. The tap is where
+    // a phone lets sound start, and where the ring/silent switch is got round (lib/crackle.js unlock).
+    const again = () => { if (document.visibilityState === 'visible') { if (navigator.userActivation?.isActive ?? true) unlock(); go(); audio() } }
     el.addEventListener('click', again); document.addEventListener('visibilitychange', again)
     return () => { el.removeEventListener('click', again); document.removeEventListener('visibilitychange', again); sound.current?.stop(); sound.current = null }
   }, [heard])
@@ -364,11 +370,11 @@ export function SleepMode({ was, birth, onBirthday, told = null, nick, onPick, o
   useEffect(() => { if (stir < 0 || told) return; const t = setTimeout(() => setStir(-stir), 6000); return () => clearTimeout(t) }, [stir, !!told])
   return <div ref={box} className={`db-screen slp${stir > 0 ? ' up' : ''}${told ? ` told at-${step || 'medal'}` : ''}${leaving ? ' bye' : ''}${pool ? ' pooled' : ''}`} role="dialog" aria-modal="true" aria-label="Sleep mode" data-testid="sleep-mode" onClick={() => { wake(); setSays(null); if (ask) onNo() }} onKeyDown={wake}>
     <Outside outside={outside} look={look} clear real={real} />
-    <SkyLines real={outside.sun == null && real} on={stir > 0 && free && !says && !pool} />
+    <SkyLines real={outside.sun == null && real} on={stir > 0 && free && !says && !pool && !reading} />
     <Campfire camp={camp} />
-    <SkyLines names real={outside.sun == null && real} on={stir > 0 && free && !says && !pool} />
+    <SkyLines names real={outside.sun == null && real} on={stir > 0 && free && !says && !pool && !reading} />
     {free && real?.map?.moon && outside.sun == null && <button type="button" className="slp-moon" data-testid="camp-moon" aria-label="The moon tonight" style={{ left: real.map.moon[0], top: real.map.moon[1] }} onClick={e => { e.stopPropagation(); onMoon() }} />}
-    <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} since={since} talk={calm && !pool ? tale.talk : null} over={!tale.open} onPet={free ? onPet : undefined} onPool={free ? () => { wake(); setSays(null); setPool(true) } : undefined} onMedal={free ? (m) => say({ ...m, voice: 'pride' }) : undefined} />
+    <CampLife camp={camp} temp={weather?.temp ?? null} date={date} outfit={outfit} wardrobe={wardrobe} badges={badges} checkins={checkins} since={since} talk={calm && !pool ? tale.talk : null} over={!tale.open} onPet={free ? onPet : undefined} onPool={free ? () => { wake(); setSays(null); setPool(true) } : undefined} synopsis={told ? null : synopsis} hush={!!says || pool} onSyn={on => { setReading(on); if (on) { setSays(null); wake() } }} />
     <i className="slp-dim" tabIndex={-1} data-autofocus />
     {says && calm && !pool && <SkySays says={says} moonY={moonY} />}
     {pool && calm && <Pool date={date} birth={birth} onBirthday={onBirthday} onClose={() => setPool(false)} />}
@@ -377,7 +383,7 @@ export function SleepMode({ was, birth, onBirthday, told = null, nick, onPick, o
       <p>Good morning?</p><span><button type="button" data-testid="sleep-yes" onClick={onYes}>Yes</button><button type="button" className="no" data-testid="sleep-no" onClick={onNo}>No</button></span>
     </div>
     <button type="button" className="fl-word" data-testid="sleep-wake" onClick={onWake}><span>Open Bloom</span></button>
-    <button type="button" className="slp-sound" data-testid="sleep-sound" aria-label="Fire sound" aria-pressed={heard} onClick={() => { setCrackleOn(!heard); setHeard(!heard) }}>
+    <button type="button" className="slp-sound" data-testid="sleep-sound" aria-label="Fire sound" aria-pressed={heard} onClick={() => { if (!heard) unlock(); setCrackleOn(!heard); setHeard(!heard) }}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.5v-13L7.4 9.5Z" />{heard ? <path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" /> : <path d="M16 9.8l4.4 4.4M20.4 9.8 16 14.2" />}</svg>
     </button>
   </div>
