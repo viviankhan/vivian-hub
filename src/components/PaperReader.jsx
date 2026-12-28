@@ -18,7 +18,7 @@ import { InlineIcon } from './IconPicker.jsx'
 import { createPortal } from 'react-dom'
 import {
   getPaper, loadProgress, saveProgress, signedAudioUrl, signedFigureUrl,
-  updatePaper, askDeletePaper, uploadFigure, removeFigure, requestNarration, describeFigure, startServerReading, narrationState, narrationLate, NARRATOR_URL,
+  updatePaper, deletePaper, uploadFigure, removeFigure, requestNarration, describeFigure, startServerReading, narrationState, narrationLate, NARRATOR_URL,
 } from '../lib/papers.js'
 import { findCue, sectionStart, sectionAt, paragraphs, bodyParagraphs, markTerms, formatTime, quickUnits, CUE_HEADING, CUE_FIGURE } from '../lib/paperText.js'
 import { quickVoiceAvailable, createSpeaker, englishVoices, pickVoice, saveVoiceName, onVoicesChanged } from '../lib/quickVoice.js'
@@ -412,8 +412,14 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
   }
   const late = narrationLate(paper)
 
+  // Deleting the paper can't be undone (its audio and figures go too), so the
+  // button takes a second tap. Never the phone's "are you sure?" box.
+  const [removeArmed, setRemoveArmed] = useState(false)
   const remove = async () => {
-    if (await askDeletePaper(paper, () => audioRef.current?.pause())) onDeleted?.(paper.id)
+    if (!removeArmed) { setRemoveArmed(true); return }
+    setRemoveArmed(false)
+    audioRef.current?.pause()
+    try { await deletePaper(paper); onDeleted?.(paper.id) } catch (e) { setNudge(e.message || 'Couldn’t delete this paper.') }
   }
 
   // Captions are read aloud, so a figure change queues a fresh narration. The
@@ -550,7 +556,7 @@ export default function PaperReader({ paperId, showText, compact, onBack, onShow
                 try { await patch({ needs_narration: true }); requestNarration() } catch (e) { alert(e.message) }
               }}>Re-narrate with Alba</button>
             )}
-            <button className="btn-danger" onClick={remove}>Delete paper</button>
+            <button className="btn-danger" onClick={remove} onBlur={() => setRemoveArmed(false)}>{removeArmed ? 'Tap again to delete it' : 'Delete paper'}</button>
           </div>
           <div style={{ height: (canPlay || showQuickBar ? barH : 0) + 24 }} />
         </article>
@@ -710,9 +716,11 @@ function FigureEditor({ paperId, si, fig, context, onClose, onSave }) {
       setCaption(await describeFigure(img, context))
     } catch (x) { setMsg(x.message) } finally { setDescribing(false) }
   }
+  // Taking the figure off takes a second tap, as it can't be put back.
+  const [clearArmed, setClearArmed] = useState(false)
   const clear = async () => {
-    if (!confirm('Remove this figure?')) return
-    setBusy(true)
+    if (!clearArmed) { setClearArmed(true); return }
+    setClearArmed(false); setBusy(true)
     try { await onSave(null) } catch (x) { setMsg(x.message); setBusy(false) }
   }
 
@@ -735,7 +743,7 @@ function FigureEditor({ paperId, si, fig, context, onClose, onSave }) {
         </button>
         {msg && <div className="papers-note papers-note-error">{msg}</div>}
         <button type="button" className="rail-log" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
-        {fig?.path && <div className="mind-links"><button type="button" className="mind-link" disabled={busy} onClick={clear}>Delete</button></div>}
+        {fig?.path && <div className="mind-links"><button type="button" className={'mind-link' + (clearArmed ? ' armed' : '')} disabled={busy} onClick={clear} onBlur={() => setClearArmed(false)}>{clearArmed ? 'Tap again to delete' : 'Delete'}</button></div>}
       </div>
     </div>
   )

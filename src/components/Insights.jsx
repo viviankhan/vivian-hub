@@ -10,7 +10,7 @@ import SheetHead from './SheetHead.jsx'
 import { useMemo, useState } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
 import { InlineIcon } from './IconPicker.jsx'
-import { HoldRow } from './PickerRemove.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 import { Glyph } from '../lib/glyphs.jsx'
 import TrackerFolder, { Highlights } from './TrackerFolder.jsx'
 import { TrendColumns, RankedBars, abbrMoney } from './TrackerCharts.jsx'
@@ -42,6 +42,8 @@ export default function Insights({
   const [exportOpen, setExportOpen] = useState(false)
   const [mergeOpen, setMergeOpen] = useState(false)
   const [mergeNote, setMergeNote] = useState('')
+  // Hold a folder to show the ×s; × deletes it, with Undo (App.jsx puts everything back).
+  const removing = usePickerRemoveMode(folders.length)
 
   const range = useMemo(() => resolveRange(preset, custom), [preset, custom])
   const prevWindow = useMemo(() => prevRange(preset), [preset])
@@ -56,10 +58,7 @@ export default function Insights({
     }
     onAddFolder(f); setOpenId(f.id); setNewOpen(false)
   }
-  const deleteFolder = (f) => {
-    if (!confirm(`Delete the "${f.name}" tracker and all its entries? This can't be undone.`)) return
-    onDeleteFolder(f.id); setOpenId(null)
-  }
+  const deleteFolder = (f) => { onDeleteFolder(f.id); setOpenId(null) }
   const runMerge = (sourceId, targetId) => {
     const res = onMergeFolders(sourceId, targetId)
     setMergeOpen(false)
@@ -183,9 +182,13 @@ export default function Insights({
               <button onClick={() => setMergeNote('')} style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 15, cursor: 'pointer', flexShrink: 0 }}>✕</button>
             </div>
           )}
+          <PickerRemoveBar mode={removing} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
             {perFolder.map(({ folder: f, s }) => (
-              <HoldRow as="button" type="button" key={f.id} data-testid="tracker-card" onHold={() => deleteFolder(f)} onClick={() => setOpenId(f.id)} style={{ textAlign: 'left', background: 'white', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>
+              <HoldRow key={f.id} role="button" tabIndex={0} className="tracker-card" data-testid="tracker-card" mode={removing} onClick={() => setOpenId(f.id)}
+                onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') setOpenId(f.id) }}
+                style={{ position: 'relative', textAlign: 'left', background: 'white', border: '1px solid var(--border)', borderRadius: 14, padding: '14px 16px', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>{control => <>
+                {control.shown && <PickerRemoveButton control={control} label={`the ${f.name} records`} verb="Delete" onRemove={() => deleteFolder(f)} quiet />}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                   <span style={{ width: 34, height: 34, borderRadius: 10, background: (f.color || '#4A9EB5') + '22', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: f.color || '#4A9EB5', flexShrink: 0 }}><Glyph id={f.icon || 'briefcase'} size={19} color="currentColor" /></span>
                   <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
@@ -198,7 +201,7 @@ export default function Insights({
                 {taggedCount(f.id) > 0 && (
                   <div style={{ fontSize: 10.5, color: 'var(--teal)', marginTop: 3, fontWeight: 600 }}>{taggedCount(f.id)} from tagged tasks</div>
                 )}
-              </HoldRow>
+              </>}</HoldRow>
             ))}
             <button onClick={() => setNewOpen(true)} style={{ background: 'transparent', border: '2px dashed var(--border)', borderRadius: 14, padding: '14px 16px', cursor: 'pointer', color: 'var(--muted)', fontFamily: 'DM Sans,sans-serif', fontWeight: 700, fontSize: 14, minHeight: 108 }}>+ New tracker</button>
           </div>

@@ -45,8 +45,9 @@ export function WebConnect({ onChange, onStatus }) {
   const here = useMemo(() => thisDevice(navigator.userAgent, navigator.maxTouchPoints), [])
   const [name, setName] = useState(here.name)
   const [copied, setCopied] = useState('')
+  const [byHand, setByHand] = useState('')   // what to copy yourself, when the clipboard can't be written
   const copy = async (what, text) => {
-    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { window.prompt('Copy this:', text) }
+    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { setByHand(text) }
   }
 
   if (!webSyncAvailable) return <div className="mind-field wide" data-testid="web-setup"><span>Sign in to connect websites.</span></div>
@@ -102,12 +103,14 @@ export function WebConnect({ onChange, onStatus }) {
                   <li>If an older NextDNS profile conflicts, replace only that profile, not unrelated profiles.{here.kind !== 'Mac' && ' They’re in General → VPN & Device Management.'}</li>
                 </ol>
                 {here.kind !== 'Mac' && <div className="mind-links left"><button type="button" className="mind-link" data-testid="dns-copy-profile" onClick={() => copy('profile', deviceProfileUrl(src.profile_id, called))}>{copied === 'profile' ? 'Copied' : 'Nothing downloaded? Copy the link for Safari'}</button></div>}
+                {byHand && <input readOnly value={byHand} aria-label="Copy this" onFocus={e => e.target.select()} />}
               </>
             ) : here.kind === 'Android' ? (
               <span>On Android, install the NextDNS app and enter the ID <b>{src.profile_id}</b> in its settings.</span>
             ) : (
               <>
                 <button type="button" data-testid="dns-copy" style={{ ...go, marginTop: 8 }} onClick={() => copy('dns', dnsAddress(src.profile_id, called))}>{copied === 'dns' ? 'Copied' : 'Copy the address'}</button>
+                {byHand && <input readOnly value={byHand} aria-label="Copy this" onFocus={e => e.target.select()} />}
                 <ol className="mind-steps">
                   <li>In Chrome or Edge settings, search for <b>secure DNS</b>.</li>
                   <li>Choose a custom provider and paste the address.</li>
@@ -171,7 +174,7 @@ const sub = { fontSize: 12, color: 'var(--muted)', lineHeight: 1.45, margin: '0 
 // Settings → Connections. `music`: { lb, note, save(name), sync() } from the
 // mind watch (absent until it has loaded). `focus`: 'web' | 'music' | 'place',
 // the part to bring into view (search lands here).
-export default function Connections({ music = null, focus = null }) {
+export default function Connections({ music = null, focus = null, pushUndo = null }) {
   const [ws, setWs] = useState(null)
   const refs = { web: useRef(null), music: useRef(null), place: useRef(null) }
   useEffect(() => { const el = focus && refs[focus]?.current; if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80) }, [focus])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -198,7 +201,7 @@ export default function Connections({ music = null, focus = null }) {
         <div style={head}><span style={h}>Location &amp; phone signals</span></div>
         <p style={sub}>Choose what Bloom can log from your phone.</p>
         {placeHooksAvailable ? <PlaceHookSetup /> : <p style={sub}>Sign in to set these up.</p>}
-        <VisitMemory />
+        <VisitMemory pushUndo={pushUndo} />
       </div>
 
       <p style={{ ...sub, marginTop: 14 }}>Calendars from Google, Apple or Outlook are in Settings, under <b>Calendars</b>.</p>

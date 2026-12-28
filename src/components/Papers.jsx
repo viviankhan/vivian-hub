@@ -9,11 +9,11 @@
 // ─────────────────────────────────────────────────────────────
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
-import { papersAvailable, listPapers, listProgress, narrationState, sendPdfToServer, askDeletePaper } from '../lib/papers.js'
+import { papersAvailable, listPapers, listProgress, narrationState, sendPdfToServer, deletePaper } from '../lib/papers.js'
 import { formatTime } from '../lib/paperText.js'
 import PaperReader from './PaperReader.jsx'
 import PaperAdd from './PaperAdd.jsx'
-import { HoldRow } from './PickerRemove.jsx'
+import { HoldRow, PickerRemoveBar, PickerRemoveButton, usePickerRemoveMode } from './PickerRemove.jsx'
 import { readPdf, saveWalkthrough } from '../lib/paperImport.js'
 
 const OPEN_KEY = 'bloom_paper_open'
@@ -63,14 +63,16 @@ export default function Papers({ hidden, onShow }) {
     setUploads(u => [...u, ...files.map((f, i) => ({ key: `${now}-${i}-${f.name}`, file: f, name: f.name.replace(/\.pdf$/i, ''), status: 'waiting', tries: 0 }))])
     setView('library')
   }
-  // Hold a paper on the shelf for the same question its own page asks.
+  // Hold a paper on the shelf to show the ×s; × deletes it (its audio and figures
+  // go with it, so there's no Undo).
+  const held = usePickerRemoveMode((papers || []).length)
   const closePaper = () => {
     setOpenId(null)
     try { localStorage.removeItem(OPEN_KEY) } catch {}
     toLibrary()
   }
   const removePaper = async (p) => {
-    if (!await askDeletePaper(p)) return
+    try { await deletePaper(p) } catch (e) { setErr(e.message || 'Couldn’t delete this paper.'); return }
     if (p.id === openId) closePaper()
     else refresh()
   }
@@ -160,8 +162,9 @@ export default function Papers({ hidden, onShow }) {
               Nothing on the shelf yet. Add a PDF and it comes back as a walkthrough you can listen to.
             </div>
           )}
+          <PickerRemoveBar mode={held} />
           <div className="papers-list">
-            {(papers || []).map(p => <PaperCard key={p.id} p={p} prog={progress[p.id]} playing={p.id === openId} onOpen={() => open(p.id)} onHold={() => removePaper(p)} />)}
+            {(papers || []).map(p => <PaperCard key={p.id} p={p} prog={progress[p.id]} playing={p.id === openId} mode={held} onOpen={() => open(p.id)} onRemove={() => removePaper(p)} />)}
           </div>
         </div>
       )}
@@ -182,7 +185,7 @@ export default function Papers({ hidden, onShow }) {
   )
 }
 
-function PaperCard({ p, prog, playing, onOpen, onHold }) {
+function PaperCard({ p, prog, playing, mode, onOpen, onRemove }) {
   const state = narrationState(p)
   const pos = prog?.position_seconds || 0
   let where = 'Not started'
@@ -198,7 +201,9 @@ function PaperCard({ p, prog, playing, onOpen, onHold }) {
     failed: 'Alba retrying',
   }[state]
   return (
-    <HoldRow as="button" type="button" className={`papers-card card ${playing ? 'is-open' : ''}`} onClick={onOpen} onHold={onHold}>
+    <HoldRow role="button" tabIndex={0} className={`papers-card card ${playing ? 'is-open' : ''}`} mode={mode} onClick={onOpen}
+      onKeyUp={e => { if (e.key === 'Enter' || e.key === ' ') onOpen() }}>{control => <>
+      {control.shown && <PickerRemoveButton control={control} label={p.title} verb="Delete" onRemove={onRemove} quiet />}
       <div className="papers-card-title">{p.title}</div>
       <div className="papers-meta">{[p.authors, p.journal, p.year].filter(Boolean).join(' · ')}</div>
       <div className="papers-card-foot">
@@ -206,7 +211,7 @@ function PaperCard({ p, prog, playing, onOpen, onHold }) {
         <span className={`papers-badge is-${state}`}>{status}</span>
         {!['reading', 'readfailed'].includes(state) && (state !== 'pending' || where !== 'Not started') && <span>{where}</span>}
       </div>
-    </HoldRow>
+    </>}</HoldRow>
   )
 }
 

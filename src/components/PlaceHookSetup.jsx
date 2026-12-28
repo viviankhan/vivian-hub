@@ -25,6 +25,8 @@ export default function PlaceHookSetup() {
   const [err, setErr] = useState('')
   const [last, setLast] = useState(null)       // what has arrived; null until read
   const [copied, setCopied] = useState('')
+  const [byHand, setByHand] = useState('')   // a link to copy yourself, when the clipboard can't be written
+  const [renewArmed, setRenewArmed] = useState(false)   // Replace link takes two taps: the old link stops working
   const [app, setApp] = useState('')
   const places = useMemo(() => getSavedPlaces(), []), regions = regionsFrom(places).length
   const onPhone = useMemo(() => !['Mac', 'computer'].includes(thisDevice(navigator.userAgent, navigator.maxTouchPoints).kind), [])
@@ -42,10 +44,13 @@ export default function PlaceHookSetup() {
   }
   useEffect(() => { if (onPhone) loadKey() }, [onPhone])
   const copy = async (what, text) => {
-    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { window.prompt('Copy this link:', text) }
+    try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) } catch { setByHand(text) }
   }
+  // Replacing the link can't be undone (OwnTracks and the shortcuts keep the old one
+  // until they're set up again), so it takes a second tap, never the phone's question.
   const renew = () => {
-    if (window.confirm('Replace this link? OwnTracks and shortcuts using the old link will stop until you reconnect them.')) loadKey(true)
+    if (!renewArmed) { setRenewArmed(true); return }
+    setRenewArmed(false); loadKey(true)
   }
   // `what` names the button for "Copied"; `words` is what it says until then.
   const linkButton = (what, words, url) => <button type="button" style={{ ...btn, marginTop:8 }} disabled={!key} data-testid={`copy-${what}`} onClick={() => copy(what, url(key))}>{copied === what ? 'Copied' : words}</button>
@@ -110,7 +115,9 @@ export default function PlaceHookSetup() {
           {linkButton('asleep', 'Copy the going to bed link', k => signalUrl(k, 'asleep'))}
         </details>
 
-        <p style={{ ...small, marginTop:12 }}>Keep these links private. Anyone with one can submit check-ins as you.{key && <> <button type="button" className="mind-link inline" data-testid="hook-renew" onClick={renew}>Replace link</button></>}</p>
+        {byHand && <input readOnly value={byHand} aria-label="Link to copy" onFocus={e => e.target.select()}
+          style={{ width:'100%', boxSizing:'border-box', marginTop:8, padding:'8px 10px', border:'1px solid var(--border)', borderRadius:10, fontFamily:'inherit', fontSize:13, background:'transparent', color:'var(--text)' }} />}
+        <p style={{ ...small, marginTop:12 }}>Keep these links private. Anyone with one can submit check-ins as you.{key && <> <button type="button" className={'mind-link inline' + (renewArmed ? ' armed' : '')} data-testid="hook-renew" onClick={renew} onBlur={() => setRenewArmed(false)}>{renewArmed ? 'Tap again to replace it. The old link stops working.' : 'Replace link'}</button></>}</p>
         {err && <p role="alert" style={{ ...small, color:'#A63A2B' }}>{err}</p>}
       </>}
     </div>

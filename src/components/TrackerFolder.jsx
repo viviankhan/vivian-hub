@@ -29,6 +29,22 @@ import {
 
 const SUBTABS = [['summary', 'Summary'], ['entries', 'Entries'], ['labels', 'Labels'], ['setup', 'Setup']]
 
+// Renaming happens in place: the name becomes a box to type in. Enter or tapping away
+// keeps the new name, Escape leaves it as it was. Never the phone's own pop-up box.
+const renameBtn = { background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 9px', fontSize: 11.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }
+function useRename(value, onSave) {
+  const [draft, setDraft] = useState(null)   // null while not renaming
+  const done = useRef(false)                 // the box is closing: ignore the blur that follows
+  const close = () => { done.current = true; setDraft(null) }
+  const keep = () => { if (done.current) return; const n = (draft ?? '').trim(); if (n && n !== value) onSave(n); close() }
+  return {
+    on: draft !== null,
+    start: () => { done.current = false; setDraft(value || '') },
+    field: (style) => <input autoFocus value={draft ?? ''} aria-label="Name" onChange={e => setDraft(e.target.value)} onBlur={keep}
+      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); keep() } else if (e.key === 'Escape') { e.stopPropagation(); close() } }} style={style} />,
+  }
+}
+
 // Which labels a task carries — the extra `cats` list when it has one, else its
 // single primary label.
 export function taskLabelIds(task) {
@@ -47,6 +63,7 @@ export default function TrackerFolder({
   // A brand-new / empty tracker opens on Entries so you can log right away.
   const [sub, setSub] = useState(entries.length === 0 ? 'entries' : 'summary')
   const [exportOpen, setExportOpen] = useState(false)
+  const naming = useRename(folder.name, onRename)
   const fEntries = useMemo(() => entries.filter(e => inRange(e.date, range)), [entries, range])
   const prevEntries = useMemo(() => prevWindow ? entries.filter(e => inRange(e.date, prevWindow)) : null, [entries, prevWindow])
 
@@ -70,9 +87,9 @@ export default function TrackerFolder({
         <span style={{ width: 34, height: 34, borderRadius: 10, background: (folder.color || '#4A9EB5') + '22', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: folder.color || '#4A9EB5', flexShrink: 0 }}>
           <Glyph id={folder.icon || 'briefcase'} size={20} color="currentColor" />
         </span>
-        <div className="serif" style={{ fontSize: 24, fontWeight: 700, color: 'var(--forest)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{folder.name}</div>
-        <button onClick={() => { const n = prompt('Rename tracker', folder.name); if (n && n.trim()) onRename(n.trim()) }}
-          style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 9, padding: '6px 11px', fontSize: 12.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Rename</button>
+        {naming.on ? naming.field({ flex: 1, minWidth: 0, border: 0, borderBottom: '1px solid var(--border)', background: 'none', padding: '2px 4px', font: "700 24px 'Cormorant Garamond', Georgia, serif", color: 'var(--forest)' })
+          : <div className="serif" style={{ fontSize: 24, fontWeight: 700, color: 'var(--forest)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{folder.name}</div>}
+        {!naming.on && <button onClick={naming.start} style={{ ...renameBtn, borderRadius: 9, padding: '6px 11px', fontSize: 12.5 }}>Rename</button>}
         <button onClick={onDelete}
           style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 9, padding: '6px 11px', fontSize: 12.5, color: 'var(--coral)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Delete</button>
       </div>
@@ -211,6 +228,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
   const [more, setMore] = useState(false)     // show contractor/time/miles/bill section
   const [f, setF] = useState(blankEntry)
   const [addingCat, setAddingCat] = useState(false)
+  const [addingPerson, setAddingPerson] = useState(false)
   const [scanMsg, setScanMsg] = useState('')
   const [scanning, setScanning] = useState(false)
   const [fromTask, setFromTask] = useState(null)   // the task this form was filled from
@@ -282,7 +300,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
     addCategory(c); set('categoryId', c.id); setAddingCat(false)
   }
   const choosePerson = (v) => {
-    if (v === '__newp') { const n = prompt('New person / contractor name'); if (n && n.trim() && addPerson) { const p = addPerson({ name: n.trim() }); if (p?.id) set('personId', p.id) } }
+    if (v === '__newp') { if (addPerson) setAddingPerson(true) }
     else set('personId', v)
   }
 
@@ -418,6 +436,8 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
           </div>
 
           {addingCat && <InlineCategoryAdd onAdd={commitNewCat} onCancel={() => setAddingCat(false)} />}
+          {addingPerson && <InlineNameAdd title="New person / contractor" placeholder="e.g. Joe (contractor)"
+            onAdd={name => { const p = addPerson({ name }); if (p?.id) set('personId', p.id); setAddingPerson(false) }} onCancel={() => setAddingPerson(false)} />}
 
           <Field label="Note — what was it for"><input value={f.note} onChange={e => set('note', e.target.value)} placeholder="e.g. Roof leak over room 2" style={inputStyle} /></Field>
 
@@ -448,6 +468,55 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
           {rows.map((e, i) => <EntryRow key={e.id} mode={removing} entry={e} folder={folder} people={people} onDelete={() => onDelete(e.id)} last={i === rows.length - 1} />)}
         </div>}
     </>
+  )
+}
+
+// One name, typed in place: a new person from the entry form. Looks like InlineCategoryAdd.
+function InlineNameAdd({ title, placeholder, onAdd, onCancel }) {
+  const [name, setName] = useState('')
+  const add = () => { if (name.trim()) onAdd(name.trim()) }
+  return (
+    <div style={{ background: '#F7FBFB', border: '1px dashed #cdeae6', borderRadius: 12, padding: '12px 14px', margin: '2px 0 12px' }}>
+      <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--teal)', marginBottom: 8 }}>{title}</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input value={name} autoFocus onChange={e => setName(e.target.value)} placeholder={placeholder} style={{ ...inputStyle, flex: 1, minWidth: 150 }} onKeyDown={e => { if (e.key === 'Enter') add() }} />
+        <button onClick={add} disabled={!name.trim()} style={primaryBtn(!!name.trim())}>Add</button>
+        <button onClick={onCancel} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontSize: 12.5 }}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
+// A category on the Setup tab: its kind, Rename in place, and ✕ (or the × after a hold).
+function CategoryRow({ c, mode, kindChip, onKind, onRename, onRemove }) {
+  const naming = useRename(c.name, onRename)
+  return (
+    <HoldRow data-testid="record-category" mode={mode} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid #F1EEF3' }}>{control => <>
+      <span style={{ width: 12, height: 12, borderRadius: 4, background: c.color, flexShrink: 0 }} />
+      {naming.on ? naming.field({ ...inputStyle, flex: 1, minWidth: 0, padding: '5px 9px', fontSize: 13.5 })
+        : <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>}
+      <button onClick={onKind} title="Toggle income/expense" style={{ ...kindChip(c.kind), cursor: 'pointer' }}>{c.kind === 'income' ? 'Income' : 'Expense'}</button>
+      {!naming.on && <button onClick={naming.start} style={renameBtn}>Rename</button>}
+      {control.shown ? <PickerRemoveButton control={control} label={c.name} verb="Delete" onRemove={onRemove} />
+        : <button onClick={onRemove} aria-label={`Delete ${c.name}`} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>}
+    </>}</HoldRow>
+  )
+}
+
+// A person on the Setup tab, the same way.
+function PersonRow({ w, mode, last, detail, onRename, onRemove }) {
+  const naming = useRename(w.name, onRename)
+  return (
+    <HoldRow data-testid="record-person" mode={mode} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: last ? 'none' : '1px solid #F1EEF3' }}>{control => <>
+      <span style={{ width: 12, height: 12, borderRadius: 4, background: w.color, flexShrink: 0 }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {naming.on ? naming.field({ ...inputStyle, padding: '5px 9px', fontSize: 14 }) : <div style={{ fontSize: 14, color: 'var(--text)', fontWeight: 600 }}>{w.name}</div>}
+        {detail && <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{detail}</div>}
+      </div>
+      {!naming.on && <button onClick={naming.start} style={renameBtn}>Rename</button>}
+      {control.shown ? <PickerRemoveButton control={control} label={w.name} onRemove={onRemove} />
+        : <button onClick={onRemove} aria-label={`Remove ${w.name}`} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>}
+    </>}</HoldRow>
   )
 }
 
@@ -698,7 +767,7 @@ function FolderLabels({ folder, categories = [], labelMeta = {}, updateLabelMeta
                 <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12, lineHeight: 1.55 }}>
                   These appear on the add-task sheet the moment you tag a task “{c.label}”, and land straight on its record here.
                 </div>
-                <button onClick={() => { if (confirm(`Stop recording “${c.label}” in ${folder.name}? The label itself stays; what it recorded here is removed.`)) detach(c) }}
+                <button onClick={() => detach(c)}
                   style={{ marginTop: 16, fontSize: 12, padding: '8px 14px', borderRadius: 10, border: '1px solid var(--border)', background: 'white', color: 'var(--coral)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif', fontWeight: 700 }}>
                   Stop recording this in {folder.name}
                 </button>
@@ -751,18 +820,28 @@ function Setup({ pushUndo = null, folder, onUpdateFolder, people, entries, addCa
   const saveBudget = () => onUpdateFolder({ budgetMoney: bMoney === '' ? null : Number(bMoney), budgetHours: Number(bHours) || null })
 
   const kindChip = (kind) => ({ fontSize: 10.5, fontWeight: 700, borderRadius: 6, padding: '2px 7px', flexShrink: 0, color: kind === 'income' ? '#0a7d3c' : 'var(--coral)', background: kind === 'income' ? '#E7F6EC' : '#FBEDE7', border: `1px solid ${kind === 'income' ? '#bfe3c6' : '#f3d3c8'}` })
-  // Each asks the same question from its ✕ and from holding its row.
-  const askCategory = (c) => { if (confirm(`Delete "${c.name}"? Entries in it keep their amount but show as Uncategorized.`)) deleteCategory(c.id) }
-  const askPerson = (w) => { if (confirm(`Remove ${w.name}? Their entries stay but show no one.`)) deletePerson(w.id) }
-  const catRow = (c) => (
-    <HoldRow key={c.id} data-testid="record-category" onHold={() => askCategory(c)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderBottom: '1px solid #F1EEF3' }}>
-      <span style={{ width: 12, height: 12, borderRadius: 4, background: c.color, flexShrink: 0 }} />
-      <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
-      <button onClick={() => updateCategory(c.id, { kind: c.kind === 'income' ? 'expense' : 'income' })} title="Toggle income/expense" style={{ ...kindChip(c.kind), cursor: 'pointer' }}>{c.kind === 'income' ? 'Income' : 'Expense'}</button>
-      <button onClick={() => { const n = prompt('Rename category', c.name); if (n && n.trim()) updateCategory(c.id, { name: n.trim() }) }} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 9px', fontSize: 11.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Rename</button>
-      <button onClick={() => askCategory(c)} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>
-    </HoldRow>
-  )
+  // Deleting is a hold that shows the ×s, or the row's own ✕, and an Undo: never the
+  // phone's "are you sure?" box. A deleted category's entries keep their amount and
+  // show as Uncategorized until it's back; a removed person's entries show no one.
+  const catsNow = useRef(cats); catsNow.current = cats
+  const peopleNow = useRef(people); peopleNow.current = people
+  const removeCategory = (c) => {
+    const at = cats.findIndex(x => x.id === c.id)
+    deleteCategory(c.id)
+    pushUndo?.(`deleted the “${c.name}” category`, () => {
+      const now = catsNow.current
+      if (!now.some(x => x.id === c.id)) onUpdateFolder({ categories: [...now.slice(0, at), c, ...now.slice(at)] })
+    })
+  }
+  const removePerson = (w) => {
+    deletePerson(w.id)
+    pushUndo?.(`removed ${w.name}`, () => { if (!peopleNow.current.some(p => p.id === w.id)) addPerson(w) })
+  }
+  const removingCats = usePickerRemoveMode(cats.length)
+  const removingPeople = usePickerRemoveMode(people.length)
+  const catRow = (c) => <CategoryRow key={c.id} c={c} mode={removingCats} kindChip={kindChip}
+    onKind={() => updateCategory(c.id, { kind: c.kind === 'income' ? 'expense' : 'income' })}
+    onRename={name => updateCategory(c.id, { name })} onRemove={() => removeCategory(c)} />
 
   return (
     <>
@@ -770,6 +849,7 @@ function Setup({ pushUndo = null, folder, onUpdateFolder, people, entries, addCa
       <div style={card}>
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>Categories</div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>Every entry is filed under a category. Income categories add to revenue; expense categories to spending.</div>
+        <PickerRemoveBar mode={removingCats} />
         {incomeCategories(folder).length > 0 && <>{incomeCategories(folder).map(catRow)}</>}
         {expenseCategories(folder).length > 0 && <>{expenseCategories(folder).map(catRow)}</>}
         {cats.length === 0 && <div style={{ fontSize: 12.5, color: 'var(--muted)', marginBottom: 8 }}>No categories yet — add your first below.</div>}
@@ -786,20 +866,13 @@ function Setup({ pushUndo = null, folder, onUpdateFolder, people, entries, addCa
       <div style={card}>
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>People</div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>Anyone you pay or who does work — yourself, staff, contractors, vendors. Attach them to entries with “Paid to / who”.</div>
+        <PickerRemoveBar mode={removingPeople} />
         {people.length > 0 && people.map((w, i) => {
           const mins = entries.filter(e => e.personId === w.id).reduce((a, e) => a + num(e.yourMins), 0)
           const paid = entries.filter(e => e.personId === w.id && categoryKind(folder, e.categoryId) === 'expense').reduce((a, e) => a + num(e.amount), 0)
-          return (
-            <HoldRow key={w.id} data-testid="record-person" onHold={() => askPerson(w)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: i < people.length - 1 ? '1px solid #F1EEF3' : 'none' }}>
-              <span style={{ width: 12, height: 12, borderRadius: 4, background: w.color, flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, color: 'var(--text)', fontWeight: 600 }}>{w.name}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{w.role ? w.role + ' · ' : ''}{paid ? fmtMoney(paid, sym) + ' paid' : ''}{paid && mins ? ' · ' : ''}{mins ? fmtHours(mins) + ' your time' : ''}</div>
-              </div>
-              <button onClick={() => { const n = prompt('Rename person', w.name); if (n && n.trim()) updatePerson(w.id, { name: n.trim() }) }} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 9px', fontSize: 11.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }}>Rename</button>
-              <button onClick={() => askPerson(w)} style={{ background: 'none', border: 'none', color: '#B9B3AC', fontSize: 15, cursor: 'pointer', padding: '0 2px' }}>✕</button>
-            </HoldRow>
-          )
+          const detail = `${w.role ? w.role + ' · ' : ''}${paid ? fmtMoney(paid, sym) + ' paid' : ''}${paid && mins ? ' · ' : ''}${mins ? fmtHours(mins) + ' your time' : ''}`
+          return <PersonRow key={w.id} w={w} mode={removingPeople} last={i === people.length - 1} detail={detail}
+            onRename={name => updatePerson(w.id, { name })} onRemove={() => removePerson(w)} />
         })}
         <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div style={{ flex: 2, minWidth: 150 }}><label style={labelStyle}>Name</label><input value={pName} onChange={e => setPName(e.target.value)} placeholder="e.g. Joe (contractor)" style={inputStyle} onKeyDown={e => e.key === 'Enter' && addP()} /></div>
@@ -879,7 +952,7 @@ function Setup({ pushUndo = null, folder, onUpdateFolder, people, entries, addCa
             </div>
             <button onClick={() => {
               const t = otherFolders.find(f => f.id === mergeTarget)
-              if (t && confirm(`Merge “${folder.name}” into “${t.name}”? Entries and people move across and this folder is removed.`)) onMergeInto(mergeTarget)
+              if (t) onMergeInto(mergeTarget)
             }} disabled={!mergeTarget} style={primaryBtn(!!mergeTarget)}>Merge</button>
           </div>
         </div>

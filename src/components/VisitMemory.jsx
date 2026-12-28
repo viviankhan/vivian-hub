@@ -8,7 +8,7 @@ import { trackingEnabled, setTracking, getVisits, VISITS_EVENT } from '../lib/vi
 
 const small = { fontSize:12, color:'var(--muted)', lineHeight:1.5, margin:'4px 0 0' }
 
-export default function VisitMemory() {
+export default function VisitMemory({ pushUndo = null }) {
   const [on, setOn] = useState(false)
   const [count, setCount] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -25,10 +25,16 @@ export default function VisitMemory() {
     catch (e) { setErr(e && e.code === 1 ? 'Location is blocked for Bloom — allow it in your device settings first.' : 'Couldn’t get your location just now. Try again.') }
     finally { setBusy(false) }
   }
+  // One tap forgets them; Undo puts the list back as it was.
   const clear = () => {
-    if (!confirm('Forget every place Bloom has remembered you at on this device?')) return
+    let before = null
+    try { before = localStorage.getItem('bloom_visits') } catch {}
     try { localStorage.removeItem('bloom_visits') } catch {}
     try { window.dispatchEvent(new Event(VISITS_EVENT)) } catch {}
+    pushUndo?.('forgot the places Bloom remembered', () => {
+      try { if (before != null) localStorage.setItem('bloom_visits', before) } catch {}
+      try { window.dispatchEvent(new Event(VISITS_EVENT)) } catch {}
+    })
   }
   if (!geolocationSupported()) return null
   return (

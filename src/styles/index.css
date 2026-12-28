@@ -2454,7 +2454,7 @@ button.fx-new-pic { cursor: pointer; } div.fx-new-pic { width: 90px; height: 90p
 /* ── PAPERS (listen to scientific papers) ─────────────────────── */
 .papers-lib-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .papers-list { display: flex; flex-direction: column; gap: 12px; }
-.papers-card { display: block; width: 100%; text-align: left; padding: 16px 18px; cursor: pointer; font-family: inherit; color: var(--text); }
+.papers-card { position: relative; display: block; width: 100%; text-align: left; padding: 16px 18px; cursor: pointer; font-family: inherit; color: var(--text); }
 .papers-card.is-open { box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 45%, transparent), 0 6px 22px rgba(120,150,190,.10); }
 .papers-card-title { font-family: 'Iowan Old Style', Charter, Georgia, 'Times New Roman', serif; font-size: 18px; line-height: 1.3; font-weight: 600; margin-bottom: 4px; }
 .papers-meta { display: block; font-size: 12.5px; color: var(--muted); }
@@ -2823,6 +2823,7 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 .picker-hold-row .picker-remove-action[data-revealed=true] { margin: -11px; }
 /* In a row with buttons of its own, it sits on the corner of the icon (or of the chip). */
 .picker-remove-action.on-corner { position: absolute; z-index: 1; left: -22px; top: -22px; }
+.tracker-card .picker-remove-action.on-corner, .papers-card .picker-remove-action.on-corner { left: -10px; top: -10px; }
 .inbox-row { position: relative; }
 .inbox-row > .picker-remove-action.on-corner { left: -19px; top: calc(50% - 35px); }
 /* While a list's ×s show (PickerRemove.jsx): the bar with Done, laid over the line

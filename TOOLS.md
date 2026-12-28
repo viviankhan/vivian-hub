@@ -28,7 +28,8 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Undo anything | `pushUndo(label, undo)` | Several changes, one Undo: `asOneUndo(run)`. Both come from `App.jsx` |
 | Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js`. The words on the add line: `addWords.js`, from what the list is of (`listKind.js`) |
 | Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet once there's something in it; asking how it went is the blob's | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
-| Delete from a list | Hold it: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx` | A note on the corkboard is different: tapping its tape deletes it |
+| Delete anything | Hold it to show the ×s: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx`, then `pushUndo`. Never the phone's own box (`tests/noPhoneDialogs.test.mjs` fails on `confirm` or `prompt`) | A note on the corkboard is different: tapping its tape deletes it. Something that can't be put back (a paper, a new link, restoring a version) takes a second tap on its own button, "Tap again to…", the `armed` link in `DayRail.jsx` |
+| Rename in place | `useRename` in `TrackerFolder.jsx`: the name becomes a box to type in | Enter or tapping away keeps it, Escape leaves it |
 | Drag to reorder | `reorder.js` | Steps, held and dragged: `NestedStepRows` (`NestedStepControls.jsx`), for the ones inside a step in the task sheet and for all of them in Focus. Saved by `orderSteps` (`stepList.js`) and `orderNested` (`nestedSteps.js`), for good or for one day; from Focus, `orderOf` (`Today.jsx`). On the timeline, `holdDrag.js` |
 
 ## Bloom asking or telling her something

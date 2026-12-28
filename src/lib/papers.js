@@ -71,14 +71,9 @@ export async function updatePaper(id, fields) {
     .eq('id', id).select('*').single())
 }
 
-// Asks, then deletes: the same question from the shelf and from inside the
-// paper. `before` runs once you've said yes. True when it's gone.
-export async function askDeletePaper(paper, before = null) {
-  if (!confirm(`Delete “${paper.title}”? Its audio and figures go too.`)) return false
-  try { before?.(); await deletePaper(paper); return true }
-  catch (e) { alert(e.message); return false }
-}
-
+// Deletes a paper, its audio and its figures. There is no putting it back, so the
+// shelf asks with a hold and a ×, and the paper's own button with a second tap:
+// never the phone's "are you sure?" box.
 export async function deletePaper(paper) {
   need()
   const uid = getUserId()

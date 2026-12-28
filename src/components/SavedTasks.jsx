@@ -129,10 +129,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
       presetDate={initialDate} presetText={editing.text} presetDur={editing.durationMins} presetIcon={editing.icon}
       presetColor={editing.color} presetCat={editing.cat} presetCats={editing.cats} presetDescription={editing.description}
       onSaveTemplate={draft => onUpdate ? onUpdate(editing.id, draft) : false}
-      onDelete={onDelete && (async () => {
-        if (!editing.automaticSavedRepeat && !window.confirm(`Remove “${editing.text}” from your saved tasks? Anything already on your days stays.`)) return
-        if (await onDelete(editing.id) !== false) setEditing(null)
-      })}
+      onDelete={onDelete && (async () => { if (await onDelete(editing.id) !== false) setEditing(null) })}
       onClose={() => setEditing(null)} />
   )
   if (pick) return (

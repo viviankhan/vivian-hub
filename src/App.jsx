@@ -365,7 +365,7 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
             {settingsTab==='customize'  && <Customization font={font} onFont={setFont} theme={theme} onTheme={setTheme} season={season} onSeason={setSeason} customColor={customColor} onCustomColor={setCustom} background={background} onBackground={setBackground} customBackground={customBg} onCustomBackground={setCustomBg} mobileBackground={mobileBackground} onMobileBackground={setMobileBackground} mobileCustomBackground={mobileCustomBg} onMobileCustomBackground={setMobileCustomBg} layout={layout} onLayout={setLayout} soundOn={soundOn} onSound={setSound} motions={motions} onMotions={pickMotions} onDoneIcon={pushPrefs} />}
 
             {settingsTab==='reminders'  && <NotificationsSettings events={events} commitments={commitments} recurring={recurring} locatedCount={locatedCount} pushUndo={pushUndo} />}
-            {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} />}
+            {settingsTab==='connections' && <Connections music={connect} focus={settingsFocus} pushUndo={pushUndo} />}
             {settingsTab==='calendars'  && <ExternalCalendars calendars={externalCalendars} statuses={calendarStatuses} onAdd={addCalendar} onToggle={toggleCalendar} onRemove={removeCalendar} onRefresh={refreshOneCalendar} onUpdate={updateCalendar} removed={removedCalendars} onPutBack={putBackCalendar} />}
             {settingsTab==='foodphotos' && <FoodPhotoSettings />}
             {settingsTab==='wardrobe' && <WardrobePage closet={daybreak?.closet} />}
@@ -3177,12 +3177,23 @@ export default function App() {
   const updateTrackerFolder = useCallback((id, changes) => {
     saveTrackerFolders(trackerFoldersRef.current.map(f => f.id === id ? { ...f, ...changes } : f))
   }, [saveTrackerFolders])
+  const writeLabelMeta = useCallback(next => {
+    labelMetaRef.current = next; registerLabelMeta(next)
+    setLabelMeta_(next); setLabelMeta(next).catch(reportSaveError)
+  }, [])
+  // Deleting a folder takes its entries, its people and the labels that filed into
+  // it along, and one Undo puts all of that back. Vivian (2026-12-27): deleting is
+  // never the phone's "are you sure?" box.
   const deleteTrackerFolder = useCallback(id => {
+    const at = trackerFoldersRef.current.findIndex(f => f.id === id), gone = trackerFoldersRef.current[at]
+    if (!gone) return
+    const entries = trackerEntriesRef.current.filter(e => e.folderId === id)
+    const people = trackerPeopleRef.current.filter(p => p.folderId === id)
+    const meta = labelMetaRef.current
     saveTrackerFolders(trackerFoldersRef.current.filter(f => f.id !== id))
     saveTrackerEntries(trackerEntriesRef.current.filter(e => e.folderId !== id))
     saveTrackerPeople(trackerPeopleRef.current.filter(p => p.folderId !== id))
     // Any label that filed into it stops pointing at a folder that's gone.
-    const meta = labelMetaRef.current
     const cleaned = {}
     let touched = false
     for (const [k, v] of Object.entries(meta)) {
@@ -3190,12 +3201,17 @@ export default function App() {
       if (folders.length !== (v.folders || []).length) touched = true
       cleaned[k] = { ...v, folders }
     }
-    if (touched) {
-      const clean = normalizeLabelMeta(cleaned)
-      labelMetaRef.current = clean; registerLabelMeta(clean)
-      setLabelMeta_(clean); setLabelMeta(clean).catch(reportSaveError)
-    }
-  }, [saveTrackerFolders, saveTrackerEntries, saveTrackerPeople])
+    if (touched) writeLabelMeta(normalizeLabelMeta(cleaned))
+    pushUndo(`deleted the “${gone.name}” records`, () => {
+      const now = trackerFoldersRef.current
+      if (!now.some(f => f.id === id)) saveTrackerFolders([...now.slice(0, at), gone, ...now.slice(at)])
+      const haveE = new Set(trackerEntriesRef.current.map(e => e.id))
+      saveTrackerEntries([...trackerEntriesRef.current, ...entries.filter(e => !haveE.has(e.id))])
+      const haveP = new Set(trackerPeopleRef.current.map(p => p.id))
+      saveTrackerPeople([...trackerPeopleRef.current, ...people.filter(p => !haveP.has(p.id))])
+      if (touched) writeLabelMeta(meta)
+    })
+  }, [saveTrackerFolders, saveTrackerEntries, saveTrackerPeople, writeLabelMeta, pushUndo])
 
   // Merge one record folder into another. Categories, people and entries move
   // across; labels that pointed at the old folder now point at the new one; and
@@ -3207,12 +3223,19 @@ export default function App() {
       people: trackerPeopleRef.current, sourceId, targetId,
     })
     if (!res) return null
+    const before = { folders: trackerFoldersRef.current, people: trackerPeopleRef.current, entries: trackerEntriesRef.current, meta: labelMetaRef.current }
     saveTrackerFolders(res.folders); saveTrackerPeople(res.people); saveTrackerEntries(res.entries)
-    const remapped = normalizeLabelMeta(remapLabelFolders(labelMetaRef.current, sourceId, targetId))
-    labelMetaRef.current = remapped; registerLabelMeta(remapped)
-    setLabelMeta_(remapped); setLabelMeta(remapped).catch(reportSaveError)
+    writeLabelMeta(normalizeLabelMeta(remapLabelFolders(labelMetaRef.current, sourceId, targetId)))
+    // Undo puts both folders back as they were; anything added since stays.
+    const keepNew = (now, after, was) => { const ids = new Set(after.map(x => x.id)); return [...was, ...now.filter(x => !ids.has(x.id))] }
+    pushUndo(`merged “${res.from}” into “${res.name}”`, () => {
+      saveTrackerFolders(keepNew(trackerFoldersRef.current, res.folders, before.folders))
+      saveTrackerPeople(keepNew(trackerPeopleRef.current, res.people, before.people))
+      saveTrackerEntries(keepNew(trackerEntriesRef.current, res.entries, before.entries))
+      writeLabelMeta(before.meta)
+    })
     return res
-  }, [saveTrackerFolders, saveTrackerPeople, saveTrackerEntries])
+  }, [saveTrackerFolders, saveTrackerPeople, saveTrackerEntries, writeLabelMeta, pushUndo])
 
   const addTrackerEntry = useCallback(entry => { saveTrackerEntries([...trackerEntriesRef.current, entry]) }, [saveTrackerEntries])
   const addTrackerEntries = useCallback(list => { saveTrackerEntries([...trackerEntriesRef.current, ...list]) }, [saveTrackerEntries])
@@ -3254,8 +3277,11 @@ export default function App() {
   const deleteTaskTemplate = id => {
     if (typeof id === 'string' && id.startsWith('tpl-auto-repeat-')) {
       const copy = savedRepeats.generated.find(t => t.id === id)
-      if (!copy || !window.confirm('Remove “' + (copy.text || 'task') + '” from Saved tasks? Anything already scheduled stays.')) return false
-      return savedRepeats.change(id, null).catch(e => { alert(e.message); return false })
+      if (!copy) return false
+      return savedRepeats.change(id, null).then(gone => {
+        if (gone) pushUndo('removed “' + (copy.text || 'task') + '” from Saved tasks', () => { savedRepeats.putBack(copy).catch(reportSaveError) })
+        return gone
+      }).catch(e => { alert(e.message); return false })
     }
     const at = manualTaskTemplates.findIndex(t => t.id === id)
     const gone = at >= 0 ? manualTaskTemplates[at] : null

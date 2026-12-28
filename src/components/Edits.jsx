@@ -12,6 +12,19 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'No more of the phone’s own “Are you sure?” boxes, anywhere',
+    changes: [
+      'You said it on the Thoughts page on Dec 27: “LOOK AT BLOOM AND HOW IT HANDLES DELETING”. That was fixed there and nowhere else. Records, Saved tasks, Papers, Versions and Connections were still using the phone’s pop-up. Now none of Bloom does, and a test keeps it that way.',
+      'Records: hold a folder, a category or a person to show the ×s, or tap its own ✕. It goes at once, with Undo. Deleting a folder or merging two folders has Undo too, and puts everything back: the entries, the people and the labels that filed into it.',
+      'Records: Rename happens in place. The name turns into a box you type in; Enter or tapping away keeps it, and a new person from the entry form is typed the same way.',
+      'Saved tasks: the Delete inside a saved task no longer asks first. It goes with Undo, like deleting from the list did already.',
+      'Papers: hold a paper on the shelf to show the ×s. Inside a paper, Delete paper and a figure’s Delete take a second tap, “Tap again to delete”, because the audio and figures can’t come back.',
+      'Versions: Restore takes a second tap instead of the phone’s question. Replace link in Connections does the same, and Forget them (remembered places) has Undo.',
+      'When a link can’t be copied to the clipboard, it shows in a box you can copy from, not in a pop-up.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Bloom keeps your pauses in Focus, and knows Khan Academy is Khan Academy',
     changes: [
       'A finished task with pauses in it now says how much of it you worked, after its times: “8:31 – 9:34 PM (1h 3m) · 48 min worked”. Yesterday’s “shows how long it took” counted the pauses as work.',

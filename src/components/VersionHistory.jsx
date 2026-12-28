@@ -9,7 +9,7 @@
 // Different from Settings → History, which undoes one task/event change at a
 // time and leaves everything else alone.
 import { useEffect, useState, useCallback } from 'react'
-import { listVersions, restoreTo, restoreToTime, changesSince, changesSinceTime, KEEP_MS } from '../lib/versions.js'
+import { listVersions, restoreTo, restoreToTime, changesSinceTime, KEEP_MS } from '../lib/versions.js'
 
 const QUICK = [
   { label: '15 min ago', ms: 15 * 60 * 1000 },
@@ -48,6 +48,15 @@ const btn = {
 export default function VersionHistory() {
   const [versions, setVersions] = useState(null)
   const [open, setOpen] = useState({})
+  // Restoring moves all of Bloom back, so its button takes a second tap (the restore
+  // itself can be undone from here after). Never the phone's "are you sure?" box.
+  const [armed, setArmed] = useState('')
+  const arm = (key) => { if (armed === key) { setArmed(''); return true } setArmed(key); return false }
+  const restoreBtn = (key, words = 'Restore') => ({
+    onBlur: () => setArmed(''),
+    style: armed === key ? { ...btn, color: 'var(--coral)', borderColor: 'var(--coral)' } : btn,
+    children: armed === key ? 'Tap again to restore' : words,
+  })
   const [busy, setBusy] = useState(null)   // message while a restore runs
   const [quickCounts, setQuickCounts] = useState({})
 
@@ -75,19 +84,16 @@ export default function VersionHistory() {
   }
 
   const restoreVersion = async (v, isStart) => {
+    if (!arm(isStart ? 'start' : `v:${v.seq}`)) return
     const seq = isStart ? v.firstSeq - 1 : v.seq
-    const count = await changesSince(seq)
-    const whenTxt = isStart ? `before ${when(v.start)}` : `at ${when(v.end)}`
-    if (!window.confirm(`Restore Bloom to how it was ${whenTxt}?\n\nThis puts back ${count} change${count === 1 ? '' : 's'} made since. You can undo it — the restore shows up here as its own version.`)) return
     setBusy('Restoring…')
     try { finish(await restoreTo(seq, { targetTs: isStart ? v.start : v.end })) }
     catch (e) { setBusy(null); alert(`Couldn’t restore: ${(e && e.message) || e}`) }
   }
 
   const restoreQuick = async (q) => {
+    if (!arm(`q:${q.label}`)) return
     const ts = Date.now() - q.ms
-    const count = quickCounts[q.label] || 0
-    if (!window.confirm(`Restore Bloom to how it was ${q.label === 'Yesterday' ? 'this time yesterday' : q.label} (${when(ts)})?\n\nThis puts back ${count} change${count === 1 ? '' : 's'} made since. You can undo it — the restore shows up here as its own version.`)) return
     setBusy('Restoring…')
     try { finish(await restoreToTime(ts)) }
     catch (e) { setBusy(null); alert(`Couldn’t restore: ${(e && e.message) || e}`) }
@@ -130,10 +136,10 @@ export default function VersionHistory() {
             {QUICK.map(q => {
               const n = quickCounts[q.label] || 0
               return (
-                <button key={q.label} type="button" disabled={!n} onClick={() => restoreQuick(q)}
+                <button key={q.label} type="button" disabled={!n} onClick={() => restoreQuick(q)} onBlur={() => setArmed('')}
                   title={n ? `Undo ${n} change${n === 1 ? '' : 's'}` : 'Nothing changed since then'}
-                  style={{ ...btn, opacity: n ? 1 : 0.45, cursor: n ? 'pointer' : 'default' }}>
-                  {q.label}{n ? ` · ${n}` : ''}
+                  style={{ ...btn, opacity: n ? 1 : 0.45, cursor: n ? 'pointer' : 'default', ...(armed === `q:${q.label}` ? { color: 'var(--coral)', borderColor: 'var(--coral)' } : {}) }}>
+                  {armed === `q:${q.label}` ? 'Tap again to restore' : `${q.label}${n ? ` · ${n}` : ''}`}
                 </button>
               )
             })}
@@ -167,7 +173,7 @@ export default function VersionHistory() {
                           )}
                         </div>
                         {!current && (
-                          <button type="button" style={btn} onClick={() => restoreVersion(v, false)}>Restore</button>
+                          <button type="button" onClick={() => restoreVersion(v, false)} {...restoreBtn(`v:${v.seq}`)} />
                         )}
                       </div>
                       {!v.restore && items.length > 0 && (
@@ -196,7 +202,7 @@ export default function VersionHistory() {
               <div style={{ flex: 1, fontSize: 13, color: 'var(--muted)' }}>
                 Before {when(oldest.start)} — the oldest point saved on this device
               </div>
-              <button type="button" style={btn} onClick={() => restoreVersion(oldest, true)}>Restore</button>
+              <button type="button" onClick={() => restoreVersion(oldest, true)} {...restoreBtn('start')} />
             </div>
           )}
         </>

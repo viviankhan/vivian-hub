@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { currentStorageUser, confirmedRepeatChecks, getSavedRepeats, insertSavedRepeat, suppressSavedRepeat, updateSavedRepeat } from './storage.js'
+import { currentStorageUser, confirmedRepeatChecks, getSavedRepeats, insertSavedRepeat, restoreSavedRepeat, suppressSavedRepeat, updateSavedRepeat } from './storage.js'
 import { repeatSaveReview, savedMatch, taskName, templateFromRepeat } from './savedTasks.js'
 import { missing } from './coverage.js'
 import { isMedSync } from './lifelog.js'
@@ -117,5 +117,21 @@ export default function useSavedRepeats({ loading, series, completions, exceptio
     }
     return !!result
   }
-  return { generated, change }
+  // Undo of a removal: the copy comes back as it was.
+  const putBack = async (template) => {
+    const id = template.id
+    ++generation.current
+    const revision = (rowWrite.current.get(id) || 0) + 1
+    rowWrite.current.set(id, revision)
+    const result = await restoreSavedRepeat(template.sourceRecurringId, template)
+    ++generation.current
+    if (currentStorageUser() === uid && revision === rowWrite.current.get(id) && result) {
+      setState(v => {
+        const rows = v.uid === uid ? v.rows : []
+        return { uid, rows: rows.some(r => r.source === result.source) ? rows.map(r => r.source === result.source ? result : r) : [...rows, result] }
+      })
+    }
+    return !!result
+  }
+  return { generated, change, putBack }
 }
