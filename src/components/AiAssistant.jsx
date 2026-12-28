@@ -421,12 +421,12 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
   const chips = []
   if (a.kind === 'event') {
     const span = a.endDate && a.endDate !== a.startDate ? `${prettyDate(a.startDate)} → ${prettyDate(a.endDate)}` : prettyDate(a.startDate)
-    if (span) chips.push(span)
+    if (span && !a.needsDate) chips.push(span)   // a day it only guessed isn't shown beside "Which day?"
     if (a.allDay === false) { if (a.startTime) chips.push(fmt12(a.startTime) + (a.endTime ? '–' + fmt12(a.endTime) : '')) }
     else chips.push('all day')
   } else {
     if (a.inbox && !a.date) chips.push('Inbox · no day yet')
-    if (a.date) chips.push(prettyDate(a.date))
+    if (a.date && !a.needsDate) chips.push(prettyDate(a.date))
     if (a.time) chips.push(fmt12(a.time))
     if (a.durationMins) chips.push(prettyDur(a.durationMins))
   }
