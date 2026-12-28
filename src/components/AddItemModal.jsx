@@ -2241,7 +2241,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             </div>
             {hasComponents && <div>
               {components || <RoutineComponents parts={[]} saving={savingOccurrence} onCreate={() => goComponents('create')} onChoose={() => goComponents('day')} />}
-              {/* Named here before there were components: still shown inside this on the day. */}
+              {/* Named with the old “Happens during this” row, before Components. On the day it only puts a task of that name inside this one; a name nothing has filled shows nothing (Vivian, 2026-12-28). Here to be taken off. */}
               {during.map(n => <div key={n} className="component-named"><span className="component-name">{n}</span>
                 <button type="button" aria-label={`Remove ${n}`} onClick={() => setDuring(during.filter(x => x !== n))}>×</button></div>)}
             </div>}

@@ -23,6 +23,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'No rows under a task that you can’t make: a name nothing filled, a walk Bloom logged twice',
+    changes: [
+      'You circled two rows under Walk/Jog, “MCAT morning walk · during this · shows here once it is logged” and “Walk · meanwhile · 10 min”, against its steps: “there’s no way for me to make those first 2 tasks in the app”. Right. Neither was yours.',
+      '“Walk” was logged by Bloom from your phone’s check-ins at 8:40, a 10-minute walk seen from 7:54, while the Walk/Jog you had planned at 7:47 for 30 minutes was already ticked. Now a walk the phone sees while something you planned on foot is on (walk, jog, run, hike, by its name; at least half of it inside) is that task, and no second one is made. What the phone saw still goes in the time log. The “Walk” from this morning is still on your day: hold it to take it off.',
+      '“MCAT morning walk” is a name saved on Walk/Jog by the old “Happens during this” row, which you had replaced with Components. On the day it held a place inside the walk for a task of that name, struck through as soon as the walk was. Now a name nothing has filled shows nothing. A task with that name still sits inside the walk when there is one, and the name can be taken off under Components in the task sheet.',
+      'Unit tests for the walk rule, the full test run and the build. Not looked at on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The Assistant’s missing-date warning is short',
     changes: [
       'When the Assistant isn’t sure of a date, it says “Which day?” or “Pick a day”. Tap it to set the day.',

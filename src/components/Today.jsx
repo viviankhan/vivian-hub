@@ -79,7 +79,7 @@ import ImportedCalendarCard from './ImportedCalendarCard.jsx'
 import { importedOn, buildImportedRows, importedKey } from '../lib/importedTasks.js'
 import { autoBlockIds, hasOwnSteps } from '../lib/autoBlocks.js'
 import { moodOkay } from '../lib/heyBloom.js'
-import { duringPairs, duringOpen, cleanDuring, matchesDuring, DURING_REACH } from '../lib/during.js'
+import { duringPairs, cleanDuring, matchesDuring, DURING_REACH } from '../lib/during.js'
 import { lineUpFrom } from '../lib/offWork.js'
 import { learnedSleep, loadLink, doneByDay, planEvening } from '../lib/eveningPlan.js'
 import { TRIP_FRESH_MS } from '../lib/placeStamps.js'
@@ -1254,7 +1254,7 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
                 const nested = (subStepsMap[nestedId] || []).filter(x => !x.own)
                 return (
                   <Fragment key={c._key || c.id}>
-                  <div data-task-row={c.id} data-testid="companion" data-during={c._during ? (c._placeholder ? 'open' : 'filled') : undefined} onClick={() => onOpenCompanion && onOpenCompanion(c)}
+                  <div data-task-row={c.id} data-testid="companion" data-during={c._during ? 'filled' : undefined} onClick={() => onOpenCompanion && onOpenCompanion(c)}
                     style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
                       background:'rgba(255,255,255,.62)', border:`1px solid ${c.color || color}55`, opacity: done ? .55 : 1 }}>
                     <span style={{ width:8, height:8, borderRadius:'50%', background:c.color || color, flexShrink:0 }} />
@@ -1262,14 +1262,14 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
                       <span style={{ display:'block', fontSize:13.5, fontWeight:650, color:'var(--text)', lineHeight:1.3, textDecoration: done ? 'line-through' : 'none' }}>{cTitle}</span>
                       <span style={{ display:'block', fontSize:10.5, color:'var(--muted)', marginTop:1 }}>
                         {c._during
-                          ? <>during this{c._placeholder && task._dur ? ` · ${task._dur} min` : ''}{c._placeholder ? ' · shows here once it is logged' : ''}</>
+                          ? <>during this</>
                           : <>meanwhile{who ? <> · <b style={{ fontWeight:700, color:'var(--text)' }}>{who}</b></> : ''}{c._dur && c._dur !== task._dur ? ` · ${c._dur} min` : ''}</>}
                       </span>
                     </span>
-                    {!c._placeholder && onOpenCompanion && <button type="button" data-testid="companion-edit-time" aria-label={`Edit time for ${cTitle}`} onClick={e=>{e.stopPropagation();onOpenCompanion(c,true)}} style={{ border:0, borderRadius:12, padding:'0 9px', minHeight:44, color:'var(--text)', background:'var(--card, #fff)', fontSize:12, fontWeight:700 }}>{c._dur > 0 ? `${c._dur} min` : 'Time'}</button>}
-                    {!c._placeholder && onToggleCompanion && <TaskCheck testId="companion-check" name={cTitle} done={done} missed={companionMissed?.(c)} held={companionHeld?.(c)} color={c.color || color} size={20}
+                    {onOpenCompanion && <button type="button" data-testid="companion-edit-time" aria-label={`Edit time for ${cTitle}`} onClick={e=>{e.stopPropagation();onOpenCompanion(c,true)}} style={{ border:0, borderRadius:12, padding:'0 9px', minHeight:44, color:'var(--text)', background:'var(--card, #fff)', fontSize:12, fontWeight:700 }}>{c._dur > 0 ? `${c._dur} min` : 'Time'}</button>}
+                    {onToggleCompanion && <TaskCheck testId="companion-check" name={cTitle} done={done} missed={companionMissed?.(c)} held={companionHeld?.(c)} color={c.color || color} size={20}
                       onDone={next => onToggleCompanion(c, next)} onMissed={onMissedCompanion ? on => onMissedCompanion(c, on) : null} />}
-                    {onAddNested && !task.subCount && !c._placeholder && <NestedStepEntry label={cTitle} ask={asksDays} onAdd={(text, scope)=>onAddNested(nestedId, text, scope)} />}
+                    {onAddNested && !task.subCount && <NestedStepEntry label={cTitle} ask={asksDays} onAdd={(text, scope)=>onAddNested(nestedId, text, scope)} />}
                   </div>
                   {nested.map(x => <div key={x.id} className="step-tap"
                     data-testid="checklist-substep" onClick={tapBox}
@@ -2794,12 +2794,12 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const doseClosed = (task) => ['skipped', 'unavailable'].includes(doseOf(task)?.answer)
   const settled = (task) => effectiveDone(task) || markedNotDone(task) || doseClosed(task)
   const notDoneOf = (task) => notDoneState({
-    marked: markedNotDone(task), done: effectiveDone(task), block: !!(task.isBlock || task.isBlockBand || task._placeholder),
+    marked: markedNotDone(task), done: effectiveDone(task), block: !!(task.isBlock || task.isBlockBand),
     openTimer: !!task.openEndedTimer && task.openEndedTimer.endAt == null,
     pastDay: isPastDay, dose: doseOf(task),
   })
   const canMarkNotDone = (task) => !!task
-    && !(task.isBlock || task.isBlockBand || task._placeholder)
+    && !(task.isBlock || task.isBlockBand)
     && !(task.openEndedTimer && task.openEndedTimer.endAt == null)
   // The timeline row behind a task sheet, when the sheet is for this day's
   // copy of it and it has a time: that is what the sheet's menu marks.
@@ -2998,7 +2998,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (isBlockCollapsed(b)) {
       collapsedBlockIds.add(b.id)
       const says = blockSays({ said: saidIt(b), over: blockPastWindow(b), inside: [
-        ...inside.filter(t => !t._placeholder && !t._slot).map(t => ({ done: t._status === 'past', missed: t._status === 'missed' })),
+        ...inside.filter(t => !t._slot).map(t => ({ done: t._status === 'past', missed: t._status === 'missed' })),
         ...kids.filter(saidIt).map(() => ({ missed: true })),
       ] })
       blockSegments.push({ id:b.id+':collapsed', bid:b.id, depth, outer, overlaps, opacity:segFilm(b.start, b.end), collapsed:true, start:b.start, end:b.end, color:b.color, label:b.label, icon:b.icon, count:inside.length + kids.length, done:says === 'done', missed:says === 'missed', roundTop:true, roundBottom:true })
@@ -3064,7 +3064,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // scheduled. See sameOutings in lib/sameEvent.js.
   // What you said happens during a task (lib/during.js) comes first: the task
   // you named it on hosts, whichever is longer, and the one inside takes its
-  // length. A name nothing has filled yet holds its place inside the host.
+  // length. A name nothing on the day has filled shows nothing: Vivian
+  // (2026-12-28), of "MCAT morning walk · shows here once it is logged" drawn
+  // under her walk, "there's no way for me to make those first 2 tasks in the app".
   const tuckedRiders = new Map()   // rider id → the hidden task it rides in
   const pairable = renderTimedAll.filter(t => !hasOpenTimer(t)).map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label || ''), mins: t._mins, dur: t._dur, isBlock: t.isBlock, during: t.during }))
   const duringHost = duringPairs(pairable)
@@ -3074,10 +3076,6 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (!guest) continue
     if (!companionsOf.has(hostId)) companionsOf.set(hostId, [])
     companionsOf.get(hostId).push({ ...guest, _during: true }); companionIds.add(guestId)
-  }
-  for (const { hostId, name } of duringOpen(pairable, duringHost)) {
-    if (!companionsOf.has(hostId)) companionsOf.set(hostId, [])
-    companionsOf.get(hostId).push({ id: `during:${hostId}:${name}`, title: name, _during: true, _placeholder: true })
   }
   const outingHost = new Map([...sameOutings(pairable)].filter(([g, h]) => !duringHost.has(g) && !duringHost.has(h) && !duringHostIds.has(g)))
   // The walk it rode in may be folded away inside a collapsed block (the MCAT
@@ -3357,7 +3355,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // Step ids: 'in:<key>' for the thing itself, 'in:<key>:<subId>' for one of its boxes.
   const insideOf = (host) => (companionsOf.get(host.id) || []).map(c => ({
     c, key: c._key || c.id, title: c.title || stripTimePrefix(c.label || ''),
-    done: c._placeholder ? false : effectiveDone(c),
+    done: effectiveDone(c),
     subs: (c.subtasks || []).filter(x => (x.text || '').trim()),
   }))
   const insideSteps = (host) => insideOf(host).map(x => ({ id: 'in:' + x.key, text: x.title, done: x.done }))
@@ -3646,7 +3644,6 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const x = sid.startsWith('in:') ? insideOf(task).find(y => 'in:' + y.key === sid) : null
     const own = marksOf(task)
     if (!x) return own && { ...own.of(path, done, { stepDone }), set: (text, on) => own.set(path, text, on) }
-    if (x.c._placeholder) return null
     const missed = !x.done && (markedNotDone(x.c) || heldMissed(task, x.c))
     if (!cid) return { missed, held: !saidIt(x.c), set: (text, on) => markNotDone(x.c, on) }
     const list = x.subs.some(c => c.id === cid) ? marksOf(x.c) : own, at = list === own ? path : cid
@@ -3662,7 +3659,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (sub.own) {
       const [, key] = String(stepId).split(':')
       const x = insideOf(task).find(y => y.key === key)
-      if (x && !x.c._placeholder) toggleSubtask(x.c, subId)
+      if (x) toggleSubtask(x.c, subId)
       return
     }
     syncToggle(subTickId(task, stepId, subId), sub.text, task.tag, dateKey, !!next, { quiet: true })
@@ -3684,7 +3681,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const tickInside = (host, sid) => {
     const [, key, subId] = String(sid).split(':')
     const x = insideOf(host).find(y => y.key === key)
-    if (!x || x.c._placeholder) return
+    if (!x) return
     if (subId) { const sub = x.subs.find(s => s.id === subId); if (sub && !sub.done) toggleSubtask(x.c, subId); return }
     if (!x.done) syncToggle(x.c.id, x.c.label, x.c.tag, x.c.isCommitment ? null : dateKey, true)
   }
@@ -3692,7 +3689,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const untickInside = (host, sid) => {
     const [, key, subId] = String(sid).split(':')
     const x = insideOf(host).find(y => y.key === key)
-    if (!x || x.c._placeholder) return
+    if (!x) return
     if (subId) { const sub = x.subs.find(s => s.id === subId); if (sub && sub.done) toggleSubtask(x.c, subId); return }
     if (x.done) syncToggle(x.c.id, x.c.label, x.c.tag, x.c.isCommitment ? null : dateKey, false)
   }
@@ -4002,7 +3999,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       if (!t) return null
       moves.push({ ...m, task: t, name: t.title || stripTimePrefix(t.label || '') })
       for (const x of companionsOf.get(t.id) || []) {
-        if (x._during || x._placeholder || x._mins == null || outingHost.has(x.id) || effectiveDone(x)) continue
+        if (x._during || x._mins == null || outingHost.has(x.id) || effectiveDone(x)) continue
         if (moves.some(y => y.id === x.id) || list.some(y => y.id === x.id)) continue
         moves.push({ id: x.id, from: x._mins, to: x._mins + (m.to - m.from), task: x, name: x.title || stripTimePrefix(x.label || ''), along: true })
       }
@@ -4022,7 +4019,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       if (!t) continue
       add({ ...m, task: t, name: t.title || stripTimePrefix(t.label || '') })
       for (const x of companionsOf.get(t.id) || []) {
-        if (x._during || x._placeholder || x._mins == null || outingHost.has(x.id) || effectiveDone(x) || r.moves.some(y => y.id === x.id)) continue
+        if (x._during || x._mins == null || outingHost.has(x.id) || effectiveDone(x) || r.moves.some(y => y.id === x.id)) continue
         add({ id: x.id, from: x._mins, to: x._mins - r.delta, task: x, name: x.title || stripTimePrefix(x.label || ''), along: true })
       }
     }
@@ -4932,7 +4929,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // any more, and the plan speaks again.
   const underWay = (() => {
     if (!isToday) return null
-    const t = tasksWithStatus.find(x => x._mins != null && !x.isBlock && !x.isBlockBand && !x._placeholder && !x._slot && !settled(x)
+    const t = tasksWithStatus.find(x => x._mins != null && !x.isBlock && !x.isBlockBand && !x._slot && !settled(x)
       && (runningOpen(x) || focusSession(pauseKeyFor(x))?.since != null))
     if (!t) return null
     const planned = t._setDur ?? (t._open ? 0 : (t._dur || 0))
@@ -6697,10 +6694,10 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
                 {componentTargets?.has(task.id) && <button type="button" className="component-hit component-pulse" aria-label={`Add ${task.title || stripTimePrefix(task.label)}`} onClick={()=>chooseComponent(task.id)} />}
                 <TimelineBlock ate={ateOn.get(task.id)} onOpenMeal={onOpenMeal}
                   companions={companionsOf.get(task.id) || []}
-                  onOpenCompanion={(c, openTime) => openTask(c._placeholder ? task : c, openTime)}
+                  onOpenCompanion={(c, openTime) => openTask(c, openTime)}
                   onToggleCompanion={(c, next) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, next)}
                   companionMissed={(c) => markedNotDone(c) || heldMissed(task, c)} companionHeld={(c) => !saidIt(c)} onMissedCompanion={markNotDone}
-                  companionDone={(c) => { if (c._placeholder) return effectiveDone(task); if (effectiveDone(c)) return true; const hid = outingHost.get(c.id) || duringHost.get(c.id) || riderHost.get(c.id); const host = hid === task.id ? task : (companionsOf.get(task.id) || []).find(x => x.id === hid); return !!host && !host._placeholder && effectiveDone(host) }}
+                  companionDone={(c) => { if (effectiveDone(c)) return true; const hid = outingHost.get(c.id) || duringHost.get(c.id) || riderHost.get(c.id); const host = hid === task.id ? task : (companionsOf.get(task.id) || []).find(x => x.id === hid); return !!host && effectiveDone(host) }}
                   look={task._mins != null ? taskLook({ startMs: dayStartMs + task._mins * 60000, endMs: dayStartMs + (task._mins + (task._dur || 0)) * 60000 }, wlCheckins) : null}
                   layers={null}
                   sameTimeAs={null}
