@@ -19,6 +19,36 @@ look alike are not the problem (she said so the same day: "Half those are functi
 
 @TOOLS.md
 
+## Reading a request from Vivian
+
+Vivian (2026-12-28) asked Claude to read her bug doc and Bloom's design "then be able to dissect future requests and complaints". Claude read the bug doc (Open and
+Solved), this file, TOOLS.md, the changelog and her messages in 77 chats from 2026-12-23 to 28. Her complaints repeat; nearly every one is one of these. Before
+touching code, say which it is, in one line:
+
+1. **Rebuilt what Bloom had** ("bajillion different interfaces", "Reuse your goddamn code", "WE HAVE TEMPLATES FOR THIS"): delete the new one, open the existing one from the new place (TOOLS.md).
+2. **Not in Bloom's style** ("NOT IN THEME", "BE CONSCIOUS OF THE STYLE", "every time i say theme colors I mean it should change w theme"): a plain box, a dark bar, a fixed colour, a heavy font, the phone's own dialog, a stock emoji, or a button in a scene. See Colours.
+3. **Works in one place, not another** ("IT SHOULD WORK EVERYWHERE BRO", "Stop making there exceptions to the goddamn rule", "Prime example of incongruency", "why aren't these two synced"): one component, every screen, every day, every kind of task; one shape per thing.
+4. **Asked what it knows, or twice** ("ITS HELLA REDUNDANT THEN AND ALREADY KNOWS", "ISNT IT OBVIOUS", "feels like it's asking me to relog it", "It better be remembering these selections"): decide from what Bloom has, show it with one tap to correct; what's logged shows as logged, with a pencil.
+5. **Bossy, interpretive or too much** ("BOSSY AS FUCK", "I get visually murdered", "LITTLE TO NO text", "Smaller please and less obtrusive"): her sentence, or the recorded fact; one picture, one line.
+6. **Clutter** ("hella cluttered. DONT TRIM", "max three bubbles off the blob", "REMOVE THE TITLES"): organize, merge, fold, shrink; never take a choice or a record away.
+7. **Something vanished or came undone** ("not fucking disappear", "I LOST EVERYTHING", "SAID UNDONE"): shift, never cut; show what's cut; one Undo; save whole. Check the account first: the "deleted" night routine was covered by the finished-tasks box, and the "not notifying" phone was being sent to.
+8. **Changed what wasn't named** ("IT WAS FINE BEFORE YOU TOUCHED IT", "I didn't want you to change the task color", "why must you butcher this gorgeous design", "THATS ALL YOU NEED TO DO"): a layering fix is not a redesign. Only what the message names.
+9. **"I already told you"** ("READ BUGS READ ALL MY COMMENTS", "IVE TOLD YOU HOW THIS WORKS IN ANOTHER CHAT", "DIDNT WE TALK ABOUT THIS"): a repeat means the last fix was in the wrong place; find every place; quote her line and build to it as it is.
+10. **Looks fake** ("those aren't coin physics", "ain't fire crackling", "real roads", "ASTROLOGICAL ACCURACY", "it's water bc it splashes"): the real thing, or a real engine.
+11. **Insights untrue or empty** ("from a scientists perspective", "good is as informative as bad", "I for sure didn't finish it", "What's usual? When I click on it, I expect that data"): see What Insights says; a tap shows the data behind a claim.
+12. **Pixels** ("isn't centered and it's driving me nuts", "Center it smh", "layered in front. Of everything", "gradients ... just cut off", "icons are clipped"): look at phone width first; centres, stacking, clipping, hard edges, type.
+
+Her phrases: capitals, "obviously" or "common sense" mean she has said it before or it follows from a rule in here, so find it rather than ask ("Those things in caps
+are BIG ISSUES OKAY", 2026-12-25). "Like X does" (Google Keep, Apple's folders, the iPhone's screenshot thumbnail) means match that exactly. "Show me how you'd change
+it before you implement" is for a screen she likes. "Pick something yourself" means decide and show one. "It's fine the way it's currently handled" means stop. "Revert
+it back to what it was" means exactly back, then say which mechanism went with the look, as it may still be wanted ("the design from before wasn't bad, it just
+overwhelmed me HELLA", after a revert took the feelings' folders away too). "This makes me nervous so maybe later" means don't build it. "Oi." with a screenshot is
+a whole report. "Fix it bruh", "Deploy", "Finish this and commit" mean ship, with no process in between.
+
+The order, every time: find her words (bug doc, here, other chats); find what exists (TOOLS.md) and say what's reused; if something "disappeared", check the account
+before believing it; change only what was named, everywhere it applies; look at it at phone width; build, test, merge, changelog, bug doc; reply short, saying what
+isn't verified. The long version, with dates, is "How Claude reads a Bloom request" in the Claude folder of her Drive.
+
 ## Who does what
 
 Vivian (2026-12-09): "I need ChatGPT set up as a reviewer on the app design. Make it part of the GitHub repo to have it
