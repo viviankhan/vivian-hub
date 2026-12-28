@@ -11,8 +11,8 @@ const make = (row, from = T(27, 0), n = 48) => {
   return W.readForecast({ hourly, daily: { sunrise: [T(27, 7, 46) / 1000], sunset: [T(27, 16, 38) / 1000] } }, T(27, 7))
 }
 const wear = (d, o) => W.whatToWear(d, o).map(x => x.id)
-const url = W.forecastUrl({ lat: 44.02216, lng: -92.46991 })
-ok('only a rounded place is asked about', /latitude=44&longitude=-92\.5&/.test(url) && !/44\.02|92\.469/.test(url), url)
+const url = W.forecastUrl({ lat: 44.95001, lng: -93.10002 })
+ok('only a rounded place is asked about', /latitude=45&longitude=-93\.1&/.test(url) && !/44\.95|93\.10002/.test(url), url)
 ok('an answer that isn’t one is nothing', W.readForecast({ error: true }) === null && W.readForecast(null) === null)
 const snow = make(h => ({ t: h < 12 ? -6 : -3, f: h < 12 ? -11 : -7, ...(h >= 10 && h <= 13 ? { c: 73, p: 80, w: .6, s: .5 } : {}) }))
 ok('sunrise by its day', snow.sun['2026-12-27'].rise === T(27, 7, 46), snow.sun)
@@ -36,13 +36,13 @@ ok('a small chance isn’t called rain', maybe.wet.length === 0 && !wear(maybe).
 const mild = W.dayWeather(make(() => ({ t: 15, f: 15 })), T(27, 7), T(27, 22))
 ok('if you get cold easily, a jacket sooner', !wear(mild).includes('jacket') && wear(mild, { lean: 'cold' }).includes('jacket'), [wear(mild), wear(mild, { lean: 'cold' })])
 ok('a piece you never pick is left out', !wear(day, { never: ['scarf'] }).includes('scarf'))
-const here = { lat: 44.02, lng: -92.46, start: T(27, 6), end: null }, home = { lat: 43.1, lng: -89.5 }
+const here = { lat: 44.95, lng: -93.10, start: T(27, 6), end: null }, home = { lat: 43.1, lng: -89.5 }
 ok('where you are beats home', W.weatherSpot({ stops: [here], home, now: T(27, 8) }).from === 'here')
 ok('an old stop doesn’t', W.weatherSpot({ stops: [{ ...here, end: T(26, 8) }], home, now: T(27, 8) }).from === 'home')
 ok('nothing known, nothing guessed', W.weatherSpot({ now: 1 }) === null)
 ok('°F in the US, °C elsewhere, or as you chose', W.usesF('', 'America/Chicago') && !W.usesF('', 'Europe/London') && !W.usesF('', 'America/Toronto') && !W.usesF('C', 'America/Chicago'))
-const past = W.pastUrl({ lat: 44.02216, lng: -92.46991 }, 400)
-ok('days gone by: a rounded place, and no further back than it goes', /latitude=44&longitude=-92\.5&/.test(past) && /past_days=90&/.test(past), past)
+const past = W.pastUrl({ lat: 44.95001, lng: -93.10002 }, 400)
+ok('days gone by: a rounded place, and no further back than it goes', /latitude=45&longitude=-93\.1&/.test(past) && /past_days=90&/.test(past), past)
 const gone = W.readPast({ daily: { time: ['2026-12-25', '2026-12-26', '2026-12-27'], sunshine_duration: [7200, null, 60], temperature_2m_max: [3, 4, 5], precipitation_sum: [0, 1, 1], snowfall_sum: [null, 0, 0] } }, '2026-12-27')
 ok('only a day that’s over, with every number', JSON.stringify(gone) === JSON.stringify({ '2026-12-25': { sun: 120, hi: 3, wet: 0, snow: 0 } }), gone)
 ok('an answer that isn’t one has no days', Object.keys(W.readPast({ error: true }, '2026-12-27')).length === 0)

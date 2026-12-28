@@ -12,7 +12,7 @@ const thursday = [
   { id: 'blk-morning', mins: 510, dur: 30, title: 'Morning routine', isBlock: true },
   { id: 'rise', mins: 510, dur: 30, title: 'Rise and Shine' },
   { id: 'walk', mins: 530, dur: 30, title: 'Walk Prince' },
-  { id: 'coffee', mins: 540, dur: 60, title: 'Coffee with Ann Tuma', oneOff: true, isBlock: true, auto: true },
+  { id: 'coffee', mins: 540, dur: 60, title: 'Coffee with Rosa Hale', oneOff: true, isBlock: true, auto: true },
   { id: 'bfast', mins: 560, dur: 15, title: 'Breakfast' },
   { id: 'work', mins: 660, dur: 465, title: 'Work', isBlock: true },
   { id: 'clockin', mins: 665, dur: 10, title: 'Clock in' },

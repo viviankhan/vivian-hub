@@ -5,12 +5,12 @@
 //
 // A person is found three ways:
 //   • the task's own "with" field (person);
-//   • a name leading the title before a colon: "Jacob: continue the stain";
-//   • "with Jacob Ray" / "w/ Jacob" / "meet Jacob" in the title or description.
-// A first name and a full name seen elsewhere are one person ("Jacob" is
-// "Jacob Ray" once Bloom has seen both).
+//   • a name leading the title before a colon: "Felix: continue the stain";
+//   • "with Felix Lane" / "w/ Felix" / "meet Felix" in the title or description.
+// A first name and a full name seen elsewhere are one person ("Felix" is
+// "Felix Lane" once Bloom has seen both).
 //
-//   peopleIn({ title, desc, person }, known?)  → ['Jacob Ray']
+//   peopleIn({ title, desc, person }, known?)  → ['Felix Lane']
 //   tagPeople(entries, extraNames?)            → entries with .people, names unified
 //   computePeople(entries)                     → [{ name, mins, count, days, entries }]
 //   findPerson(people, query)                  → the person a query names, or null
@@ -47,7 +47,7 @@ export function peopleIn({ title = '', desc = '', person = '' } = {}, known = []
   return [...out]
 }
 
-// One name per person: "Jacob" becomes "Jacob Ray" when exactly one fuller name starts with it.
+// One name per person: "Felix" becomes "Felix Lane" when exactly one fuller name starts with it.
 function unify(names) {
   const all = [...new Set(names)]
   const map = new Map()
@@ -83,8 +83,8 @@ export function computePeople(entries) {
     .sort((a, b) => b.mins - a.mins || b.count - a.count || a.name.localeCompare(b.name))
 }
 
-// "Jacob", "jacob ray", "time with Jacob Ray" → that person. The rest of the
-// query (after the name) is returned too, to narrow their entries: "Jacob Ray CLL".
+// "Felix", "felix lane", "time with Felix Lane" → that person. The rest of the
+// query (after the name) is returned too, to narrow their entries: "Felix Lane CLL".
 export function findPerson(people, query) {
   const q = clean(query).toLowerCase()
   if (!q) return null

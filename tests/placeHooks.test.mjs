@@ -45,8 +45,8 @@ eq('junk rows are skipped', P.placeStamps([{ task_id: 'r-work', kind: 'arrive', 
 const HOME = { name: 'Maple Court', lat: 45.4029, lng: -87.8517 }
 const LOT = { name: 'Harborview lot', lat: 45.3947, lng: -87.8485 }
 const DESK = { name: 'Harborview desk', lat: 45.3936, lng: -87.8486, radius: 50 }
-const ROCA = { name: 'Roca', lat: 45.4129, lng: -87.8317 }
-const PLACES = [HOME, LOT, DESK, ROCA]
+const SUMMIT = { name: 'Summit', lat: 45.4129, lng: -87.8317 }
+const PLACES = [HOME, LOT, DESK, SUMMIT]
 const ping = (s, p, dLat = 0) => ({ kind: 'ping', lat: p.lat + dLat, lng: p.lng, at: at(s) })
 const BUS = { lat: 45.3989, lng: -87.8507 }   // between home and work, nowhere named
 const day = [
@@ -66,7 +66,7 @@ eq('each stop runs until the next check-in somewhere else',
    ['Harborview desk', '08:35', '17:12'], ['Harborview lot', '17:12', '17:40'], ['Maple Court', '17:40', null]])
 eq('the desk and the lot next to it stay apart', P.placeForCheckin({ lat: LOT.lat, lng: LOT.lng }, PLACES).name, 'Harborview lot')
 eq('a repeat check-in at the same place doesn\'t split the stop',
-  P.checkinStops([ping('2026-11-05T09:00', ROCA), ping('2026-11-05T10:30', ROCA)], PLACES).length, 1)
+  P.checkinStops([ping('2026-11-05T09:00', SUMMIT), ping('2026-11-05T10:30', SUMMIT)], PLACES).length, 1)
 eq('arrive/leave rows without a location are left out', P.checkinStops([ev('arrive', '2026-11-05T09:00')], PLACES), [])
 
 console.log('\n— located items from check-ins —')
@@ -143,16 +143,16 @@ console.log('\n— riding —')
   // The bus crawling in traffic at bike pace, on the bus road, is still the bus.
   const crawl = seenAs([ping('2026-12-11T09:35', HOME), road('2026-12-11T09:39', 45.4119, -87.8517), road('2026-12-11T09:43', 45.4209, -87.8517), road('2026-12-11T09:47', 45.4299, -87.8517)])
   eq('a slow bus on the bus road is still the bus', [R.speedMode(crawl[1]), R.tripMode(crawl[1])], ['bike', 'bus'])
-  // The gym: a drive that ends in the lot beside Roca, then nothing from the phone for over an hour.
-  const LOTR = { lat: ROCA.lat + 0.0006, lng: ROCA.lng - 0.0030 }   // ~250 m from the pin, outside its circle
+  // The gym: a drive that ends in the lot beside Summit, then nothing from the phone for over an hour.
+  const LOTR = { lat: SUMMIT.lat + 0.0006, lng: SUMMIT.lng - 0.0030 }   // ~250 m from the pin, outside its circle
   const toGym = [ping('2026-12-08T19:00', HOME), road('2026-12-08T19:02', 45.4069, -87.8417), road('2026-12-08T19:04', LOTR.lat, LOTR.lng)]
   const gym = seenAs(toGym, ms('2026-12-08T20:30'))
   eq('a trip that went quiet is an arrival, at the place it ended beside', gym.map(x => [x.name || (x.trip ? 'trip' : '?'), x.start, x.end]),
-    [['Maple Court', ms('2026-12-08T19:00'), ms('2026-12-08T19:02')], ['trip', ms('2026-12-08T19:02'), ms('2026-12-08T19:04')], ['Roca', ms('2026-12-08T19:04'), null]])
+    [['Maple Court', ms('2026-12-08T19:00'), ms('2026-12-08T19:02')], ['trip', ms('2026-12-08T19:02'), ms('2026-12-08T19:04')], ['Summit', ms('2026-12-08T19:04'), null]])
   const gymRows = dayPath(gym, { from: ms('2026-12-08T00:00'), to: ms('2026-12-09T00:00'), now: ms('2026-12-08T20:30'), ...how })
-  eq('so the hour is at the gym, not in the car', gymRows.slice(-2).map(r => [r.label, r.kind, r.mins]), [['In the car', 'travel', 2], ['Roca', 'stay', 86]])
+  eq('so the hour is at the gym, not in the car', gymRows.slice(-2).map(r => [r.label, r.kind, r.mins]), [['In the car', 'travel', 2], ['Summit', 'stay', 86]])
   const left = seenAs([...toGym, road('2026-12-08T20:40', 45.4069, -87.8417), ping('2026-12-08T20:46', HOME)])
-  eq('the next check-in elsewhere closes the gym stay', [left[2].name, Math.round((left[2].end - left[2].start) / 60000), left[4].name], ['Roca', 96, 'Maple Court'])
+  eq('the next check-in elsewhere closes the gym stay', [left[2].name, Math.round((left[2].end - left[2].start) / 60000), left[4].name], ['Summit', 96, 'Maple Court'])
   // Dec 7 for real: drove to the gym (nowhere named), stayed 47 minutes, drove home.
   const HOME2 = { name: 'Home', lat: 45.42147, lng: -87.87414, radius: 100 }
   const z = (t, lat, lng) => ({ kind: 'ping', lat, lng, at: `2026-12-08T${t}Z` })

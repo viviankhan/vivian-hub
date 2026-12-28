@@ -3,7 +3,7 @@
 // What kind of place a stop was, so a stay can be written down as what you
 // did there and not only where you were:
 //
-//   Roca Climbing Gym   → exercise → "Climbing at Roca Climbing Gym"
+//   Summit Climbing Gym   → exercise → "Climbing at Summit Climbing Gym"
 //   Five Guys           → food     → "Ate at Five Guys"
 //   Mom's place         → people   → "At Mom's place"   (a location, not an activity)
 //
@@ -110,8 +110,8 @@ const hm = (mins) => {
 
 // A stay, written down.
 //   → { kind, emoji, activity|null, text, title }
-// text is the line on the day ("Climbed at Roca Climbing Gym"), title the
-// time-log entry ("Climbing at Roca Climbing Gym").
+// text is the line on the day ("Climbed at Summit Climbing Gym"), title the
+// time-log entry ("Climbing at Summit Climbing Gym").
 export function describeStay({ label = '', kind = 'place', sport = '' } = {}) {
   const k = kindMeta(kind)
   const where = String(label || '').split(',')[0].trim() || 'an unnamed spot'

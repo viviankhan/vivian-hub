@@ -6,12 +6,12 @@ const now = new Date('2026-12-09T12:00:00')
 
 // A one-off task keeps its details and loses its day, time and ticks.
 const t = templateFromTask({ id: 'c-1', text: 'Run flow', date: '2026-12-09', time: '12:15', durationMins: 90, cats: ['lab'], color: '#123', icon: 'mdi:flask',
-  description: ' Aurora ', person: 'Jacob', done: true, subtasks: [{ id: 's1', text: 'Thaw', done: true }, { id: 's2', text: '  ', done: false }, 'Stain'] }, now)
+  description: ' Aurora ', person: 'Felix', done: true, subtasks: [{ id: 's1', text: 'Thaw', done: true }, { id: 's2', text: '  ', done: false }, 'Stain'] }, now)
 assert.equal(t.text, 'Run flow')
 assert.equal(t.durationMins, 90)
 assert.deepEqual(t.cats, ['lab']); assert.equal(t.cat, 'lab')
 assert.equal(t.color, '#123'); assert.equal(t.icon, 'mdi:flask')
-assert.equal(t.description, 'Aurora'); assert.equal(t.person, 'Jacob')
+assert.equal(t.description, 'Aurora'); assert.equal(t.person, 'Felix')
 assert.deepEqual(t.subtasks, [{ text: 'Thaw' }, { text: 'Stain' }])
 assert.ok(!('date' in t) && !('time' in t) && !('done' in t))
 assert.match(t.id, /^tpl-/)

@@ -14,7 +14,7 @@
 //     8:30 AM – now
 //
 //   PLANS WITH A PLACE
-//   1:00 PM  Weyand Lab Meeting   ✓ You were there
+//   1:00 PM  Okafor Lab Meeting   ✓ You were there
 //
 // The path comes from lib/dayPath.js (stops merged, short unnamed ones folded
 // into "On the way"); unnamed spots carry the name OpenStreetMap gives them
@@ -23,7 +23,7 @@
 // just the path ("Where you were").
 //
 // Each stay is written down as what it was (lib/placeKinds.js): a climbing
-// gym reads "Climbed at Roca", a restaurant "Ate at Five Guys", and somewhere
+// gym reads "Climbed at Summit", a restaurant "Ate at Five Guys", and somewhere
 // that is just a place reads as the place. A long stay somewhere you haven't
 // labelled gets one question — "Want to label this place?" — where you give
 // it your own name (Mom's place) and say what kind of place it is.

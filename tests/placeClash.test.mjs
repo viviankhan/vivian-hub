@@ -10,18 +10,18 @@ const key = (t) => (P.placeOf(t) || {}).key || null
 
 console.log('— where things happen —')
 eq('lab steps are at the lab', ['Thaw', 'Blocking', 'Stain', 'Comps', 'Refill LN2', 'Flush eyewashes', 'Run flow, round 1', 'Thaw and Count Samples'].map(title => key({ title, cat: 'career' })), Array(8).fill('lab'))
-eq('coffee with someone is out', key({ title: 'Coffee with Ann Tuma', cat: 'social' }), 'out:coffee with ann tuma')
+eq('coffee with someone is out', key({ title: 'Coffee with Rosa Hale', cat: 'social' }), 'out:coffee with rosa hale')
 eq('"at Bravo" names the place', [key({ title: 'Coffee at Bravo' }), P.placeOf({ title: 'Coffee at Bravo' }).name], ['loc:bravo', 'Bravo'])
 eq('"at the Irish pub, with Kay" names the pub', key({ title: "Kay's happy hour at the Irish pub, with Kay" }), 'loc:irish pub')
 eq('"at 9" is a time, not a place', key({ title: 'Call Mom at 9' }), null)
-eq('a Location line in the note wins', key({ title: 'CLL lab meeting', cat: 'meeting', note: 'Location: Stabile 6-62 Conference Room\nZoom…' }), 'loc:stabile 6 62 conference room')
-eq('a place set on the task wins over everything', key({ title: 'Thaw', location: { name: 'Gonda 4', lat: 45.3929, lng: -87.8417 } }), 'loc:gonda 4')
+eq('a Location line in the note wins', key({ title: 'CLL lab meeting', cat: 'meeting', note: 'Location: Cedar 6-62 Conference Room\nZoom…' }), 'loc:cedar 6 62 conference room')
+eq('a place set on the task wins over everything', key({ title: 'Thaw', location: { name: 'Birch 4', lat: 45.3929, lng: -87.8417 } }), 'loc:birch 4')
 eq('a class with a lab word in its name is not at the bench', key({ title: 'Flow Class', cat: 'class' }), null)
-eq('everyday things have no known place', ['Breakfast', 'Walk Prince', 'Check email', 'Knoop chat!', 'Study block', 'Wash dishes', 'Spin class', 'Bench press'].map(title => key({ title })), Array(8).fill(null))
+eq('everyday things have no known place', ['Breakfast', 'Walk Prince', 'Check email', 'Harlan chat!', 'Study block', 'Wash dishes', 'Spin class', 'Bench press'].map(title => key({ title })), Array(8).fill(null))
 eq('timer steps: thaw, start …, incubate, spin down', ['Thaw', 'Start thawing', 'Incubate cells', 'Spin down samples', 'Stain', 'Blocking'].map(title => P.isTimerStep({ title })), [true, true, true, true, false, false])
 
 const lab = { key: 'lab', kind: 'lab', name: 'the lab' }
-const coffee = { key: 'out:coffee with ann tuma', kind: 'out', name: 'Coffee with Ann Tuma' }
+const coffee = { key: 'out:coffee with rosa hale', kind: 'out', name: 'Coffee with Rosa Hale' }
 const it = (id, mins, dur, place, extra = {}) => ({ id, mins, dur, place, title: id, ...extra })
 
 console.log('— clashes —')

@@ -7,7 +7,7 @@ eq('the switch wins over the label', [F.isFixed({ fixed: false, tag: 'meeting' }
 eq('untouched: classes and meetings are, chores are not', [F.isFixed({ tag: 'class' }), F.isFixed({ tag: 'personal' })], [true, false])
 console.log('— context clues —')
 eq('by label', F.guessFixed({ title: 'Anything', cats: ['meeting'] }), true)
-eq('by name', ['Weyand Lab Meeting', 'Immunology WIP Seminar Series', 'Mayo Clinic Rochester Holiday Reception', 'Dentist appointment', 'CTI'].map(t => F.guessFixed({ title: t })), [true, true, true, true, true])
+eq('by name', ['Okafor Lab Meeting', 'Immunology WIP Seminar Series', 'Mayo Clinic Rochester Holiday Reception', 'Dentist appointment', 'CTI'].map(t => F.guessFixed({ title: t })), [true, true, true, true, true])
 eq('ordinary things stay movable', ['Walk Prince', 'Laundry', 'Stain (part 1)', 'Check email', 'Meet up prep'].map(t => F.guessFixed({ title: t })), [undefined, undefined, undefined, undefined, undefined])
 eq('what the assistant said wins', [F.fixedFor({ title: 'Lab meeting', fixed: false }), F.fixedFor({ title: 'Laundry', fixed: true }), F.fixedFor({ title: 'Lab meeting' })], [false, true, true])
 console.log('— a new fixed thing replaces its old copies —')
@@ -15,7 +15,7 @@ const day = [
   { id: 'a', text: 'IMM 5100: Chapter 14', date: '2026-12-08', time: '14:00', durationMins: 120 },
   { id: 'b', text: 'imm 5100 — chapter 14', date: '2026-12-08', time: '15:00:00', durationMins: 60 },
   { id: 'c', text: 'IMM 5100: Chapter 14', date: '2026-12-08', time: '09:00', durationMins: 60 },
-  { id: 'd', text: 'Jacob: continue the stain', date: '2026-12-08', time: '14:00', durationMins: 120 },
+  { id: 'd', text: 'Felix: continue the stain', date: '2026-12-08', time: '14:00', durationMins: 120 },
   { id: 'e', text: 'IMM 5100: Chapter 14', date: '2026-12-09', time: '14:00', durationMins: 120 },
   { id: 'f', text: 'IMM 5100: Chapter 14', date: '2026-12-08', time: null },
 ]
@@ -25,7 +25,7 @@ console.log('— one outing, two entries —')
 const o = (items) => [...S.sameOutings(items)]
 eq('Walk Prince goes inside the MCAT night walk', o([{ id: 'mcat', title: 'MCAT night walk: Dot structures', mins: 19 * 60 + 11, dur: 29 }, { id: 'prince', title: 'Walk Prince', mins: 20 * 60, dur: 20 }]), [['prince', 'mcat']])
 eq('morning and evening walks pair with their own', o([{ id: 'am', title: 'MCAT morning walk', mins: 550, dur: 22 }, { id: 'p1', title: 'Walk Prince', mins: 435, dur: 20 }, { id: 'pm', title: 'MCAT night walk', mins: 1151, dur: 29 }, { id: 'p2', title: 'Walk Prince', mins: 1110, dur: 20 }]), [['p1', 'am'], ['p2', 'pm']])
-eq('too far apart, or nothing in common: left alone', o([{ id: 'a', title: 'Walk Prince', mins: 435, dur: 20 }, { id: 'b', title: 'MCAT night walk', mins: 1151, dur: 29 }, { id: 'c', title: 'Stain (part 1)', mins: 690, dur: 150 }, { id: 'd', title: 'Jacob: continue the stain', mins: 840, dur: 120 }]), [])
+eq('too far apart, or nothing in common: left alone', o([{ id: 'a', title: 'Walk Prince', mins: 435, dur: 20 }, { id: 'b', title: 'MCAT night walk', mins: 1151, dur: 29 }, { id: 'c', title: 'Stain (part 1)', mins: 690, dur: 150 }, { id: 'd', title: 'Felix: continue the stain', mins: 840, dur: 120 }]), [])
 console.log('— slept in —')
 const morning = [
   { id: 'rise', mins: 420, dur: 15 }, { id: 'walk', mins: 435, dur: 20 }, { id: 'bfast', mins: 455, dur: 15 },

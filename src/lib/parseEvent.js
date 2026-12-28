@@ -219,7 +219,7 @@ export function mergeDuplicateItems(actions) {
 
 // With an appointment list, the function also returns `seen`: every card the
 // model read off the screenshots ({ date, time, title }). The model has been
-// known to read a card and still leave it out of the plan — two "OBG
+// known to read a card and still leave it out of the plan — two "Dental
 // Procedure" visits on one day came back as one. So any seen date + time with
 // no task at that minute gets one: a copy of the same-titled visit that day
 // when there is one (it carries the location and notes), else a bare task.

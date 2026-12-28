@@ -14,7 +14,7 @@
 // ("on 2 of the 3 times"). It does not say why.
 //
 // Also: a medicine you wrote about in your journal or notes that isn't on your
-// med list in Bloom ("I took prednisone this morning"), how your mood ran by
+// med list in Bloom ("I took ibuprofen this morning"), how your mood ran by
 // time of day, and conditions that ran so long they were probably left on.
 //
 // Pure: takes what gatherRecallData() returns. tests/healthProfile.test.mjs.

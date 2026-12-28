@@ -433,4 +433,5 @@ where these places can be found is a maybe, for later.
   at length. For a change that could lose or corrupt what she has recorded (saving, sync, migrations), the unit tests for that part have to pass first.
 - Every change the person can see gets an entry at the top of `src/components/Edits.jsx`, written for Vivian, not for
   developers (that file's own header asks for this).
+- **This repo is public.** Nothing real goes in it: not her records, health, visits, medications, words from her journal or app answers, coworkers, rooms, meeting links or places. Tests, examples, comments and the AI's instructions use made-up ones.
 - Comments in the code say what a thing is for in plain words. Keep to that.
