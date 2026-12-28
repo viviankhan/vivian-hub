@@ -1,6 +1,7 @@
 // src/components/trackerUi.jsx
 // Small shared UI atoms for the Insights trackers (Insights.jsx + TrackerFolder.jsx),
 // so the folder views and the overview look like one thing.
+import DateField from './DateField.jsx'
 import { RANGE_PRESETS } from '../lib/trackers.js'
 
 export const inputStyle = {
@@ -87,8 +88,8 @@ export function RangeBar({ preset, setPreset, custom, setCustom, right }) {
       </div>
       {preset === 'custom' && (
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
-          <label style={{ fontSize: 12, color: 'var(--muted)' }}>From <input type="date" value={custom.start} max={custom.end || today} onChange={e => setCustom(c => ({ ...c, start: e.target.value }))} style={{ ...inputStyle, width: 'auto', display: 'inline-block', marginLeft: 4 }} /></label>
-          <label style={{ fontSize: 12, color: 'var(--muted)' }}>to <input type="date" value={custom.end} min={custom.start || undefined} onChange={e => setCustom(c => ({ ...c, end: e.target.value }))} style={{ ...inputStyle, width: 'auto', display: 'inline-block', marginLeft: 4 }} /></label>
+          <label style={{ fontSize: 12, color: 'var(--muted)' }}>From <DateField value={custom.start} max={custom.end || today} onChange={v => setCustom(c => ({ ...c, start: v }))} style={{ ...inputStyle, width: 150 }} /></label>
+          <label style={{ fontSize: 12, color: 'var(--muted)' }}>to <DateField value={custom.end} min={custom.start || undefined} onChange={v => setCustom(c => ({ ...c, end: v }))} style={{ ...inputStyle, width: 150 }} /></label>
         </div>
       )}
     </div>

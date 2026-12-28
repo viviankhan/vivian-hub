@@ -5,6 +5,7 @@
 // start→finish dates (turnaround), miles, a note, and an uploaded bill/receipt
 // (auto-read by AI). Summary rolls it into the financial cascade + charts;
 // Setup manages categories, people, finances, fixed costs and budgets.
+import DateField from './DateField.jsx'
 import SheetHead from './SheetHead.jsx'
 import { useMemo, useState, useRef } from 'react'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -424,7 +425,7 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
             <Field label={`Amount${f.categoryId ? ` (${categoryKind(folder, f.categoryId) === 'income' ? 'money in' : 'money out'})` : ''}`}>
               <input type="number" min="0" step="0.01" value={f.amount} onChange={e => set('amount', e.target.value)} placeholder="0.00" style={inputStyle} />
             </Field>
-            <Field label="Date"><input type="date" value={f.date} max={todayStr()} onChange={e => set('date', e.target.value)} style={inputStyle} /></Field>
+            <Field label="Date"><DateField value={f.date} max={todayStr()} onChange={v => set('date', v)} style={inputStyle} /></Field>
             <div>
               <label style={labelStyle}>Paid to / who</label>
               <select value={f.personId} onChange={e => choosePerson(e.target.value)} style={inputStyle}>
@@ -448,8 +449,8 @@ function EntriesView({ folder, entries, allEntries, people, onAdd, onAddMany, on
           {more && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginBottom: 4 }}>
               <div><label style={labelStyle}>Your time (talking / managing)</label><HmInput mins={num(f.yourMins)} onChange={v => set('yourMins', v)} /></div>
-              <Field label="Work started"><input type="date" value={f.workStart} onChange={e => set('workStart', e.target.value)} style={inputStyle} /></Field>
-              <Field label="Work finished"><input type="date" value={f.workEnd} min={f.workStart || undefined} onChange={e => set('workEnd', e.target.value)} style={inputStyle} /></Field>
+              <Field label="Work started"><DateField value={f.workStart} onChange={v => set('workStart', v)} style={inputStyle} /></Field>
+              <Field label="Work finished"><DateField value={f.workEnd} min={f.workStart || undefined} onChange={v => set('workEnd', v)} style={inputStyle} /></Field>
               <Field label="Miles driven"><input type="number" min="0" step="0.1" value={f.miles} onChange={e => set('miles', e.target.value)} placeholder="0" style={inputStyle} /></Field>
               {days != null && days >= 0 && <div style={{ alignSelf: 'end', fontSize: 12.5, color: 'var(--muted)', paddingBottom: 10 }}><InlineIcon id="timer" /> Contractor took <b style={{ color: 'var(--text)' }}>{fmtDays(days)}</b></div>}
             </div>

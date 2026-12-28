@@ -115,6 +115,7 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 
 - Vivian (2026-12-28), of the food log's own icon list, with no colors in it: "This clearly doesn't follow suit for the rest of bloom bc I can't CHANGE THE COLOR". So there is one icon picker, `ColorIconPicker.jsx`, with the colors on it.
   Then: "ideally the color reflects the food in default". So a food starts in its own color (steak red-brown, broccoli green: `foodColor` in `glyphs.jsx`), one of the few fixed colors there are; hers wins, and a food Bloom doesn't know has the theme's. "It auto logs, I can retroactively edit": nothing is asked when it's logged; she changes it after if she wants.
+- Vivian (2026-12-28), shown one new look for picking days and times: the task sheet's own date (typing box and calendar) and time wheel as they were are "Better than new except the new day is better". So those two stay as they are, and any other day opens the calendar on its own box (`DateField.jsx`). Never the phone's own picker (`tests/sheetLook.test.mjs`).
 
 ## The Thoughts page
 

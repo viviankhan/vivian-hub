@@ -1516,7 +1516,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         hint={relativeDay(date)} open={expanded==='date'}
         onClick={lockDate ? undefined : () => toggleRow('date')}>
         <div style={{ fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', marginBottom:4 }}>Type it</div>
-        <DateField value={date} onChange={setDate} style={inp} />
+        <DateField typed value={date} onChange={setDate} style={inp} />
         <div style={{ fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', margin:'12px 0 0' }}>Or pick a day</div>
         <MiniCalendar value={date} onChange={setDate} />
         {date && (

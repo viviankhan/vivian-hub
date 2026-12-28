@@ -77,7 +77,8 @@
 .food-time { position: relative; padding: 0 14px; }
 .food-time > span { position: absolute; left: 14px; top: 0; font: 400 14px/44px 'DM Sans', sans-serif; }
 .food-time input { padding: 0 38px 0 70px !important; }
-.food-time button[aria-label='Pick time'] { width: 44px !important; height: 44px !important; right: -10px !important; }
+.food-time :is(button[aria-label='Pick time'], .day-field-mark) { width: 44px !important; height: 44px !important; right: -10px !important; } .food-time .day-field-mark { top: 22px; }
+.food-time:has(> div > div) { box-shadow: none !important; } .food-time .day-field-pop { background: none; }
 .food-time > div > div { position: static !important; width: auto !important; min-width: 0 !important; margin-bottom: 12px; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 .food-time > div > div > button { min-height: 44px; font-size: 14px !important; }
 .food-past { display: block; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: #55646F; font: 400 13px/1.35 'DM Sans', sans-serif; text-align: left; overflow-wrap: anywhere; cursor: pointer; }

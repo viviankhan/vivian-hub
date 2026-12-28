@@ -23,5 +23,7 @@ for (const f of files.filter(f => f.endsWith('.jsx'))) {
 // A font Bloom doesn't load is drawn as the phone's own heavy one. 'Fraunces' was named for the titles and never loaded.
 const loaded = readFileSync('index.html', 'utf8').replace(/\+/g, ' ')
 for (const f of [...files, 'src/styles/daybreak.css', 'src/styles/blobs.css', 'src/styles/living.css']) for (const [, font] of readFileSync(f, 'utf8').matchAll(/'([A-Z][\w ]+)', (?:Georgia|serif)/g)) if (!['Iowan Old Style', 'Times New Roman'].includes(font) && !loaded.includes(font)) bad.push(`${f} uses ${font}, which Bloom doesn't load. Titles are 'Cormorant Garamond'.`)
+// A day or a time is picked with Bloom's own (DateField, TimeField), never the phone's.
+for (const f of files.filter(f => f.endsWith('.jsx'))) readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (!/^\s*(\/\/|\{?\/\*)/.test(l) && /<input[^>]*type=["'{]+(date|time|datetime-local|month|week)\b/.test(l)) bad.push(`${f}:${i + 1} opens the phone's picker. Use DateField, TimeField or DayTimeField.`) })
 assert.deepEqual(bad, [], '\n' + bad.join('\n') + '\n')
 console.log('sheetLook: ok')

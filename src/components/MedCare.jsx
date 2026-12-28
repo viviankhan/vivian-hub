@@ -8,6 +8,7 @@
 //     of Novaline", "need a refill") stays on Today's lines until you say it's
 //     handled.
 // ─────────────────────────────────────────────────────────────
+import { DayTimeField } from './TaskSchedule.jsx'
 import { useEffect, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
 import { loadLifelog, snapshot, medAlerts, clearMedAlert, setDayNote } from '../lib/lifelog.js'
@@ -69,7 +70,7 @@ function DoseMove({ dose, onMove, onBack }) {
   const wrong = !Number.isFinite(at) ? '' : at <= Date.now() ? 'That time has gone by.' : at > last ? `Pick a time up to ${dayWord(last)} at ${clock12(last)}.` : ''
   return (
     <div className="dose-when" data-testid="med-move">
-      <input type="datetime-local" data-testid="med-move-time" aria-label="New time" value={value} min={boxNow()} max={boxNow(last)} onChange={e => setValue(e.target.value)} />
+      <DayTimeField testId="med-move-time" label="New time" value={value} min={boxNow()} max={boxNow(last)} onChange={setValue} />
       <div className="work-off-actions">
         <button type="button" data-testid="med-move-save" disabled={!Number.isFinite(at) || !!wrong} onClick={() => onMove(new Date(at).toISOString())}>Reschedule</button>
         <button type="button" data-testid="med-move-back" onClick={onBack}>Back</button>
