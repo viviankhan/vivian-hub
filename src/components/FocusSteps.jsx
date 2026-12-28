@@ -18,6 +18,7 @@ import FocusRing from './FocusRing.jsx'
 import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { ringPieces } from '../lib/focusRing.js'
 import FocusShelf from './FocusShelf.jsx'
+import { isGuest } from '../lib/stepList.js'
 import { StepScope, NestedStepRows } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
@@ -219,14 +220,18 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
   }, [order])
   // Hold one and drag it. `inside`: the step it sits in, null for a step itself.
   // It is saved for today as you let go; on a repeating task, which days it is
-  // for is asked under it, and leaving that alone keeps it to today.
+  // for is asked under it, and leaving that alone keeps it to today. Not when only
+  // something from the inventory changed places: it isn't in the routine otherwise.
   const [moved, setMoved] = useState(null)   // { inside, ids, id, text, back }
   const drop = (inside) => (rows, one) => {
     const ids = rows.map(x => x.id), undo = onOrder.save(inside, ids, 'today')
     if (!undo) return
     if (!addStepAsks) { onOrder.say(one.text, null, undo); return }
+    const own = (l) => l.filter(id => !isGuest(id)).join()
     const before = moved?.inside === inside ? moved.back : null
-    setMoved({ inside, ids, id: one.id, text: one.text, back: () => { const ok = undo(); return before ? before() && ok : ok } })
+    if (!inside && !before && own(ids) === own(list.map(s => s.id))) { onOrder.say(one.text, 'today', undo); return }
+    // One question at a time: it stays under the step it was first asked about.
+    setMoved({ inside, ids, id: before && isGuest(one.id) ? moved.id : one.id, text: before && isGuest(one.id) ? moved.text : one.text, back: () => { const ok = undo(); return before ? before() && ok : ok } })
   }
   const keepOrder = (scope) => {
     const later = scope === 'later' ? onOrder.save(moved.inside, moved.ids, 'later') : null

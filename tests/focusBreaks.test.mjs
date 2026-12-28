@@ -28,7 +28,7 @@ assert.deepEqual(computeEntries({ log, commitments: [c], recurringTasks: [rep] }
 const webRows = []
 const put = (h, mi, ...roots) => roots.forEach(root => webRows.push({ bucket: iso(T(h, mi)), root, n: 1, device: 'Laptop' }))
 for (let i = 0; i < 13; i++) put(20, 30 + i * 5, 'spotify.com', ...(i % 2 ? ['kastatic.org'] : i === 4 ? ['youtube-nocookie.com', 'youtube.com'] : ['youtube-nocookie.com', 'googlevideo.com']))
-put(20, 55, 'chatgpt.com', 'youtube.com'); put(21, 0, 'youtube.com'); put(21, 0, 'chatgpt.com', 'attn.tv', 'facebook.com', 'facebook.net'); put(21, 30, 'chatgpt.com', 'facebook.com', 'facebook.net')
+put(20, 55, 'chatgpt.com', 'youtube.com'); put(21, 25, 'youtube.com'); put(21, 0, 'chatgpt.com', 'attn.tv', 'facebook.com', 'facebook.net'); put(21, 30, 'chatgpt.com', 'facebook.com', 'facebook.net')
 const f = focusFacts({ runs, entries, webRows, now })
 assert.match(f.site.head, /^Khan Academy was on your laptop for about 60 of the 63 minutes of Khan Academy MCAT Prep\.$/)
 assert.match(f.site.sub, /likely but not certain/)

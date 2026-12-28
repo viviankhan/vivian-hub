@@ -61,7 +61,7 @@ import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControls.jsx'
-import { putStep, takeStep, dropStep, undropStep, restoreStep, orderSteps, orderBack } from '../lib/stepList.js'
+import { putStep, takeStep, dropStep, undropStep, restoreStep, orderSteps, orderBack, guestId, guestSpots, placeGuest } from '../lib/stepList.js'
 import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, orderNested, orderNestedBack, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { saveFocusRun, useFocusRuns } from '../lib/focusRuns.js'
@@ -3435,7 +3435,14 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         ...(again && (!one || scope === 'later') ? [[fam, true, (recurringTasks || []).find(x => x.id === fam)?.subtasks]] : []),
         ...(again && scope === 'later' ? (commitments || []).filter(c => c.id !== task.id && c.date > dateKey && seriesOf(c.id) === fam).map(c => [c.id, false, c.subtasks]) : [])]
       const done = to.filter(([id, repeating]) => editSteps(id, repeating, l => orderSteps(l, ids, repeating ? day : null)))
-      return done.length ? () => done.map(([id, repeating, was]) => editSteps(id, repeating, l => orderBack(l, was || []))).every(Boolean) : null
+      if (!done.length) return null
+      // Where something from the inventory was put is where it goes next time.
+      const had = (recurringTasks || []).find(x => x.id === fam)?.inventory || []
+      if (editInventory && had.length) editInventory(fam, l => guestSpots(l, ids, dateKey))
+      return () => {
+        if (editInventory && had.length) editInventory(fam, l => l.map(x => { const old = had.find(y => y.id === x.id); if (!old || old.after === x.after) return x; const { after, ...rest } = x; return old.after == null ? rest : { ...rest, after: old.after } }))
+        return done.map(([id, repeating, was]) => editSteps(id, repeating, l => orderBack(l, was || []))).every(Boolean)
+      }
     }
     return { save, say: (text, scope, back) => pushUndo?.(`Moved ${text}.${scope ? DAYS[scope] : ''}`, () => back() ? undefined : STEP_CHANGED, { sentence: true }) }
   }
@@ -3496,13 +3503,15 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const fam = seriesOf(task.recurringId || task.id), tmpl = (recurringTasks || []).find(x => x.id === fam)
     const last = (task.subtasks || []).at(-1)
     if (!editInventory || !tmpl || !last || isMedSync(fam)) return null
-    const mine = (x) => `inv-${x.id}-${dateKey}`
+    const mine = (x) => guestId(x.id, dateKey)
     const onToday = (id) => { const t = (recurringTasks || []).find(x => x.id === id); return !!t && recurringActiveOn(t, dateKey) && !(recurringExceptions || {})[occKey(id, dateKey)] }
     return {
       items: (tmpl.inventory || []).filter(x => !(task.subtasks || []).some(s => s.id === mine(x)) && !(x.of && onToday(x.of))),
       onAdd: (x) => {
         const back = putStepAfter(task, last.id, { id: mine(x), text: x.text, ...(x.of ? { of: x.of } : {}) }, 'today', { done: false })
-        if (back && pushUndo) pushUndo(`Added ${x.text}.`, () => back() ? undefined : STEP_CHANGED, { sentence: true })
+        // Where you last put it, if you have; otherwise at the end.
+        const unplace = back && x.after != null ? orderOf(task)?.save(null, placeGuest(task.subtasks.map(s => s.id), mine(x), x.after, tmpl.subtasks), 'today') : null
+        if (back && pushUndo) pushUndo(`Added ${x.text}.`, () => { unplace?.(); return back() ? undefined : STEP_CHANGED }, { sentence: true })
       },
       onSave: (text) => { const x = { id: Date.now().toString(36), text }; editInventory(fam, l => l.some(y => y.text.toLowerCase() === text.toLowerCase()) ? l : [...l, x]) },
       onRemove: (x) => {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { inDayOrder, orderSteps, orderBack, stepOnDay, putStep, takeStep, dropStep, undropStep, restoreStep, stepDates, stepRule, withStepRule, tickedWithIt, tickedByHand } from '../src/lib/stepList.js'
+import { guestSpots, placeGuest, inDayOrder, orderSteps, orderBack, stepOnDay, putStep, takeStep, dropStep, undropStep, restoreStep, stepDates, stepRule, withStepRule, tickedWithIt, tickedByHand } from '../src/lib/stepList.js'
 import { computeTimeEntries } from '../src/lib/insights.js'
 const a = { id:'a', text:'A' }, b = { id:'b', text:'B' }, n = { id:'n', text:'New' }
 assert.deepEqual(putStep([a, b], 'a', n), [a, n, b])
@@ -81,4 +81,15 @@ console.log('step days, exact Undo and single counting passed')
   assert.deepEqual(orderBack(good, today), today)
   assert.deepEqual(orderBack(today, list), list)
   assert.equal(orderSteps(list, ['nope']), list)
+}
+
+// Something from the inventory goes back where it was put, on days it's added.
+{
+  const day = '2026-12-28', inv = [{ id:'sh', text:'Shower' }, { id:'mask', text:'Mask' }], own = ['d','w','fri','p'].map(id => ({ id }))
+  const first = guestSpots(inv, [`inv-sh-${day}`, 'd', 'w', 'p'], day)
+  assert.deepEqual(first, [{ id:'sh', text:'Shower', after:'' }, inv[1]])
+  assert.equal(guestSpots(first, [`inv-sh-${day}`, 'w', 'd', 'p'], day), first)
+  assert.equal(guestSpots(inv, ['d', `inv-sh-${day}`], day)[0].after, 'd')
+  const put = (after) => placeGuest(['d','w','p','S'], 'S', after, own).join('')
+  assert.deepEqual([put(''), put('d'), put('fri'), put(undefined), put('gone')], ['Sdwp', 'dSwp', 'dwSp', 'dwpS', 'dwpS'])
 }
