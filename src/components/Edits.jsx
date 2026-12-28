@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Insights stopped making Bloom stutter',
+    changes: [
+      'You said: “BLOOM IS SUPER JITTERY … ITS LAGGING SO BAD”. It was the last change. With every record now read, the search for patterns took about ten times longer, and it was being run again every time anything on the screen changed, on the same thread that draws it. Sorry.',
+      'The search now runs in the background, off the thread that draws the screen, so Insights can take its time without anything else waiting on it. The last result stays up until the new one is ready.',
+      'It is also much shorter: a pair whose difference is too small to ever be shown isn’t put through the shuffle test any more (it still counts as one more thing tried), a family of named columns (each song effect, each goal’s minutes) adds at most its six most-recorded names, and a phase you named is read as a condition of the day, not as something a day leads to.',
+      'An empty field no longer counts as a change, so the patterns aren’t worked out again for nothing.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Insights writes the lines behind your medal',
     changes: [
       'You said of the lines at the end of the night: “crappy ending messages”, and that Insights should help. Now a tap on the medal by the fire says only what was news about that day beside your other ones. For example: “You rated your mood higher today than any day since December 9.”, “Your mood was at its best at the end of the day.”, or the most time on a goal in a while.',

@@ -293,12 +293,11 @@ export function nightFixes(fixes = {}) {
 export const INPUTS = [
   { key: 'stars', area: 'mind', cut: true, lags: [0, 1], fmt: v => `${short(v)} stars`, did: 'you rated the music you heard above {t}', do: 'you rate the music you hear above {t}', other: 'days you rated it {t} or lower',
     out: { min: 0.4, up: 'you tend to rate your music higher', down: 'you tend to rate your music lower', say: a => `you rated your music ${short(a)} stars on average`, vs: short }, twice: ['tune:', 'songs'] },
-  { key: 'tune:', area: 'mind', logs: true, lags: [0, 1], did: n => `you marked a song “${n}”`, do: n => `you mark a song “${n}”`, other: 'days you rated music and didn’t',
+  { key: 'tune:', area: 'mind', logs: true, lags: [0], did: n => `you marked a song “${n}”`, do: n => `you mark a song “${n}”`, other: 'days you rated music and didn’t',
     out: { min: 0.25, up: n => `you tend to mark songs “${n}” more often`, down: n => `you tend to mark songs “${n}” less often`, say: (a, n) => `you marked a song “${n}” on ${pct0(a)} of the days you rated music`, vs: pct0 }, twice: ['stars', 'tune:', 'songs'] },
-  { key: 'tag:', area: 'mind', lags: [0, 1], music: true, did: n => `songs you tagged ${n} were on`, do: n => `songs you tagged ${n} are on`, other: 'days with other music',
+  { key: 'tag:', area: 'mind', lags: [0], music: true, did: n => `songs you tagged ${n} were on`, do: n => `songs you tagged ${n} are on`, other: 'days with other music',
     out: { min: 0.25, up: n => `songs you tagged ${n} tend to be on more`, down: n => `songs you tagged ${n} tend to be on less`, say: (a, n) => `songs you tagged ${n} were on ${pct0(a)} of days with music`, vs: pct0 }, twice: ['tag:', 'songs', 'genre:'] },
-  { key: 'phase:', area: 'mind', logs: true, lags: [0, 1], did: n => `you called the day ${n}`, do: n => `you call a day ${n}`, other: 'days you called something else',
-    out: { min: 0.25, up: n => `you tend to call days ${n} more often`, down: n => `you tend to call days ${n} less often`, say: (a, n) => `you called ${pct0(a)} of the days you named ${n}`, vs: pct0 }, twice: ['phase:'] },
+  { key: 'phase:', area: 'mind', logs: true, lags: [0], did: n => `you called the day ${n}`, do: n => `you call a day ${n}`, other: 'days you called something else', twice: ['phase:'] },
   { key: 'over', area: 'goals', cut: true, lags: [0, 1], fmt: v => `${Math.round(v)}%`, did: 'your timed steps took more than {t} of the time planned', do: 'your timed steps take more than {t} of the time planned', other: 'days they ran closer to plan',
     out: { min: 15, up: 'your timed steps tend to run longer than planned', down: 'your timed steps tend to run shorter than planned', say: a => `your timed steps took ${Math.round(a)}% of their planned time on average`, vs: v => `${Math.round(v)}%` } },
   { key: 'focus', area: 'goals', cut: true, lags: [0, 1], fmt: dur, did: 'you worked more than {t} in Focus', do: 'you work more than {t} in Focus', other: 'days with less',
@@ -350,6 +349,7 @@ export const isMusicInput = (key) => !!inputOf(key)?.music
 // Every column at once: { keys, cols: { key: { date: value } }, names }. A yes-or-no
 // column is kept with `minSide` days on each side, a number with `minSide` days above 0
 // and twice that known, so the bar for a fluke doesn't rise for nothing. `keep` stays.
+export const MOST = { 'tune:': 6, 'tag:': 4, 'phase:': 4, 'on:': 6 }
 export function inputColumns(input = {}, { minSide = 5 } = {}) {
   const { today, days = 365, keep = [], now = Date.now() } = input, from = today ? keyOf(midnight(today) - (days - 1) * 86400000) : null
   const cols = {}, names = {}
@@ -364,7 +364,9 @@ export function inputColumns(input = {}, { minSide = 5 } = {}) {
   const food = foodDays(input.foodLog || input.data?.foodLog); put('kcal', food.kcal); put('caffeine', food.caffeine); put('sugar', food.sugar)
   put('spent', spentDays({ entries: input.records, folders: input.folders }))
   const off = offDays({ recurring: input.data?.recurring, vacations: input.vacations, exceptions: input.data?.exceptions, from, to: today }); put('off', off.off); put('remote', off.remote)
-  const move = moveDays(input.placeStops, { modeOf: input.modeOf, now }); put('onway', move.onway); put('walk', move.walk)
+  // How each stop was travelled can come as a list beside the stops (a function can't be sent to a worker).
+  const modeOf = input.modeOf || (Array.isArray(input.modes) ? (stop) => input.modes[(input.placeStops || []).indexOf(stop)] ?? null : null)
+  const move = moveDays(input.placeStops, { modeOf, now }); put('onway', move.onway); put('walk', move.walk)
   put('studied', studyMinutes(input.studyTimes))
   const g = goalMinutes({ entries: input.entries, goals: input.goals }); for (const [id, m] of Object.entries(g.each)) put('on:' + g.names[id], m, g.names[id])
   put('moon', from ? moonDays(from, today) : null)
@@ -375,5 +377,9 @@ export function inputColumns(input = {}, { minSide = 5 } = {}) {
     return vals.length >= 2 * minSide && (key === 'moon' || vals.filter(v => v > 0).length >= minSide)
   }
   const keys = Object.keys(cols).filter(enough)
+  // A family of named columns adds the ones with the most days, up to MOST each, so a
+  // long list of names doesn't multiply what has to be tried. `keep` is never dropped.
+  const known = (k) => { const yes = !inputOf(k)?.cut; return Object.values(cols[k]).filter(v => (yes ? v === 1 : v > 0)).length }
+  for (const [fam, n] of Object.entries(MOST)) { const own = keys.filter(k => k.startsWith(fam) && !keep.includes(k)).sort((a, b) => known(b) - known(a)); for (const k of own.slice(n)) keys.splice(keys.indexOf(k), 1) }
   return { keys, cols: Object.fromEntries(keys.map(k => [k, cols[k]])), names: Object.fromEntries(keys.filter(k => names[k]).map(k => [k, names[k]])) }
 }

@@ -16,7 +16,7 @@ assert.deepEqual(playCounts([{ at: at(1, 9) }, { at: at(1, 10) }, {}]), { [D(1)]
 console.log('Day inputs: all passed')
 
 // ── The rest of what Bloom keeps (INPUTS) ─────────────────────
-import { tuneDays, tagDays, phaseDays, stepOverDays, focusDays, appMinutes, foodDays, spentDays, offDays, moveDays, studyMinutes, goalMinutes, moonDays, nightFixes, inputColumns, inputOf, inputDriver, inputOutcome, inputTwice, INPUTS } from '../src/lib/dayInputs.js'
+import { tuneDays, tagDays, phaseDays, stepOverDays, focusDays, appMinutes, foodDays, spentDays, offDays, moveDays, studyMinutes, goalMinutes, moonDays, nightFixes, inputColumns, inputOf, inputDriver, inputOutcome, inputTwice, INPUTS, MOST } from '../src/lib/dayInputs.js'
 
 const tunes = tuneDays({ songFeels: [{ at: at(1, 9), feels: ['soothed'], stars: 4 }, { at: at(1, 20), feels: ['soothed', 'lifted'], stars: 2 }, { at: at(2, 9), feels: [], stars: 5 }, { at: at(3, 9), feels: ['down'] }] })
 assert.deepEqual(tunes.stars, { [D(1)]: 3, [D(2)]: 5 }, 'stars are the day’s average; a day without stars has none')
@@ -69,3 +69,20 @@ assert.ok(!cols.keys.includes('phase:manic'), 'one named day is not a column')
 assert.equal(cols.names['tune:soothed'], 'Soothed me')
 assert.ok(inputColumns({ today: D(14), days: 14, keep: ['phase:manic'], phases: { [D(1)]: 'manic' } }, { minSide: 5 }).keys.includes('phase:manic'), 'a column a theory is written on stays')
 console.log('Day inputs (the rest): all passed')
+
+// A long list of names adds only the most-recorded ones, so the pairs tried don't multiply.
+{
+  const songFeels = [], feelChoices = []
+  for (let n = 0; n < 9; n++) { feelChoices.push({ id: 'f' + n, name: 'Feel ' + n }); for (let i = 1; i <= 5 + n; i++) songFeels.push({ at: at(i, 9), feels: ['f' + n], stars: 3 }) }
+  for (let i = 20; i <= 26; i++) songFeels.push({ at: at(i, 9), feels: [], stars: 3 })
+  const cols = inputColumns({ today: D(27), songFeels, feelChoices }, { minSide: 5 }), tuneKeys = cols.keys.filter(k => k.startsWith('tune:'))
+  assert.equal(tuneKeys.length, MOST['tune:'], 'a family keeps its most-recorded names only')
+  assert.ok(tuneKeys.includes('tune:f8') && !tuneKeys.includes('tune:f0'), 'the ones with the most days stay')
+}
+// How each stop was travelled can be a list beside the stops, as a worker can't be sent a function.
+{
+  const stops = [{ start: at(1, 8), end: at(1, 8) + 30 * 60000, trip: true }, { start: at(1, 10), end: at(1, 10) + 20 * 60000, trip: true }]
+  const a = moveDays(stops, { modeOf: (s) => (s === stops[0] ? 'walk' : 'drive'), now: at(2, 12) })
+  const cols = inputColumns({ today: D(2), placeStops: stops, modes: ['walk', 'drive'], keep: ['walk', 'onway'] }, { minSide: 5 })
+  assert.deepEqual(cols.cols.walk, a.walk, 'a list of modes gives the same walking minutes')
+}
