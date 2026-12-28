@@ -53,3 +53,13 @@ export function dayBefore(date) {
   const d = new Date(date + 'T12:00:00'); d.setDate(d.getDate() - 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+// How long a task you started really took, from its start on the day to when you
+// finished it (both in minutes since midnight). null leaves its length as it was:
+// finished before its start, or so long after its planned end that it was more
+// likely left running than still being done.
+export function spentMinutes(start, end, planned = 0) {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null
+  const mins = Math.max(1, Math.round(end - start)), dur = planned > 0 ? planned : 0
+  return mins > (dur || 120) + Math.max(60, dur) ? null : mins
+}

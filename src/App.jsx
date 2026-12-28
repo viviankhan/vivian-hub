@@ -33,7 +33,7 @@ import {
   getWellnessTreasures, setWellnessTreasures,
   getWellnessRules, setWellnessRules,
   getArtOverrides, setArtOverrides,
-  READ_LANDED_EVENT,
+  READ_LANDED_EVENT, readFresh,
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
   dbGet, dbSet, currentStorageUser,
 } from './lib/storage.js'
@@ -897,11 +897,13 @@ export default function App() {
   // in here without being caught leaves every user looking at "Loading…" with
   // no way forward. Whatever fails, the app opens — on the offline mirror, or
   // on empty state — which is always more use than a screen that never moves.
+  const loadedOnce = useRef(false), loadAllRef = useRef(null)
   const loadAll = useCallback(async ({ migrate = false } = {}) => {
     const owner = currentStorageUser()
     try {
       if (migrate) await runMigrationIfNeeded()
-      const [comp, l, n, fcp, fcs, sch, com, rt, vac, evs, cats, cmeta, rexc, rmeta, rout, tlogs, tpls, chist, wlc, wlfx, wlep, wlg, wlem, wltr, artov, wlrules, lmeta, tfolders, tpeople, tentries] = await Promise.all([
+      // A tick made while this is being read has to survive it (readFresh in lib/storage.js).
+      const read = await readFresh(() => Promise.all([
         getCompletions(), getLogEntries(), getNotes(),
         getFcProgress(), getFcStudied(), getScheduledTasks(),
         getCommitments(), getRecurringTasks(), getVacations(), getEvents(),
@@ -911,7 +913,10 @@ export default function App() {
         getWellnessEmotions(), getWellnessTreasures(), getArtOverrides(),
         getWellnessRules(),
         getLabelMeta(), getTrackerFolders(), getTrackerPeople(), getTrackerEntries(),
-      ])
+      ]), loadedOnce.current ? {} : { tries: 1, waitMs: 0 })   // nothing can be ticked before the first one
+      if (!read.fresh && loadedOnce.current) { setTimeout(() => loadAllRef.current?.().catch(() => {}), 5000); return }
+      loadedOnce.current = true
+      const [comp, l, n, fcp, fcs, sch, com, rt, vac, evs, cats, cmeta, rexc, rmeta, rout, tlogs, tpls, chist, wlc, wlfx, wlep, wlg, wlem, wltr, artov, wlrules, lmeta, tfolders, tpeople, tentries] = read.value
       // Mirror the label/record wiring into the module registers before the
       // first render, so an add sheet opened straight away already knows which
       // labels record into which folder (same trick as the emotion palette).
@@ -971,6 +976,7 @@ export default function App() {
       }).catch(() => {})
     }
   }, [refreshContainerParts])
+  loadAllRef.current = loadAll
 
   useEffect(() => { loadAll({ migrate: true }) }, [loadAll])
 
@@ -2771,7 +2777,7 @@ export default function App() {
         const updated = await dbUpdateCommitment(id, core)
         // Merge rather than replace: an edit made offline resolves to the
         // changed fields, so swapping the whole row in would blank the rest.
-        setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
+        setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated, ...('done' in core ? {} : { done: c.done }) } : c))   // a tick made beside this edit stands
       }
       if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || parked !== undefined || openEndedTimer !== undefined || waitFrom !== undefined) {
         setCommitmentMeta_(prev => {

@@ -375,9 +375,11 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       }).filter(x => x != null)
       return ends.length ? { start:h.start, end:Math.max(h.until ?? 0, ...ends) } : {start:hhmm(time),end:hhmm(time)+dur}
     }
+    // One that ran over isn't a block around what came next (Today, plannedLen).
+    const ran = savedMoves(dateStr) || {}, planned = (id, dur) => Math.min(dur, ran['ran:' + id] ?? Infinity)
     const auto = autoBlockIds([
-      ...dayCs.map(c => ({ id: c.id, start: hhmm(c.time), dur: c.durationMins || 0, block: !!c.block, ownSteps: hasOwnSteps(c.id, c.subtasks) })),
-      ...occs.map(o => ({ id: o.id, start: hhmm(o._time), dur: o._dur || 0, block: !!o.block, ownSteps: hasOwnSteps(o.id, o.subtasks, true) })),
+      ...dayCs.map(c => ({ id: c.id, start: hhmm(c.time), dur: planned(c.id, c.durationMins || 0), block: !!c.block, ownSteps: hasOwnSteps(c.id, c.subtasks) })),
+      ...occs.map(o => ({ id: o.id, start: hhmm(o._time), dur: planned(o.id, o._dur || 0), block: !!o.block, ownSteps: hasOwnSteps(o.id, o.subtasks, true) })),
     ])
     const shownRec = new Set(recurringOccurrencesForDate(calendarRecurring, dateStr, recurringExceptions).map(o => o.id))
     return [

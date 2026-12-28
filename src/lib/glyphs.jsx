@@ -442,17 +442,55 @@ const FOOD_WORDS = [
   [/\b(water)\b/, 'droplet'], [/\b(beers?|ales?|lagers?)\b/, 'beerMug'], [/\b(wines?|sangria)\b/, 'wine'],
   [/\b(champagne|prosecco)\b/, 'whiskey'], [/\b(cocktails?|margaritas?|martinis?|mojitos?)\b/, 'cocktail'],
 ]
-// The color you gave a food: behind its icon, and around its photo.
-export const foodLook = f => f?.color ? { background: f.color, color: iconColorOn(f.color), boxShadow: `0 0 0 2px ${f.color}` } : undefined
-export function foodGlyph(name) {
-  for (const food of String(name || '').toLowerCase().split(/[,;+&\n]|\b(?:and|with|plus|on|over|then)\b/)) {
+// A food's own color, until you give it one. A word for a color or a flavor
+// comes first (tomato soup is red), the first in this list that's there.
+const FOOD_HUES = [
+  [/\b(matcha|pistachio|pesto|green tea|green curry|green juice)\b/, '#8DAE5B'], [/\b(ube|taro|a[cç]a[ií]|eggplants?|beets?|plums?)\b/, '#85598F'],
+  [/\b(white chocolate|vanilla|coconuts?|tofu|alfredo|cauliflower)\b/, '#EAD9B2'], [/\bchocolate chips?\b/, '#C4935A'],
+  [/\b(chocolates?|mochas?|cocoa|brownies?|nutella|oreos?|tiramisu|fudge)\b/, '#6F4A37'],
+  [/\b(strawberr(y|ies)|raspberr(y|ies)|watermelons?)\b/, '#DD6272'], [/\b(blueberr(y|ies)|blackberr(y|ies))\b/, '#5D6DA6'],
+  [/\b(peach(es)?|salmon|shrimp|lox|grapefruits?)\b/, '#EE9A7F'],
+  [/\b(tomato(es)?|marinara|salsa|ketchup|kimchi|spaghetti|lasagna|ravioli|bolognese|cherry|cherries|pomegranates?|lobster|crab|crawfish)\b/, '#CB4B3F'],
+  [/\b(oranges?|clementines?|mandarins?|tangerines?|apricots?|carrots?|pumpkins?|sweet potato(es)?|yams?|butternut|thai tea|cantaloupes?|buffalo)\b/, '#E88F3C'],
+  [/\b(mangos?|mangoes|pineapples?|bananas?|corn|lemons?|lemonade|honey|mac|macaroni|mustard)\b/, '#EFC44F'],
+  [/\b(avocados?|guacamole|guac|broccoli|spinach|kale|lettuce|cucumbers?|zucchini|asparagus|peas|edamame|green beans?|brussels sprouts?|celery|bok choy|pickles?|kiwis?|limes?|pears?|seaweed|green apples?)\b/, '#7BA457'],
+  [/\b(teriyaki|gravy|soy sauce|tacos?|chili|lentils?|dal|beans?|gumbo|stews?)\b/, '#A0623D'], [/\b(curry|curries|butter chicken|tikka)\b/, '#D9973B'],
+  [/\b(milk|yogh?urt|mashed potato(es)?|cereal|popcorn)\b/, '#EAD9B2'], [/\b(oats|oatmeal|porridge|granola|grits|hummus|chickpeas?|nuts?|almonds?|peanuts?|peanut butter|cashews?|walnuts?|potato(es)?|chips)\b/, '#C9A26A'],
+  [/\b(coke|cola|root beer|dr\.? pepper)\b/, '#6B3E33'], [/\b(ros[eé])\b/, '#E79AA0'], [/\b(white wine|chardonnay|riesling|pinot grigio|sauvignon blanc|apple juice|cider)\b/, '#E3C878'], [/\b(chai|milk tea|boba|iced coffee|lattes?|cappuccinos?)\b/, '#B98D66'], [/\b(tea)\b/, '#B9793F'],
+]
+// Else by its icon, the one you picked or the one Bloom did.
+const GLYPH_HUE = {
+  icecream: '#F0B9C2', hotdog: '#C9673F', mealPrep: '#D9A45E', bowl: '#E0B25F', pot: '#D28A45', salad: '#7FAA5C', rice: '#EAD9B2', cookie: '#C4935A',
+  cupcake: '#E6A3B4', muffin: '#C08A56', cake: '#E9B4BB', pie: '#CB8B4B', croissant: '#D79E55', pan: '#DDA552', bread: '#CF9A5B', sandwich: '#D2A35F',
+  burger: '#A9683F', pizza: '#DE7B45', taco: '#DDA243', fries: '#EDC04F', popcorn: '#EAD9B2', egg: '#F2C95C', drumstick: '#C98548', steak: '#A84E45',
+  fish: '#7FA9BD', cheese: '#F0C04E', carrot: '#E88F3C', corn: '#EFC44F', mushroom: '#B59A83', avocado: '#7BA457', apple: '#CF4F48', fruitCherries: '#B93A48',
+  fruitGrapes: '#85598F', fruitCitrus: '#F0A63E', fruitPineapple: '#EFC44F', fruitWatermelon: '#DD6272', coffee: '#80573D', candy: '#DF86A6', juice: '#EE9F47',
+  droplet: '#7DB7D6', beerMug: '#DDA13A', wine: '#8C3448', whiskey: '#E3C878', cocktail: '#D97F8E',
+}
+// The first thing named that has an icon, and that icon.
+function firstFood(name) {
+  const parts = String(name || '').toLowerCase().split(/[,;+&\n]|\b(?:and|with|plus|on|over|then)\b/)
+  for (const food of parts) {
     let end = 0, id = ''
     for (const [re, icon] of FOOD_WORDS) for (const m of food.matchAll(new RegExp(re, 'g'))) if (m.index + m[0].length > end) { end = m.index + m[0].length; id = icon }
-    if (id) return 'glyph:' + id
+    if (id) return { food, id }
   }
-  return 'glyph:utensils'
+  // No icon for any of them ("Broccoli"): a color may still be known.
+  return { food: parts.find(p => FOOD_HUES.some(([re]) => re.test(p))) || '', id: '' }
+}
+export const foodGlyph = name => 'glyph:' + (firstFood(name).id || 'utensils')
+export function foodColor(f) {
+  const { food, id } = firstFood(f?.food)
+  return FOOD_HUES.find(([re]) => re.test(food))?.[1] || GLYPH_HUE[id] || GLYPH_HUE[String(f?.icon || '').slice(6)] || ''
+}
+// What's behind a food's icon: the color you gave it, else its own, else the
+// theme's. One you gave is also the ring around its photo.
+export function foodLook(f) {
+  const c = f?.color || foodColor(f)
+  return c ? { background: c, color: iconColorOn(c), ...(f.color ? { boxShadow: `0 0 0 2px ${c}` } : {}) } : undefined
 }
 
 // For tests/icons.test.mjs: the title-word map, to check every target exists.
 export const INTENT_FOR_TESTS = INTENT
 export const FOOD_WORDS_FOR_TESTS = FOOD_WORDS
+export const GLYPH_HUE_FOR_TESTS = GLYPH_HUE

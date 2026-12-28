@@ -52,6 +52,18 @@ assert.equal(g.shownIconFor('Coffee with Ann', g.suggestGlyph('Coffee with Ann')
 assert.equal(g.shownIconFor('Coffee with Ann', 'glyph:heart', '', 'photo:p'), 'glyph:heart')
 // A meal with no photo gets an icon for the food.
 for (const [food, id] of [['2 deviled eggs, 1 Krumkaka, and 3 spoonfuls of soup', 'egg'], ['1 Krumkaka', 'cookie'], ['Ramen', 'bowl'], ['Chicken noodle soup', 'pot'], ['Coffee cake', 'cake'], ['Hot chocolate', 'coffee'], ['Chicken with rice', 'drumstick'], ['Lentil soup', 'pot'], ['Toast', 'bread'], ['Pizza', 'pizza'], ['Leftover curry', 'pot'], ['Black coffee', 'coffee'], ['Salad', 'salad'], ['Zzyzx', 'utensils'], ['Lunch', 'utensils'], ['', 'utensils']]) assert.equal(g.foodGlyph(food), 'glyph:' + id, food)
-for (const [, id] of g.FOOD_WORDS_FOR_TESTS) assert.ok(ICONS[id], id)
+for (const [, id] of g.FOOD_WORDS_FOR_TESTS) assert.ok(ICONS[id] && /^#[0-9A-F]{6}$/.test(g.GLYPH_HUE_FOR_TESTS[id]), id)
+// Its color is the food's own: of the same thing the icon is, by flavor first, and yours over both.
+const hue = (food, more) => g.foodColor({ food, ...more }), icon = id => g.GLYPH_HUE_FOR_TESTS[id]
+assert.equal(hue('Steak'), icon('steak'))
+assert.equal(hue('Broccoli and chicken'), icon('drumstick'), 'the color goes with the icon')
+assert.equal(hue('Broccoli'), hue('Spinach'))
+assert.notEqual(hue('Tomato soup'), hue('Chicken noodle soup'))
+assert.notEqual(hue('Matcha latte'), hue('Black coffee'))
+assert.notEqual(hue('Chocolate chip cookies'), hue('Chocolate cake'))
+assert.equal(hue('Leftovers', { icon: 'glyph:pizza' }), icon('pizza'))
+assert.equal(hue('Lunch'), ''); assert.equal(g.foodLook({ food: 'Lunch' }), undefined)
+assert.equal(g.foodLook({ food: 'Steak', color: '#112233' }).background, '#112233')
+assert.equal('boxShadow' in g.foodLook({ food: 'Steak' }), false)
 
 console.log('icons: ok')
