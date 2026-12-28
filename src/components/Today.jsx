@@ -61,7 +61,7 @@ import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControls.jsx'
 import { putStep, takeStep, dropStep, undropStep, restoreStep, orderSteps, orderBack, guestId, guestSpots, placeGuest } from '../lib/stepList.js'
-import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, orderNested, orderNestedBack, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
+import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, orderNested, orderNestedBack, alikeSteps, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { saveFocusRun, useFocusRuns } from '../lib/focusRuns.js'
 import { breakMins, workedMins } from '../lib/focusBreaks.js'
@@ -3450,8 +3450,13 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       const day = again && scope !== 'later' ? dateKey : null
       if (inside) {
         const list = nestedFor(datedSubs, task.id, dateKey)[inside] || [], was = stepTimesNow.current.subs
-        saveStepTimes(p => ({ ...p, subs: orderNested(p.subs, task.id, inside, ids.map(id => list.find(c => c.id === id)).filter(Boolean), day) }))
-        return () => { saveStepTimes(p => ({ ...p, subs: orderNestedBack(p.subs, was, task.id, inside) })); return true }
+        const put = ids.map(id => list.find(c => c.id === id)).filter(Boolean)
+        saveStepTimes(p => ({ ...p, subs: orderNested(p.subs, task.id, inside, put, day) }))
+        const back = () => { saveStepTimes(p => ({ ...p, subs: orderNestedBack(p.subs, was, task.id, inside) })); return true }
+        // Kept for good, the same things in another task's step (Dental hygiene
+        // in Wind down too) took the order as well: named, so it's seen.
+        back.also = day ? [] : alsoNames(alikeSteps(was, task.id, inside, put.map(c => c.text)))
+        return back
       }
       const to = [...(one ? [[one.id, false, one.subtasks]] : []),
         ...(again && (!one || scope === 'later') ? [[fam, true, (recurringTasks || []).find(x => x.id === fam)?.subtasks]] : []),
@@ -3466,8 +3471,13 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         return done.map(([id, repeating, was]) => editSteps(id, repeating, l => orderBack(l, was || []))).every(Boolean)
       }
     }
-    return { save, say: (text, scope, back) => pushUndo?.(`Moved ${text}.${scope ? DAYS[scope] : ''}`, () => back() ? undefined : STEP_CHANGED, { sentence: true }) }
+    return { save, say: (text, scope, back, also = []) => pushUndo?.(`Moved ${text}.${scope ? DAYS[scope] : ''}${also.length ? ` In ${new Intl.ListFormat('en').format(also)} too.` : ''}`, () => back() ? undefined : STEP_CHANGED, { sentence: true }) }
   }
+  // The tasks those steps belong to, by name, each once.
+  const alsoNames = (pairs) => [...new Set(pairs.map(({ key }) => {
+    const id = seriesOf(key), r = (recurringTasks || []).find(x => x.id === id)
+    return r ? stripTimePrefix(r.label || '') : ((commitments || []).find(c => c.id === id)?.text || '')
+  }).filter(Boolean))]
   // Put a step right after another one. `scope` for a repeating task: 'today'
   // (this day only) or 'later' (from this day on, and in the later days that
   // were edited on their own). Days before this one never change. Returns how

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addFromEditor, orderNested, orderNestedBack, insideIds, nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
+import { addFromEditor, orderNested, orderNestedBack, alikeSteps, insideIds, nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -182,4 +182,32 @@ console.log('hiding a nested step for one day passed')
   assert.deepEqual(orderNestedBack(got, had, 'r', 'a'), had)
   const good = orderNested(got, 'r', 'a', [{ id:'x', text:'Floss' }, { id:'y', text:'Brush' }])
   assert.equal(on(good, 'r', '2026-12-28'), 'x,y')
+}
+
+// Kept for good, the order reaches the same things inside another task's step
+// (Dental hygiene in Rise and Shine and in Wind down); just today stays put.
+{
+  const had = {
+    r:{ a:[{ id:'x', text:'Floss', day:'2026-12-25', reuse:'future' }, { id:'m', text:'Mouthwash' }, { id:'t', text:'Tongue scrape' }, { id:'b', text:'Brush teeth', day:'2026-12-03', reuse:'task' }, { id:'p', text:'Floss and mouthwash', gone:'2026-12-25' }] },
+    'occ-r-2026-12-14':{ a:[{ id:'p', text:'Floss and mouthwash', day:'2026-12-14', reuse:'task', gone:'2026-12-25' }] },
+    w:{ d:[{ id:'f2', text:'Floss' }, { id:'m2', text:'mouthwash' }, { id:'t2', text:'Tongue scrape', day:'2026-12-26', reuse:'future' }, { id:'b2', text:'Brush teeth' }], e:[{ id:'q', text:'Floss' }, { id:'r', text:'Mouthwash' }] },
+    o:{ z:[{ id:'k', text:'Floss' }, { id:'l', text:'Brush teeth' }, { id:'n', text:'Mouthwash' }] },
+  }
+  const list = [{ id:'x', text:'Floss' }, { id:'b', text:'Brush teeth' }, { id:'t', text:'Tongue scrape' }, { id:'m', text:'Mouthwash' }]
+  const on = (subs, id, sid) => (nestedFor(subs, id, '2026-12-28')[sid] || []).map(c => c.text).join()
+  assert.deepEqual(alikeSteps(had, 'r', 'a'), [{ key:'w', stepId:'d' }])
+  assert.deepEqual(alikeSteps(had, 'r', 'a', list.map(c => c.text)), [{ key:'w', stepId:'d' }])
+  assert.deepEqual(alikeSteps(had, 'w', 'e'), [])   // two things, but no other step holds just those
+  const good = orderNested(had, 'r', 'a', list)
+  assert.equal(on(good, 'r', 'a'), 'Floss,Brush teeth,Tongue scrape,Mouthwash')
+  assert.equal(on(good, 'w', 'd'), 'Floss,Brush teeth,Tongue scrape,mouthwash')
+  assert.equal(on(good, 'w', 'e'), on(had, 'w', 'e'))   // not the same things
+  assert.equal(on(good, 'o', 'z'), on(had, 'o', 'z'))
+  assert.deepEqual(orderNestedBack(good, had, 'r', 'a'), had)
+  const today = orderNested(had, 'r', 'a', list, '2026-12-28')
+  assert.equal(on(today, 'r', 'a'), 'Floss,Brush teeth,Tongue scrape,Mouthwash')
+  assert.equal(on(today, 'w', 'd'), on(had, 'w', 'd'))   // just today is this task's alone
+  // Save in the task sheet, for every day, reaches it the same way.
+  const saved = addFromEditor(had, 'r', '2026-12-28', { id:'r', day:'2026-12-03', scope:'task', parents:['a'], draft:{}, order:{ a: list } })
+  assert.equal(on(saved, 'w', 'd'), 'Floss,Brush teeth,Tongue scrape,mouthwash')
 }

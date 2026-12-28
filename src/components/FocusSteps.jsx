@@ -237,7 +237,7 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
   const drop = (inside) => (rows, one) => {
     const ids = rows.map(x => x.id), undo = onOrder.save(inside, ids, 'today')
     if (!undo) return
-    if (!addStepAsks) { onOrder.say(one.text, null, undo); return }
+    if (!addStepAsks) { onOrder.say(one.text, null, undo, undo.also); return }
     const own = (l) => l.filter(id => !isGuest(id)).join()
     const before = moved?.inside === inside ? moved.back : null
     if (!inside && !before && own(ids) === own(list.map(s => s.id))) { onOrder.say(one.text, 'today', undo); return }
@@ -247,7 +247,7 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
   const keepOrder = (scope) => {
     const later = scope === 'later' ? onOrder.save(moved.inside, moved.ids, 'later') : null
     const { back } = moved
-    onOrder.say(moved.text, scope, later ? () => { const ok = later(); return back() && ok } : back)
+    onOrder.say(moved.text, scope, later ? () => { const ok = later(); return back() && ok } : back, later?.also)
     setMoved(null)
   }
 

@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'An order you keep for later days reaches the same step in your other routines',
+    changes: [
+      'Rise and Shine and Wind down each have a Dental hygiene step, and each one holds its own Floss, Brush teeth, Mouthwash and Tongue scrape. Moving Brush teeth up in one left it last in the other.',
+      'Now, when you keep a new order for today and later days, in Focus or with Save in the task sheet, every other step that holds the same things takes it too. The Undo line says where else it went (“In Wind down too.”), and one Undo puts everything back.',
+      'Just today still changes only the task you’re in. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'A step you typed is saved, even if you didn’t tap Add',
     changes: [
       'In a task’s sheet, a step still in the “add a step” box was dropped when you tapped Save, because only Add or Enter put it on the list. Save now puts it on the list first, then saves. Focus now already did this.',

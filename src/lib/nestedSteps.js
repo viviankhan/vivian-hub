@@ -67,29 +67,62 @@ const inOrder = (list) => {
   return list.some(c => Number.isFinite(c.pos)) ? [...list].sort((a, b) => at(a) - at(b)) : list
 }
 
+// What a step holds, by its words: what's in it for good, not what was taken
+// off or kept to one day.
+const textsIn = (list) => new Set((list || []).filter(c => c && !c.gone && c.reuse !== 'once' && (c.text || '').trim()).map(c => norm(c.text)))
+const sameSet = (a, b) => a.size === b.size && [...a].every(t => b.has(t))
+
+// Steps in other tasks that hold the same things as this one. Dental hygiene
+// in Rise and Shine and in Wind down each have their own Floss, Brush teeth,
+// Mouthwash and Tongue scrape; to her they are one list ("the mirrored
+// subtasks", 2026-12-27), so an order kept for good goes to both. Two or more
+// things, all of them the same; a step with more or fewer is left alone.
+// `texts`: the things being ordered, else what this step holds.
+//   → [{ key, stepId }], none from this task's own family
+export function alikeSteps(subs, taskId, stepId, texts = null) {
+  const all = subs || {}, fam = seriesOf(taskId)
+  const mine = new Set(texts ? texts.map(norm).filter(Boolean)
+    : Object.entries(all).flatMap(([key, steps]) => seriesOf(key) === fam ? [...textsIn(steps?.[stepId])] : []))
+  if (mine.size < 2) return []
+  const out = []
+  for (const [key, steps] of Object.entries(all)) {
+    if (seriesOf(key) === fam) continue
+    for (const [sid, list] of Object.entries(steps || {})) if (Array.isArray(list) && sameSet(textsIn(list), mine)) out.push({ key, stepId: sid })
+  }
+  return out
+}
+// Those steps, with this task's own: each list in `subs` that a new order touches.
+const touched = (subs, taskId, stepId, also) => {
+  const fam = seriesOf(taskId)
+  return (key, sid) => seriesOf(key) === fam ? sid === stepId : also.some(a => a.key === key && a.stepId === sid)
+}
+const mapTouched = (subs, touch, fn) => Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {
+  const sids = Object.keys(steps || {}).filter(sid => Array.isArray(steps[sid]) && touch(key, sid))
+  return sids.length ? [key, { ...steps, ...Object.fromEntries(sids.map(sid => [sid, steps[sid].map(fn(key, sid))])) }] : [key, steps]
+}))
+
 // Put the steps inside one step in this order (`list`: those steps, in it), for
 // the task and its copies. The place is kept on each one, because saved lists
 // are merged between devices by id and not by where each stands. `day`: on that
-// day only.
+// day only. Kept for good (no day), the same order goes to every other step
+// that holds the same things (alikeSteps), matched by their words.
 export function orderNested(subs, taskId, stepId, list, day = null) {
-  const fam = seriesOf(taskId)
   const place = (c) => { const i = list.findIndex(x => x.id === c.id); return i >= 0 ? i : list.findIndex(x => norm(x.text) === norm(c.text)) }
-  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
-    : [key, { ...steps, [stepId]: steps[stepId].map(c => { const i = c ? place(c) : -1; if (i < 0) return c
-      if (day) return { ...c, at: { ...c.at, [day]: i } }
-      const { at, ...rest } = c
-      return { ...rest, pos: i } }) }]))
+  const also = day ? [] : alikeSteps(subs, taskId, stepId, list.map(x => x.text))
+  return mapTouched(subs, touched(subs, taskId, stepId, also), () => (c) => { const i = c ? place(c) : -1; if (i < 0) return c
+    if (day) return { ...c, at: { ...c.at, [day]: i } }
+    const { at, ...rest } = c
+    return { ...rest, pos: i } })
 }
-// Undo that: each one's place as it was in `was`, the same steps before it.
+// Undo that: each one's place as it was in `was`, the same steps before it,
+// in the other tasks' steps it reached too.
 export function orderNestedBack(subs, was, taskId, stepId) {
-  const fam = seriesOf(taskId)
-  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
-    : [key, { ...steps, [stepId]: steps[stepId].map(c => {
-      const old = (was?.[key]?.[stepId] || []).find(x => x?.id === c?.id)
-      if (!old) return c
-      const { pos, at, ...rest } = c
-      return { ...rest, ...(old.pos != null ? { pos: old.pos } : {}), ...(old.at ? { at: old.at } : {}) }
-    }) }]))
+  return mapTouched(subs, touched(subs, taskId, stepId, alikeSteps(was, taskId, stepId)), (key, sid) => (c) => {
+    const old = (was?.[key]?.[sid] || []).find(x => x?.id === c?.id)
+    if (!old) return c
+    const { pos, at, ...rest } = c
+    return { ...rest, ...(old.pos != null ? { pos: old.pos } : {}), ...(old.at ? { at: old.at } : {}) }
+  })
 }
 
 // The same, with when each one that waits a week from its last time was last
