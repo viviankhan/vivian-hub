@@ -23,7 +23,7 @@ import { StepScope, NestedStepRows } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
   startShares, stepPlans, recordedChecklistMs,
-  timeOn, stepTime, observedStepStart, nextKey, switchTo, moveTo, startOn, pause, resume, bank,
+  timeOn, stepTime, observedStepStart, nextKey, switchTo, restart, startOn, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
 const SAVE = (k) => `bloom_focus_steps_${k}`
@@ -73,7 +73,7 @@ function FocusCheck({ done, missed, held, name, testId, onDone, onMissed }) {
   </button>
 }
 
-export default function FocusSteps({ markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
+export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -337,7 +337,6 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
   // Open a ticked step (or sub-step) again: it comes off the done list, its
   // clock picks up from the time it had, and the box on the day is unticked.
   // Only that one: its step, if ticked, stays ticked and the clock stays put.
-  // The step the clock had moved on to keeps nothing (moveTo): you weren't on it.
   const reopen = (key) => {
     const at = Date.now()
     let s = bank(sess, at)
@@ -349,18 +348,17 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
     s = { ...s, done }
     if (subId && onSubUndo && (st?.subs.find(c => c.id === subId)?.done)) onSubUndo(stepId, subId)
     if (!subId && onStepUndo) onStepUndo(stepId)
-    setSess(subId && stepWasDone ? s : moveTo(s, key, at, paused))
+    setSess(subId && stepWasDone ? s : switchTo(s, key, at, paused))
   }
   // The clock on the step is stopped at 0:00 after "Not yet" to a check-in, with
   // no break on: it waits for you to start it.
   const waiting = !paused && !!sess.cur && sess.since == null
-  // Tap a step's name to start it: its clock starts now, and the one you were on
-  // keeps nothing unless it was ticked (moveTo). On the step whose clock is
-  // waiting after "Not yet", the tap starts it.
+  // Tap a step's name to move the clock to it; it picks up any time it had. On
+  // the step whose clock is waiting after "Not yet", the tap starts it.
   const pick = (key) => {
     if (leftKeys.split(',').includes(key) || sess.done[key] != null) return
     if (key === sess.cur) { if (waiting) setSess(s => startOn(s, key, Date.now())); return }
-    setSess(s => moveTo(s, key, Date.now(), paused))
+    setSess(s => switchTo(s, key, Date.now(), paused))
   }
 
   const centre = (() => {
@@ -372,6 +370,16 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
     }
     return { name: st?.text || '', of: stepTarget, ran: curRan }
   })()
+
+  // ↺ under the clock: the step you're on starts again from 0:00 (lib/stepTimer.js
+  // restart), with one Undo that puts its time back, in Focus or after leaving it.
+  const alive = useRef(true)
+  useEffect(() => () => { alive.current = false }, [])
+  const restartNow = () => {
+    const before = sess, name = centre?.name || ''
+    setSess(s => restart(s, Date.now(), paused))
+    pushUndo?.(`restarted “${name}”`, () => { if (alive.current) setSess(before); else putFocusSession(sessionKey, pause(before, Date.now())) })
+  }
 
   const completedTimes = { ...sess.done, ...recordedMsByStep }
   // Adding a step inside the one you're on.
@@ -421,6 +429,7 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
             <div className="fs-name" data-testid="focus-current-name" title={centre.name}>{centre.name}</div>
             <div className="fs-time" data-testid="step-countdown" style={{ opacity: onBreak ? .55 : 1 }}>{fmtLeft(Math.abs(togo ?? centre.ran))}</div>
             <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : waiting ? 'not yet' : togo == null ? 'so far' : togo < 0 ? 'over' : 'left'}</div>
+            {!preview && <button type="button" className="fs-restart" data-testid="step-restart" aria-label={`Restart ${centre.name}`} onClick={restartNow}><InlineIcon id="sync" /></button>}
           </> : allDone && <>
             <div className="fs-end" data-testid="focus-current-name" role="status">{!openCount ? 'All done' : repeating ? 'Routine finished' : 'Task finished'}</div>
             {openCount > 0 && <div className="fs-word" data-testid="focus-parent-label">{count.ticked} of {count.total} steps ticked</div>}

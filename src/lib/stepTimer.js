@@ -346,14 +346,13 @@ export function switchTo(sess, key, now, paused = false) {
   const next = { ...b, cur: key, since: key && !paused ? now : null }
   return key && !paused ? markObservedStart(next, key, now) : next
 }
-// You tapped a different step, or opened a ticked one again: it starts from
-// now. The one you were on, if it isn't ticked, keeps nothing: you weren't
-// doing it. (Adding Shower from the side tab took 43 seconds that ran on
-// Floss, the step Focus had opened on; when Shower was ticked, Floss "started"
-// at 0:43. 2026-12-28.) A step you tick keeps its time, as always.
-export function moveTo(sess, key, now, paused = false) {
-  const leaving = sess.cur && sess.cur !== key && sess.done[sess.cur] == null
-  return switchTo(leaving ? dropOpen(sess, sess.cur) : sess, key, now, paused)
+// Restart the step being timed: from 0:00, running from now (or waiting, on a
+// break). Vivian (2026-12-28), told the 0:43 on Floss was time Focus had counted
+// on it before she tapped Shower: "that's fine. Operating as it should. There
+// should be a restart function".
+export function restart(sess, now, paused = false) {
+  if (!sess.cur || sess.done[sess.cur] != null) return sess
+  return switchTo(dropOpen(sess, sess.cur), sess.cur, now, paused)
 }
 // Forget what ran on an open key: its time, and that it ever started.
 function dropOpen(sess, key) {

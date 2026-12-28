@@ -12,11 +12,11 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
-    summary: 'A step in Focus starts from zero when you start it',
+    summary: 'Restart a step’s clock in Focus, and “Not yet” restarts it too',
     changes: [
-      'Tap a step to start it and its clock starts now. The step you were on keeps nothing unless it was ticked. Before, the seconds Focus had run on Floss while you added Shower from the side tab stayed on Floss, so after the shower it “started” at 0:43.',
-      'Opening a ticked step again works the same way: the step the clock had moved on to keeps nothing.',
-      '“Not yet” to “Are you flossing right now?” now restarts that step: the nine minutes it had run are forgotten, and its clock waits at 0:00, saying “not yet”. It starts when you tap Start on that check-in, say Yes to the next one, tap the step in Focus, or open Focus again.',
+      'In Focus, the small ↺ under the clock restarts the step you’re on from 0:00. Undo puts its time back.',
+      '“Not yet” to “Are you flossing right now?” now restarts that step: the time it had run is forgotten and its clock waits at 0:00, saying “not yet”, until you start it: Start on that check-in, Yes to the next one, a tap on the step in Focus, or opening Focus again.',
+      'The 0:43 on Dental Hygiene right after the shower was time Focus had counted on Floss, its first open step, while Shower was being added from the side tab. That stays as it was: the first open step is timed from when Focus opens, and tapping another step moves the clock to it. ↺ is for when that time isn’t yours.',
     ],
   },
   {

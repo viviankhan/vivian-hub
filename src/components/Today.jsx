@@ -6725,7 +6725,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         recordedMsByStep={doneStepMsFor(focusLive || focusTask)}
         taskKey={focusTask.id} markAt={(path, done, stepDone)=>markAt(focusLive || focusTask, path, done, stepDone)}
         onMissed={canMarkNotDone(focusLive || focusTask) ? ()=>{ markNotDone(focusLive || focusTask); closeFocus(focusTask) } : null}
-        sessionKey={pauseKeyFor(focusTask)}
+        sessionKey={pauseKeyFor(focusTask)} pushUndo={pushUndo}
         onStepDone={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
         onStepUndo={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { untickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && sub.done) toggleSubtask(t, sid) }}
         onSubDone={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, true)}
