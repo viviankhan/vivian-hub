@@ -2,6 +2,7 @@ import SheetHead from './SheetHead.jsx'
 import { useBehindJar } from './Ground.jsx'
 import RoutineComponents from './RoutineComponents.jsx'
 import { shineOnce } from '../lib/bloom.js'
+import { spentMinutes } from '../lib/clockSpan.js'
 import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
 import { partKeyOf, recurringPartKey, recipePart, makeRecipe, sameRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
@@ -2037,6 +2038,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // the day is worked out, so a shortened task isn't its old length again as
   // soon as something lands in the time that came free.
   const lenToday = (id, dur) => (Number.isFinite(timeOverrides['len:' + id]) ? timeOverrides['len:' + id] : dur)
+  // One that ran over (finishStarted): what comes after was planned to follow it,
+  // so the extra minutes don't make it a block around them.
+  const plannedLen = (id, dur) => Math.min(lenToday(id, dur), timeOverrides['ran:' + id] ?? Infinity)
   // An event with something scheduled inside it becomes a block for the day,
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
   // it stands — including any times moved for just today.
@@ -2059,8 +2063,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // While you're picking a component every task is drawn as itself, so it can be
   // tapped, and one that is a component stays a task.
   const autoBlocks = pickingParts ? new Set() : autoBlockIds([
-    ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:lenToday(c.id, c.durationMins || 0), block:!!c.block, inRoutine:inRoutine(c), ownSteps:reservedPartIds.has(c.id) || hasOwnSteps(c.id, c.subtasks), place:placeKeyOf(c) })),
-    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:lenToday(o.id, o._dur || 0), block:!!o.block, inRoutine:inRoutine(o), ownSteps:reservedPartIds.has(o.id) || hasOwnSteps(o.id, o.subtasks, true), place:placeKeyOf(o) })),
+    ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:plannedLen(c.id, c.durationMins || 0), block:!!c.block, inRoutine:inRoutine(c), ownSteps:reservedPartIds.has(c.id) || hasOwnSteps(c.id, c.subtasks), place:placeKeyOf(c) })),
+    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:plannedLen(o.id, o._dur || 0), block:!!o.block, inRoutine:inRoutine(o), ownSteps:reservedPartIds.has(o.id) || hasOwnSteps(o.id, o.subtasks, true), place:placeKeyOf(o) })),
   ])
   // One you gave components holds them, like a time block, on the days it has them.
   if (!pickingParts) for (const id of Object.keys(partHosts)) autoBlocks.add(id)
@@ -3046,7 +3050,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       // …and over by the time it is. Breakfast at 8:35 to 8:50 is not
       // "meanwhile" a walk that ends at 8:45: it starts near the end and runs
       // on after, so it keeps its own row (the full pill remains layered in the same lane).
-      const fits = lead && !carries && !t.isBlock && !fixedAhead(t) && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+      const fits = lead && !carries && !t.isBlock && !fixedAhead(t) && t._mins >= lead._mins && t._mins < lead._mins + plannedLen(lead.id, lead._dur)
         && t._mins + (t._dur || 0) <= lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
@@ -3138,6 +3142,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const rowIsHistorical = t => effectiveDone(t) || isPastDay || (isToday && t._mins + (t._dur || 0) <= now)
   const clashes = new Map([...timeOverlaps].filter(([laterId, c]) => {
     if (placeFlags.has(laterId)) return false
+    // It's over and ran past its end: nothing left to move apart.
+    if (renderTimed.some(t => rowKey(t) === c.withId && timeOverrides['ran:' + t.id] != null && effectiveDone(t))) return false
     const a = placeItem(c.withId), b = placeItem(laterId)
     return !(a && b && canShareTime(a, b))
   }))
@@ -5108,7 +5114,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   }
   // Tasks as they are now, for an Undo tapped after something else changed.
   const savedNow = useRef({})
-  savedNow.current = { commitments: commitments || [], recurring: recurringTasks || [] }
+  savedNow.current = { commitments: commitments || [], recurring: recurringTasks || [], times: timeOverrides }
   // "Use N min": set the task's length to what its steps usually take. A
   // repeating task changes for the whole series. Undo puts the length back.
   const applyStepDuration = (task, mins) => {
@@ -5132,7 +5138,34 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // Finished with steps still open: said as it is, with how many were ticked.
   const finishedNote = (task, count) => count && count.ticked < count.total
     ? `${repeats(task) ? 'Routine' : 'Task'} finished. ${count.ticked} of ${count.total} steps ticked.` : null
+  // Something you started here is done: it's ticked, and it ends when you finished
+  // it, sooner or later than planned (Vivian, 2026-12-27: it "DIDNT SHOW THE
+  // ACTUAL TIME"). One Undo for both. A repeating one changes for this day only.
+  // A fixed time and a component of a block keep the length they have.
+  const finishStarted = (task, note = null, opts = {}) => {
+    const key = pauseKeyFor(task), rec = focusPausesNow.current[key]
+    const mins = !isToday || !isRunning(task) || runningOpen(task) || isFixed(task) || task.isPart || task.isBlock || partPositions[task.id] || partHosts[task.id] ? null
+      : spentMinutes(task._mins, ((rec?.pausedAt ?? Date.now()) - dayStartMs) / 60000, task._dur)
+    asOneUndo(() => {
+      syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { ...opts, note })
+      if (mins == null || mins === task._dur) return
+      const id = task.id, own = task.isCommitment && (task._slot || !Number.isFinite(timeOverrides['len:' + id]))
+      const set = own ? setRowDur(task, mins) : null
+      if (own && !set) return
+      const day = { ...(own ? {} : { ['len:' + id]: mins, ['lenok:' + id]: 1 }), ...(task._dur && mins > task._dur && !task._slot ? { ['ran:' + id]: task._dur } : {}) }
+      const was = timeOverrides
+      if (Object.keys(day).length) saveFit({ ...was, ...day })
+      pushUndo?.(`ended “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, () => {
+        set?.back()
+        const n = { ...savedNow.current.times }
+        for (const k of Object.keys(day)) { if (was[k] === undefined) delete n[k]; else n[k] = was[k] }
+        if (Object.keys(day).length) saveFit(n)
+      })
+    })
+    if (rec) { const n = { ...focusPausesNow.current }; delete n[key]; persistFocusPauses(n) }
+  }
   const handleEndNow = (task, elapsedMins, count = null) => {
+    if (!task.isCommitment) { if (!tickedByHand(task)) finishStarted(task, finishedNote(task, count), { keepSteps: true }); closeFocus(task, { ended:true }); return }
     // One Undo for both: the tick, and the length it was cut to.
     asOneUndo(() => {
       if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { keepSteps: true, note: finishedNote(task, count) })
@@ -6516,7 +6549,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
                   showNow={nowTaskKey!=null && (task._key||task.id)===nowTaskKey}
                   usualMins={task.subCount>0 ? usualTotalMins(stepTimes.runs, task.id, task.subtasks) : null}
                   onUseDuration={(mins)=>applyStepDuration(task, mins)}
-                  onToggle={next=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, typeof next === 'boolean' ? next : !effectiveDone(task))}
+                  onToggle={next=>{ const done = typeof next === 'boolean' ? next : !effectiveDone(task); if (done && focusPauses[pauseKeyFor(task)]?.startedAt != null) finishStarted(task); else syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, done) }}
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
                   onFocus={()=>openFocus(task)}
@@ -6633,7 +6666,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
         onRemoveStep={canRemoveStep(focusLive || focusTask) ? (sid, scope)=>removeStep(focusLive || focusTask, sid, scope) : null}
         onOwnStep={(sid, cid, scope)=>makeOwnStep(focusLive || focusTask, sid, cid, scope)}
-        onDone={(count)=>{ if (runningOpen(focusLive)) { endTimerInFocus(focusLive, count); return } if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true, { keepSteps: true, note: finishedNote(focusTask, count) }); closeFocus(focusTask) }}
+        onDone={(count)=>{ if (runningOpen(focusLive)) { endTimerInFocus(focusLive, count); return } const t = focusLive || focusTask; if(!tickedByHand(t)) finishStarted(t, finishedNote(t, count), { keepSteps: true }); closeFocus(t, { ended:true }) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
         endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur && !partPositions[(focusLive || focusTask).id])}

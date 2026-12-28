@@ -1,5 +1,5 @@
 // Start and end times that run past midnight (src/lib/clockSpan.js)
-import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay, startBefore, dayBefore } from '../src/lib/clockSpan.js'
+import { addClockMinutes, spanMinutes, sameDayMinutes, endsNextDay, startBefore, dayBefore, spentMinutes } from '../src/lib/clockSpan.js'
 import { nowProgress } from '../src/lib/occurrences.js'
 
 let pass = 0, fail = 0
@@ -52,6 +52,13 @@ eq('exactly from midnight', startBefore('00:30', 30), { time:'00:00', dayBefore:
 eq('from before midnight', startBefore('00:10', 30), { time:'23:40', dayBefore:true })
 eq('no length, no start', startBefore('09:10', null), null)
 eq('the day before the first', dayBefore('2027-01-01'), '2026-12-31')
+
+// Finished later or sooner than planned: how long it really took.
+eq('8:31 to 9:34, planned 59', spentMinutes(511, 574.25, 59), 63)
+eq('done early', spentMinutes(511, 531, 59), 20)
+eq('no length was set', spentMinutes(511, 551, null), 40)
+eq('left running for hours', spentMinutes(511, 900, 10), null)
+eq('finished before its start', spentMinutes(511, 505, 59), null)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

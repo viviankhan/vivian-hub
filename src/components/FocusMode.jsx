@@ -145,7 +145,7 @@ export default function FocusMode({ markAt = null, onMissed = null, title, icon,
         )}
         {onEndNow && !done && !preview && (
           <button onClick={() => onEndNow({ elapsedMins: doneMin })}
-            title={endNowTrims ? 'End the scheduled window at the clock time. This is not the timed-steps total.' : 'Mark this occurrence done without changing its scheduled length.'}
+            title={endNowTrims ? 'End the scheduled window at the clock time. This is not the timed-steps total.' : 'Mark this occurrence done.'}
             style={{ padding:'14px 20px', borderRadius:16, border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg, fontWeight:600, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
             <InlineIcon id="stop" /> End now
           </button>

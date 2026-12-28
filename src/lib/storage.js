@@ -107,6 +107,35 @@ const kvWriteGen = new Map()
 const kvWriting = new Map()
 const kvBusy = (k) => (kvWriting.get(k) || 0) > 0
 
+// Every save this device starts, by table, counted from the moment it's asked
+// for. A read that was under way at any point during one may hold what was
+// there before it, so it must not be shown (readFresh) or kept (cloudRead).
+// Vivian, 2026-12-27: a task finished three seconds after opening Bloom was
+// drawn as not done, by the read that opening it had started.
+const saves = new Map(), saving = new Map()
+// Saved by the app itself in the background, and not part of what's read together.
+const BACKGROUND_KV = new Set(['bloom_use', 'wellness_presence', 'ui_prefs'])
+async function asSave(table, id, run) {
+  if (table === 'kv_store' && BACKGROUND_KV.has(id)) return run()
+  saves.set(table, (saves.get(table) || 0) + 1)
+  saving.set(table, (saving.get(table) || 0) + 1)
+  try { return await run() } finally { saving.set(table, saving.get(table) - 1) }
+}
+const total = (m) => [...m.values()].reduce((a, b) => a + b, 0)
+const pause = (ms) => new Promise(r => setTimeout(r, ms))
+// Read, and again if anything was saved meanwhile. `fresh` is false when saves
+// never let up: then what's on screen is newer than `value`.
+export async function readFresh(read, { tries = 4, waitMs = 3000 } = {}) {
+  let value
+  for (let i = 0; i < tries; i++) {
+    for (let t = 0; total(saving) && t < waitMs; t += 50) await pause(50)
+    const at = total(saves), busy = total(saving) > 0
+    value = await read()
+    if (!busy && total(saves) === at) return { value, fresh: true }
+  }
+  return { value, fresh: false }
+}
+
 // ── Current account (set by src/lib/auth.js) ────────────────────
 // kv_store is keyed per (user_id, key), so a write must carry the owner and its
 // upsert must resolve conflicts on the composite key. auth.js calls
@@ -249,6 +278,8 @@ function announceLateRead() {
 async function cloudRead({ mirror, table, columns = '*', order = ['id'], where = (q) => q, shape = (rows) => rows, fallback, label }) {
   const copyKey = mirrorKey(mirror), coverKey = mirrorKey('coverage:' + mirror), owner = kvUid, tell = (c) => { if (owner === kvUid) setCoverage(mirror, c) }
   const fromCopy = async () => tell({ ...((await cacheRead(coverKey)) || { status: 'unknown' }), from: 'copy' })
+  const savesAt = saves.get(table) || 0, busyAt = (saving.get(table) || 0) > 0
+  const savedSince = () => busyAt || (saves.get(table) || 0) !== savesAt
   await offlineReady()
   const cached = await cacheRead(copyKey)
   const local = cached === undefined ? fallback : cached
@@ -274,11 +305,14 @@ async function cloudRead({ mirror, table, columns = '*', order = ['id'], where =
       await fromCopy()
       r.late.then(async value => {
         await settled()
+        if (savedSince()) { announceLateRead(); return }   // older than a save here: read again
         if (await landLate(copyKey, value, cached, () => hasPending(table), join)) announceLateRead()
       }).catch(() => {})
       return local
     }
     if (r.error) throw r.error
+    // Something was saved while this was read: the copy has it and this may not.
+    if (savedSince() && cached !== undefined) { await settled(); return (await cacheRead(copyKey)) ?? local }
     const value = got.status === 'complete' && got.requests === 1 ? r.value : join(r.value, await cacheRead(copyKey))
     await cacheWrite(copyKey, value)
     await settled()
@@ -300,7 +334,8 @@ const by = (c) => (a, b) => (a[c] == null) - (b[c] == null) || (a[c] < b[c] ? -1
 // Send a write, or park it in the outbox when there's no network. A rejection
 // that is NOT a transport failure (bad data, a permission problem) is rethrown
 // so the app can tell the user, exactly as it did before offline support.
-async function cloudWrite(op, run) {
+const cloudWrite = (op, run) => asSave(op.table, op.id, () => sendWrite(op, run))
+async function sendWrite(op, run) {
   await offlineReady()
   // An older write to this same row is still in the outbox: queue behind it
   // rather than overtake it, or the replay would land the older value last.
@@ -613,7 +648,8 @@ async function cloudKvSet(key, value) {
   if (error) throw failed(`Cloud save failed for "${key}"`, error)
 }
 
-export async function dbSet(key, value) {
+export const dbSet = (key, value) => asSave('kv_store', key, () => saveKv(key, value))
+async function saveKv(key, value) {
   if (USE_SUPABASE) {
     // Skip the upsert entirely when this exact value is already what we last
     // wrote for this key. Re-uploading a byte-identical blob only burns Disk IO
@@ -678,7 +714,7 @@ export async function dbSet(key, value) {
 const mergeQueues = new Map()
 export function dbMergeSet(key, next, prev) {
   if (prev === undefined || !USE_SUPABASE) return dbSet(key, next)
-  const run = (mergeQueues.get(key) || Promise.resolve()).then(async () => {
+  const run = asSave('kv_store', key, () => (mergeQueues.get(key) || Promise.resolve()).then(async () => {
     await offlineReady()
     // Our own earlier save for this key has to land before we read, or the
     // read would miss it.
@@ -694,7 +730,7 @@ export function dbMergeSet(key, next, prev) {
       saved = await cacheRead(kvMirrorKey(key))
     }
     return dbSet(key, saved == null ? next : merge3(prev, next, saved))
-  })
+  }))
   mergeQueues.set(key, run.catch(() => {}))
   return run
 }
@@ -735,7 +771,7 @@ export async function getCompletions() {
 // it back, so two at once would otherwise lose one of them.
 let completionChain = Promise.resolve()
 export function setCompletion(storageKey, done, opts = {}) {
-  const run = completionChain.then(() => writeCompletion(storageKey, done, opts))
+  const run = asSave('task_completions', storageKey, () => completionChain.then(() => writeCompletion(storageKey, done, opts)))
   completionChain = run.catch(() => {})
   return run
 }
