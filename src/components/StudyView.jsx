@@ -132,7 +132,7 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
     if (changed || !blob.since) { saved.current = true; save({ ...latest.current, since: blob.since || today, predictions: preds }) }
   }, [blob, records, whole])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // How a past day was, said afterwards: here, or in Look back on that day.
+  // How a past day was, said afterwards. Ones said in Look back, before it was taken out, still count.
   const recalled = useMemo(() => { const out = {}; for (const r of recall?.remembered || []) for (const k of ['mood', 'energy']) if (r?.[k] != null) (out[r.date] ||= {})[k] = r[k]; return out }, [recall])
   const sayDay = async (date, k, v) => {
     const entry = makeDayReflection(date, { [k]: v }, { id: `rcl-${k}-${date}` }), key = 'wellness_day_recall_' + date; if (!entry) return

@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Look back is gone, and the timeline tap always answers',
+    changes: [
+      'The Look back line on Today, and the box it opened, are taken out. Tapping the line at the side of the timeline has the same purpose and does it better: tap the time you mean, on any day, or hold and drag for a stretch.',
+      'Notes you saved in Look back aren’t deleted, but there’s no longer a page that shows them. A mood or energy saved there still counts in Insights.',
+      'Tapping that line did nothing for about 8 seconds after you closed a mood sheet, while its small picture was in the corner. Now it opens right away.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Insights reads everything Bloom keeps',
     changes: [
       'The patterns in Insights now read every record Bloom has, not only the phone, moods, tasks and weather. New in the day table: the stars and effects you give songs (soothed, lifted, agitated…), songs you tagged manic or depressive, the days you named yourself, how far your timed steps ran over their plan, minutes worked in Focus and how many pauses, time in Bloom, calories, caffeine and added sugar from the food log, money out from Records, days off and remote days, minutes on the move and on foot, timed study, minutes on each goal, and how full the moon was.',

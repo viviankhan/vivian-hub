@@ -4166,7 +4166,7 @@ export default function App() {
           wlCheckins={wlCheckins} persistWlCheckins={persistWlCheckins}
           wlEffects={wlEffects} persistWlEffects={persistWlEffects}
           wlEpisodes={wlEpisodes} persistWlEpisodes={persistWlEpisodes}
-          wlGame={wlGame} persistWlGame={persistWlGame} wlLog={log}
+          wlGame={wlGame} persistWlGame={persistWlGame}
           wlEmotions={wlEmotions} persistWlEmotions={persistWlEmotions}
           wlRules={wlRules} wlAbsence={wlAbsence} onResolveAbsence={resolveWlAbsence} onLaterAbsence={laterWlAbsence} momentLogged={momentLogged} changeFx={changeFx} rateFx={rateFx} endFx={endFx} onEditMoment={setMomentEdit}
           jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)} openSaved={openSaved} onSavedOpened={() => setOpenSaved(false)}

@@ -224,7 +224,7 @@ export default function DayRail({
       setNodFrac(nodAt ? Math.max(0, Math.min(1, nodAt.frac)) : null)
       // Pin the rail's ends to the waking-day window so moments outside the
       // scheduled range still land sensibly. It starts where the timeline does:
-      // above that are Look back and Bloom's line, which nothing here may cover.
+      // above that is Bloom's line, which nothing here may cover.
       const topEl = document.querySelector('[data-timeline-top]')
       const first = topEl ? Math.min(at(topEl.getBoundingClientRect().top + BLOB_R + 4), ...anchors.map(a => a.frac)) : 0
       anchors.push({ min: DAY_START * 60, frac: Math.max(0, first) }, { min: DAY_END * 60, frac: 1 })
@@ -353,7 +353,8 @@ export default function DayRail({
     }
     const down = (e) => {
       if (e.button != null && e.button !== 0) return
-      if (live.current.busy) return
+      // One you just closed waits in the corner for a few seconds (lib/swipeClose.js): that isn't open.
+      if (live.current.busy && !document.querySelector('.rail-overlay[data-put-by]')) return
       const hr = host.getBoundingClientRect()
       const x = e.clientX - hr.left
       if (x < 0 || x > ZONE) return
@@ -398,7 +399,7 @@ export default function DayRail({
         if (m == null) return
         swallowClick()
         setMenu(false); setMoodDetail(null)
-        setPreset({ start: minsToHHMM(m), end: '' })
+        setPreset({ start: minsToHHMM(m), end: '', at: Date.now() })
         setSheet('mood')
         return
       }
@@ -408,7 +409,7 @@ export default function DayRail({
       const lo = Math.min(a, b ?? a), hi = Math.max(a, b ?? a)
       swallowClick()
       setMenu(false); setMoodDetail(null)
-      setPreset({ start: minsToHHMM(lo), end: hi - lo >= 5 ? minsToHHMM(hi) : '' })
+      setPreset({ start: minsToHHMM(lo), end: hi - lo >= 5 ? minsToHHMM(hi) : '', at: Date.now() })
       setSheet('mood')
     }
     const cancel = (e) => { if (st && (!e || e.pointerId === st.id)) clear() }
@@ -956,7 +957,7 @@ export default function DayRail({
               isToday && campfire && { id: 'fire', icon: 'flame', testId: 'rail-fire', label: 'Sit by the campfire', onClick: () => { closeAll(); campfire.visit() } },
             ].filter(Boolean)} />
           )}
-          {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end : 'manual'} onClose={closeAll} onLog={logMoment}
+          {sheet === 'mood' && <MomentSheet key={preset ? `${preset.start}/${preset.end}/${preset.at || ''}` : 'manual'} onClose={closeAll} onLog={logMoment}
             timed={!!preset} isToday={isToday} dayName={dayLabel(dateKey)}
             initialStart={preset?.start} initialEnd={preset?.end}
             emotions={emotionOptions} {...editEmotions} checkins={checkins}
