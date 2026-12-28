@@ -152,7 +152,8 @@ export function nestedWithLast(subs, completions) {
 // would show both the old and the new.
 export function renameNested(subs, taskId, stepId, entry, text) {
   const clean = String(text || '').trim()
-  if (!clean) return subs
+  // Nothing typed, or its own words again: nothing changes (not even a copy's capitals).
+  if (!clean || clean === entry.text) return subs
   const fam = seriesOf(taskId)
   return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {
     if (seriesOf(key) !== fam || !steps?.[stepId]) return [key, steps]

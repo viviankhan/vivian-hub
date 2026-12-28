@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Focus: name, move and change steps the way the task sheet does',
+    changes: [
+      'You said the Focus screen should work like the task screen for naming, moving around and editing tasks and subtasks. In Focus you could drag steps and add one inside the step you were on; for anything else you had to leave for the task sheet.',
+      'Now every step in Focus, and every step inside one, has the same ⋯ as the checklist on Today: Rename, Set time, Move out (a step inside one becomes a step of its own), a step inside it, and Remove. Nothing new was drawn for it: it is Today’s ⋯, on the Focus rows.',
+      'Rename turns the name into a box to type in. Enter or tapping away keeps it; Escape leaves it. The step keeps its ticks and times, and the new name shows in the task sheet, on Today and on later days of a repeating task (the same words under the same step in a one-day copy change too). Undo puts the old name back. It isn’t asked about per day: a name is the step’s. For one day only, the task sheet’s Save still has “This one only”.',
+      'Under the list there is a “+ Add …” line, like the task sheet’s, for a new step after the last one. On a repeating task it asks Just today or Today and later days, as adding a step inside one already did.',
+      'Rename is in the ⋯ on Today’s checklist too, so it works in both places. Dragging a step in Focus is as it was.',
+      'Looked at in a test copy at phone width. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The words of a step inside a step can be changed in the task sheet',
     changes: [
       'A step’s words in the task sheet are a box you type in. A step inside one (Floss under Dental hygiene) was plain text, so nothing happened when you tapped it (“Why the fuck can’t I edit the text within the sub sub tasks???”). It has the same box now.',

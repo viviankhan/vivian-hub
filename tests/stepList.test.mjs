@@ -93,3 +93,16 @@ console.log('step days, exact Undo and single counting passed')
   const put = (after) => placeGuest(['d','w','p','S'], 'S', after, own).join('')
   assert.deepEqual([put(''), put('d'), put('fri'), put(undefined), put('gone')], ['Sdwp', 'dSwp', 'dwSp', 'dwpS', 'dwpS'])
 }
+
+// Rename one step (from Focus, or the ⋯ on Today): only that one, and only its words.
+{
+  const { nameStep } = await import('../src/lib/stepList.js')
+  const hid = { id:'a', text:'A', off:['2026-12-20'] }
+  assert.deepEqual(nameStep([hid, b], 'a', ' Floss '), [{ ...hid, text:'Floss' }, b])
+  const list = [a, b]
+  assert.equal(nameStep(list, 'a', 'A'), list)       // the same words: the same list
+  assert.equal(nameStep(list, 'zz', 'New'), list)    // not there: the same list
+  assert.equal(nameStep(list, 'a', '  '), list)      // nothing typed: the same list
+  // Undo is the same call with the old words, which puts nothing else back.
+  assert.deepEqual(nameStep(nameStep([a, b], 'a', 'Floss'), 'a', 'A'), [a, b])
+}

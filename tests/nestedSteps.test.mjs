@@ -247,3 +247,23 @@ console.log('hiding a nested step for one day passed')
   assert.deepEqual(addFromEditor(had, R, '2026-12-28', { id:R, day:'2026-12-01', scope:'task', parents:['a'], draft:{}, texts:{ a:{ x:{ text:'', was:'Floss' } } } }), { ...had, [R]: { ...had[R] } })
 }
 console.log('changing the words of a nested step passed')
+// Rename one nested step: the same words under the same step change on the
+// task's series and its one-day copies too, as removing does.
+{
+  const S = 'r-1', C = 'occ-r-1-2026-12-20', other = 'r-2'
+  const before = {
+    [S]: { teeth: [{ id:'f1', text:'Floss' }, { id:'m1', text:'Mouthwash' }] },
+    [C]: { teeth: [{ id:'f2', text:'floss', day:'2026-12-20', reuse:'task' }] },
+    [other]: { teeth: [{ id:'f3', text:'Floss' }] },
+  }
+  const after = renameNested(before, C, 'teeth', { id:'f2', text:'floss' }, ' Floss well ')
+  assert.deepEqual(after[S].teeth.map(c => c.text), ['Floss well', 'Mouthwash'])
+  assert.deepEqual(after[C].teeth.map(c => c.text), ['Floss well'])
+  assert.deepEqual(after[other].teeth.map(c => c.text), ['Floss'])   // another task's: left alone
+  assert.equal(after[C].teeth[0].id, 'f2')                            // the same step, so its ticks and times stay
+  assert.deepEqual(renameNested(before, C, 'teeth', { id:'f2', text:'floss' }, 'floss'), before)   // its own words: nothing changes
+  assert.equal(renameNested(before, C, 'teeth', { id:'f2', text:'floss' }, ''), before)
+  assert.deepEqual(renameNested(before, C, 'teeth', { id:'nope', text:'Nothing here' }, 'X'), before)
+  // Undo is the same call back, by the words it has now.
+  assert.deepEqual(renameNested(after, C, 'teeth', { id:'f2', text:'Floss well' }, 'Floss')[S].teeth.map(c => c.text), ['Floss', 'Mouthwash'])
+}
