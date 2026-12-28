@@ -14,7 +14,7 @@ import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import { TaskTimeFields } from './TaskSchedule.jsx'
 import { besideTask, dayRows } from '../lib/nextTo.js'
-import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
+import { currentOpenTimer, finishOpenTimer, newOpenTimer, timerRunning } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
 import { nowProgress, taskProgress, splitTimePrefix, detachedOccurrenceId } from '../lib/occurrences.js'
 import { Icon, IconPicker, InlineIcon } from './IconPicker.jsx'
@@ -47,7 +47,7 @@ import SubtaskReorder from './SubtaskReorder.jsx'
 import RepeatFields, { repeatSummary, ordinal, weekdayOf, WEEKDAY_ORDER } from './RepeatFields.jsx'
 import { useEditorNested } from '../lib/useEditorNested.js'
 import { waits } from '../lib/fromLast.js'
-import { stepInUse, stepOnDay, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
+import { stepInUse, stepOnDay, inDayOrder, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
 import { NestedStepEntry, NestedStepRows } from './NestedStepControls.jsx'
 import { addWords } from './addWords.js'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -138,10 +138,11 @@ function DetailRow({ icon, iconColor, text, textMuted, hint, open, onClick, chil
         onKeyDown: e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick() } } } : {})}
         style={{ display:'flex', alignItems:'center', gap:12, padding:'13px 15px', cursor: onClick ? 'pointer' : 'default', userSelect:'none' }}>
         <IconCircle color={iconColor}>{icon}</IconCircle>
-        <span style={{ fontSize:15, fontWeight:500, color: textMuted ? 'var(--muted)' : 'var(--text)', minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{text}</span>
-        <span style={{ marginLeft:'auto', display:'inline-flex', alignItems:'center', gap:7, flexShrink:0 }}>
-          {hint && <span style={{ fontSize:13, color:'var(--muted)' }}>{hint}</span>}
-          {onClick && <Chevron open={open} />}
+        <span style={{ fontSize:15, fontWeight:500, color: textMuted ? 'var(--muted)' : 'var(--text)', minWidth:0, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', flexShrink: hint ? 0 : 1 }}>{text}</span>
+        <span style={{ marginLeft:'auto', display:'inline-flex', alignItems:'center', gap:7, minWidth:0, flexShrink: hint ? 1 : 0 }}>
+          {/* A long one goes onto a second line; it never pushes the row's name or arrow off. */}
+          {hint && <span style={{ fontSize:13, lineHeight:1.35, color:'var(--muted)', textAlign:'right', minWidth:0 }}>{hint}</span>}
+          {onClick && <span style={{ display:'inline-flex', flexShrink:0 }}><Chevron open={open} /></span>}
         </span>
       </div>
       {open && <div style={{ padding:'2px 15px 15px 15px' }}>{children}</div>}
@@ -312,7 +313,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentDays = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -606,7 +607,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     if (i < 0 || j < 0 || j >= prev.length) return prev
     const next = [...prev]
     ;[next[i], next[j]] = [next[j], next[i]]
-    return next
+    return next.map(({ at, ...s }) => s)   // this order now, over one dragged for a single day
   })
 
   // Optional per-task color. Empty = inherit the primary label's color.
@@ -1133,7 +1134,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         icon: effectiveIcon || null,
         description: description.trim() || '',
         // Only the steps that day has: one for other days stays with the series.
-        subtasks: subtasks.filter(s => stepOnDay({ ...s, last: rec.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate)).map(({ from, only, gone, off, ...s }) => ({ ...s, done: targetDate === occurrenceDate && stepDone(s) })),
+        subtasks: inDayOrder(subtasks, occurrenceDate).filter(s => stepOnDay({ ...s, last: rec.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate)).map(({ from, only, gone, off, at, ...s }) => ({ ...s, done: targetDate === occurrenceDate && stepDone(s) })),
         recordValues,
         done: false,
         block: block || false,
@@ -1181,6 +1182,13 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     // repeat rule (freq/interval/day-of-month) come along too. Duration and
     // subtasks aren't part of the recurring schema.
     if (repeatOn && onSaveRecurring) {
+      if (componentDays && scope !== 'details') {
+        primarySavePending.current = true; setSavingOccurrence(true); setPrimarySaveError('')
+        const kept = await componentDays.save()
+        primarySavePending.current = false; setSavingOccurrence(false)
+        if (!kept) { setPrimarySaveError('retry'); return }
+        if (!edited) { onClose(); return }
+      }
       // "Apply to all events" on an existing series keeps the template's original
       // start date — the date field now shows the occurrence you opened, so we
       // must not let that quietly truncate when the series began. A brand-new
@@ -1274,7 +1282,15 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     medTouched.current && isMed, recordValues, extraSlots])
   const opened = useRef(draft)
   const edited = draft !== opened.current
-  const canFocus = !!onFocus && !!timeProg && !repeatOn && !block && !!nowProgress(date, time, durationMins, existing?.startedAt)
+  const canFocus = !!onFocus && !repeatOn && !block && (timerRunning(existing)
+    ? date === existing.date && time === existing.time?.slice(0, 5) && !durationMins   // no end time: its timer is running
+    : !!timeProg && !!nowProgress(date, time, durationMins, existing?.startedAt))
+  // Save asks which days only when there is something to save.
+  const askOrSave = () => {
+    if (protectLayout && isRecEdit && !edited && !componentDays) onClose()
+    else if (canEditOccurrence) setScopePrompt(true)
+    else submit()
+  }
   const [focusing, setFocusing] = useState(false)
   const typedInside = useRef({})   // a step being typed inside another, by that step's id
   // A step typed but not yet added goes in with the rest, so the effect runs
@@ -2079,7 +2095,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 ? <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{timeProg.remaining}m remaining</div>
                 : (time && <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{fmt12(time)}{endTime && durationMins ? ` – ${fmt12(endTime)}` : ''}</div>)}
               <GrowField value={label} onChange={e => setLabel(e.target.value.replace(/\s*\n\s*/g, ' '))} aria-label="Name" enterKeyHint="done" placeholder={newTemplate ? 'Name this task' : block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && (!editingTemplate || newTemplate)}
-                onKeyDown={e => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; e.preventDefault(); if (canSave) { if (canEditOccurrence) setScopePrompt(true); else submit() } }}
+                onKeyDown={e => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; e.preventDefault(); if (canSave) askOrSave() }}
                 className="add-title-input"
                 style={{ width:'100%', background:'transparent', border:'none', borderRadius:0, borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:28, lineHeight:1.15, fontWeight:600, fontFamily:"'Cormorant Garamond', Georgia, serif", outline:'none', padding:'1px 0',
                   // A readable placeholder that matches the header's own foreground
@@ -2210,8 +2226,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 <PhotoStrip ids={existing.thoughtPhotoIds} />
               </section>
             )}
-            {/* This day's own note — how it went, mood, photos. A daily task
-                gets a fresh one each day; it saves as you type. */}
+            {/* What was kept about how this day's went, if anything, and a
+                medication's doses. */}
             {(isRecEdit ? occurrenceDate : existing?.date) && medId && (
               <DayNote date={isRecEdit ? occurrenceDate : existing.date} taskId={medId}
                 title={label.trim()} time={time || ''} durationMins={durationMins || null} isMed={isMed} />
@@ -2244,7 +2260,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
           {primarySaveError && <p role="alert" style={{ margin:'0 0 10px', fontSize:13, color:'var(--text)' }}>{primarySaveError === 'occurrence-conflict'
             ? 'This occurrence already has a saved copy. Nothing was overwritten, and your edits are still here. To make changes, edit the saved copy instead of the repeating task.'
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
-          <button type="button" onClick={() => canEditOccurrence ? setScopePrompt(true) : submit()} disabled={!canSave} className="rail-log">
+          <button type="button" onClick={askOrSave} disabled={!canSave} className="rail-log">
             {(date && saveLabel) || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : 'Save') : (isEdit || isRecEdit) ? 'Save' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title))))}
           </button>
           </div>
@@ -2256,13 +2272,16 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         <div className="mind-scrim" onClick={() => { setScopePrompt(false); componentsNext.current = null }} style={{ zIndex:700 }}>
           <div className="mind-sheet" role="dialog" aria-label="Save changes to" onClick={e => e.stopPropagation()}>
             <SheetHead title="Save changes to…" onClose={() => { setScopePrompt(false); componentsNext.current = null }} />
-            <div className="mind-sub">{protectLayout ? 'This repeating block has saved components. Apply the task details to all events without moving their schedules?' : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
+            <div className="mind-sub">{protectLayout ? (componentDays ? (componentDays.names.length ? `${new Intl.ListFormat('en').format(componentDays.names)} in “${label.trim()}”, on which days?` : `No components in “${label.trim()}”, on which days?`) : 'Its components stay as they are.') : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
             <div className="sheet-picks list">
               {!protectLayout && <button type="button" onClick={() => { setScopePrompt(false); submit('occurrence') }}>Just this event</button>}
+              {/* The components are on this day already, and nothing else was changed. */}
+              {protectLayout && componentDays && !edited && <button type="button" onClick={() => { setScopePrompt(false); onClose() }}>Just this event</button>}
               {canEditFuture && !protectLayout && (
                 <button type="button" onClick={() => { setScopePrompt(false); submit('future') }}>This &amp; all future events</button>
               )}
-              <button type="button" onClick={() => { setScopePrompt(false); submit('series') }}>Apply to all events</button>
+              <button type="button" onClick={() => { setScopePrompt(false); submit('series') }}>{componentDays && !edited ? 'This & all future events' : 'Apply to all events'}</button>
+              {componentDays && edited && <button type="button" onClick={() => { setScopePrompt(false); submit('details') }}>All events, but components just this one</button>}
             </div>
           </div>
         </div>

@@ -24,6 +24,7 @@ import PlacesInsights, { usePlaceInsights, useTravels, fmtHM } from './PlacesIns
 import GoalsView from './GoalsView.jsx'
 import { goalMonths, goalProgress, lastProgress } from '../lib/goalProgress.js'
 import { useGoalTime } from '../lib/useGoalTime.js'
+import { useFocusRuns } from '../lib/focusRuns.js'
 import { computeEntries, filterByDates, aggregate, answerQuestion, fmtHours, decimalHours } from '../lib/insights.js'
 import { computeSkills, skillCoverage, skillTrend } from '../lib/skills.js'
 import { computeTopics } from '../lib/topics.js'
@@ -186,9 +187,10 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   // ── Time & skills ────────────────────────────────────────────
   // Every entry also carries who it was with (lib/people.js), so a person can
   // be looked up like a topic.
+  const focusRuns = useFocusRuns()
   const allEntries = useMemo(
-    () => tagPeople(computeEntries({ log, commitments, recurringTasks, completions, timeLogs }), (commitments || []).map(c => c.person).filter(Boolean)),
-    [log, commitments, recurringTasks, completions, timeLogs],
+    () => tagPeople(computeEntries({ log, commitments, recurringTasks, completions, timeLogs, focusRuns }), (commitments || []).map(c => c.person).filter(Boolean)),
+    [log, commitments, recurringTasks, completions, timeLogs, focusRuns],
   )
   const entries = useMemo(() => filterByDates(allEntries, tf.from, tf.to), [allEntries, tf.from, tf.to])
   const agg = useMemo(() => aggregate(entries, categories), [entries, categories])
@@ -592,7 +594,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
       </> },
           ],
         }
-        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={longUse || appUse} checkins={wlCheckins} placeStops={longStops} mapStops={mapStops} travelIn={travelIn} recurringTasks={recurringTasks} webRows={webRows} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}
+        return <StudyView areas={areas} start={first} onOpened={opener} nights={nights} sessions={longUse || appUse} checkins={wlCheckins} placeStops={longStops} mapStops={mapStops} travelIn={travelIn} recurringTasks={recurringTasks} webRows={webRows} focusRuns={focusRuns} episodes={wlEpisodes} effects={effectList} plays={plays} genres={genres} songFeels={songFeels} feelChoices={feelChoices} entries={allEntries} goalTime={goalTime}
         time={{ ask, clear: clearAnswer, people: people.slice(0, 6), suggestions, answer: timeAnswer && <div className="you-time-answer">{timeAnswer}<TimeframePicker compact /></div> }} />
       })()}
     </div>

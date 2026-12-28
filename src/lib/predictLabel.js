@@ -34,7 +34,7 @@ function stem(w) {
 }
 
 // Pull the meaningful, stemmed words out of a title.
-function tokens(title) {
+export function tokens(title) {
   const raw = String(title || '').toLowerCase().match(/[a-z]+/g) || []
   return [...new Set(raw.filter(w => w.length >= 3 && !STOPWORDS.has(w)).map(stem))]
 }
@@ -49,7 +49,7 @@ function stripTimePrefix(label) {
 // is about her, or "Check-in, breakfast and pickup".
 const MEAL = /^(?:(?:eat|have|make|get|quick|late|early|my)\s+)*(?:breakfast|brunch|lunch|dinner|supper|snacks?)$/
 const plain = (title) => String(title || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-const isPlainMeal = (title) => MEAL.test(plain(title))
+export const isPlainMeal = (title) => MEAL.test(plain(title))
 
 const addTo = (map, key, cat, n) => {
   let counts = map.get(key)

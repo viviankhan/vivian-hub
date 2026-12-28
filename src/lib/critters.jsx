@@ -415,7 +415,7 @@ export function cloudFill(v, { emotions = [], health = null } = {}) {
 // each: a tagged feeling gives it that feeling's colour (and weather), healthy
 // ↔ sick lightens or darkens it, energy puffs it up or shrinks it. See
 // wellness.js ("What a cloud looks like").
-export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, energy = null, animate = false, nap = false }) {   // nap: its eyes are shut
+export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, energy = null, animate = false, nap = false, face = true }) {   // nap: its eyes are shut. face: false is the cloud alone, with its rain or wind inside the picture and the whole of it centered
   const uid = useId().replace(/:/g, '')
   const b = BLOBS[v] || BLOBS[3]
   const puffs = cloudPuffs(SHAPES[v] || SHAPES[3])
@@ -431,8 +431,9 @@ export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, ener
   const weather = weatherOf(emotions)
   const wind = weather.includes('wind')
   const live = animate && !reduced
+  const tall = weather.includes('storm') ? 98 : weather.includes('rain') ? 88 : wind ? 94 : 82, wide = wind ? 126 : 110   // rain, a bolt and wind each need room
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" data-cloud-weather={weather.join(' ')} data-cloud-fill={body} style={{ display: 'block', overflow: 'visible' }}>
+    <svg viewBox={face ? '0 0 100 100' : `${wind ? -19 : -5} ${wind ? 11 : 14} ${wide} ${tall}`} width={size} height={face ? size : size * tall / wide} aria-hidden="true" data-cloud-weather={weather.join(' ')} data-cloud-fill={body} style={{ display: 'block', overflow: 'visible' }}>
       <defs>
         <clipPath id={clipId}>{puffs.map((p, i) => <ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} />)}</clipPath>
         <filter id={blurId} x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3" /></filter>
@@ -445,8 +446,7 @@ export function MoodCloud({ v = 3, size = 40, emotions = [], health = null, ener
           <Puffs puffs={puffs} fill={body} fillOpacity="0.82" />
           <Watercolor clipId={clipId} blurId={blurId} top={lighten(body, 0.32)} pool={pool} cheek={cheek} cheekO={b.cheekO} />
           {weather.includes('fog') && <g clipPath={`url(#${clipId})`} stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity="0.55"><path d="M14 66 h72" /><path d="M22 77 h56" /></g>}
-          <Eyes kind={nap ? 'shut' : b.eyes} />
-          <Mouth kind={b.mouth} />
+          {face && <><Eyes kind={nap ? 'shut' : b.eyes} /><Mouth kind={b.mouth} /></>}
           <StarMist colors={mistColors(emotions)} count={16} seed={v * 7 + 1} markScale={mistScale} minOpacity={mistScale > 1.2 ? 0.5 : 0.3} />
         </g>
         {weather.includes('rain') && <g stroke={cloudShade(body, 1.4)} strokeWidth="3.4" strokeLinecap="round" opacity="0.85" className={live ? 'crit-rain' : ''}>

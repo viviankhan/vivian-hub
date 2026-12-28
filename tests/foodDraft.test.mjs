@@ -1,7 +1,7 @@
 // What the Log food sheet holds, and the entry Save makes of it (src/lib/foodDraft.js).
 import assert from 'node:assert/strict'
 import { draftOf, draftTime, isStarted, newDraft, setDraft, toRecord, withPhoto, withoutPhoto } from '../src/lib/foodDraft.js'
-import { ateRecord, foodRecord, knownFoodIcon, photoRecord, photoState } from '../src/lib/foodIntake.js'
+import { ateRecord, foodRecord, knownFoodColor, knownFoodIcon, photoRecord, photoState } from '../src/lib/foodIntake.js'
 import { guessFood } from '../src/lib/foodGuess.js'
 
 const T = (d, h, m = 0, s = 0) => new Date(2026, 11, d, h, m, s).getTime()
@@ -72,5 +72,12 @@ const egg = toRecord(set(blank, 'food', 'Eggs', 'icon', 'glyph:pan'), { now })
 assert.equal(egg.icon, 'glyph:pan')
 assert.equal(toRecord(set(draftOf(egg), 'food', 'Two eggs'), { now }).icon, 'glyph:pan')
 assert.equal('icon' in toRecord(set(draftOf(egg), 'icon', ''), { now }), false)
+// So does its color.
+const red = toRecord(set(blank, 'food', 'Steak', 'color', '#AA3344'), { now })
+assert.equal(red.color, '#AA3344')
+assert.equal(toRecord(set(draftOf(red), 'food', 'Two steaks'), { now }).color, '#AA3344')
+assert.equal('color' in toRecord(set(draftOf(red), 'color', ''), { now }), false)
+assert.equal(knownFoodColor({ [red.id]: red }, 'steak'), '#AA3344')
+assert.equal(knownFoodColor({ [red.id]: red }, 'soup'), '')
 assert.deepEqual([knownFoodIcon({ a: egg }, ' eggs '), knownFoodIcon({ a: egg }, 'Toast'), knownFoodIcon({ a: egg, b: { ...toast, food: 'Eggs', updatedAt: egg.updatedAt + 1 } }, 'Eggs')], ['glyph:pan', '', ''])
 console.log('Log food drafts: time, meal, photo, label and old entries checks passed')

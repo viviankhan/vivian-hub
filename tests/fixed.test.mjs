@@ -120,6 +120,19 @@ console.log('— a bus is a ride with a wait in it —')
   const car = D.dayPath([stops[0], { ...stops[1], end: t(9, 44) }, stops[4]], { from: t(0, 0), to: t(24, 0), now: t(11, 0), modeOf: (s) => (s.trip ? 'car' : ''), modeLabel: (m) => m })
   eq('a ride straight through stays a car', car.find(r => r.kind === 'travel').mode, 'car')
 }
+console.log('— a long drive with a quiet stretch —')
+{
+  const P = await import('../src/lib/placeStamps.js'), D = await import('../src/lib/dayPath.js'), K = await import('../src/lib/placeKinds.js')
+  const t = (h, m) => new Date(2026, 11, 8, h, m).getTime()
+  const home = { name: 'Home', lat: 45, lng: -90, radius: 100 }
+  // About 90 km/h north toward home, a check-in every five minutes, then 26 with none.
+  const drive = [0, 5, 10, 15, 20, 25, 51].map(m => ({ kind: 'ping', at: new Date(t(17, m)).toISOString(), lat: 45 - (60 - m) * 0.0135, lng: -90 }))
+  const logs = (events, now) => K.activityLogs(D.dayPath(P.checkinStops(events, [home], { now }), { from: t(0, 0), to: t(24, 0), now, modeOf: () => 'car' }), { dateKey: '2026-12-08', now }).map(a => [a.title, a.mins])
+  eq('quiet for 20 minutes on the road: not logged yet', logs(drive.slice(0, 6), t(17, 45)), [])
+  eq('quiet for longer than a trip can be: logged', logs(drive.slice(0, 6), t(18, 15)), [['Car ride', 25]])
+  const arrived = [...drive, { kind: 'ping', at: new Date(t(18, 0)).toISOString(), lat: 45, lng: -90 }]
+  eq('home: the whole drive, once', logs(arrived, t(18, 20)), [['Car ride', 60]])
+}
 console.log('— what was that for? —')
 {
   const Mi = await import('../src/lib/mind.js')

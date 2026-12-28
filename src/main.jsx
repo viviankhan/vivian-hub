@@ -6,7 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './styles/index.css'
 import { applySavedAppearance } from './lib/appearance.js'
 import { authEnabled, initAuth, onAuth } from './lib/auth.js'
-import { swipeSheets } from './lib/swipeClose.js'
+import { sheetOpen, swipeSheets } from './lib/swipeClose.js'
 import { registerServiceWorker } from './lib/notifications.js'
 
 // Apply the saved font + accent theme before the first paint, so the app never
@@ -34,7 +34,7 @@ try {
 // has to be installed before the first time the network is gone — including on
 // the very first visit, and whether or not anyone is signed in yet. It's
 // memoized, so the later call from the notifications panel joins this one.
-try { registerServiceWorker() } catch (e) { console.warn('[Bloom] service worker registration failed:', e) }
+try { registerServiceWorker(sheetOpen) } catch (e) { console.warn('[Bloom] service worker registration failed:', e) }
 
 // ── Account gate ────────────────────────────────────────────────
 // Without Supabase (local dev / localStorage mode) there are no accounts — the

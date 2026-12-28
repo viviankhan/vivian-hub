@@ -13,13 +13,14 @@ import ColorPickRow from './ColorPickRow.jsx'
 import { cellPath, hugPath } from '../lib/blob.js'
 import { bubblesOf, fillFolder, foldersOf, layOut, nameFor, putIn, renameFolder, suggestFor } from '../lib/fxFolders.js'
 import { pack } from '../lib/scene.js'
+import { MoodCloud } from '../lib/critters.jsx'
 import { Living, Pic, colorOf } from './InsightPictures.jsx'
 
 const HOLD_MS = 450
 const pic = (f) => ({ kind: 'symptom', icon: f.icon, color: f.color })
-// A feeling's cloud sits in the same soft circle a condition's icon does.
+// A feeling is the mood's own cloud with no face, in its color and with its effect.
 export const Face = ({ it, size }) => (it.kind === 'feeling'
-  ? <span className="pic-disc" style={{ width: size * .84, height: size * .84, '--c': colorOf(it) }}><Pic it={it} size={size * .8} /></span>
+  ? <span className="fx-cloud"><MoodCloud v={it.v} size={size * 1.04} emotions={[it.id]} face={false} /></span>
   : <Pic it={it} size={size} />)
 const seedOf = (s) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 7
 

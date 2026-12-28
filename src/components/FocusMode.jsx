@@ -3,9 +3,11 @@
 // started it is only a look (`preview`): the clock waits for Start now.
 // Shows a circular ring that drains as the event elapses, a live countdown of
 // the time remaining, and Done / Exit controls. Falls back to a count-up
-// stopwatch for tasks that have no fixed end (a start time but no duration).
+// stopwatch for tasks that have no fixed end (a start time but no duration);
+// `timerFrom` is when a running one began, so it reads the same as on Today.
 import { useState, useEffect, useRef } from 'react'
 import { Icon, InlineIcon } from './IconPicker.jsx'
+import { openTimerMs } from '../lib/openEndedTask.js'
 import { focusShade, deeper } from '../lib/focusColor.js'
 import FocusSteps from './FocusSteps.jsx'
 import { useTwoTaps } from './TaskCheck.jsx'
@@ -21,7 +23,7 @@ function addMin(time, mins) {
   const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ markAt = null, onMissed = null, title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, onRemoveSub, onRemoveStep = null, onOwnStep, onAddStep, shelf = null, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
+export default function FocusMode({ pushUndo = null, markAt = null, onMissed = null, title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, timerFrom = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, onRemoveSub, onRemoveStep = null, onOwnStep, onAddStep, shelf = null, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   const tapDone = useTwoTaps(() => onDone(), onMissed)
@@ -56,7 +58,7 @@ export default function FocusMode({ markAt = null, onMissed = null, title, icon,
   const anchor = startTs != null && clock >= startTs ? startTs : openedAt
 
   const total = hasWindow ? endTs - startTs : 0
-  const elapsed = preview ? 0 : hasWindow ? Math.min(total, Math.max(0, clock - startTs)) : Math.max(0, clock - anchor)
+  const elapsed = preview ? 0 : hasWindow ? Math.min(total, Math.max(0, clock - startTs)) : timerFrom != null ? openTimerMs(timerFrom, { pauses, pausedAt }, now) : Math.max(0, clock - anchor)
   // Before its start it still has its whole length ahead of it, not the
   // time to its end (opened at 9:05 for 9:10–9:15 is 5 minutes, not 10).
   const remainingMs = hasWindow ? (preview || clock < startTs ? total : Math.max(0, endTs - clock)) : 0
@@ -92,10 +94,10 @@ export default function FocusMode({ markAt = null, onMissed = null, title, icon,
     return (
       <div ref={screen} tabIndex={-1} className="fs-screen" style={{ outline: 'none', '--fb': bg, '--fd': deeper(bg) }}>
         <button type="button" className="fs-x" aria-label="Exit focus" onClick={onClose}>✕</button>
-        <FocusSteps markAt={markAt} onMissed={onMissed} shelf={shelf} title={title} color={bg} totalMins={effDur} planned={time ? `${fmt12(time)}${effDur ? ` – ${fmt12(addMin(time, effDur))} · ${effDur} min` : ''}` : ''}
+        <FocusSteps pushUndo={pushUndo} markAt={markAt} onMissed={onMissed} shelf={shelf} title={title} color={bg} totalMins={effDur} planned={time ? `${fmt12(time)}${effDur ? ` – ${fmt12(addMin(time, effDur))} · ${effDur} min` : ''}` : ''}
           steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} preview={preview} onStart={onStart} paused={paused} pausedAt={pausedAt}
           onPause={onPause} onResume={onResume} onClose={onClose} onFinish={onDone} onEndNow={onEndNow && !done ? count => onEndNow({ elapsedMins: doneMin, count }) : null} taskDone={taskDone} repeating={repeating}
-          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onAddSub={onAddSub} addStepAsks={addStepAsks} />
+          onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onOrder={onOrder} onAddSub={onAddSub} addStepAsks={addStepAsks} />
       </div>
     )
   }
@@ -143,7 +145,7 @@ export default function FocusMode({ markAt = null, onMissed = null, title, icon,
         )}
         {onEndNow && !done && !preview && (
           <button onClick={() => onEndNow({ elapsedMins: doneMin })}
-            title={endNowTrims ? 'End the scheduled window at the clock time. This is not the timed-steps total.' : 'Mark this occurrence done without changing its scheduled length.'}
+            title={endNowTrims ? 'End the scheduled window at the clock time. This is not the timed-steps total.' : 'Mark this occurrence done.'}
             style={{ padding:'14px 20px', borderRadius:16, border:`1.5px solid ${btnBorder}`, background:btnBg, color:fg, fontWeight:600, fontSize:15, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
             <InlineIcon id="stop" /> End now
           </button>

@@ -33,7 +33,7 @@ import {
   getWellnessTreasures, setWellnessTreasures,
   getWellnessRules, setWellnessRules,
   getArtOverrides, setArtOverrides,
-  READ_LANDED_EVENT,
+  READ_LANDED_EVENT, readFresh,
   addCategory as dbAddCategory, updateCategory as dbUpdateCategory, deleteCategory as dbDeleteCategory,
   dbGet, dbSet, currentStorageUser,
 } from './lib/storage.js'
@@ -92,7 +92,9 @@ import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans
 import { importedKey, importedOn, assumedDuration } from './lib/importedTasks.js'
 import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
 import { pastValues } from './lib/versions.js'
+import { foldersBack } from './lib/fxFolders.js'
 import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
+import { useFocusRuns } from './lib/focusRuns.js'
 import { computeEntries } from './lib/insights.js'
 import { tagPeople } from './lib/people.js'
 import { useMissWhy } from './components/MissWhy.jsx'
@@ -897,11 +899,13 @@ export default function App() {
   // in here without being caught leaves every user looking at "Loading…" with
   // no way forward. Whatever fails, the app opens — on the offline mirror, or
   // on empty state — which is always more use than a screen that never moves.
+  const loadedOnce = useRef(false), loadAllRef = useRef(null)
   const loadAll = useCallback(async ({ migrate = false } = {}) => {
     const owner = currentStorageUser()
     try {
       if (migrate) await runMigrationIfNeeded()
-      const [comp, l, n, fcp, fcs, sch, com, rt, vac, evs, cats, cmeta, rexc, rmeta, rout, tlogs, tpls, chist, wlc, wlfx, wlep, wlg, wlem, wltr, artov, wlrules, lmeta, tfolders, tpeople, tentries] = await Promise.all([
+      // A tick made while this is being read has to survive it (readFresh in lib/storage.js).
+      const read = await readFresh(() => Promise.all([
         getCompletions(), getLogEntries(), getNotes(),
         getFcProgress(), getFcStudied(), getScheduledTasks(),
         getCommitments(), getRecurringTasks(), getVacations(), getEvents(),
@@ -911,7 +915,10 @@ export default function App() {
         getWellnessEmotions(), getWellnessTreasures(), getArtOverrides(),
         getWellnessRules(),
         getLabelMeta(), getTrackerFolders(), getTrackerPeople(), getTrackerEntries(),
-      ])
+      ]), loadedOnce.current ? {} : { tries: 1, waitMs: 0 })   // nothing can be ticked before the first one
+      if (!read.fresh && loadedOnce.current) { setTimeout(() => loadAllRef.current?.().catch(() => {}), 5000); return }
+      loadedOnce.current = true
+      const [comp, l, n, fcp, fcs, sch, com, rt, vac, evs, cats, cmeta, rexc, rmeta, rout, tlogs, tpls, chist, wlc, wlfx, wlep, wlg, wlem, wltr, artov, wlrules, lmeta, tfolders, tpeople, tentries] = read.value
       // Mirror the label/record wiring into the module registers before the
       // first render, so an add sheet opened straight away already knows which
       // labels record into which folder (same trick as the emotion palette).
@@ -934,9 +941,9 @@ export default function App() {
       setWlGame_(wlg && typeof wlg === 'object' ? wlg : null)
       // Emotion palette: mirror the synced prefs into the module registers up
       // front so custom/hidden emotions resolve on the very first render.
-      const emPrefs = { custom: (wlem && Array.isArray(wlem.custom)) ? wlem.custom : [], hidden: (wlem && Array.isArray(wlem.hidden)) ? wlem.hidden : [] }
-      registerEmotionPrefs(emPrefs)
-      setWlEmotions_(emPrefs)
+      // Taken whole, as getWellnessEmotions gives it: a part left out here is erased by the next change to it.
+      registerEmotionPrefs(wlem)
+      setWlEmotions_(wlem)
       setWlTreasures_(Array.isArray(wltr) ? wltr : [])
       setWlRules_(normalizeRule(wlrules))
       // Seed the custom-art override store from the synced blob so any uploaded
@@ -971,6 +978,7 @@ export default function App() {
       }).catch(() => {})
     }
   }, [refreshContainerParts])
+  loadAllRef.current = loadAll
 
   useEffect(() => { loadAll({ migrate: true }) }, [loadAll])
 
@@ -2129,7 +2137,7 @@ export default function App() {
       const had = Array.isArray(prev[id]?.subtasks) ? prev[id].subtasks : []
       const keep = checklist === undefined ? had : task.subtasksComplete ? checklist : [
         ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}), ...stepDates(p) } }),
-        ...had.filter(h => (h.days?.length || Object.keys(stepDates(h)).length) && !checklist.some(c => c.id === h.id)),
+        ...had.filter(h => (h.days?.length || Object.keys(stepDates({ ...h, at: null })).length) && !checklist.some(c => c.id === h.id)),
       ]
       if (keep && keep.length) extra.subtasks = keep
       // What happens during it (lib/during.js): kept when this save didn't say.
@@ -2771,7 +2779,7 @@ export default function App() {
         const updated = await dbUpdateCommitment(id, core)
         // Merge rather than replace: an edit made offline resolves to the
         // changed fields, so swapping the whole row in would blank the rest.
-        setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated } : c))
+        setCommitments_(prev => prev.map(c => c.id===id ? { ...c, ...updated, ...('done' in core ? {} : { done: c.done }) } : c))   // a tick made beside this edit stands
       }
       if (description !== undefined || subtasks !== undefined || cats !== undefined || color !== undefined || icon !== undefined || location !== undefined || startedAt !== undefined || block !== undefined || routine !== undefined || autoComplete !== undefined || fixed !== undefined || recordValues !== undefined || extraSlots !== undefined || during !== undefined || parked !== undefined || openEndedTimer !== undefined || waitFrom !== undefined) {
         setCommitmentMeta_(prev => {
@@ -3270,6 +3278,25 @@ export default function App() {
   const persistWlEpisodes = useCallback(next => { setWlEpisodes_(next); setWellnessEpisodes(next).catch(reportSaveError) }, [])
   const persistWlGame     = useCallback(next => { setWlGame_(next);     setWellnessGame(next).catch(reportSaveError) }, [])
   const persistWlEmotions = useCallback(next => { registerEmotionPrefs(next); setWlEmotions_(next); setWellnessEmotions(next).catch(reportSaveError) }, [])
+  // Feelings grouped on this phone before Bloom kept their folders through a restart
+  // are put back from its version history, once (foldersBack in lib/fxFolders.js).
+  const wlEmotionsRef = useRef(wlEmotions); wlEmotionsRef.current = wlEmotions
+  useEffect(() => {
+    if (loading) return
+    const DONE = 'bloom-feeling-folders-back'
+    try { if (localStorage.getItem(DONE)) return } catch { return }
+    pastValues('wellness_emotions').then(past => {
+      try { localStorage.setItem(DONE, '1') } catch { return }
+      const now = wlEmotionsRef.current, back = foldersBack(now, past), ids = Object.keys(back)
+      if (!ids.length) return
+      persistWlEmotions({ ...now, folders: { ...now.folders, ...back } })
+      pushUndo('Your feelings are back in their folders.', () => {
+        const cur = wlEmotionsRef.current, folders = { ...cur.folders }
+        for (const id of ids) if (folders[id] === back[id]) delete folders[id]
+        persistWlEmotions({ ...cur, folders })
+      }, { sentence: true })
+    }).catch(e => console.warn('[Bloom] feeling folders not looked for:', e))
+  }, [loading, persistWlEmotions, pushUndo])
   const persistWlTreasures = useCallback(next => { setWlTreasures_(next); setWellnessTreasures(next).catch(reportSaveError) }, [])
   const persistWlRules     = useCallback(next => {
     const clean = normalizeRule(next)
@@ -3691,7 +3718,7 @@ export default function App() {
     const finishedTimer = !!before && !before.done && !completions[id] && !opts.silent
       && !!meta.openEndedTimer && meta.openEndedTimer.endAt == null && changes.openEndedTimer?.endAt != null
     const saved = await updateCommitment(id, changes, opts)
-    if (saved && (backfill || finishedTimer)) await syncToggle(id, changes.text ?? before.text, changes.cat ?? before.cat, null, true, { endedOpenTimer: finishedTimer })
+    if (saved && (backfill || finishedTimer)) await syncToggle(id, changes.text ?? before.text, changes.cat ?? before.cat, null, true, { endedOpenTimer: finishedTimer, ...(opts.keepSteps ? { keepSteps: true, note: opts.note } : {}) })
     return saved
   }, [completions, updateCommitment, syncToggle])
 
@@ -3833,7 +3860,8 @@ export default function App() {
   const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
   const repeats = useMemo(() => recurringTaskRows.map(r => String(r?.label || '').replace(/^\d\d?:\d\d\s*—\s*/, '')), [recurringTaskRows])
   const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
-  const whoEntries = useCallback(() => tagPeople(computeEntries({ log, commitments, recurringTasks: recurringTaskRows, completions, timeLogs })), [log, commitments, recurringTaskRows, completions, timeLogs])
+  const focusRuns = useFocusRuns()
+  const whoEntries = useCallback(() => tagPeople(computeEntries({ log, commitments, recurringTasks: recurringTaskRows, completions, timeLogs, focusRuns })), [log, commitments, recurringTaskRows, completions, timeLogs, focusRuns])
   const feelingNames = useMemo(() => Object.fromEntries((wlEmotions?.custom || []).map(e => [e.id, e.name])), [wlEmotions])
   const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, feels: mindWatch.songFeels, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo, entriesOf: whoEntries, feelings: feelingNames })
   const quietOffers = [...(mindWatch.offers || []),

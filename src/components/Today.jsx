@@ -2,13 +2,14 @@ import SheetHead from './SheetHead.jsx'
 import { useBehindJar } from './Ground.jsx'
 import RoutineComponents from './RoutineComponents.jsx'
 import { shineOnce } from '../lib/bloom.js'
+import { spentMinutes } from '../lib/clockSpan.js'
 import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
-import { partKeyOf, recurringPartKey, recipePart, makeRecipe } from '../lib/containerRecipes.js'
+import { partKeyOf, recurringPartKey, recipePart, makeRecipe, sameRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { sleepSpans } from '../lib/dayLanes.js'
 import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
-import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
+import { currentOpenTimer, finishOpenTimer, openTimerMs } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
 import ScrollJump from './ScrollJump.jsx'
@@ -19,7 +20,7 @@ import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { publishInsightExclusions } from '../lib/insightSchedule.js'
 import { useInboxTasks, inboxActions, publishTakenOff } from '../lib/inboxTasks.js'
-import { foodGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
+import { foodGlyph, foodLook, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { isPhotoIcon, photoIcon, photoOfDay } from '../lib/photoFace.js'
 import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import AddItemModal from './AddItemModal.jsx'
@@ -60,13 +61,15 @@ import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControls.jsx'
-import { putStep, takeStep, dropStep, undropStep, restoreStep } from '../lib/stepList.js'
-import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
+import { putStep, takeStep, dropStep, undropStep, restoreStep, orderSteps, orderBack, guestId, guestSpots, placeGuest } from '../lib/stepList.js'
+import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, orderNested, orderNestedBack, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
+import { saveFocusRun, useFocusRuns } from '../lib/focusRuns.js'
+import { breakMins, workedMins } from '../lib/focusBreaks.js'
 import { focusSession, putFocusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
-import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
+import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins, notStarted, startOn } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
 import { driftReminders, driftWords, notYet, lateNow, laterReminder, LATER_MINS } from '../lib/drift.js'
@@ -613,7 +616,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
 //  • active — now is inside it: the time counts down to what's LEFT.
 //  • past   — now is beyond it (or a past day): it becomes "Took a/an X break",
 //    muted, no Add Task (the moment has gone by with nothing scheduled).
-function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onFill = null, onLogGap = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
+function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanMins = mins, prevColor, nextColor, routineTint, routineOpacity = 0.5, outerTints = null, veilBg = null, onAdd, onLogGap = null, onStartNow = null, startLabel = '', offers = [], onOffer = null }) {
   // Proportional to real clock time, on the same scale as tasks and bands.
   // `spanMins` is the part of the break this row stands for: a running break
   // is drawn as two rows — the stretch already gone above "now", the time
@@ -683,8 +686,8 @@ function GapRow({ quiet = false, mins, phase = 'future', remaining = mins, spanM
            done. Logging a feeling stays a separate action. */}
         <div data-testid="past-gap" style={{ minWidth:0, paddingLeft:10, display:'flex', alignItems:'center', gap:7 }}>
           <span style={{ display:'flex', flexShrink:0 }}><Icon value="glyph:clock" size={15} color="#9AA6B2" /></span>
-          <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>Took {artForMins(mins)} {onFill
-            ? <button type="button" data-testid="past-gap-fill" onClick={onFill} aria-label={`Say what this ${durLabel} was`}
+          <span style={{ fontSize:12.5, color:'var(--muted)', whiteSpace:'nowrap' }}>Took {artForMins(mins)} {onLogGap
+            ? <button type="button" data-testid="past-gap-fill" onClick={onLogGap} aria-label={`Say what this ${durLabel} was`}
                 style={{ border:'none', background:'none', padding:'6px 2px', margin:'-6px -2px', font:'inherit', fontWeight:700, color:'inherit', cursor:'pointer' }}>{durLabel}</button>
             : <b>{durLabel}</b>} break</span>
         </div>
@@ -919,7 +922,7 @@ const fmtRun = ms => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`
 }
 // Count in the task's own timeline row, without re-rendering the rest of the day.
-function OpenEndedTimerLine({ task, onEnd, busy }) {
+function OpenEndedTimerLine({ task, breaks = null, onEnd, busy }) {
   const start = task.openEndedTimer.startAt
   const [clock, setClock] = useState(Date.now)
   useEffect(() => {
@@ -938,7 +941,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   return (
     <section data-testid="open-ended-timer" aria-label={`Running timer: ${task.text}`}
       style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:7, margin:'5px 0 1px' }}>
-      <span style={{ color:'var(--teal)', fontSize:12, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>Running · {fmtRun(clock - start)}</span>
+      <span style={{ color:'var(--teal)', fontSize:12, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>{breaks?.pausedAt ? 'Paused' : 'Running'} · {fmtRun(openTimerMs(start, breaks || {}, clock))}</span>
       <button type="button" disabled={busy} onClick={event=>{ event.stopPropagation(); onEnd() }}
         style={{ minHeight:44, flexShrink:0, padding:'0 12px', border:0, borderRadius:9, color:'white', background:'var(--teal)', fontWeight:700 }}>
         {busy ? 'Saving…' : 'End now'}
@@ -947,7 +950,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null, ate = [], onOpenMeal = null }) {
+function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null, ate = [], onOpenMeal = null }) {
   // A checklist is open until its task is done, then folds up. The 2/2 opens it again.
   const [subOpen, setSubOpen] = useState(!isDone)
   useEffect(() => { setSubOpen(!isDone) }, [isDone])
@@ -982,6 +985,11 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
     timeLine = `${rangeLabel(s, s + task._dur)} ${durParen(task._dur)}`
   } else if (timeMins !== null) {
     timeLine = fmtTimeLabel(timeMins)
+  }
+  // Finished with pauses in it (Focus): how much of that was work.
+  if (isDone && focusRun && task._time && timeLine) {
+    const t = task.openEndedTimer, s = t?.endAt != null ? t.startAt : new Date(`${dateKey}T${String(task._time).slice(0, 5)}:00`).getTime(), e = t?.endAt ?? s + (task._dur || 0) * 60000
+    if (breakMins(focusRun, s, e) >= 1) timeLine += ` · ${durParen(workedMins(focusRun, s, e)).slice(1, -1)} worked`
   }
 
   // Block + pill height scale with the task's duration, so longer tasks visibly
@@ -1199,7 +1207,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && <TaskCheck name={title} done={isDone} missed={notDone === 'marked'} held={held} color={color} onDone={onToggle} onMissed={onMissed} style={{ marginTop:1 }} />}
           </div>
           {task.openEndedTimer && task.openEndedTimer.endAt == null && onEndOpenTimer &&
-            <OpenEndedTimerLine task={{ ...task, text:title }} onEnd={onEndOpenTimer} busy={openTimerBusy} />}
+            <OpenEndedTimerLine task={{ ...task, text:title }} breaks={pauseData} onEnd={onEndOpenTimer} busy={openTimerBusy} />}
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
           {clash && !clash.kept && <ClashFlag clash={clash} />}
           {(catLabel || task.subCount>0) && <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
@@ -1216,11 +1224,11 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           {/* What you had, from the food log (foodOnTasks in lib/meals.js). A tap opens it there. */}
           {ate.map(f => { const drawn = <Icon value={f.icon || foodGlyph(f.food)} size={16} color="currentColor" />; return (
             <button key={f.id} type="button" className="task-ate" data-testid="task-ate" aria-label={`${f.food}. Open in the food log`} onClick={e => { e.stopPropagation(); onOpenMeal?.(f.id) }}>
-              {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={28} fallback={drawn} /> : drawn}<span>{f.food}</span>
+              {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={28} fallback={drawn} /> : <i className="ate-disc" style={{ ...foodLook(f), boxShadow: 'none' }}>{drawn}</i>}<span>{f.food}</span>
             </button>) })}
           {/* Above the steps, so a long checklist never pushes them down. */}
           <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
-            {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
+            {(isCurrent || (!openTimerPending && (isOverdue || (offerStartNow && task.subCount>0 && !isDone)))) && timeMins!==null && onFocus && (
               <button type="button" onClick={e=>{ e.stopPropagation(); onFocus() }}
                 style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
                 <TargetIcon /> Focus Now
@@ -1533,9 +1541,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // navigates to any day. "Now" logic (the progress marker, current/overdue,
   // start-now) only applies when we're actually looking at today.
   const [viewDate,    setViewDate]    = useState(today)
-  const [gapMoment, setGapMoment] = useState(null)
   const [componentPreset, setComponentPreset] = useState(null)
-  const [componentFuture, setComponentFuture] = useState(false)
   const [componentResult, setComponentResult] = useState(null)
   const [componentSaving, setComponentSaving] = useState(false)
   const componentPending = useRef(false)
@@ -1607,7 +1613,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // the old behaviour of splitting the remainder off as a rescheduled task).
   // `startedAt` is when you tapped Start now (which piece, for a task done in
   // pieces, in `slot`). It is kept apart from the planned time.
-  // Device-local: a focus session lives on one device, so no cloud sync needed.
+  // What's going on now is device-local. The pauses themselves are synced (lib/focusRuns.js).
   const [focusPauses, setFocusPauses] = useState(() => {
     try {
       const all = JSON.parse(localStorage.getItem('bloom_focus_pauses') || '{}')
@@ -1625,6 +1631,27 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
   }
   const pauseKeyFor = (task) => `${dateKey}:${task.id}`
+  const focusRuns = useFocusRuns(), sentRuns = useRef({})
+  const keepRuns = (all) => {
+    for (const [k, r] of Object.entries(all || {})) {
+      if (!r?.pauses?.length) continue
+      const is = JSON.stringify([r.startedAt, r.pauses])
+      if (sentRuns.current[k] === is) continue
+      sentRuns.current[k] = is
+      saveFocusRun(k, r).catch(() => { delete sentRuns.current[k] })
+    }
+  }
+  // Once with whatever this device still has from before, an earlier day included.
+  useEffect(() => { try { keepRuns(JSON.parse(localStorage.getItem('bloom_focus_pauses') || '{}')) } catch {} }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { keepRuns(focusPauses) }, [focusPauses])   // eslint-disable-line react-hooks/exhaustive-deps
+  // It's over: its pauses are kept, and it stops being under way here. Gives back how to undo that.
+  const endRun = (key, mins = null) => {
+    const rec = focusPausesNow.current[key]
+    if (!rec) return null
+    saveFocusRun(key, { ...rec, endedAt: rec.pausedAt ?? Date.now(), ...(mins ? { mins } : {}) }).catch(() => {})
+    const n = { ...focusPausesNow.current }; delete n[key]; persistFocusPauses(n)
+    return () => persistFocusPauses({ ...focusPausesNow.current, [key]: rec })
+  }
   // "Not yet" was tapped; and "10 more minutes", kept so a reload doesn't lose it.
   const [notNow, setNotNow] = useState(false)
   const [askLater, setAskLater] = useState(() => { try { const x = JSON.parse(localStorage.getItem('bloom_doing_later')); return x?.at > Date.now() ? x : null } catch { return null } })
@@ -2039,6 +2066,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // the day is worked out, so a shortened task isn't its old length again as
   // soon as something lands in the time that came free.
   const lenToday = (id, dur) => (Number.isFinite(timeOverrides['len:' + id]) ? timeOverrides['len:' + id] : dur)
+  // One that ran over (finishStarted): what comes after was planned to follow it,
+  // so the extra minutes don't make it a block around them.
+  const plannedLen = (id, dur) => Math.min(lenToday(id, dur), timeOverrides['ran:' + id] ?? Infinity)
   // An event with something scheduled inside it becomes a block for the day,
   // so what's inside nests in it (see lib/autoBlocks.js). Read off the day as
   // it stands — including any times moved for just today.
@@ -2061,8 +2091,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // While you're picking a component every task is drawn as itself, so it can be
   // tapped, and one that is a component stays a task.
   const autoBlocks = pickingParts ? new Set() : autoBlockIds([
-    ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:lenToday(c.id, c.durationMins || 0), block:!!c.block, inRoutine:inRoutine(c), ownSteps:reservedPartIds.has(c.id) || hasOwnSteps(c.id, c.subtasks), place:placeKeyOf(c) })),
-    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:lenToday(o.id, o._dur || 0), block:!!o.block, inRoutine:inRoutine(o), ownSteps:reservedPartIds.has(o.id) || hasOwnSteps(o.id, o.subtasks, true), place:placeKeyOf(o) })),
+    ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:plannedLen(c.id, c.durationMins || 0), block:!!c.block, inRoutine:inRoutine(c), ownSteps:reservedPartIds.has(c.id) || hasOwnSteps(c.id, c.subtasks), place:placeKeyOf(c) })),
+    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:plannedLen(o.id, o._dur || 0), block:!!o.block, inRoutine:inRoutine(o), ownSteps:reservedPartIds.has(o.id) || hasOwnSteps(o.id, o.subtasks, true), place:placeKeyOf(o) })),
   ])
   // One you gave components holds them, like a time block, on the days it has them.
   if (!pickingParts) for (const id of Object.keys(partHosts)) autoBlocks.add(id)
@@ -2363,10 +2393,10 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // so the day always leaves breathing room to move between things. The Add
   // sheet opens pre-timed and pre-sized; you just name it. When the gap is too
   // short for two full cushions, they shrink evenly rather than overrun.
-  // A break that has already gone by, claimed after the fact: the add sheet
-  // opens on exactly that stretch, and what you save is marked done.
+  // Time that has already gone by (a whole break, or the part of one so far): the
+  // add sheet opens on exactly that stretch, and what you save is marked done.
   const fillGap = (gapStart, gapEnd) => {
-    setAddPreset({ time: minsToHHMM(gapStart), dur: Math.max(5, gapEnd - gapStart), done: true })
+    setAddPreset({ time: minsToHHMM(gapStart), dur: Math.max(1, Math.floor(gapEnd - gapStart)), done: true })
     setAddingTask(true)
   }
   const addInGap = (gapStart, gapEnd) => {
@@ -3048,7 +3078,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       // …and over by the time it is. Breakfast at 8:35 to 8:50 is not
       // "meanwhile" a walk that ends at 8:45: it starts near the end and runs
       // on after, so it keeps its own row (the full pill remains layered in the same lane).
-      const fits = lead && !carries && !t.isBlock && !fixedAhead(t) && t._mins >= lead._mins && t._mins < lead._mins + lead._dur
+      const fits = lead && !carries && !t.isBlock && !fixedAhead(t) && t._mins >= lead._mins && t._mins < lead._mins + plannedLen(lead.id, lead._dur)
         && t._mins + (t._dur || 0) <= lead._mins + lead._dur
         && (t._dur || 0) <= lead._dur && (bandOf(t)?.id || null) === (bandOf(lead)?.id || null)
       if (fits) { companionsOf.get(lead.id).push(t); companionIds.add(t.id); continue }
@@ -3140,6 +3170,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const rowIsHistorical = t => effectiveDone(t) || isPastDay || (isToday && t._mins + (t._dur || 0) <= now)
   const clashes = new Map([...timeOverlaps].filter(([laterId, c]) => {
     if (placeFlags.has(laterId)) return false
+    // It's over and ran past its end: nothing left to move apart.
+    if (renderTimed.some(t => rowKey(t) === c.withId && timeOverrides['ran:' + t.id] != null && effectiveDone(t))) return false
     const a = placeItem(c.withId), b = placeItem(laterId)
     return !(a && b && canShareTime(a, b))
   }))
@@ -3384,6 +3416,36 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (was && (!one || scope === 'later') && editSteps(fam, true, l => dropStep(l, stepId, dateKey, today))) backs.push(() => editSteps(fam, true, l => undropStep(l, was, dateKey, today)))
     if (backs.length && pushUndo) pushUndo(`Removed ${step.text}.${repeats(task) ? DAYS[scope] || '' : ''}`, () => backs.map(back => back()).every(Boolean) ? undefined : STEP_CHANGED, { sentence: true })
   }
+  // Steps dragged into another order in Focus: the task's own (`inside` null) or
+  // the ones inside a step. Saved where every screen reads them, so the list on
+  // Today and the task sheet follow. `scope` for a repeating task: 'today', or
+  // 'later' for this day and on. save() returns how to put them back, or null.
+  const orderOf = (task) => {
+    if (!task || !editSteps) return null
+    const fam = seriesOf(task.recurringId || task.id), again = repeats(task)
+    const one = task.isCommitment ? (commitments || []).find(x => x.id === task.id) : null
+    const save = (inside, ids, scope) => {
+      const day = again && scope !== 'later' ? dateKey : null
+      if (inside) {
+        const list = nestedFor(datedSubs, task.id, dateKey)[inside] || [], was = stepTimesNow.current.subs
+        saveStepTimes(p => ({ ...p, subs: orderNested(p.subs, task.id, inside, ids.map(id => list.find(c => c.id === id)).filter(Boolean), day) }))
+        return () => { saveStepTimes(p => ({ ...p, subs: orderNestedBack(p.subs, was, task.id, inside) })); return true }
+      }
+      const to = [...(one ? [[one.id, false, one.subtasks]] : []),
+        ...(again && (!one || scope === 'later') ? [[fam, true, (recurringTasks || []).find(x => x.id === fam)?.subtasks]] : []),
+        ...(again && scope === 'later' ? (commitments || []).filter(c => c.id !== task.id && c.date > dateKey && seriesOf(c.id) === fam).map(c => [c.id, false, c.subtasks]) : [])]
+      const done = to.filter(([id, repeating]) => editSteps(id, repeating, l => orderSteps(l, ids, repeating ? day : null)))
+      if (!done.length) return null
+      // Where something from the inventory was put is where it goes next time.
+      const had = (recurringTasks || []).find(x => x.id === fam)?.inventory || []
+      if (editInventory && had.length) editInventory(fam, l => guestSpots(l, ids, dateKey))
+      return () => {
+        if (editInventory && had.length) editInventory(fam, l => l.map(x => { const old = had.find(y => y.id === x.id); if (!old || old.after === x.after) return x; const { after, ...rest } = x; return old.after == null ? rest : { ...rest, after: old.after } }))
+        return done.map(([id, repeating, was]) => editSteps(id, repeating, l => orderBack(l, was || []))).every(Boolean)
+      }
+    }
+    return { save, say: (text, scope, back) => pushUndo?.(`Moved ${text}.${scope ? DAYS[scope] : ''}`, () => back() ? undefined : STEP_CHANGED, { sentence: true }) }
+  }
   // Put a step right after another one. `scope` for a repeating task: 'today'
   // (this day only) or 'later' (from this day on, and in the later days that
   // were edited on their own). Days before this one never change. Returns how
@@ -3441,13 +3503,15 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const fam = seriesOf(task.recurringId || task.id), tmpl = (recurringTasks || []).find(x => x.id === fam)
     const last = (task.subtasks || []).at(-1)
     if (!editInventory || !tmpl || !last || isMedSync(fam)) return null
-    const mine = (x) => `inv-${x.id}-${dateKey}`
+    const mine = (x) => guestId(x.id, dateKey)
     const onToday = (id) => { const t = (recurringTasks || []).find(x => x.id === id); return !!t && recurringActiveOn(t, dateKey) && !(recurringExceptions || {})[occKey(id, dateKey)] }
     return {
       items: (tmpl.inventory || []).filter(x => !(task.subtasks || []).some(s => s.id === mine(x)) && !(x.of && onToday(x.of))),
       onAdd: (x) => {
         const back = putStepAfter(task, last.id, { id: mine(x), text: x.text, ...(x.of ? { of: x.of } : {}) }, 'today', { done: false })
-        if (back && pushUndo) pushUndo(`Added ${x.text}.`, () => back() ? undefined : STEP_CHANGED, { sentence: true })
+        // Where you last put it, if you have; otherwise at the end.
+        const unplace = back && x.after != null ? orderOf(task)?.save(null, placeGuest(task.subtasks.map(s => s.id), mine(x), x.after, tmpl.subtasks), 'today') : null
+        if (back && pushUndo) pushUndo(`Added ${x.text}.`, () => { unplace?.(); return back() ? undefined : STEP_CHANGED }, { sentence: true })
       },
       onSave: (text) => { const x = { id: Date.now().toString(36), text }; editInventory(fam, l => l.some(y => y.text.toLowerCase() === text.toLowerCase()) ? l : [...l, x]) },
       onRemove: (x) => {
@@ -3639,6 +3703,16 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (settled(t) || (sid && (!step || answered(t, sid, step))) || (cid && (!sub || answered(t, subKey(sid, cid), sub, step.done)))) return null
     return { t, sid, cid, text: sub?.text || step?.text || t.title || stripTimePrefix(t.label || '') }
   }
+  // The step's clock in Focus, from the answer (lib/stepTimer.js): "Not yet"
+  // forgets what it ran and waits at 0:00; "Yes" or Start runs it from now.
+  // Not while the task is on a break: Resume there starts it.
+  const stepClock = (t, sid, cid, answer) => {
+    if (!sid) return
+    const k = pauseKeyFor(t), sess = focusSession(k), key = cid ? subKey(sid, cid) : sid
+    if (!sess) return
+    const next = answer === 'notYet' ? notStarted(sess, key) : focusPauses[k]?.pausedAt ? sess : startOn(sess, key, Date.now())
+    if (next !== sess) putFocusSession(k, next)
+  }
   const doingSheet = (() => {
     const x = askedAbout(doing)
     if (!x) return null
@@ -3650,7 +3724,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         late: lateNow({ now: Date.now(), bedAt: sleepPlan?.bedAt, firstStart: sleepPlan?.firstStart, night: !!campfire }) })
       const later = () => { const at = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(at); try { localStorage.setItem('bloom_doing_later', JSON.stringify(at)) } catch {} }
       const missed = () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }
-      const begin = () => { close(); openFocus(t) }, bed = r.bed && bedtime?.start
+      const begin = () => { close(); stepClock(t, sid, cid, 'yes'); openFocus(t) }, bed = r.bed && bedtime?.start
       return <PromptSheet key="not-yet" title={r.say} sub={r.seen} testId="doing-next" onClose={close}>
         {bed ? <button type="button" className="rail-log" data-testid="next-bed" onClick={() => { close(); bedtime.start({ ask: false }) }}>Goodnight</button>
           : <button type="button" className="rail-log" data-testid="next-start" onClick={begin}>Start {text}</button>}
@@ -3669,10 +3743,10 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       else syncToggle(t.id, t.title || t.label, t.tag, t.isCommitment ? null : dateKey, true)
     }
     return <PromptSheet key="doing" title={driftWords(text)} testId="doing-sheet" onClose={close}>
-      <button type="button" className="rail-log" data-testid="doing-yes" onClick={close}>Yes</button>
+      <button type="button" className="rail-log" data-testid="doing-yes" onClick={() => { stepClock(t, sid, cid, 'yes'); close() }}>Yes</button>
       <div className="mind-links">
         <button type="button" className="mind-link" data-testid="doing-did" onClick={did}>Already did</button>
-        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => setNotNow(true)}>Not yet</button>
+        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => { stepClock(t, sid, cid, 'notYet'); setNotNow(true) }}>Not yet</button>
       </div>
     </PromptSheet>
   })()
@@ -5006,7 +5080,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // the tasks after it, so it opens on the task as it is now.
   const focusableNow = (id) => {
     const t = isToday ? renderTasks.find(x => x.id === id && x._status === 'current' && x._mins != null) : null
-    return t && !effectiveDone(t) && !(t.openEndedTimer && t.openEndedTimer.endAt == null) ? t : null
+    return t && !effectiveDone(t) ? t : null
   }
   useEffect(() => {
     if (!focusNext || editing || shiftPlan) return
@@ -5110,7 +5184,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   }
   // Tasks as they are now, for an Undo tapped after something else changed.
   const savedNow = useRef({})
-  savedNow.current = { commitments: commitments || [], recurring: recurringTasks || [] }
+  savedNow.current = { commitments: commitments || [], recurring: recurringTasks || [], times: timeOverrides }
   // "Use N min": set the task's length to what its steps usually take. A
   // repeating task changes for the whole series. Undo puts the length back.
   const applyStepDuration = (task, mins) => {
@@ -5134,7 +5208,35 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // Finished with steps still open: said as it is, with how many were ticked.
   const finishedNote = (task, count) => count && count.ticked < count.total
     ? `${repeats(task) ? 'Routine' : 'Task'} finished. ${count.ticked} of ${count.total} steps ticked.` : null
+  // Something you started here is done: it's ticked, and it ends when you finished
+  // it, sooner or later than planned (Vivian, 2026-12-27: it "DIDNT SHOW THE
+  // ACTUAL TIME"). One Undo for both. A repeating one changes for this day only.
+  // A fixed time and a component of a block keep the length they have.
+  const finishStarted = (task, note = null, opts = {}) => {
+    const key = pauseKeyFor(task), rec = focusPausesNow.current[key]
+    const mins = !isToday || !isRunning(task) || runningOpen(task) || isFixed(task) || task.isPart || task.isBlock || partPositions[task.id] || partHosts[task.id] ? null
+      : spentMinutes(task._mins, ((rec?.pausedAt ?? Date.now()) - dayStartMs) / 60000, task._dur)
+    asOneUndo(() => {
+      syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { ...opts, note })
+      const back = endRun(key, mins)
+      if (back) pushUndo?.(`finished “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, back)
+      if (mins == null || mins === task._dur) return
+      const id = task.id, own = task.isCommitment && (task._slot || !Number.isFinite(timeOverrides['len:' + id]))
+      const set = own ? setRowDur(task, mins) : null
+      if (own && !set) return
+      const day = { ...(own ? {} : { ['len:' + id]: mins, ['lenok:' + id]: 1 }), ...(task._dur && mins > task._dur && !task._slot ? { ['ran:' + id]: task._dur } : {}) }
+      const was = timeOverrides
+      if (Object.keys(day).length) saveFit({ ...was, ...day })
+      pushUndo?.(`ended “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, () => {
+        set?.back()
+        const n = { ...savedNow.current.times }
+        for (const k of Object.keys(day)) { if (was[k] === undefined) delete n[k]; else n[k] = was[k] }
+        if (Object.keys(day).length) saveFit(n)
+      })
+    })
+  }
   const handleEndNow = (task, elapsedMins, count = null) => {
+    if (!task.isCommitment) { if (!tickedByHand(task)) finishStarted(task, finishedNote(task, count), { keepSteps: true }); closeFocus(task, { ended:true }); return }
     // One Undo for both: the tick, and the length it was cut to.
     asOneUndo(() => {
       if (!effectiveDone(task)) syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { keepSteps: true, note: finishedNote(task, count) })
@@ -5142,9 +5244,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         const set = setRowDur(task, Math.max(1, Math.round(elapsedMins || 0)))
         if (set) pushUndo?.(`ended “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, set.back)
       }
+      const back = endRun(pauseKeyFor(task))
+      if (back) pushUndo?.(`ended “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, back)
     })
-    const key = pauseKeyFor(task)
-    if (focusPauses[key]) { const n = { ...focusPauses }; delete n[key]; persistFocusPauses(n) }
     closeFocus(task, { ended:true })
   }
 
@@ -5421,7 +5523,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // does), so re-saving never quietly reverts today's move.
   const openContainer = (id) => {
     if (componentPending.current) return
-    setComponentMode(null); setComponentPreset(null); setComponentFuture(false); setComponentResult(null)
+    setComponentMode(null); setComponentPreset(null); setComponentResult(null)
     setEditTimeOpen(false)
     const shown = blocks.find(b=>b.id===id)
     // Any block keeps the color and icon it shows when you edit it (Vivian,
@@ -5620,14 +5722,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     }
     const status = await saveContainerParts(dateKey, composeHost.id, layout, expected)
     if (status === 'saved') {
-      // A one-day arrangement does not silently replace the series recipe.
-      if (componentFuture && hostRepeats && saveContainerRecipe) {
-        const parts = rows.map(r => r === extra
-          ? recipePart(partKeyOf(extra.id), extra.template)
-          : recipePart(rawPartRows.get(r.id).recurring ? recurringPartKey(r.id) : partKeyOf(r.id), { ...rawPartRows.get(r.id), durationMins:r.dur }))
-        const ok = await saveContainerRecipe(composeHost.id, makeRecipe(dateKey, parts))
-        if (!ok) return 'Saved for this day. Bloom could not keep it for the days after; try again when connected.'
-      }
+      // This day only. The days after follow what you answer on Save (componentDays).
       return ''
     }
     if (status === 'unconfirmed') return {
@@ -5649,6 +5744,18 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     return status === 'offline' ? 'Connect to save this layout. The saved order was not changed.' : 'The layout could not be saved. Nothing was rearranged.'
   }
   const componentIds = originalParts.map(p => p.id)
+  // What Save asks about a repeating block's components: the same "just this
+  // event, or all" as for anything else that repeats, never a second choice of
+  // its own beside them. null when the days after already have the same.
+  const componentDays = (() => {
+    if (!hostRepeats || componentBusy || !saveContainerRecipe) return null
+    const plan = savedHosts[composeHost.id], had = containerRecipes?.[composeHost.id]
+    // A block with nothing arranged that day (its saved ones aren't on it) isn't an answer to empty the rest.
+    if (!plan && !containerPartRows?.[containerPartKey(dateKey)]?.value?.blocks?.[composeHost.id]) return null
+    const next = makeRecipe(dateKey, originalParts.map(r => recipePart(rawPartRows.get(r.id).recurring ? recurringPartKey(r.id) : partKeyOf(r.id),
+      { ...rawPartRows.get(r.id), durationMins:r.dur, off:plan.parts.find(p => p.id === r.id).start - plan.start })))
+    return sameRecipe(next, had) ? null : { names: originalParts.map(p => p.title), save: () => saveContainerRecipe(composeHost.id, next) }
+  })()
   const componentTargets = componentMode === 'day' && !componentSaving && !componentBusy && composeHost
     ? new Set(chooseDayParts.map(p => p.id)) : null
   const changeComponents = async (next, extra = null) => {
@@ -5658,6 +5765,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     try {
       const result = await saveComponents(next, extra)
       setComponentResult(result || null)
+      // Something was added: the block opens, so it's seen going in, not folded out of sight.
+      if (!result && (extra || next.length > componentIds.length) && collapsedBlocks[composeHost.id]) toggleBlockCollapsed(composeHost.id, true)
       return result
     } catch {
       const message = 'The layout could not be confirmed. Reopen the block to check what saved.'
@@ -5693,12 +5802,11 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     for (let i = 0; i < 370; i++, key = addDays(key, 1)) {
       if (key === today && start <= now) continue
       if (!recurringOccurrencesForDate(recurringTasks, key, recurringExceptions).some(t => t.id === composeHost.id)) continue
-      setViewDate(key); setEditingRecDate(key); setComponentResult(null); setComponentFuture(false); return
+      setViewDate(key); setEditingRecDate(key); setComponentResult(null); return
     }
   }
   const routineComponents = composeHost && <RoutineComponents parts={originalParts} result={componentResult}
-    notice={inactiveParts[composeHost.id]} readOnly={componentBusy} saving={componentSaving} future={componentFuture}
-    onFuture={hostRepeats && saveContainerRecipe ? setComponentFuture : null}
+    notice={inactiveParts[composeHost.id]} readOnly={componentBusy} saving={componentSaving}
     onNext={hostRepeats && isPastDay ? openNextComponentOccurrence : null}
     onChange={changeComponents} onCreate={() => { setComponentPreset({ id:'c-' + (crypto.randomUUID?.() || Date.now()), template:{} }); setComponentMode('create') }}
     onChoose={() => { setFabOpen(false); setComponentMode('day') }} />
@@ -5881,15 +5989,24 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // Show the wellness rail for today and any past day (a read-only record of
   // what was tracked then); future days have nothing to show, so no rail.
   const [timerBusy, setTimerBusy] = useState({})
-  const requestEndTimer = async (task) => {
-    const changes = finishOpenTimer(task)
-    if (!changes || timerBusy[task.id] || !updateCommitment) return
+  // `opts` go with the tick, from Focus. Ended on a break, it ended when the break began.
+  const requestEndTimer = async (row, opts = {}) => {
+    const task = { ...row, date:dateKey, time:row._time, done:effectiveDone(row) }
+    const key = pauseKeyFor(task)
+    const changes = finishOpenTimer(task, focusPausesNow.current[key]?.pausedAt || Date.now())
+    if (!changes || timerBusy[task.id] || !updateCommitment) return false
     setTimerBusy(busy => ({ ...busy, [task.id]:true }))
     try {
-      await updateCommitment(task.id, changes)
+      if (await updateCommitment(task.id, changes, opts) === false) return false
+      endRun(key)
+      return true
     } finally {
       setTimerBusy(busy => ({ ...busy, [task.id]:false }))
     }
+  }
+  // Mark done and End now in Focus, on a task with no end time: both end its timer.
+  const endTimerInFocus = async (task, count) => {
+    if (await requestEndTimer(task, { keepSteps: true, note: finishedNote(task, count) })) closeFocus(task, { ended:true })
   }
   // ── The one line above the timeline (lib/oneLine.js) ──────────
   // Everything Today would say or ask, with what the rest of Bloom sent. One
@@ -6096,7 +6213,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
           media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong, nights }} bedtime={bedtime} campfire={campfire} nameAsk={nameAsk} blobAsk={timing ? null : blobAsk} medAsk={medAsk}
-          dateKey={viewDate} isToday={isToday} gapMoment={gapMoment} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} onPhoto={componentMode ? null : onPhoto} pics={pics} onOpenPic={onOpenPic} />
+          dateKey={viewDate} isToday={isToday} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} onPhoto={componentMode ? null : onPhoto} pics={pics} onOpenPic={onOpenPic} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
       <WeekStrip
@@ -6223,10 +6340,11 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
             phase = 'past'
           }
           // A schedule gap is only a suggested clock window, not evidence of
-          // what happened. Let the user log the elapsed portion explicitly.
+          // what happened. Logging the part already gone opens the add sheet for what you
+          // did; how you felt is the blob's (Vivian, 2026-12-27).
           const elapsedEnd = isPastDay ? gapEnd : isToday ? Math.min(now, gapEnd) : gapStart
-          const logGap = persistWlCheckins && !cur.running && elapsedEnd >= gapStart + 1 && minsToHHMM(elapsedEnd) !== minsToHHMM(gapStart)
-            ? () => setGapMoment({ dateKey, start: minsToHHMM(gapStart), end: minsToHHMM(elapsedEnd) })
+          const logGap = !cur.running && elapsedEnd >= gapStart + 1 && minsToHHMM(elapsedEnd) !== minsToHHMM(gapStart)
+            ? () => fillGap(gapStart, elapsedEnd)
             : null
           // While the break is live, let the upcoming task be pulled forward and
           // started now — but only a real, movable, still-open timed task.
@@ -6247,7 +6365,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
               <NowMarker key={'now-gap-'+gapStart} now={now} bandTint={tint || null} bandOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : BLOCK_FILM_OPACITY} outerTints={outerTintsOf(holder)} />,
               <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining} spanMins={remaining}
                 prevColor={cur.color} nextColor={nextColor}
-                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)} onLogGap={logGap}
+                routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onLogGap={logGap}
                 offers={phase !== 'past' && !quiet ? gapOffers : []} quiet={quiet} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
                 onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
                 startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />,
@@ -6255,7 +6373,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
           }
           return <GapRow key={'gap-'+cur.end+'-'+startMins} mins={g} phase={phase} remaining={remaining}
             prevColor={cur.color} nextColor={nextColor}
-            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onFill={()=>fillGap(gapStart, gapEnd)} onLogGap={logGap}
+            routineTint={tint || null} routineOpacity={tint ? filmOpacity(gapStart, gapEnd, holder) : 0.5} outerTints={outerTintsOf(holder)} onAdd={()=>addInGap(gapStart, gapEnd)} onLogGap={logGap}
                 offers={phase !== 'past' && !quiet ? gapOffers : []} quiet={quiet} onOffer={(t)=>updateCommitment(t.id, { time: minsToHHMM(phase === 'active' ? now : gapStart) })}
             onStartNow={canStart ? ()=>handleShiftToNow(upcoming) : null}
             startLabel={upcoming ? (upcoming.title || stripTimePrefix(upcoming.label)) : ''} />
@@ -6480,7 +6598,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
                   sameTimeAs={null}
                   clash={clashProp}
                   shownMins={shownMins} underLayer={underLayerAt(task,i)}
-                  onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
+                  onEndOpenTimer={() => requestEndTimer(task)}
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={partPositions[task.id] || (task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now()) ? null : (mins) => dragMoveTo(task, mins)}
                   stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onRemoveNested={(sid, cid)=>removeNestedStep(task,sid,cid)} onRemoveStep={canRemoveStep(task) ? (sid, scope)=>removeStep(task,sid,scope) : null} onOwnStep={(sid, cid, scope)=>makeOwnStep(task,sid,cid,scope)} onAddNested={(sid, text, scope) => addNestedStep(task, sid, text, scope)} asksDays={repeats(task)} splitOffer={toSplit?.task.id === task.id ? toSplit : null} onSplit={splitStep} onKeepTogether={keepStepWhole}
@@ -6497,12 +6615,12 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
                   notDone={notDoneOf(task)} held={!saidIt(task)} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null} marks={marksOf(task)}
                   elapsed={isToday && task._mins!==null && task._mins<=now}
                   dateKey={dateKey}
-                  pauseData={focusPauses[`${dateKey}:${task.id}`] || null}
+                  pauseData={focusPauses[`${dateKey}:${task.id}`] || null} focusRun={focusRuns[`${dateKey}:${task.id}`] || null}
                   offerStartNow={!!nextUpcomingRow && (task._key||task.id)===(nextUpcomingRow._key||nextUpcomingRow.id)}
                   showNow={nowTaskKey!=null && (task._key||task.id)===nowTaskKey}
                   usualMins={task.subCount>0 ? usualTotalMins(stepTimes.runs, task.id, task.subtasks) : null}
                   onUseDuration={(mins)=>applyStepDuration(task, mins)}
-                  onToggle={next=>syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, typeof next === 'boolean' ? next : !effectiveDone(task))}
+                  onToggle={next=>{ const done = typeof next === 'boolean' ? next : !effectiveDone(task); if (done && focusPauses[pauseKeyFor(task)]?.startedAt != null) finishStarted(task); else syncToggle(task.id,task.label,task.tag,task.isCommitment?null:dateKey, done) }}
                   onOpen={()=>openTask(task)}
                   onShiftToNow={()=>handleShiftToNow(task)}
                   onFocus={()=>openFocus(task)}
@@ -6591,6 +6709,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       {focusTask&&<div style={{ display:'contents' }} inert={shiftPlan ? '' : undefined}><FocusMode
         preview={!isRunning(focusLive) && !effectiveDone(focusLive)}
         startedAt={focusPauses[pauseKeyFor(focusTask)]?.startedAt || null}
+        timerFrom={runningOpen(focusLive) ? focusLive.openEndedTimer.startAt : null}
         onStart={()=>handleShiftToNow(focusLive)}
         title={focusTask.title || stripTimePrefix(focusTask.label)}
         icon={focusTask.icon || (categories||[]).find(x=>x.id===focusTask.tag)?.icon || ''}
@@ -6606,23 +6725,24 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         recordedMsByStep={doneStepMsFor(focusLive || focusTask)}
         taskKey={focusTask.id} markAt={(path, done, stepDone)=>markAt(focusLive || focusTask, path, done, stepDone)}
         onMissed={canMarkNotDone(focusLive || focusTask) ? ()=>{ markNotDone(focusLive || focusTask); closeFocus(focusTask) } : null}
-        sessionKey={pauseKeyFor(focusTask)}
+        sessionKey={pauseKeyFor(focusTask)} pushUndo={pushUndo}
         onStepDone={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { tickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && !sub.done) toggleSubtask(t, sid) }}
         onStepUndo={(sid)=>{ const t = focusLive || focusTask; if (String(sid).startsWith('in:')) { untickInside(t, sid); return } const sub = (t.subtasks||[]).find(x=>x.id===sid); if (sub && sub.done) toggleSubtask(t, sid) }}
         onSubDone={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, true)}
         onSubUndo={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, false)}
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
+        onOrder={orderOf(focusLive || focusTask)}
         onAddSub={(sid, text, scope)=>addNestedStep(focusLive || focusTask, sid, text, scope)}
         onAddStep={(focusLive || focusTask).subtasks?.length ? (sid, text, scope)=>addNextStep(focusLive || focusTask, sid, text, scope) : null} addStepAsks={repeats(focusLive || focusTask)} repeating={repeats(focusLive || focusTask)} taskDone={effectiveDone(focusLive || focusTask)}
         shelf={shelfFor(focusLive || focusTask)}
         onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
         onRemoveStep={canRemoveStep(focusLive || focusTask) ? (sid, scope)=>removeStep(focusLive || focusTask, sid, scope) : null}
         onOwnStep={(sid, cid, scope)=>makeOwnStep(focusLive || focusTask, sid, cid, scope)}
-        onDone={(count)=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true, { keepSteps: true, note: finishedNote(focusTask, count) }); closeFocus(focusTask) }}
+        onDone={(count)=>{ if (runningOpen(focusLive)) { endTimerInFocus(focusLive, count); return } const t = focusLive || focusTask; if(!tickedByHand(t)) finishStarted(t, finishedNote(t, count), { keepSteps: true }); closeFocus(t, { ended:true }) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
         endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur && !partPositions[(focusLive || focusTask).id])}
-        onEndNow={({elapsedMins, count})=>handleEndNow(focusLive || focusTask, elapsedMins, count)}
+        onEndNow={({elapsedMins, count})=>runningOpen(focusLive) ? endTimerInFocus(focusLive, count) : handleEndNow(focusLive || focusTask, elapsedMins, count)}
         onClose={()=>closeFocus(focusTask)} /></div>}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
         onApply={(ids)=>{
@@ -6697,7 +6817,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !saidIt(r)) }) : null}
         notDoneOn={saidIt(notDoneRowFor(editing.id, editing.date))} stepMarks={sheetMarks(editing, editing.date)}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
-      {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
+      {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} componentDays={componentDays} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey,true)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editingRec, editingRecDate || dateKey, sid, cid, next)}
         onRemoveNested={(sid, cid)=>removeNestedStep(editingRec, sid, cid, editingRecDate || dateKey)}

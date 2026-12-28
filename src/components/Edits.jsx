@@ -11,6 +11,131 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-28',
+    summary: 'Restart a step’s clock in Focus, and “Not yet” restarts it too',
+    changes: [
+      'In Focus, the small ↺ under the clock restarts the step you’re on from 0:00. Undo puts its time back.',
+      '“Not yet” to “Are you flossing right now?” now restarts that step: the time it had run is forgotten and its clock waits at 0:00, saying “not yet”, until you start it: Start on that check-in, Yes to the next one, a tap on the step in Focus, or opening Focus again.',
+      'The 0:43 on Dental Hygiene right after the shower was time Focus had counted on Floss, its first open step, while Shower was being added from the side tab. That stays as it was: the first open step is timed from when Focus opens, and tapping another step moves the clock to it. ↺ is for when that time isn’t yours.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Bloom keeps your pauses in Focus, and knows Khan Academy is Khan Academy',
+    changes: [
+      'A finished task with pauses in it now says how much of it you worked, after its times: “8:31 – 9:34 PM (1h 3m) · 48 min worked”. Yesterday’s “shows how long it took” counted the pauses as work.',
+      'Pauses are kept for good and on all your devices. They used to be gone the next day, and since last night’s update, as soon as you finished. If this phone still has some from yesterday, they’re kept too.',
+      'Insights counts the time you worked, without the pauses. After 3 pauses, Mind → More says how many there were, about how long, and which sites or apps were on around them more than while you worked.',
+      'A task named for a site is matched to it, so Insights can say how much of Khan Academy MCAT Prep had Khan Academy on. Videos playing inside a page there count as Khan Academy, not YouTube. That’s likely, not certain, and it says so.',
+      'Something checked off twice for the same day counted twice in Insights. Now it counts once.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Things from the side tab in Focus remember their place',
+    changes: [
+      'Drag Shower, or anything else you added from the tab on the left, to where it goes. The next time you add it, it goes there by itself.',
+      'Bloom doesn’t ask which days that’s for any more, as it’s only in your steps on the days you add it.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Feelings stay in their folders, and Bloom won’t restart while you’re in the middle of something',
+    changes: [
+      'Folders you made for feelings were saved, but Bloom left them out when it opened again. The next one you moved then saved over them. That was a mistake in the new folders, and it’s fixed.',
+      'Bloom restarts itself when there’s a new version. It did that while you were grouping. Now it waits until whatever you have open is closed.',
+      'The first time it opens, Bloom looks in this phone’s version history for the folders you lost, and puts back any feeling that isn’t in a folder now. What you’ve grouped since stays as it is. Undo takes them out again.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'A finished task stays finished, and shows how long it took',
+    changes: [
+      'Finishing something in the first seconds after opening Bloom could make it look not done again. Bloom was still loading your day, and drew the older version over your check mark. The check mark had been saved. Now it stays, and so does anything else you change while it loads.',
+      'Mark done, and the circle on a task you started, now end the task when you finished it. Started at 8:31 and done at 9:34 says 8:31 – 9:34, not the 9:30 it was planned for. One Undo puts back both.',
+      'A repeating task changes for that day only. Fixed times and components of a block keep their length. So does a task that ran far past its end, since it was probably just left running.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Drag steps into another order in Focus',
+    changes: [
+      'In Focus, hold a step and drag it up or down. The ones inside a step (Floss, Mouthwash) move the same way, within that step.',
+      'The task’s list on Today follows, and so does the order Focus goes through them.',
+      'If it repeats, Bloom asks under it: just today, or today and later days. Leave that alone and it’s just today. Undo or Cancel puts it back.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'The coin you pick counts for similar tasks, and all five are there',
+    changes: [
+      'Tap a coin in the jar and you can pick any of the five, drawn as they are in the jar: copper, silver, gold, rose gold, and opal, the rainbow one. Before there were only three circles.',
+      'What you pick was already remembered, but only for a task with exactly the same name. Now it also counts for similar ones: what you picked for Khan Academy MCAT Prep goes for MCAT study too. If one is off, tap its coin and pick, and that always wins.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Feelings go in folders again, as plain clouds',
+    changes: [
+      'Hold a feeling and drag it onto another to make a folder, or onto a folder to put it in, the same as your conditions. Tap + for a new feeling or folder.',
+      'Every feeling is now the same cloud, the one you picked for your mood, with no face. Only its color and its effect change: rain, wind, lightning or stars.',
+      'Every feeling you added is still there, and so are any folders you had made.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Food icons can have a color',
+    changes: [
+      'Tapping the icon in the food log opens the same Color & icon picker your tasks have. The color shows on the timeline and under the meal’s task, and around the photo if it has one.',
+      'Until you pick one, a food has its own color: steak is red-brown, broccoli green, tomato soup red. It works for everything you’ve already logged. One Bloom doesn’t know has your theme’s color.',
+      'The next time you log that food, it starts with the same color and icon.',
+      'Conditions use that picker too, so their color and icon are picked together.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Feelings are back to how they were',
+    changes: [
+      '“What kind?” under a mood is the rows of pills again, everywhere you log a mood. Tap to pick, hold one to remove some, + to add your own.',
+      'Every feeling you added is still there, and nothing you logged changed. Conditions are still bubbles in folders.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Log time so far logs what you did',
+    changes: [
+      '“Log time so far” and “Log what happened” on a break opened the mood sheet. Now they open the normal add sheet, already set to that stretch, with Saved tasks at the top. What you save is checked off.',
+      'Tapping the length of a break does the same. Moods are still in the blob, or hold the line beside the timeline at the time you mean.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Components: one question about which days, on Save',
+    changes: [
+      'The “This and future days” box under Components is gone. Save asks which days, the same as for anything else that repeats: just this event, or this and all future ones. The box also did nothing if you ticked it after adding a component.',
+      'On later days each component keeps the time it has in the block, so Wind down stays at 10:00 instead of moving up to right after your meds.',
+      'If nothing changed, Save just closes.',
+      'The empty “How did it go?” box is gone from every task. The blob is what asks that. Anything you already wrote, a mood or a photo still shows on that day’s task.',
+      'A long list of reminders wraps inside its row, and no longer pushes “Remind me” out of sight.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Focus Now works on a task with no end time',
+    changes: [
+      'A task that’s running with no end time, like Khan Academy MCAT Prep, has Focus Now on Today and in its sheet. Focus counts up from when the task started, the same time Today shows.',
+      'If you pause it there, Today says Paused and the time holds still. Mark done and End now both end it at that moment.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'The end of the day is never hidden behind the coin jar',
+    changes: [
+      'The box of finished tasks behind the jar was sitting on top of the last thing on Today. A folded block is only one row, so Night routine, with Wind down and Take meds inside it, was completely covered and looked deleted. Now the page always leaves room for the whole box.',
+      'When you add something to a folded block, the block opens, so you can see it went in.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Insights tests everything you record, more strictly',
     changes: [

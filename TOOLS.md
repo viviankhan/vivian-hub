@@ -21,15 +21,15 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Open, make or edit any task, block, saved task, Inbox task or component | The task sheet, `AddItemModal.jsx` | On Today: `openTask(task)`, `openContainer(id)`. Elsewhere render `AddItemModal` with `existing`, `existingRecurring` or `savedTemplate`; with none of those it's a new task (`presetText`, `presetDate`, `presetTime`…). An Inbox task: `InboxTaskEditor` |
 | Pick how often something repeats | `RepeatFields.jsx` | A task, a step, a step inside a step. The rule is `repeatRule.js`, with `fromLast.js` for "a week after the last time" (Weekly with no day picked) |
 | Do, or say "Didn't get to it" | The circle: `TaskCheck`, `StepBox` or `useTaps`, all in `TaskCheck.jsx` | The words are in `notDone.js`, a step's marks in `stepMarks.js` |
-| Run a timer on a task | Focus: `FocusMode.jsx` | On Today, `openFocus(task)`. With steps it draws `FocusSteps.jsx`, `FocusRing.jsx`, and `FocusShelf.jsx` (its inventory: things not on that day, one tap to add) |
+| Run a timer on a task | Focus: `FocusMode.jsx` | On Today, `openFocus(task)`. With steps it draws `FocusSteps.jsx`, `FocusRing.jsx`, and `FocusShelf.jsx` (its inventory: things not on that day, one tap to add; each goes back where you last dragged it, `guestSpots` in `stepList.js`). ↺ under its clock restarts the step you're on from 0:00, with Undo (`restart` in `stepTimer.js`); "Not yet" to a check-in does the same and waits (`notStarted`, `startOn`) |
 | Pick from what's saved, or from the Inbox | `SavedTasks.jsx` in the + sheet | `InboxTasksPanel.jsx` is the Inbox on Thoughts; `InboxTaskRow` (`InboxTasksSheet.jsx`) is one row |
 | Put tasks inside any task and order them (it becomes a time block while it has some) | `RoutineComponents.jsx` in the task sheet of every task | Picking makes the tasks on Today pulse (`componentMode`). From a sheet anywhere else, `openComponents({ id, date, kind })` (`openComponents.js`) opens it on Today. Rules: `containerParts.js`. The older list of a block's parts is `BlockPartsSheet.jsx` |
 | Move the rest of the day after a change | `ShiftChooser.jsx` (all, some, none) | Without asking: `slideDay.js`, `fitDay.js`, `stepAround` in `fixed.js`; `FitNote.jsx` says what moved |
 | Undo anything | `pushUndo(label, undo)` | Several changes, one Undo: `asOneUndo(run)`. Both come from `App.jsx` |
 | Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js`. The words on the add line: `addWords.js`, from what the list is of (`listKind.js`) |
-| Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
+| Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet once there's something in it; asking how it went is the blob's | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
 | Delete from a list | Hold it: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx` | A note on the corkboard is different: tapping its tape deletes it |
-| Drag to reorder | `reorder.js` | Steps inside a step, held and dragged in the task sheet: `NestedStepRows` (`NestedStepControls.jsx`), saved by `orderNested` (`nestedSteps.js`). On the timeline, `holdDrag.js` |
+| Drag to reorder | `reorder.js` | Steps, held and dragged: `NestedStepRows` (`NestedStepControls.jsx`), for the ones inside a step in the task sheet and for all of them in Focus. Saved by `orderSteps` (`stepList.js`) and `orderNested` (`nestedSteps.js`), for good or for one day; from Focus, `orderOf` (`Today.jsx`). On the timeline, `holdDrag.js` |
 
 ## Bloom asking or telling her something
 
@@ -53,6 +53,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
 | Log a photo of anything | The blob's Photo (in the bubble it shares with food), `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
 | Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |
+| Say what she did in time that's gone by (Log time so far, Log what happened) | The task sheet, set to that stretch and saved as done: `fillGap` in `Today.jsx` | Never the mood sheet; how she felt is the blob's |
 | Rate a song | `FeelSheet` in `NowPlaying.jsx` | |
 | Say what she did in an app | `AppAskSheet` in `Mind.jsx` | It becomes a finished task at that time |
 | Say which days a stretch covered | `StretchCalendar.jsx` | Used by the blob's catch-up sheet |
@@ -62,7 +63,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 ## Things Bloom already knows (look here before asking her)
 
 - **Where she is and was:** `visits.js` (stays), `placeStamps.js` (arrivals), `places.js` (saved places), `homeSpot.js`, `travels.js`, `ride.js`, `placeKinds.js`, `placeLog.js`, `placeNames.js`, `dayPath.js`. Names looked up: `placeLookup.js`, `placeLookupPure.js`. Against the plan: `locationCheck.js`, `placeClash.js`, `geofence.js`. From the phone: `placeHooks.js`, `owntracks.js`.
-- **What she's using or hearing:** `usage.js` (apps), `phoneSigns.js` (battery, charging; runs in `place-hook`), `web.js` and `webSync.js` (sites), `music.js`, `genres.js`, `songFeel.js`, `aiTime.js` and `duetActivity.js` (Claude and ChatGPT), `bloomUse.js`, `bloomUsePure.js`, `presence.js`, `absence.js`.
+- **What she's using or hearing:** `usage.js` (apps), `phoneSigns.js` (battery, charging; runs in `place-hook`), `web.js` and `webSync.js` (sites), `music.js`, `genres.js`, `songFeel.js`, `aiTime.js` and `duetActivity.js` (Claude and ChatGPT), pauses in Focus, how long was really worked and what was on around them `focusBreaks.js` (kept by `focusRuns.js`: `saveFocusRun`, `useFocusRuns`), `bloomUse.js`, `bloomUsePure.js`, `presence.js`, `absence.js`.
 - **Work, or off:** `timeOff.js` (at work, remote, off), `workHours.js`, `offWork.js`, `afterWork.js`, `eveningPlan.js`.
 - **Sleep and mornings:** `sleep.js`, `goodnight.js` (bedtime and waking), `morningFit.js`, `firstUp.js`.
 - **What's on any day:** `occurrences.js` (the one schedule), `dayMoves.js` and `dayMovesPure.js` (moved for one day), `occurrenceEdit.js`, `clashes.js`, `doNow.js` (the one thing to do now), `fixed.js`, `dayLayers.js` (what was going on during a task).
@@ -85,7 +86,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 ## Small pieces to put on a screen
 
 - **Time and date:** `TimeField.jsx`, `DateField.jsx`, `MiniCalendar.jsx`; both together `TaskSchedule.jsx`; a range of days `Timeframe.jsx` (`timeframe.js`). Lengths: `durations.js`. Clock math: `clockSpan.js`, `wheelStart.js`. When the thing before a task ends and the one after it starts, on any day: `besideTask` (`nextTo.js`), used by Start after last and End before next in the task sheet. A reminder time: `AlertPicker.jsx`.
-- **Icon:** draw any with `Icon` or `InlineIcon` (`IconPicker.jsx`). Pick with a color: `ColorIconPicker.jsx`. Without: `IconSearchSheet.jsx`. The done icon: `DoneIconPick.jsx`, `doneIcon.js`. An app's or site's own: `AppIcon.jsx`, `appIcons.js`. The sets: `iconset.js`, `glyphs.jsx`, `glyphsExtra.jsx`, `emojiGlyph.js`.
+- **Icon:** draw any with `Icon` or `InlineIcon` (`IconPicker.jsx`). Pick one, with its color: `ColorIconPicker.jsx`, everywhere (tasks, food, conditions; the done icon has no color, so it leaves out `onColor`). A food's look is `foodLook`, and its own color `foodColor` (`glyphs.jsx`). The done icon: `DoneIconPick.jsx`, `doneIcon.js`. An app's or site's own: `AppIcon.jsx`, `appIcons.js`. The sets: `iconset.js`, `glyphs.jsx`, `glyphsExtra.jsx`, `emojiGlyph.js`.
 - **A text box with bullets, numbers, bold, italic, underline, strike, and left, center or right:** `RichField.jsx`, and `RichText` in it to show the words (`noteText.js`; the words stay plain). Plain, one line that grows: `GrowField.jsx`.
 - **Color:** her saved ones `ColorSwatchRow.jsx`; for feelings and conditions `ColorPickRow.jsx`; a shade for a name `themeShade` (`usage.js`); Focus `focusColor.js`.
 - **Photos:** `PhotoPicker`, `PhotoAttacher`, `PhotoStrip` and `PhotoLightbox`, all in `PhotoAttach.jsx` (`photos.js`). Round, and movable: `PhotoFace.jsx` (`photoFace.js`).

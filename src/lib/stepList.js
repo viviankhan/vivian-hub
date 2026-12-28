@@ -7,6 +7,7 @@
 // same shape as a task's rule: { freq, interval, days, monthDay, startDate,
 // endDate }. It counts from the day it was set, `since`; the days before that
 // go by `days`, as they did then, so nothing already recorded disappears.
+// `at` is its place on single days it was dragged into another order: { day: n }.
 import { recurringActiveOn } from './repeatRule.js'
 import { waits } from './fromLast.js'
 
@@ -16,7 +17,7 @@ export function stepInUse(step, day) {
   return step.only ? step.only === day : !(step.from && day < step.from)
 }
 // What a step carries besides its words, for screens that save it again.
-export const stepDates = (s) => Object.fromEntries(['from', 'only', 'gone', 'off', 'fromLast', 'of'].filter(k => s?.[k]?.length).map(k => [k, s[k]]).concat(s?.repeat ? [['repeat', s.repeat]] : []))
+export const stepDates = (s) => Object.fromEntries(['from', 'only', 'gone', 'off', 'fromLast', 'of'].filter(k => s?.[k]?.length).map(k => [k, s[k]]).concat(s?.repeat ? [['repeat', s.repeat]] : [], s?.at ? [['at', s.at]] : []))
 
 // How a step repeats, or null when it comes every time its task does.
 export const stepRule = (s) => s?.repeat || (s?.days?.length ? { freq: 'weekly', days: s.days } : null)
@@ -56,6 +57,54 @@ export function ruleOnDay(step, day) {
   const rule = repeat && !(repeat.since && day < repeat.since) ? repeat : days && { freq: 'weekly', days }
   // `last`: counted from the last time it was done (lib/fromLast.js).
   return !rule || recurringActiveOn({ ...rule, last: step.last, fromLast: step.fromLast }, day)
+}
+
+// The steps as they stand on `day`: in the order they were dragged into for that
+// day, if they were. One added since comes after those.
+export function inDayOrder(list, day) {
+  const at = (s) => s?.at?.[day] ?? Number.MAX_SAFE_INTEGER
+  return (list || []).some(s => s?.at?.[day] != null) ? [...list].sort((a, b) => at(a) - at(b)) : list
+}
+// Put the steps `ids` in that order: on `day` only, or (no day) for good. Steps
+// that aren't among them, like ones for other weekdays, stay where they are.
+export function orderSteps(list, ids, day = null) {
+  const all = list || [], place = new Map(ids.map((id, i) => [id, i]))
+  const mine = all.filter(s => place.has(s.id))
+  if (!mine.length) return all
+  if (day) return all.map(s => place.has(s.id) ? { ...s, at: { ...s.at, [day]: place.get(s.id) } } : s)
+  const next = mine.sort((a, b) => place.get(a.id) - place.get(b.id))[Symbol.iterator]()
+  return all.map(s => place.has(s.id) ? next.next().value : s).map(({ at, ...s }) => s)
+}
+// Undo that: the order `was` had. Anything else changed since stays.
+export function orderBack(list, was) {
+  const all = list || [], old = new Map(was.map(s => [s.id, s]))
+  if (!all.some(s => old.has(s.id))) return all
+  return orderSteps(all, was.map(s => s.id)).map(s => old.get(s.id)?.at ? { ...s, at: old.get(s.id).at } : s)
+}
+
+// Something added to one day from the inventory (FocusShelf.jsx) is a step with
+// this id. It isn't in the routine on other days, so it has no order to keep
+// there. Its inventory entry remembers where it goes instead: `after`, the
+// routine's own step it follows ('' for first).
+export const guestId = (item, day) => `inv-${item}-${day}`
+export const isGuest = (id) => String(id).startsWith('inv-')
+export function guestSpots(inventory, ids, day) {
+  const at = new Map()
+  let after = ''
+  for (const id of ids) if (isGuest(id)) at.set(id, after); else after = id
+  const moved = (x) => at.has(guestId(x.id, day)) && at.get(guestId(x.id, day)) !== x.after
+  return (inventory || []).some(moved) ? inventory.map(x => moved(x) ? { ...x, after: at.get(guestId(x.id, day)) } : x) : inventory
+}
+// The day's steps with that one put where it goes. `all`: the routine's own
+// steps, for when the one it follows isn't on that day: then the one before that.
+export function placeGuest(ids, id, after, all) {
+  const rest = ids.filter(x => x !== id)
+  if (after == null) return [...rest, id]
+  const own = (all || []).map(s => s.id), i = own.indexOf(after)
+  if (after && i < 0) return [...rest, id]
+  const before = after && own.slice(0, i + 1).reverse().find(x => rest.includes(x))
+  const to = before ? rest.indexOf(before) + 1 : 0
+  return [...rest.slice(0, to), id, ...rest.slice(to)]
 }
 
 // Take one off a repeating task: on `day` only, or from `day` on. The same list

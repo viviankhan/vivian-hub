@@ -15,6 +15,19 @@ export function currentOpenTimer(task) {
   return timer
 }
 
+// Started, and not ended yet.
+export const timerRunning = (task, now = Date.now()) => {
+  const timer = currentOpenTimer(task)
+  return !!timer && timer.endAt == null && timer.startAt <= now
+}
+
+// How long it has run, without the breaks taken in Focus. On a break it holds still.
+export function openTimerMs(startAt, { pauses = [], pausedAt = null } = {}, now = Date.now()) {
+  const end = pausedAt ?? now
+  const away = (pauses || []).reduce((sum, p) => sum + Math.max(0, Math.min(p.to, end) - Math.max(p.from, startAt)), 0)
+  return Math.max(0, end - startAt - away)
+}
+
 export function finishOpenTimer(task, now = Date.now()) {
   const timer = currentOpenTimer(task)
   if (!timer || timer.endAt != null || !Number.isFinite(now) || now < timer.startAt || task.done) return null

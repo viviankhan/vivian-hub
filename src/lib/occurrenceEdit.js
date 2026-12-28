@@ -1,10 +1,10 @@
 import { splitTimePrefix } from './occurrences.js'
-import { stepOnDay } from './stepList.js'
+import { stepOnDay, inDayOrder } from './stepList.js'
 import { suggestGlyph } from './glyphs.jsx'
 
 // The steps a series shows on one day, as compared below. Ticks aren't part of
 // it: a series' steps are ticked per day, not in its editor.
-const stepsOn = (list, day) => JSON.stringify((list || [])
+const stepsOn = (list, day) => JSON.stringify(inDayOrder(list || [], day)
   .filter(s => stepOnDay(s, day))
   .map(s => [s.id, s.text || '', s.days?.length ? s.days : null, s.repeat || null]))
 

@@ -6,7 +6,7 @@
 // nothing in it is gone, and what was logged is never touched.
 //
 //   loggedDays   on how many of the last 28 days each was logged, as Insights counts
-//   feelingDays  the same for feelings, from the moods they were tagged on, and the usual mood of each
+//   feelingDays  the same for feelings, from the moods they were tagged on
 //   suggestFor   what's already ticked when you've just named a new folder. Nothing moves until Done.
 //   layOut       where each bubble goes, with none left out
 // Pure: tests/fxFolders.test.mjs.
@@ -21,15 +21,12 @@ export function loggedDays(list, episodes, today) {
   return new Map(list.map(f => { const own = (episodes || []).filter(e => e.effectId === f.id); return [f.id, new Set(own.length ? keys.filter(k => effectOnDay(own, f.id, k)) : [])] }))
 }
 export function feelingDays(list, checkins, today) {
-  const from = shiftKey(today, 1 - SPAN), days = new Map(list.map(f => [f.id, new Set()])), moods = new Map()
+  const from = shiftKey(today, 1 - SPAN), days = new Map(list.map(f => [f.id, new Set()]))
   for (const c of checkins || []) {
-    const key = c?.date || (c?.ts ? dayKey(new Date(c.ts)) : ''), v = Number(c?.moodFine ?? c?.mood)
-    for (const id of new Set(c?.emotions || [])) {
-      if (key >= from && key <= today) days.get(id)?.add(key)
-      if (v) moods.set(id, [...(moods.get(id) || []), v])
-    }
+    const key = c?.date || (c?.ts ? dayKey(new Date(c.ts)) : '')
+    if (key >= from && key <= today) for (const id of c?.emotions || []) days.get(id)?.add(key)
   }
-  return { days, moodOf: (id) => { const m = moods.get(id); return m ? Math.max(1, Math.min(5, Math.round(m.reduce((a, b) => a + b, 0) / m.length))) : 3 } }
+  return days
 }
 const count = (days, f) => days.get(f.id)?.size || 0
 export const topOf = (list, days) => [...list].sort((a, b) => count(days, b) - count(days, a))[0]
@@ -94,4 +91,19 @@ export function layOut(items, w) {
     const placed = pack(items, w, h, { most, least: 46, gap: 4, tap: 46, all: true }); if (placed.length === items.length) return { placed, h }
   }
   return { placed: [], h: 0 }
+}
+
+// Folders feelings were in before they were lost, for those in none now. `past` is
+// earlier saved copies, newest first. What she has since grouped always wins, and an
+// old folder she has remade under another name goes into that one.
+export function foldersBack(now, past) {
+  const cur = now?.folders || {}, was = {}
+  for (const p of past || []) for (const [id, f] of Object.entries(p?.folders || {})) if (f && !was[id]) was[id] = f
+  const goesTo = (f) => {
+    const n = {}
+    for (const id of Object.keys(was)) if (was[id] === f && cur[id]) n[cur[id]] = (n[cur[id]] || 0) + 1
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || f
+  }
+  const off = new Set(now?.hidden || [])
+  return Object.fromEntries(Object.keys(was).filter(id => !cur[id] && !off.has(id)).map(id => [id, goesTo(was[id])]))
 }

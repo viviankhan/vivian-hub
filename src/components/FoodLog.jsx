@@ -18,12 +18,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { currentStorageUser } from '../lib/storage.js'
 import { writeFoodPhoto, readFoodPhoto, removeFoodPhoto } from '../lib/foodPhotoCache.js'
 import { foodAiOn } from '../lib/foodPhoto.js'
-import { FOOD_AMOUNTS, FOOD_SLOTS, calorieEstimate, knownFoodIcon, localFoodTime, nutritionWords } from '../lib/foodIntake.js'
+import { FOOD_AMOUNTS, FOOD_SLOTS, calorieEstimate, knownFoodColor, knownFoodIcon, localFoodTime, nutritionWords } from '../lib/foodIntake.js'
 import { draftOf, draftTime, isStarted, newDraft, setDraft, toRecord, willCount, withPhoto, withoutPhoto } from '../lib/foodDraft.js'
 import { FOOD_AI_LINE, SLOT_WORD, pickPhoto, useFoodAi, whenWords } from './FoodPhoto.jsx'
 import { Icon, InlineIcon } from './IconPicker.jsx'
-import IconSearchSheet from './IconSearchSheet.jsx'
-import { foodGlyph } from '../lib/glyphs.jsx'
+import ColorIconPicker from './ColorIconPicker.jsx'
+import { foodColor, foodGlyph, foodLook } from '../lib/glyphs.jsx'
 import { MovePhoto, PhotoFace } from './PhotoFace.jsx'
 import { photoIcon } from '../lib/photoFace.js'
 import GrowField from './GrowField.jsx'
@@ -73,6 +73,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   // The icon you picked, here or the last time you had this. Without one the
   // timeline shows the photo, or the icon Bloom picks from the name.
   const icon = d.icon ?? (d.updatedAt || d.photoAt ? '' : knownFoodIcon(entries, d.food))
+  const color = d.color ?? (d.updatedAt || d.photoAt ? '' : knownFoodColor(entries, d.food))
   const set = (key, value) => { setProblem(''); setNote(''); setD(v => setDraft(v, key, value, { infer: at => infer(at, v.id) })) }
 
   // Kept as you go, so nothing that closes the sheet can lose it.
@@ -167,7 +168,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
     // "No" typed after "Have you eaten?" is a no, not a meal.
     if (ask?.onNo?.(d.food)) { drop(d); onClose(); return }
     let record
-    try { record = toRecord({ ...d, icon }) }
+    try { record = toRecord({ ...d, icon, color }) }
     catch (e) {
       setProblem(e.message)
       if (/time/.test(e.message)) setWhen(true); else if (/Type what/.test(e.message)) name.current?.focus()
@@ -197,7 +198,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
   return <div className="mind-scrim food-scrim" style={viewport} data-testid="food-scrim" onPointerDown={onDown} onClick={onTap}>
     <div className="mind-sheet food-sheet" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}>
       <div className="food-head">
-        <button type="button" className="food-icon" data-testid="food-icon" aria-label="Change icon" disabled={phase === 'save'} onClick={() => setPicking(true)}><span>
+        <button type="button" className="food-icon" data-testid="food-icon" aria-label="Change icon" disabled={phase === 'save'} onClick={() => setPicking(true)}><span style={foodLook({ food: d.food, icon, color })}>
           {!icon && d.image && !d.savedPhoto ? <img src={d.image} alt="" /> : !icon && d.face ? <PhotoFace value={photoIcon(d.face)} size={34} fallback={<Icon value={foodGlyph(d.food)} size={19} />} /> : <Icon value={icon || foodGlyph(d.food)} size={19} />}
         </span></button>
         <div className="mind-title">{title}</div><button type="button" className="rail-sheet-close" aria-label="Close" onClick={() => !busy.current && onClose()}>×</button></div>
@@ -249,8 +250,8 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         </div>
       </div>
     </div>
-    {picking && <IconSearchSheet icon={icon || foodGlyph(d.food)} tint={getComputedStyle(document.documentElement).getPropertyValue('--teal').trim()} first="Food & Drink" upload={false}
-      onAuto={icon ? () => set('icon', '') : null} autoLabel={d.photoAt ? 'Use the photo' : 'Let Bloom pick'} onPick={v => set('icon', v)} onClose={() => setPicking(false)} />}
+    {picking && <ColorIconPicker over icon={icon || foodGlyph(d.food)} color={color || foodColor({ food: d.food, icon })} first="Food & Drink" upload={false} removable={false}
+      onColor={v => set('color', v)} onAuto={icon || color ? () => { set('icon', ''); set('color', '') } : null} autoLabel={d.photoAt ? 'Use the photo' : 'Let Bloom pick'} onIcon={v => set('icon', v)} onClose={() => setPicking(false)} />}
     {moving && <MovePhoto src={d.image} crop={d.crop} onClose={() => setMoving(false)} onDone={at => { set('crop', at); setMoving(false) }} />}
   </div>
 }

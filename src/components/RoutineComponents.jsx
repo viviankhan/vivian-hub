@@ -26,7 +26,7 @@ function PartList({ parts, locked, saving, onChange }) {
 
 // Inline component controls. The normal task editor owns the surrounding
 // draft; Today owns the placement so every surface reads the same layout.
-export default function RoutineComponents({ parts, result, notice, readOnly, saving, future, onFuture, onNext, onChange, onCreate, onChoose }) {
+export default function RoutineComponents({ parts, result, notice, readOnly, saving, onNext, onChange, onCreate, onChoose }) {
   const [choosing, setChoosing] = useState(false)
   // After a change the list is drawn again from what was saved.
   const [tries, setTries] = useState(0)
@@ -40,7 +40,6 @@ export default function RoutineComponents({ parts, result, notice, readOnly, sav
     {result && <p role="alert">{result.message || result}</p>}
     {result?.draft?.length > 0 && <details><summary>Your unsaved order</summary><ol>{result.draft.map((p,i)=><li key={i}>{p}</li>)}</ol></details>}
     {!readOnly && <>
-      {onFuture && (parts.length > 0 || choosing) && <label className="routine-component-scope"><input type="checkbox" checked={future} disabled={saving} onChange={e=>onFuture(e.target.checked)} /> This and future days</label>}
       <button type="button" className="component-add" disabled={saving} aria-expanded={choosing} onClick={()=>setChoosing(prev=>!prev)}>Add a component</button>
       {choosing && <div className="routine-component-actions">
         <button type="button" disabled={saving} onClick={()=>{setChoosing(false);onCreate()}}>New component</button>

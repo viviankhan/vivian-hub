@@ -18,11 +18,12 @@ import FocusRing from './FocusRing.jsx'
 import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { ringPieces } from '../lib/focusRing.js'
 import FocusShelf from './FocusShelf.jsx'
-import { StepScope } from './NestedStepControls.jsx'
+import { isGuest } from '../lib/stepList.js'
+import { StepScope, NestedStepRows } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
   startShares, stepPlans, recordedChecklistMs,
-  timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
+  timeOn, stepTime, observedStepStart, nextKey, switchTo, restart, startOn, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
 const SAVE = (k) => `bloom_focus_steps_${k}`
@@ -38,10 +39,14 @@ function saveSession(k, v) {
 // The saved session for a task, for other screens to read (null if none).
 export const focusSession = (k) => loadSession(k)
 // Put a session back as it was (null: there was none), for Undo.
+// Also for a check-in answered on Today ("Not yet", "Yes"): an open Focus takes it.
 export const putFocusSession = (k, v) => {
-  if (v) { saveSession(k, v); return }
-  try { localStorage.removeItem(SAVE(k)) } catch {}
-  try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
+  if (v) saveSession(k, v)
+  else {
+    try { localStorage.removeItem(SAVE(k)) } catch {}
+    try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
+  }
+  try { window.dispatchEvent(new CustomEvent('bloom-focus-steps-put', { detail: { key: k } })) } catch {}
 }
 
 // #rrggbb → [r,g,b]; anything else falls back to Bloom's teal.
@@ -68,7 +73,7 @@ function FocusCheck({ done, missed, held, name, testId, onDone, onMissed }) {
   </button>
 }
 
-export default function FocusSteps({ markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
+export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -108,6 +113,13 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
   const looking = useRef(preview)
   looking.current = preview
   useEffect(() => () => { if (!looking.current) saveSession(sessionKey, pause(latest.current, Date.now())) }, [sessionKey])
+  // Today changed the saved session (a check-in's "Not yet" or "Yes", or Undo
+  // took a start back): this screen takes it as it is.
+  useEffect(() => {
+    const on = (e) => { if (e.detail?.key !== sessionKey || looking.current) return; const v = loadSession(sessionKey); if (v) setSess(v) }
+    window.addEventListener('bloom-focus-steps-put', on)
+    return () => window.removeEventListener('bloom-focus-steps-put', on)
+  }, [sessionKey])
   // Follow the pause button: bank the time at the moment it was paused.
   const wasPaused = useRef(paused)
   useEffect(() => {
@@ -209,6 +221,36 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
     markAt(key, false)?.set(text, on)
   }
 
+  // Not started yet: it starts with whichever is first now.
+  const order = left.flatMap(s => [s.id, ...s.subs.map(c => c.id)]).join()
+  const wasOrder = useRef(order)
+  useEffect(() => {
+    if (wasOrder.current === order) return
+    wasOrder.current = order
+    if (preview) setSess(s => switchTo(s, nextKey(s, left), Date.now(), true))
+  }, [order])
+  // Hold one and drag it. `inside`: the step it sits in, null for a step itself.
+  // It is saved for today as you let go; on a repeating task, which days it is
+  // for is asked under it, and leaving that alone keeps it to today. Not when only
+  // something from the inventory changed places: it isn't in the routine otherwise.
+  const [moved, setMoved] = useState(null)   // { inside, ids, id, text, back }
+  const drop = (inside) => (rows, one) => {
+    const ids = rows.map(x => x.id), undo = onOrder.save(inside, ids, 'today')
+    if (!undo) return
+    if (!addStepAsks) { onOrder.say(one.text, null, undo); return }
+    const own = (l) => l.filter(id => !isGuest(id)).join()
+    const before = moved?.inside === inside ? moved.back : null
+    if (!inside && !before && own(ids) === own(list.map(s => s.id))) { onOrder.say(one.text, 'today', undo); return }
+    // One question at a time: it stays under the step it was first asked about.
+    setMoved({ inside, ids, id: before && isGuest(one.id) ? moved.id : one.id, text: before && isGuest(one.id) ? moved.text : one.text, back: () => { const ok = undo(); return before ? before() && ok : ok } })
+  }
+  const keepOrder = (scope) => {
+    const later = scope === 'later' ? onOrder.save(moved.inside, moved.ids, 'later') : null
+    const { back } = moved
+    onOrder.say(moved.text, scope, later ? () => { const ok = later(); return back() && ok } : back)
+    setMoved(null)
+  }
+
   const curStep = sess.cur ? sess.cur.split('/')[0] : null
   const curRan = curStep ? stepTime(sess, curStep, (list.find(x => x.id === curStep)?.subs || []).map(c => c.id), clock) : 0
 
@@ -308,7 +350,16 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
     if (!subId && onStepUndo) onStepUndo(stepId)
     setSess(subId && stepWasDone ? s : switchTo(s, key, at, paused))
   }
-  const pick = (key) => { if (!leftKeys.split(',').includes(key) && key !== sess.cur && sess.done[key] == null) setSess(s => switchTo(s, key, Date.now(), paused)) }
+  // The clock on the step is stopped at 0:00 after "Not yet" to a check-in, with
+  // no break on: it waits for you to start it.
+  const waiting = !paused && !!sess.cur && sess.since == null
+  // Tap a step's name to move the clock to it; it picks up any time it had. On
+  // the step whose clock is waiting after "Not yet", the tap starts it.
+  const pick = (key) => {
+    if (leftKeys.split(',').includes(key) || sess.done[key] != null) return
+    if (key === sess.cur) { if (waiting) setSess(s => startOn(s, key, Date.now())); return }
+    setSess(s => switchTo(s, key, Date.now(), paused))
+  }
 
   const centre = (() => {
     if (allDone || !sess.cur) return null
@@ -319,6 +370,16 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
     }
     return { name: st?.text || '', of: stepTarget, ran: curRan }
   })()
+
+  // ↺ under the clock: the step you're on starts again from 0:00 (lib/stepTimer.js
+  // restart), with one Undo that puts its time back, in Focus or after leaving it.
+  const alive = useRef(true)
+  useEffect(() => () => { alive.current = false }, [])
+  const restartNow = () => {
+    const before = sess, name = centre?.name || ''
+    setSess(s => restart(s, Date.now(), paused))
+    pushUndo?.(`restarted “${name}”`, () => { if (alive.current) setSess(before); else putFocusSession(sessionKey, pause(before, Date.now())) })
+  }
 
   const completedTimes = { ...sess.done, ...recordedMsByStep }
   // Adding a step inside the one you're on.
@@ -347,8 +408,8 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
 
   const tapDone = useTwoTaps(() => onFinish(count), onMissed)
   // One row: name, its time, then the circle.
-  const row = ({ key, text, done, cur, stepDone = false, inside = null, side, note = '', dot = null }) => (
-    <div className="fs-row" data-testid="focus-row" data-now={cur ? '' : undefined} data-done={done ? '' : undefined}>
+  const row = ({ key, text, done, cur, stepDone = false, inside = null, side, note = '', dot = null, hold = {} }) => (
+    <div {...hold} className="fs-row" data-testid="focus-row" data-now={cur ? '' : undefined} data-done={done ? '' : undefined}>
       {dot && <span className="fs-dot" style={{ background: dot }} />}
       <button type="button" className="fs-label" data-testid="focus-step-name" data-text={text} aria-label={text} aria-current={cur ? 'step' : undefined} onClick={() => { if (!done) pick(key) }}><span>{inside && cur ? '▸ ' : ''}{text}</span></button>
       <span className="fs-side">{done ? (completedTimes[key] > 0 ? `✓ ${fmtLeft(completedTimes[key])}` : '✓') : side}{!done && note && <small>{note}</small>}</span>
@@ -367,7 +428,8 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
             {centre.parent && <div className="fs-parent" data-testid="focus-parent-label" title={centre.parent}>Subtask of {centre.parent}</div>}
             <div className="fs-name" data-testid="focus-current-name" title={centre.name}>{centre.name}</div>
             <div className="fs-time" data-testid="step-countdown" style={{ opacity: onBreak ? .55 : 1 }}>{fmtLeft(Math.abs(togo ?? centre.ran))}</div>
-            <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : togo == null ? 'so far' : togo < 0 ? 'over' : 'left'}</div>
+            <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : waiting ? 'not yet' : togo == null ? 'so far' : togo < 0 ? 'over' : 'left'}</div>
+            {!preview && <button type="button" className="fs-restart" data-testid="step-restart" aria-label={`Restart ${centre.name}`} onClick={restartNow}><InlineIcon id="sync" /></button>}
           </> : allDone && <>
             <div className="fs-end" data-testid="focus-current-name" role="status">{!openCount ? 'All done' : repeating ? 'Routine finished' : 'Task finished'}</div>
             {openCount > 0 && <div className="fs-word" data-testid="focus-parent-label">{count.ticked} of {count.total} steps ticked</div>}
@@ -383,30 +445,32 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
 
       <div className="fs-mid">
       <div className="fs-list" data-testid="focus-list">
-        {list.map((s, i) => {
+        <NestedStepRows className="fs-drag" scrolls items={list} onReorder={onOrder && !list.some(s => String(s.id).startsWith('in:')) ? drop(null) : null} row={(s, hold) => {
+          const i = list.indexOf(s)
           const isCur = curStep === s.id && !allDone, isDone = s.done || sess.done[s.id] != null
           const inSub = isCur && activeSub != null
           const doneSubs = s.subs.filter(c => c.done || sess.done[subKey(s.id, c.id)] != null).length
           return (
-            <div key={s.id} className="fs-step" data-testid="focus-step" data-current={isCur ? '1' : undefined} data-done={isDone ? '' : undefined}>
-              {row({ key: s.id, text: s.text, done: isDone, cur: isCur && !inSub, dot: isDone ? '#fff' : shade(color, i, list.length),
+            <div className="fs-step" data-testid="focus-step" data-current={isCur ? '1' : undefined} data-done={isDone ? '' : undefined}>
+              {row({ hold, key: s.id, text: s.text, done: isDone, cur: isCur && !inSub, dot: isDone ? '#fff' : shade(color, i, list.length),
                 side: isCur ? fmtLeft(stepTarget != null ? stepTarget - curRan : curRan) : timedSteps.has(s.id) ? est(shares[s.id]) : '',
                 note: inSub ? (stepTarget == null ? 'step so far' : stepTarget < curRan ? 'step over' : 'step left') : '' })}
               {s.subs.length > 0 && (
                 <div className="fs-subs" role="group" aria-label={`Inside ${s.text}`} data-testid="focus-subtask-group">
                   <div className="fs-count"><span>Subtasks</span><span>{doneSubs} of {s.subs.length} done</span></div>
-                  {s.subs.map(c => {
+                  <NestedStepRows className="fs-drag" scrolls items={s.subs} onReorder={onOrder && !s.subs.some(c => c.own) ? drop(s.id) : null} row={(c, hold) => {
                     const k = subKey(s.id, c.id), cCur = sess.cur === k && !allDone, cDone = sess.done[k] != null || c.done
                     return (
-                      <div key={c.id} className="fs-sub" data-testid="focus-substep" data-done={cDone ? '' : undefined}>
-                        {row({ key: k, text: c.text, done: cDone, cur: cCur, stepDone: isDone, inside: s.text,
+                      <div className="fs-sub" data-testid="focus-substep" data-done={cDone ? '' : undefined}>
+                        {row({ hold, key: k, text: c.text, done: cDone, cur: cCur, stepDone: isDone, inside: s.text,
                           side: cCur ? fmtLeft(subTarget != null ? subTarget - subUsed : subUsed) : est(ownSubMs(s.id, c)),
                           note: !cCur ? '' : subTarget == null ? 'so far' : subTarget < subUsed ? 'subtask over' : 'subtask left' })}
                       </div>
                     )
-                  })}
+                  }} />
                 </div>
               )}
+              {moved && (moved.inside || moved.id) === s.id && <div className="step-menu fs-when" data-testid="focus-order"><StepScope heading="Keep this order?" onCancel={() => { moved.back(); setMoved(null) }} onPick={keepOrder} /></div>}
               {adding?.step.id === s.id ? (adding.phase === 'when'
                 ? <div ref={addBox} className="step-menu fs-when" data-testid="focus-add"><StepScope heading="Add this step to your routine?" onCancel={stopAdding} onPick={add} /></div>
                 : <form ref={addBox} className="fs-form" data-testid="focus-add" onSubmit={e => { e.preventDefault(); if (!draft.trim()) stopAdding(); else if (addStepAsks) setAdding(a => ({ ...a, phase: 'when' })); else add('today') }}>
@@ -416,7 +480,7 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
                 : isCur && addTo && <button type="button" className="fs-add" data-testid="focus-add-step" onClick={() => setAdding({ step: { id: s.id, text: s.text }, phase: 'name' })}>+ {addWords(s.text, s.subs, 'subtask')}</button>}
             </div>
           )
-        })}
+        }} />
       </div>
       {shelf && !allDone && <FocusShelf {...shelf} />}
       </div>

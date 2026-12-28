@@ -19,6 +19,36 @@ look alike are not the problem (she said so the same day: "Half those are functi
 
 @TOOLS.md
 
+## Reading a request from Vivian
+
+Vivian (2026-12-28) asked Claude to read her bug doc and Bloom's design "then be able to dissect future requests and complaints". Claude read the bug doc (Open and
+Solved), this file, TOOLS.md, the changelog and her messages in 77 chats from 2026-12-23 to 28. Her complaints repeat; nearly every one is one of these. Before
+touching code, say which it is, in one line:
+
+1. **Rebuilt what Bloom had** ("bajillion different interfaces", "Reuse your goddamn code", "WE HAVE TEMPLATES FOR THIS"): delete the new one, open the existing one from the new place (TOOLS.md).
+2. **Not in Bloom's style** ("NOT IN THEME", "BE CONSCIOUS OF THE STYLE", "every time i say theme colors I mean it should change w theme"): a plain box, a dark bar, a fixed colour, a heavy font, the phone's own dialog, a stock emoji, or a button in a scene. See Colours.
+3. **Works in one place, not another** ("IT SHOULD WORK EVERYWHERE BRO", "Stop making there exceptions to the goddamn rule", "Prime example of incongruency", "why aren't these two synced"): one component, every screen, every day, every kind of task; one shape per thing.
+4. **Asked what it knows, or twice** ("ITS HELLA REDUNDANT THEN AND ALREADY KNOWS", "ISNT IT OBVIOUS", "feels like it's asking me to relog it", "It better be remembering these selections"): decide from what Bloom has, show it with one tap to correct; what's logged shows as logged, with a pencil.
+5. **Bossy, interpretive or too much** ("BOSSY AS FUCK", "I get visually murdered", "LITTLE TO NO text", "Smaller please and less obtrusive"): her sentence, or the recorded fact; one picture, one line.
+6. **Clutter** ("hella cluttered. DONT TRIM", "max three bubbles off the blob", "REMOVE THE TITLES"): organize, merge, fold, shrink; never take a choice or a record away.
+7. **Something vanished or came undone** ("not fucking disappear", "I LOST EVERYTHING", "SAID UNDONE"): shift, never cut; show what's cut; one Undo; save whole. Check the account first: the "deleted" night routine was covered by the finished-tasks box, and the "not notifying" phone was being sent to.
+8. **Changed what wasn't named** ("IT WAS FINE BEFORE YOU TOUCHED IT", "I didn't want you to change the task color", "why must you butcher this gorgeous design", "THATS ALL YOU NEED TO DO"): a layering fix is not a redesign. Only what the message names.
+9. **"I already told you"** ("READ BUGS READ ALL MY COMMENTS", "IVE TOLD YOU HOW THIS WORKS IN ANOTHER CHAT", "DIDNT WE TALK ABOUT THIS"): a repeat means the last fix was in the wrong place; find every place; quote her line and build to it as it is.
+10. **Looks fake** ("those aren't coin physics", "ain't fire crackling", "real roads", "ASTROLOGICAL ACCURACY", "it's water bc it splashes"): the real thing, or a real engine.
+11. **Insights untrue or empty** ("from a scientists perspective", "good is as informative as bad", "I for sure didn't finish it", "What's usual? When I click on it, I expect that data"): see What Insights says; a tap shows the data behind a claim.
+12. **Pixels** ("isn't centered and it's driving me nuts", "Center it smh", "layered in front. Of everything", "gradients ... just cut off", "icons are clipped"): look at phone width first; centres, stacking, clipping, hard edges, type.
+
+Her phrases: capitals, "obviously" or "common sense" mean she has said it before or it follows from a rule in here, so find it rather than ask ("Those things in caps
+are BIG ISSUES OKAY", 2026-12-25). "Like X does" (Google Keep, Apple's folders, the iPhone's screenshot thumbnail) means match that exactly. "Show me how you'd change
+it before you implement" is for a screen she likes. "Pick something yourself" means decide and show one. "It's fine the way it's currently handled" means stop. "Revert
+it back to what it was" means exactly back, then say which mechanism went with the look, as it may still be wanted ("the design from before wasn't bad, it just
+overwhelmed me HELLA", after a revert took the feelings' folders away too). "This makes me nervous so maybe later" means don't build it. "Oi." with a screenshot is
+a whole report. "Fix it bruh", "Deploy", "Finish this and commit" mean ship, with no process in between.
+
+The order, every time: find her words (bug doc, here, other chats); find what exists (TOOLS.md) and say what's reused; if something "disappeared", check the account
+before believing it; change only what was named, everywhere it applies; look at it at phone width; build, test, merge, changelog, bug doc; reply short, saying what
+isn't verified. The long version, with dates, is "How Claude reads a Bloom request" in the Claude folder of her Drive.
+
 ## Who does what
 
 Vivian (2026-12-09): "I need ChatGPT set up as a reviewer on the app design. Make it part of the GitHub repo to have it
@@ -82,6 +112,9 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
   and a sheet is never drawn inside a glass card (`backdrop-filter` traps it there and cuts it off): put it beside the card.
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
+
+- Vivian (2026-12-28), of the food log's own icon list, with no colors in it: "This clearly doesn't follow suit for the rest of bloom bc I can't CHANGE THE COLOR". So there is one icon picker, `ColorIconPicker.jsx`, with the colors on it.
+  Then: "ideally the color reflects the food in default". So a food starts in its own color (steak red-brown, broccoli green: `foodColor` in `glyphs.jsx`), one of the few fixed colors there are; hers wins, and a food Bloom doesn't know has the theme's. "It auto logs, I can retroactively edit": nothing is asked when it's logged; she changes it after if she wants.
 
 ## The Thoughts page
 
@@ -205,7 +238,12 @@ Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is 
 relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
 `src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. To move one, "it should be tap and hold and move like an apple app does w folders": one press, no
 mode to turn on first. No condition is ever left off for room.
-The feelings under a mood are the same (2026-12-27): "The mental should be similar to the physical", in the "Organization of them". So both use `BubbleFolders`, and a change to one is a change to both.
+The feelings under a mood are the same (2026-12-27): "The mental should be similar to the physical", in the "Organization of them". So both use `BubbleFolders`, and a change to one is a change to both. The first version gave each feeling its own cloud shape and face, and she
+had it taken out (2026-12-28). Then: "I want to hold and drag them into folders the same way the medical conditions work, the design from before wasn't bad, it just overwhelmed me HELLA and didn't make sense", as "the clouds had different faces and shapes. These should just be the selected
+cloud shape without faces and the appearance + color modifying effect". So every feeling is the picked mood's cloud with no face (`face={false}` on `MoodCloud`), in its color and with its rain, wind or stars.
+
+Then (2026-12-27): "I started grouping stuff together, blood reloaded, and I LOST EVERYTHING". The folders were saved, but opening Bloom left them out, and the next change saved over them. So a saved value is loaded whole, never
+rebuilt field by field in `App.jsx`; a new part of it is tried with a real restart and one more change before it goes live; and an update never restarts Bloom while a sheet is open (`sheetOpen` in `swipeClose.js`).
 
 ## Things that just happen, and checking on what's going
 
@@ -230,6 +268,8 @@ never turned down. Don't add a filter back. A fixed task goes in at its time; on
 Then (2026-12-27), of "Show another task inside this one" on some tasks and Components on others: it's "very outdated. It should be replaced with the components", and "not every task or even a new task has that.
 Prime example of incingruency". And "if componentS are added, it automatically becomes a time block". So every task's sheet has Components, new ones too (`goComponents` in `AddItemModal.jsx` saves it first, then opens
 it on Today to pick), and it's a time block for as long as it has any. Names saved with the old row still work (`during.js`) and can be taken off under Components. Saved tasks have none: they aren't on a day.
+Of a "This and future days" box under Components (2026-12-27): "That box is redundant", "Look at BLOOMS DESIGN". So which days a change to components is for is asked by Save, like anything else that repeats (`componentDays` in `Today.jsx`).
+The same day, of an empty "How did it go?" in every task's sheet: "pointless as hell". So it shows there only when something was kept (`DayNote.jsx`); asking is the blob's.
 Once a task has subtasks, those get the whole width and Components goes under them, as in the picture she picked (2026-12-27).
 
 ## The circle on a task
@@ -301,7 +341,8 @@ do "fun things along with the current physics of it". The rules are `src/lib/coi
 discs on a real physics engine (`planck`, loaded with the jar). Then (2026-12-26): "Tonight's medal? I shouldn't see that until the end of the day", and "what happened to
 the whole precious medals purchasing power thing". So by day nothing says which medal it will be. And of a shop Claude added at goodnight: "No it's automatically
 the most expensive you can buy with the merits of the day". "Only the metal. The symbol is predetermined by the day and you can change it", "LIKE BEFORE". So nothing about prices or picking a metal goes on the goodnight page. The jar decides only what the medal is made of. Then (2026-12-27): the metals "shouldn't take away the joys of those
-colorful medals", so the metal is only the rim and the face is the day's own color; and the glowing ones (the 13th and 25th) "are for like special or productive days": everything planned done, or `isGrand`. What she says a task counts for is kept by its name (`worth` in the mind).
+colorful medals", so the metal is only the rim and the face is the day's own color; and the glowing ones (the 13th and 25th) "are for like special or productive days": everything planned done, or `isGrand`. What she says a task counts for is kept by its name (`worth` in the mind). Then (2026-12-28), of that pick: "It better be
+remembering these selections and applying them to similar events", and "it only has 3 circles but there's gold, silver, copper, and whatever that is". So what she picks goes for similar tasks too (`likeHers` in `coinJar.js`), and the pick is the five coins themselves (`COINS`).
 
 Then (2026-12-27), of finished tasks still sitting in the Anytime list at the top: "Those completed anytime tasks should go behind the jar at the bottom". So today's go under the jar's canvas (`useBehindJar` in
 `Ground.jsx`), as the same rows; they can sink into the snow, "Selecting the list of tasks Pops out", centered ("Center it smh"), and there a tap edits one. "The jar should be in front of the tasks": out or not, the list never covers the jar. Then: "the jar is higher up" with the box behind it, so the ground under the jar always comes up to `HIGH`. "Didn't get to it" ones stay in the list, and so do another day's, as the jar is today's.

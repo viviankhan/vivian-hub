@@ -93,6 +93,29 @@ eq('the mirror still holds the edit', await S.getNotes(), 'typed just now')
 eq('and no stale refresh was announced', landed, 0)
 mock.state.offline = false; setOnline(true)
 
+console.log('\n— a task finished while the app is still reading stays finished —')
+const all = () => Promise.all([S.getCompletions(), S.getScheduledTasks()])
+mock.state.tables.task_completions = []
+await all()
+mock.state.delay = 120
+const reading = S.readFresh(all)
+await wait(60)
+await S.setCompletion('c-khan', true, { keep: true })
+const got = await reading
+eq('what is shown has the tick', got.value[0]['c-khan'], true)
+eq('and is known to be current', got.fresh, true)
+const stale = S.getCompletions()
+await wait(60)
+S.setCompletion('c-two', true)
+eq('one read by itself does not drop it either', !!(await stale)['c-two'], true)
+await wait(400)
+mock.state.offline = true; setOnline(false)
+const copy = await S.getCompletions()
+eq('nor does the copy on this device', [copy['c-khan'], copy['c-two']], [true, true])
+mock.state.offline = false; setOnline(true)
+mock.state.delay = 0
+landed = 0
+
 console.log('\n— a fast answer is untouched —')
 mock.state.tables.kv_store = [{ key: 'notes', value: 'quick' }]
 ;[v, ms] = await timed(S.getNotes())

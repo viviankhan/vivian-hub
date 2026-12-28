@@ -13,7 +13,7 @@
 // are still created/edited in the Recurring tab (and now from any of the three
 // screens via the add sheet's Repeat option).
 // ─────────────────────────────────────────────────────────────
-import { stepOnDay } from './stepList.js'
+import { inDayOrder, stepOnDay } from './stepList.js'
 import { recurringActiveOn } from './repeatRule.js'
 
 export { dowName, recurringActiveOn } from './repeatRule.js'
@@ -97,7 +97,7 @@ export function recurringOccurrence(task, dateStr) {
     // A checklist on a repeating task (meds: one checkbox per med). An item can
     // be limited to some weekdays (zentrol on Fridays). Whether each is
     // ticked on a given day is read by the caller (completions 'date_id~sub').
-    subtasks: (Array.isArray(task.subtasks) ? task.subtasks : [])
+    subtasks: inDayOrder(Array.isArray(task.subtasks) ? task.subtasks : [], dateStr)
       .filter(s => stepOnDay(s, dateStr))
       .map(s => ({ id: s.id, text: s.text || '', ...(s.of ? { of: s.of } : {}) })),
     _time: time,

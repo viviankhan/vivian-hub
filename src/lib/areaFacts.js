@@ -33,6 +33,7 @@ import { MOVE, mixedP, putAway } from './scientist.js'
 import { rated, beside, usual, longRun } from './ratingWords.js'
 import { nameOf } from './around.js'
 import { timeSpent } from './timeSpent.js'
+import { focusFacts } from './focusBreaks.js'
 
 const has = (v) => v != null && Number.isFinite(v)
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
@@ -102,7 +103,7 @@ export function symptomDays(r, { episodes = [], table = [], effects = [], today 
   return { kind: 'times', times, shared: shared.sort((a, b) => b.by - a.by).slice(0, 3).map(x => x.name), every: gaps.length >= 2 ? Math.round(median(gaps)) : null }
 }
 
-export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], sessions = [], nights = [], plays = [], effects = [], episodes = [], stops = [], links = [], goalTime = null, feedback = {} }) {
+export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], sessions = [], nights = [], plays = [], effects = [], episodes = [], stops = [], links = [], goalTime = null, focusRuns = {}, webRows = [], feedback = {} }) {
   const out = { body: [], mind: [], goals: [], links: [], before: { body: [], mind: [], goals: [], links: [] } }
   if (!s) return out
   const off = (id) => putAway(feedback, id), add = (area, item) => { if (!off(item.mark || item.id)) out[area].push({ glance: null, ...item }) }
@@ -210,6 +211,11 @@ export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], 
   // ── Where your time went, from everything you checked off (lib/timeSpent.js) ──
   const spent = timeSpent({ entries, goals: goalTime?.goals || [], today })
   if (spent) add('mind', { id: 'spent', ...spent, rank: 78, part: 'study' })
+
+  // ── Pauses in Focus, and the site a task was named for (lib/focusBreaks.js) ──
+  const focus = focusFacts({ runs: focusRuns, entries, webRows, sessions, now })
+  if (focus.breaks) add('mind', { id: 'focus-breaks', ...focus.breaks, rank: 58, part: 'study', aside: true })
+  if (focus.site) add('mind', { id: 'focus-site', ...focus.site, rank: 56, part: 'study', aside: true })
 
   // ── Goals ──
   for (const [i, g] of (goalTime?.progress || []).entries()) add('goals', { also: g.sub, ...g, rank: 88 - i, part: 'goals' })
