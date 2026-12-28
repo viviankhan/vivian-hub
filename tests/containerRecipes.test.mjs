@@ -69,3 +69,17 @@ console.log('containerRecipes: all checks pass')
   assert.deepEqual(plan, { adds:[], layout:{ start:420, parts:[{ id:'r-rise', start:420, dur:30, baseTime:'07:05' }], auto:true } })
   assert.equal(recipeFill(day), null)
 }
+
+// Later days look like the one you arranged: Wind down keeps 10:00, not right after the meds.
+{
+  const { recurringPartKey, recipePart, makeRecipe, recipeFill, sameRecipe } = await import('../src/lib/containerRecipes.js')
+  const { default: assert } = await import('node:assert/strict')
+  const part = (id, dur, off) => recipePart(recurringPartKey(id), { text:id, durationMins:dur, off })
+  const recipe = makeRecipe('2026-12-27', [part('meds', 5, 0), part('wind', 30, 30)])
+  const fill = (medsLen, hostStart = 1290) => recipeFill({ uid:'u', date:'2026-12-28', hostId:'h', recipe, hostStart, hostLen:80,
+    repeats:new Map([['meds', { id:'meds', time:'21:20', durationMins:medsLen }], ['wind', { id:'wind', time:'22:00', durationMins:30 }]]) }).layout.parts.map(p => [p.id, p.start])
+  assert.deepEqual(fill(5), [['meds', 1290], ['wind', 1320]])
+  assert.deepEqual(fill(5, 1300), [['meds', 1300], ['wind', 1330]], 'they move with the block')
+  assert.deepEqual(fill(45), [['meds', 1290], ['wind', 1335]], 'one that grew never overlaps the next')
+  assert.ok(sameRecipe(recipe, makeRecipe('2026-12-29', recipe.parts)) && !sameRecipe(recipe, null) && sameRecipe(null, undefined))
+}

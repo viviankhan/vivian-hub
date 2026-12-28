@@ -27,7 +27,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Move the rest of the day after a change | `ShiftChooser.jsx` (all, some, none) | Without asking: `slideDay.js`, `fitDay.js`, `stepAround` in `fixed.js`; `FitNote.jsx` says what moved |
 | Undo anything | `pushUndo(label, undo)` | Several changes, one Undo: `asOneUndo(run)`. Both come from `App.jsx` |
 | Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js`. The words on the add line: `addWords.js`, from what the list is of (`listKind.js`) |
-| Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
+| Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet once there's something in it; asking how it went is the blob's | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
 | Delete from a list | Hold it: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx` | A note on the corkboard is different: tapping its tape deletes it |
 | Drag to reorder | `reorder.js` | Steps inside a step, held and dragged in the task sheet: `NestedStepRows` (`NestedStepControls.jsx`), saved by `orderNested` (`nestedSteps.js`). On the timeline, `holdDrag.js` |
 
@@ -47,12 +47,13 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 | To… | Use | How to reach it from somewhere else |
 |---|---|---|
-| Log mood, feelings, energy, health or conditions, for now or an earlier time | The mood sheet, `MomentSheet` in `DayRail.jsx` | It takes `title`, `begin`, `initialStart`, `retrospective` and `moodOnly`. Inside another sheet: `inSheet`. A condition that's going on, with its slider and ✕ end: `RunningCondition` there, also used in `BloomWellness.jsx`. Changing one already saved: `MomentDetails`. Its conditions and its feelings are bubbles in folders she fills, both from `BubbleFolders` in `ConditionBubbles.jsx`, rules in `fxFolders.js`; adding, removing and moving a feeling is `emotionEdits` (`wellness.js`). Naming a new one or a folder takes the whole sheet (`fx-new` there), so it fits above the keyboard |
+| Log mood, feelings, energy, health or conditions, for now or an earlier time | The mood sheet, `MomentSheet` in `DayRail.jsx` | It takes `title`, `begin`, `initialStart`, `retrospective` and `moodOnly`. Inside another sheet: `inSheet`. A condition that's going on, with its slider and ✕ end: `RunningCondition` there, also used in `BloomWellness.jsx`. Changing one already saved: `MomentDetails`. Its feelings are pills, `FeelingPart` there. Its conditions are bubbles in folders she fills, `BubbleFolders` in `ConditionBubbles.jsx`, rules in `fxFolders.js`; adding or removing a feeling is `emotionEdits` (`wellness.js`). Naming a new condition or a folder takes the whole sheet (`fx-new` there), so it fits above the keyboard |
 | Log something that just happens (a bowel movement, a nosebleed) | A condition with Status off: `StatusRow` in `DayRail.jsx`, `once` on the condition | It starts and ends at the same time (`isOnce`), so it never runs. Not a new tracker |
 | Check on a condition that's still going | The blob, with the condition's icon: `ConditionCheck` in `DayRail.jsx` | When: `conditionCheck.js`. To change, rate or end one from anywhere: `changeFx`, `rateFx`, `endFx` (`App.jsx`), with Undo |
 | Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
 | Log a photo of anything | The blob's Photo (in the bubble it shares with food), `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
 | Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |
+| Say what she did in time that's gone by (Log time so far, Log what happened) | The task sheet, set to that stretch and saved as done: `fillGap` in `Today.jsx` | Never the mood sheet; how she felt is the blob's |
 | Rate a song | `FeelSheet` in `NowPlaying.jsx` | |
 | Say what she did in an app | `AppAskSheet` in `Mind.jsx` | It becomes a finished task at that time |
 | Say which days a stretch covered | `StretchCalendar.jsx` | Used by the blob's catch-up sheet |

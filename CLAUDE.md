@@ -205,7 +205,7 @@ Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is 
 relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
 `src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. To move one, "it should be tap and hold and move like an apple app does w folders": one press, no
 mode to turn on first. No condition is ever left off for room.
-The feelings under a mood are the same (2026-12-27): "The mental should be similar to the physical", in the "Organization of them". So both use `BubbleFolders`, and a change to one is a change to both.
+The feelings under a mood were made the same (2026-12-27), from "The mental should be similar to the physical". Seeing them, she said (2026-12-28): "This design sucks. Revert it back to what it was." So feelings are pills again (`FeelingPart` in `DayRail.jsx`), and only conditions are bubbles in folders.
 
 ## Things that just happen, and checking on what's going
 
@@ -230,6 +230,8 @@ never turned down. Don't add a filter back. A fixed task goes in at its time; on
 Then (2026-12-27), of "Show another task inside this one" on some tasks and Components on others: it's "very outdated. It should be replaced with the components", and "not every task or even a new task has that.
 Prime example of incingruency". And "if componentS are added, it automatically becomes a time block". So every task's sheet has Components, new ones too (`goComponents` in `AddItemModal.jsx` saves it first, then opens
 it on Today to pick), and it's a time block for as long as it has any. Names saved with the old row still work (`during.js`) and can be taken off under Components. Saved tasks have none: they aren't on a day.
+Of a "This and future days" box under Components (2026-12-27): "That box is redundant", "Look at BLOOMS DESIGN". So which days a change to components is for is asked by Save, like anything else that repeats (`componentDays` in `Today.jsx`).
+The same day, of an empty "How did it go?" in every task's sheet: "pointless as hell". So it shows there only when something was kept (`DayNote.jsx`); asking is the blob's.
 Once a task has subtasks, those get the whole width and Components goes under them, as in the picture she picked (2026-12-27).
 
 ## The circle on a task

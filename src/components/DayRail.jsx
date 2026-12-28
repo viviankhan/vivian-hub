@@ -42,9 +42,9 @@ import { cloudFill, GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import DateField from './DateField.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
-import BubbleFolders, { Face } from './ConditionBubbles.jsx'
+import BubbleFolders from './ConditionBubbles.jsx'
 import { Pic } from './InsightPictures.jsx'
-import { FEELING_KINDS, feelingDays, loggedDays, topOf } from '../lib/fxFolders.js'
+import { loggedDays, topOf } from '../lib/fxFolders.js'
 import IconSearchSheet from './IconSearchSheet.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
@@ -139,7 +139,6 @@ export default function DayRail({
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
-  gapMoment = null,
   pushUndo = null, asOneUndo = (run) => run(),
   momentLogged = null,   // (was, next) says what was just saved, with Undo (App.jsx)
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
@@ -304,15 +303,6 @@ export default function DayRail({
   // the past counts: there is nothing to log about an hour that hasn't come.
   const [lineHold, setLineHold] = useState(null)   // { y, min, y2, min2 } in viewport px while held
   const [preset, setPreset] = useState(null)       // { start, end } handed to the sheet a hold opened
-  // The timeline's explicit gap action opens the same manual logger, with
-  // the elapsed start/end and no invented mood or activity.
-  useEffect(() => {
-    if (!gapMoment || gapMoment.dateKey !== dateKey) return
-    setMenu(false); setMoodDetail(null)
-    setPreset({ start: gapMoment.start, end: gapMoment.end, fromGap: true })
-    setSheet('mood')
-  }, [gapMoment]) // a new tap, not a change of the viewed day, opens it
-
   const live = useRef({})
   live.current = { nowMs, dayStartMs, isToday, timeMap, busy: !!(menu || sheet || moodDetail) }
   useEffect(() => {
@@ -946,7 +936,7 @@ export default function DayRail({
       {heard && !heard.check && <div className="rail-overlay" data-testid="blob-ask"><div className="rail-film" data-testid="ask-film" onClick={hush} />
         {heard.clouds
           ? <MomentSheet key={heard.key} title={heard.say} sub={heard.sub} pics={heard.photos} onClose={() => { said.onClose(); hush() }} onLog={logAsked} moodOnly={!heard.full} retrospective={!!heard.full} begin={heard.begin} timed={false} isToday saveLabel="Save"
-              emotions={emotionOptions} {...editEmotions} checkins={checkins} effects={effectList} episodes={episodes} byId={byId} onEndEffect={endStatus} onRateEffect={rateStatus} />
+              emotions={emotionOptions} {...editEmotions} effects={effectList} episodes={episodes} byId={byId} onEndEffect={endStatus} onRateEffect={rateStatus} />
           : <WordsSheet key={heard.key} ask={heard} onClose={() => { said.onClose(); hush() }} onSave={(v) => { said.onSave(v); hush() }} />}</div>}
 
       {/* One fixed overlay holds the accent film AND everything that must sit on
@@ -966,10 +956,10 @@ export default function DayRail({
               isToday && campfire && { id: 'fire', icon: 'flame', testId: 'rail-fire', label: 'Sit by the campfire', onClick: () => { closeAll(); campfire.visit() } },
             ].filter(Boolean)} />
           )}
-          {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
+          {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end : 'manual'} onClose={closeAll} onLog={logMoment}
             timed={!!preset} isToday={isToday} dayName={dayLabel(dateKey)}
-            initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
-            emotions={emotionOptions} {...editEmotions} checkins={checkins}
+            initialStart={preset?.start} initialEnd={preset?.end}
+            emotions={emotionOptions} {...editEmotions}
             effects={effectList} episodes={episodes} byId={byId}
             onEndEffect={(id) => endStatus(id)} onRateEffect={rateStatus} onAddEffect={addEffect} onDeleteEffect={deleteEffect}
             onEditEffects={persistEffects && (change => persistEffects(change(effects?.length ? effects : DEFAULT_EFFECTS)))} />}
@@ -1249,16 +1239,16 @@ function WordsSheet({ ask, onSave, onClose }) {
   )
 }
 
-export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], checkins, onAddEmotion, onDeleteEmotion, onEditEmotions,
+export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], onAddEmotion, onDeleteEmotion,
   effects = [], episodes = [], byId, onEndEffect, onRateEffect, onAddEffect, onDeleteEffect, onEditEffects, inSheet = false,
-  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
   const sheetRef = useRef(null)
   const aboveKeys = useAboveKeyboard(sheetRef)
   useEffect(() => { if (!inSheet) sheetRef.current?.focus({ preventScroll: true }) }, [inSheet])
   const [start, setStart] = useState(() => initialStart || nowHHMM())
   const [end, setEnd] = useState(initialEnd || '')
   const [localDraft, setLocalDraft] = useState(() => ({ ...emptyMoment, ...begin }))
-  const [noting, setNoting] = useState(!!controlledDraft?.note || fromGap)
+  const [noting, setNoting] = useState(!!controlledDraft?.note)
   const values = controlledDraft ?? localDraft
   const change = (patch) => (onDraftChange ?? setLocalDraft)(prev => ({ ...prev, ...patch }))
   const { mood, fine, health, energy, emotions, note, photos, conditions } = { ...emptyMoment, ...values }
@@ -1300,12 +1290,12 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
               which kind of low or high this is — with the ones that fit the
               cloud first. The why is one more tap, and never required. */}
           <div className="rail-emos-ask">What kind? <span>optional · up to {MOST_FEELINGS}</span></div>
-          <FeelingPart options={emotionsForMood(options, mood)} checkins={checkins} picked={emotions} onToggle={toggleEmo}
-            onAdd={onAddEmotion} onDelete={onDeleteEmotion} onEdit={onEditEmotions} onClose={inSheet ? null : onClose} />
+          <FeelingPart options={emotionsForMood(options, mood)} picked={emotions} onToggle={toggleEmo}
+            onAdd={onAddEmotion} onDelete={onDeleteEmotion} />
           {!noting
             ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
             : <>
-                <textarea className="rail-note" autoFocus={!fromGap && !(asked && controlledDraft)} placeholder={fromGap ? "What were you doing? (optional)" : "What's behind this feeling? (only if you want to)"} value={note} onChange={e => change({ note: e.target.value })} rows={2} />
+                <textarea className="rail-note" autoFocus={!(asked && controlledDraft)} placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => change({ note: e.target.value })} rows={2} />
                 <PhotoPicker photos={photos} onChange={photos => change({ photos })} label="Add a photo" />
               </>}
         </>
@@ -1363,7 +1353,7 @@ export function MomentDetails({ checkinId, checkins = [], episodes = [], onSave,
     <div className="rail-overlay" data-testid="details-sheet">
       <div className="rail-film" onClick={onClose} />
       <MomentSheet {...props} onClose={onClose} byId={byId} episodes={episodes} timed={oneDay} isToday={date === dayKey()} dayName={dayLabel(date)}
-        checkins={checkins} initialStart={timeOf(start)} initialEnd={end ? timeOf(end) : ''} draft={draft} onDraftChange={setDraft} saveLabel="Save details"
+        initialStart={timeOf(start)} initialEnd={end ? timeOf(end) : ''} draft={draft} onDraftChange={setDraft} saveLabel="Save details"
         onLog={({ mood, conditions, times }) => onSave(applyDetails({ checkins, episodes, checkinId, mood, conditions, times, date, savePhotos }))} />
     </div>
   )
@@ -1589,21 +1579,46 @@ function shortDay(key) {
 }
 
 // ── What kind — the feelings under a mood ───────────────────────
-// The same bubbles and folders as the conditions. Vivian (2026-12-27), of the
-// feelings as a page of pills: they "should be similar to the physical", in how
-// they're organized. Each is its own cloud, as on Insights, in a circle like a condition’s.
-const feelingArt = (f) => ({ kind: 'feeling', id: f.id, v: f.v })
-function FeelingPart({ options, checkins, picked, onToggle, onAdd, onDelete, onEdit, onClose }) {
-  const { days, moodOf } = useMemo(() => feelingDays(options, checkins, dayKey()), [options.map(f => f.id).sort().join(), checkins])   // eslint-disable-line react-hooks/exhaustive-deps
-  const full = picked.length >= MOST_FEELINGS
+// A pill for each. They were bubbles in folders for a day, like the conditions;
+// Vivian (2026-12-28): "This design sucks. Revert it back to what it was."
+// Hold one and they all wiggle with a ✕ each, until Done.
+function FeelingPart({ options, picked, onToggle, onAdd, onDelete }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(null)   // { name, color } while adding one
+  const hold = useRef(null), held = useRef(false)
+  const startHold = () => { held.current = false; clearTimeout(hold.current); hold.current = setTimeout(() => { held.current = true; setDraft(null); setEditing(true) }, 450) }
+  const endHold = () => clearTimeout(hold.current)
+  useEffect(() => endHold, [])
+  const tap = (id) => { if (held.current) { held.current = false; return } if (!editing) onToggle(id) }
+  const add = () => { const name = draft.name.trim(); if (name) onAdd(name, draft.color); setDraft(null) }
   return (
-    <BubbleFolders className="rail-feel-part" label="What kind of feeling" testId="feel-part" word="feeling" art={feelingArt} kinds={FEELING_KINDS}
-      list={options.map(f => ({ ...f, v: moodOf(f.id) }))} days={days}
-      stateOf={f => ({ picked: picked.includes(f.id), lock: full && !picked.includes(f.id) })} onTap={f => onToggle(f.id)}
-      onEdit={onEdit} onAdd={onAdd && (d => onAdd(d.name, d.color, d.folder))} onDelete={id => { onDelete?.(id); if (picked.includes(id)) onToggle(id) }}
-      blank={() => ({ color: EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)] })}
-      colors={EMOTION_PALETTE} onClose={onClose}
-      preview={({ draft }) => <div className="fx-new-pic"><Face it={{ kind: 'feeling', id: draft, v: 3 }} size={100} /></div>} />
+    <div role="group" aria-label="What kind of feeling" data-testid="feel-part">
+      <div className={`rail-emos ${editing ? 'editing' : ''}`} data-testid="sub-moods">
+        {options.map(e => (
+          <span key={e.id} className="rail-emo-wrap">
+            <button type="button" className={`rail-emo ${picked.includes(e.id) ? 'on' : ''}`} style={{ '--fx': e.color }} aria-pressed={picked.includes(e.id)}
+              onClick={() => tap(e.id)} onPointerDown={onDelete && startHold} onPointerUp={endHold} onPointerLeave={endHold} onPointerCancel={endHold} onContextMenu={ev => ev.preventDefault()}>
+              <span className="rail-emo-dot" style={{ background: e.color }} />{e.name}
+            </button>
+            {editing && <button type="button" className="rail-emo-del" aria-label={`Remove ${e.name}`} data-testid="emo-del"
+              onClick={() => { onDelete(e.id); if (picked.includes(e.id)) onToggle(e.id) }}>✕</button>}
+          </span>
+        ))}
+        {onAdd && !draft && !editing && <button type="button" className="rail-emo-add" aria-label="Add a feeling" onClick={() => setDraft({ name: '', color: EMOTION_PALETTE[Math.floor(Math.random() * EMOTION_PALETTE.length)] })}>＋</button>}
+      </div>
+      {editing && <button type="button" className="rail-log" data-testid="emo-done" style={{ marginTop: 10 }} onClick={() => setEditing(false)}>Done</button>}
+      {draft && (
+        <div className="rail-emo-adder">
+          <div className="rail-emo-adder-row">
+            <span className="rail-emo-dot lg" style={{ background: draft.color }} />
+            <input className="rail-emo-input" autoFocus value={draft.name} maxLength={24} placeholder="name a feeling…" aria-label="Feeling name" onChange={ev => setDraft({ ...draft, name: ev.target.value })}
+              onKeyDown={ev => { if (ev.key === 'Enter') add(); if (ev.key === 'Escape') { ev.stopPropagation(); setDraft(null) } }} />
+            <button type="button" className="rail-emo-ok" disabled={!draft.name.trim()} onClick={add}>Add</button>
+          </div>
+          <ColorPickRow colors={EMOTION_PALETTE} value={draft.color} onChange={color => setDraft({ ...draft, color })} />
+        </div>
+      )}
+    </div>
   )
 }
 

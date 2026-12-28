@@ -11,6 +11,33 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-28',
+    summary: 'Feelings are back to how they were',
+    changes: [
+      '“What kind?” under a mood is the rows of pills again, everywhere you log a mood. Tap to pick, hold one to remove some, + to add your own.',
+      'Every feeling you added is still there, and nothing you logged changed. Conditions are still bubbles in folders.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Log time so far logs what you did',
+    changes: [
+      '“Log time so far” and “Log what happened” on a break opened the mood sheet. Now they open the normal add sheet, already set to that stretch, with Saved tasks at the top. What you save is checked off.',
+      'Tapping the length of a break does the same. Moods are still in the blob, or hold the line beside the timeline at the time you mean.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Components: one question about which days, on Save',
+    changes: [
+      'The “This and future days” box under Components is gone. Save asks which days, the same as for anything else that repeats: just this event, or this and all future ones. The box also did nothing if you ticked it after adding a component.',
+      'On later days each component keeps the time it has in the block, so Wind down stays at 10:00 instead of moving up to right after your meds.',
+      'If nothing changed, Save just closes.',
+      'The empty “How did it go?” box is gone from every task. The blob is what asks that. Anything you already wrote, a mood or a photo still shows on that day’s task.',
+      'A long list of reminders wraps inside its row, and no longer pushes “Remind me” out of sight.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Focus Now works on a task with no end time',
     changes: [

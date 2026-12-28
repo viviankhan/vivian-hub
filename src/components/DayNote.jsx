@@ -1,9 +1,10 @@
 // src/components/DayNote.jsx
 // ─────────────────────────────────────────────────────────────
-// "How did it go?" — the note for one task on one day: what it was like, how
-// you felt, and photos. It lives in the task's edit sheet, under the task's
-// own notes, and saves as you type (it isn't part of the task, so it never
-// waits for "Save changes" and a daily task gets a fresh one every day).
+// The note for one task on one day: what it was like, how you felt, and
+// photos. It shows in the task's sheet only once there is something in it.
+// Empty, it's nothing: the blob is what asks how things went (Vivian,
+// 2026-12-27, of the empty box: "pointless as hell"). It saves as you type (it
+// isn't part of the task, so it never waits for Save).
 // What's written here is what the ✨ assistant reads back when you ask
 // "how did jogging feel?".
 // ─────────────────────────────────────────────────────────────
@@ -73,11 +74,14 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
   const onMood = (v) => { const next = mood === v ? null : v; setMood(next); write({ mood: next }) }
   const onPhotos = (ids) => { setPhotos(ids); write({ photos: ids }) }
 
+  // From what was there when this opened, so clearing the words doesn't take the box away.
+  const kept = !!(note?.text?.trim() || note?.mood || note?.photos?.length)
   const icon = taskPhoto(null, { photos, face })
   if (!date || !taskId) return null
   return (<>
     {isMed && <Doses date={date} taskId={taskId} meta={meta} />}
-    <div data-testid="day-note" style={{ marginTop:10, paddingTop:10, borderTop:'1px solid var(--glass-edge)' }}>
+    {!kept && <GuessedWhy note={note} onWrong={() => { setNote({ ...note, why: null }); write({ why: null, whyNot: true }) }} />}
+    {kept && <div data-testid="day-note" style={{ marginTop:10, paddingTop:10, borderTop:'1px solid var(--glass-edge)' }}>
       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline', gap:8 }}>
         <div style={{ fontSize:12, fontWeight:700, letterSpacing:.3, color:'var(--muted)', textTransform:'uppercase' }}>
           {prettyDay(date)} · {isMed ? 'How are you doing?' : 'How did it go?'}
@@ -96,7 +100,7 @@ export default function DayNote({ date, taskId, title = '', time = '', durationM
       {/* The first one is this task's icon that day. */}
       {icon && <button type="button" className="face-move" onClick={() => setMoving(true)}><PhotoFace value={icon} size={34} /> Move photo</button>}
       {moving && <MovePhotoIcon value={icon} onClose={() => setMoving(false)} onDone={at => { const next = { id: photos[0], ...at }; setFace(next); write({ face: next }); setMoving(false) }} />}
-    </div>
+    </div>}
   </>)
 }
 
