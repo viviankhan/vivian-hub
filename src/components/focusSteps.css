@@ -5,6 +5,8 @@
   position: fixed; inset: 0; z-index: 800; background: linear-gradient(165deg, var(--fb), var(--fd)); color: #fff;
   padding: max(64px, calc(env(safe-area-inset-top) + 56px)) 20px max(28px, env(safe-area-inset-bottom));
   display: flex; flex-direction: column; align-items: center; overflow-y: auto; overflow-x: hidden;
+  /* Pulling down at its top moves nothing behind it. */
+  overscroll-behavior: contain;
   font-family: 'DM Sans', sans-serif;
 }
 .fs-screen button { font-family: inherit; color: inherit; cursor: pointer; }
@@ -13,8 +15,8 @@
 .fs { width: 100%; max-width: 420px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; }
 .fs-ring { position: relative; flex-shrink: 0; width: 240px; height: 240px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
 /* The last tick: the pieces spin, close up into one ring, and a ripple goes out. */
-.fs-spin { animation: fs-spin 1.5s .7s cubic-bezier(.45, 0, .15, 1) both; }
-@keyframes fs-spin { 50% { scale: 1.07; } to { rotate: 720deg; } }
+.fs-spin { animation: fs-spin 1.5s .7s cubic-bezier(.45, 0, .15, 1) both; transform-origin: 50% 50%; }
+@keyframes fs-spin { from { transform: rotate(0deg) scale(1); } 50% { transform: rotate(360deg) scale(1.07); } to { transform: rotate(720deg) scale(1); } }
 .fs-spin .fs-whole { animation: fs-whole .6s 1.5s ease-out both; }
 @keyframes fs-whole { from { opacity: 0; } }
 .fs-burst { transform-origin: 120px 120px; animation: fs-burst .8s 2s ease-out both; }

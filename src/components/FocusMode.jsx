@@ -18,9 +18,10 @@ function fmt12(t) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`
 }
 function two(n) { return String(n).padStart(2, '0') }
+// The clock time `mins` after `time`, past midnight too (10:00 PM + 130 min is 12:10 AM, not 11:59 PM).
 function addMin(time, mins) {
   const [h, m] = time.split(':').map(Number)
-  const t = Math.min(h * 60 + m + mins, 23 * 60 + 59)
+  const t = (h * 60 + m + mins) % 1440
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
 export default function FocusMode({ pushUndo = null, markAt = null, onMissed = null, title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, timerFrom = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, onRemoveSub, onRemoveStep = null, onOwnStep, onAddStep, shelf = null, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
