@@ -47,7 +47,7 @@ const EDIT_LOG = [
     date: '2026-12-28',
     summary: 'The Assistant’s missing-date warning is short',
     changes: [
-      'When the Assistant isn’t sure of a date, it says “Which day?” or “Pick a day”. Tap it to set the day.',
+      'When the Assistant isn’t sure of a date, it says “Which day?” or “Pick a day”. Tap it to set the day. It doesn’t show a guessed day beside the question.',
       'A new look for the rest of the Assistant was live for a few minutes and is taken back out.',
     ],
   },
