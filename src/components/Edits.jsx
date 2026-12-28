@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'The coin you pick counts for similar tasks, and all five are there',
+    changes: [
+      'Tap a coin in the jar and you can pick any of the five, drawn as they are in the jar: copper, silver, gold, rose gold, and opal, the rainbow one. Before there were only three circles.',
+      'What you pick was already remembered, but only for a task with exactly the same name. Now it also counts for similar ones: what you picked for Khan Academy MCAT Prep goes for MCAT study too. If one is off, tap its coin and pick, and that always wins.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Feelings are back to how they were',
     changes: [
       '“What kind?” under a mood is the rows of pills again, everywhere you log a mood. Tap to pick, hold one to remove some, + to add your own.',

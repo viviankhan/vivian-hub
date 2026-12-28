@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { askTilt, needsTiltPermission } from './DayCoin.jsx'
 import { themeRgb } from './LiveSky.jsx'
+import { COINS, OPAL } from '../lib/coinJar.js'
 import { drawLeaf, newLeaf } from '../lib/leafShapes.js'
 import { calmed } from '../lib/ground.js'
 import { turfNow } from '../lib/camp.js'
@@ -265,7 +266,8 @@ export default function Ground({ ground, rain = 0, snowing = 0, wind = .3, storm
       <button type="button" className="jar-ask" data-testid="jar-ask" aria-label={`${jar.total} saved up for tonight’s medal`} aria-expanded={open === 'jar'} onClick={() => setOpen(open === 'jar' ? null : 'jar')} />
       {open === 'jar' && <p className="jar-word" data-testid="jar-word">{jar.total} saved up</p>}
       {picked && <div className="jar-word" data-testid="jar-word" role="group" aria-label={`How much ${picked.title} counts`}><span>{picked.title}</span>
-        {[[1, 'A little'], [3, 'More'], [5, 'A lot']].map(([w, word]) => { const on = (picked.worth <= 1 ? 1 : picked.worth <= 3 ? 3 : 5) === w; return <button key={w} type="button" aria-label={word} aria-pressed={on} onClick={() => jar.onWorth(picked.title, w)}><i style={{ width: 9 + w * 2.6, height: 9 + w * 2.6 }} /></button> })}</div>}
+        {COINS.map(({ name, tones: [hi, mid, low] }, i) => <button key={name} type="button" aria-label={name} aria-pressed={picked.worth === i + 1} onClick={() => jar.onWorth(picked.title, i + 1)}>
+          <i style={{ width: 14 + i * 2, height: 14 + i * 2, '--low': low, background: i === 4 ? `conic-gradient(${OPAL})` : `linear-gradient(135deg, ${hi}, ${mid} 55%, ${low})` }} /></button>)}</div>}
     </div>}
     </div>
   </>

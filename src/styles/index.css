@@ -2997,12 +2997,13 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
 @media (prefers-reduced-motion: reduce) { .behind-jar > div { transition: none; } }
 .jar-ask { position: absolute; left: 50%; bottom: calc(var(--jar-top, 230px) - 150px); width: 112px; height: 130px; margin-left: -56px; padding: 0; border: 0; border-radius: 24px; background: none; }
 .ground-box .jar-ask { pointer-events: none; }   /* for the keyboard and screen readers; a finger taps the glass itself */
-.jar-word { position: absolute; z-index: 2; left: 50%; bottom: var(--jar-top, 230px); translate: -50% 0; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 32px); margin: 0; padding: 4px 14px; min-height: 36px; box-sizing: border-box; border-radius: 99px; font-size: .86rem; font-weight: 600; color: var(--forest); white-space: nowrap;
+.jar-word { position: absolute; z-index: 2; left: 50%; bottom: var(--jar-top, 230px); translate: -50% 0; display: flex; align-items: center; gap: 1px; max-width: calc(100% - 32px); margin: 0; padding: 4px 8px 4px 14px; min-height: 36px; box-sizing: border-box; border-radius: 99px; font-size: .86rem; font-weight: 600; color: var(--forest); white-space: nowrap;
   background: color-mix(in srgb, var(--teal) 12%, var(--card-bg, #fffdfb)); box-shadow: 0 4px 16px color-mix(in srgb, var(--forest) 18%, transparent); }
 .jar-word span { overflow: hidden; text-overflow: ellipsis; margin-right: 6px; }
-.jar-word button { flex: none; display: grid; place-items: center; width: 34px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; }
-.jar-word button i { border-radius: 50%; border: 1.6px solid var(--teal); box-sizing: border-box; }
-.jar-word button[aria-pressed=true] i { background: var(--teal); }
+.jar-word button { flex: none; display: grid; place-items: center; width: 29px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* The coins themselves, as they are in the jar. The one it is has a ring. */
+.jar-word button i { border-radius: 50%; border: 1px solid var(--low); box-sizing: border-box; }
+.jar-word button[aria-pressed=true] i { outline: 2px solid var(--teal); outline-offset: 2px; }
 /* Nothing is moving it: it sways by itself. Registered so the two numbers can be animated. */
 @property --tx { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --ty { syntax: '<number>'; inherits: true; initial-value: 0; }
