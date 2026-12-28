@@ -14,7 +14,7 @@ import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import { TaskTimeFields } from './TaskSchedule.jsx'
 import { besideTask, dayRows } from '../lib/nextTo.js'
-import { currentOpenTimer, finishOpenTimer, newOpenTimer } from '../lib/openEndedTask.js'
+import { currentOpenTimer, finishOpenTimer, newOpenTimer, timerRunning } from '../lib/openEndedTask.js'
 import MiniCalendar from './MiniCalendar.jsx'
 import { nowProgress, taskProgress, splitTimePrefix, detachedOccurrenceId } from '../lib/occurrences.js'
 import { Icon, IconPicker, InlineIcon } from './IconPicker.jsx'
@@ -1274,7 +1274,9 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     medTouched.current && isMed, recordValues, extraSlots])
   const opened = useRef(draft)
   const edited = draft !== opened.current
-  const canFocus = !!onFocus && !!timeProg && !repeatOn && !block && !!nowProgress(date, time, durationMins, existing?.startedAt)
+  const canFocus = !!onFocus && !repeatOn && !block && (timerRunning(existing)
+    ? date === existing.date && time === existing.time?.slice(0, 5) && !durationMins   // no end time: its timer is running
+    : !!timeProg && !!nowProgress(date, time, durationMins, existing?.startedAt))
   const [focusing, setFocusing] = useState(false)
   const typedInside = useRef({})   // a step being typed inside another, by that step's id
   // A step typed but not yet added goes in with the rest, so the effect runs

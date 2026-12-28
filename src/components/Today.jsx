@@ -8,7 +8,7 @@ import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { sleepSpans } from '../lib/dayLanes.js'
 import { sleepBandRecord, sleepBandWindow } from '../lib/sleep.js'
-import { currentOpenTimer, finishOpenTimer } from '../lib/openEndedTask.js'
+import { currentOpenTimer, finishOpenTimer, openTimerMs } from '../lib/openEndedTask.js'
 import { Fragment, useState, useEffect, useRef, useMemo, useLayoutEffect } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
 import ScrollJump from './ScrollJump.jsx'
@@ -919,7 +919,7 @@ const fmtRun = ms => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`
 }
 // Count in the task's own timeline row, without re-rendering the rest of the day.
-function OpenEndedTimerLine({ task, onEnd, busy }) {
+function OpenEndedTimerLine({ task, breaks = null, onEnd, busy }) {
   const start = task.openEndedTimer.startAt
   const [clock, setClock] = useState(Date.now)
   useEffect(() => {
@@ -938,7 +938,7 @@ function OpenEndedTimerLine({ task, onEnd, busy }) {
   return (
     <section data-testid="open-ended-timer" aria-label={`Running timer: ${task.text}`}
       style={{ display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:7, margin:'5px 0 1px' }}>
-      <span style={{ color:'var(--teal)', fontSize:12, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>Running · {fmtRun(clock - start)}</span>
+      <span style={{ color:'var(--teal)', fontSize:12, fontWeight:700, fontVariantNumeric:'tabular-nums' }}>{breaks?.pausedAt ? 'Paused' : 'Running'} · {fmtRun(openTimerMs(start, breaks || {}, clock))}</span>
       <button type="button" disabled={busy} onClick={event=>{ event.stopPropagation(); onEnd() }}
         style={{ minHeight:44, flexShrink:0, padding:'0 12px', border:0, borderRadius:9, color:'white', background:'var(--teal)', fontWeight:700 }}>
         {busy ? 'Saving…' : 'End now'}
@@ -1199,7 +1199,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && <TaskCheck name={title} done={isDone} missed={notDone === 'marked'} held={held} color={color} onDone={onToggle} onMissed={onMissed} style={{ marginTop:1 }} />}
           </div>
           {task.openEndedTimer && task.openEndedTimer.endAt == null && onEndOpenTimer &&
-            <OpenEndedTimerLine task={{ ...task, text:title }} onEnd={onEndOpenTimer} busy={openTimerBusy} />}
+            <OpenEndedTimerLine task={{ ...task, text:title }} breaks={pauseData} onEnd={onEndOpenTimer} busy={openTimerBusy} />}
           {task.note && <div style={{ fontSize:12, color:'var(--muted)', marginTop:3, lineHeight:1.4 }}>{task.note}</div>}
           {clash && !clash.kept && <ClashFlag clash={clash} />}
           {(catLabel || task.subCount>0) && <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
@@ -1220,7 +1220,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
             </button>) })}
           {/* Above the steps, so a long checklist never pushes them down. */}
           <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
-            {!(task.openEndedTimer && task.openEndedTimer.endAt == null) && (isCurrent || isOverdue || (offerStartNow && task.subCount>0 && !isDone)) && timeMins!==null && onFocus && (
+            {(isCurrent || (!openTimerPending && (isOverdue || (offerStartNow && task.subCount>0 && !isDone)))) && timeMins!==null && onFocus && (
               <button type="button" onClick={e=>{ e.stopPropagation(); onFocus() }}
                 style={{ marginTop:9, padding:'7px 14px', borderRadius:9, border:'none', background:color, color:iconColorOn(color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontSize:11, fontWeight:700, display:'inline-flex', alignItems:'center', gap:5 }}>
                 <TargetIcon /> Focus Now
@@ -5006,7 +5006,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // the tasks after it, so it opens on the task as it is now.
   const focusableNow = (id) => {
     const t = isToday ? renderTasks.find(x => x.id === id && x._status === 'current' && x._mins != null) : null
-    return t && !effectiveDone(t) && !(t.openEndedTimer && t.openEndedTimer.endAt == null) ? t : null
+    return t && !effectiveDone(t) ? t : null
   }
   useEffect(() => {
     if (!focusNext || editing || shiftPlan) return
@@ -5883,15 +5883,24 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // Show the wellness rail for today and any past day (a read-only record of
   // what was tracked then); future days have nothing to show, so no rail.
   const [timerBusy, setTimerBusy] = useState({})
-  const requestEndTimer = async (task) => {
-    const changes = finishOpenTimer(task)
-    if (!changes || timerBusy[task.id] || !updateCommitment) return
+  // `opts` go with the tick, from Focus. Ended on a break, it ended when the break began.
+  const requestEndTimer = async (row, opts = {}) => {
+    const task = { ...row, date:dateKey, time:row._time, done:effectiveDone(row) }
+    const key = pauseKeyFor(task)
+    const changes = finishOpenTimer(task, focusPausesNow.current[key]?.pausedAt || Date.now())
+    if (!changes || timerBusy[task.id] || !updateCommitment) return false
     setTimerBusy(busy => ({ ...busy, [task.id]:true }))
     try {
-      await updateCommitment(task.id, changes)
+      if (await updateCommitment(task.id, changes, opts) === false) return false
+      if (focusPausesNow.current[key]) { const next = { ...focusPausesNow.current }; delete next[key]; persistFocusPauses(next) }
+      return true
     } finally {
       setTimerBusy(busy => ({ ...busy, [task.id]:false }))
     }
+  }
+  // Mark done and End now in Focus, on a task with no end time: both end its timer.
+  const endTimerInFocus = async (task, count) => {
+    if (await requestEndTimer(task, { keepSteps: true, note: finishedNote(task, count) })) closeFocus(task, { ended:true })
   }
   // ── The one line above the timeline (lib/oneLine.js) ──────────
   // Everything Today would say or ask, with what the rest of Bloom sent. One
@@ -6482,7 +6491,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
                   sameTimeAs={null}
                   clash={clashProp}
                   shownMins={shownMins} underLayer={underLayerAt(task,i)}
-                  onEndOpenTimer={() => requestEndTimer({ ...task, date:dateKey, time:task._time, done:effectiveDone(task) })}
+                  onEndOpenTimer={() => requestEndTimer(task)}
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={partPositions[task.id] || (task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now()) ? null : (mins) => dragMoveTo(task, mins)}
                   stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onRemoveNested={(sid, cid)=>removeNestedStep(task,sid,cid)} onRemoveStep={canRemoveStep(task) ? (sid, scope)=>removeStep(task,sid,scope) : null} onOwnStep={(sid, cid, scope)=>makeOwnStep(task,sid,cid,scope)} onAddNested={(sid, text, scope) => addNestedStep(task, sid, text, scope)} asksDays={repeats(task)} splitOffer={toSplit?.task.id === task.id ? toSplit : null} onSplit={splitStep} onKeepTogether={keepStepWhole}
@@ -6593,6 +6602,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       {focusTask&&<div style={{ display:'contents' }} inert={shiftPlan ? '' : undefined}><FocusMode
         preview={!isRunning(focusLive) && !effectiveDone(focusLive)}
         startedAt={focusPauses[pauseKeyFor(focusTask)]?.startedAt || null}
+        timerFrom={runningOpen(focusLive) ? focusLive.openEndedTimer.startAt : null}
         onStart={()=>handleShiftToNow(focusLive)}
         title={focusTask.title || stripTimePrefix(focusTask.label)}
         icon={focusTask.icon || (categories||[]).find(x=>x.id===focusTask.tag)?.icon || ''}
@@ -6620,11 +6630,11 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
         onRemoveStep={canRemoveStep(focusLive || focusTask) ? (sid, scope)=>removeStep(focusLive || focusTask, sid, scope) : null}
         onOwnStep={(sid, cid, scope)=>makeOwnStep(focusLive || focusTask, sid, cid, scope)}
-        onDone={(count)=>{ if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true, { keepSteps: true, note: finishedNote(focusTask, count) }); closeFocus(focusTask) }}
+        onDone={(count)=>{ if (runningOpen(focusLive)) { endTimerInFocus(focusLive, count); return } if(!effectiveDone(focusTask)) syncToggle(focusTask.id, focusTask.label, focusTask.tag, focusTask.isCommitment?null:dateKey, true, { keepSteps: true, note: finishedNote(focusTask, count) }); closeFocus(focusTask) }}
         onPause={()=>pauseFocus(focusTask)}
         onResume={()=>resumeFocus(focusTask)}
         endNowTrims={!!((focusLive || focusTask).isCommitment && (focusLive || focusTask)._dur && !partPositions[(focusLive || focusTask).id])}
-        onEndNow={({elapsedMins, count})=>handleEndNow(focusLive || focusTask, elapsedMins, count)}
+        onEndNow={({elapsedMins, count})=>runningOpen(focusLive) ? endTimerInFocus(focusLive, count) : handleEndNow(focusLive || focusTask, elapsedMins, count)}
         onClose={()=>closeFocus(focusTask)} /></div>}
       {shiftPlan&&<ShiftChooser plan={shiftPlan} routines={routines}
         onApply={(ids)=>{

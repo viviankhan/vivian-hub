@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { newOpenTimer, currentOpenTimer, finishOpenTimer } from '../src/lib/openEndedTask.js'
+import { newOpenTimer, currentOpenTimer, finishOpenTimer, openTimerMs, timerRunning } from '../src/lib/openEndedTask.js'
 
 const task = {date:'2026-12-15', time:'08:00'}
 const scheduledAt = Date.parse('2026-12-15T08:00:00')
@@ -16,4 +16,10 @@ assert.deepEqual(finishOpenTimer(saved, scheduledAt + 93000), {
 })
 assert.equal(finishOpenTimer(saved, scheduledAt + 3000).durationMins, 0, 'do not fabricate a minute for a brief run')
 assert.equal(finishOpenTimer({...saved, openEndedTimer:{...timer, endAt:scheduledAt+1}}, scheduledAt+2), null, 'double-end must not overwrite end')
+assert.equal(openTimerMs(1000, {}, 61000), 60000)
+assert.equal(openTimerMs(1000, { pauses: [{ from: 11000, to: 21000 }] }, 61000), 50000, 'a break is not counted')
+assert.equal(openTimerMs(1000, { pausedAt: 31000 }, 61000), 30000, 'it holds still on a break')
+assert.equal(timerRunning(saved, scheduledAt - 1), false)
+assert.equal(timerRunning(saved, scheduledAt + 1), true)
+assert.equal(timerRunning({ ...saved, openEndedTimer: { ...timer, endAt: scheduledAt + 1 } }, scheduledAt + 2), false)
 console.log('open-ended timer tests passed')
