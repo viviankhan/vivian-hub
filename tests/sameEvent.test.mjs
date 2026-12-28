@@ -18,8 +18,8 @@ const opts = { owner: ['Vivian'] }
 
 console.log('\n— the same visit —')
 eq('"Vivian\'s appointment" is the 8:30 Consultation', isSameEvent({ title: "Vivian's appointment", date: '2026-11-13', time: '08:30', durationMins: 60 }, consult, opts), true)
-eq('the doubled Weinhold consultation', isSameEvent(c('Consultation with Megan Weinhold, APRN, C.N.P.', '2026-11-09', '07:45'), c('Consultation with Megan Weinhold, APRN, C.N.P.', '2026-11-09', '07:45:00'), opts), true)
-eq('"Weinhold visit" at 7:50 is that consultation', isSameEvent({ title: 'Weinhold visit', date: '2026-11-09', time: '07:50', durationMins: 60 }, c('Consultation with Megan Weinhold, APRN, C.N.P.', '2026-11-09', '07:45:00'), opts), true)
+eq('the doubled Ellery consultation', isSameEvent(c('Consultation with Nora Ellery, APRN, C.N.P.', '2026-11-09', '07:45'), c('Consultation with Nora Ellery, APRN, C.N.P.', '2026-11-09', '07:45:00'), opts), true)
+eq('"Ellery visit" at 7:50 is that consultation', isSameEvent({ title: 'Ellery visit', date: '2026-11-09', time: '07:50', durationMins: 60 }, c('Consultation with Nora Ellery, APRN, C.N.P.', '2026-11-09', '07:45:00'), opts), true)
 eq('no length given: still the same', isSameEvent({ title: 'Appointment', date: '2026-11-13', time: '08:30' }, consult, opts), true)
 
 eq('anyone\'s appointment, no owner given', isSameEvent({ title: "Mom's appointment", date: '2026-11-13', time: '08:30', durationMins: 60 }, consult), true)
@@ -28,9 +28,9 @@ console.log('\n— different things —')
 eq('a different day', isSameEvent({ title: "Vivian's appointment", date: '2026-11-12', time: '08:30', durationMins: 60 }, consult, opts), false)
 eq('an hour later', isSameEvent({ title: "Vivian's appointment", date: '2026-11-13', time: '09:30', durationMins: 60 }, consult, opts), false)
 eq('a much longer thing at the same time', isSameEvent({ title: 'Appointment', date: '2026-11-13', time: '08:30', durationMins: 180 }, consult, opts), false)
-eq('double-booked: lab meeting vs class', isSameEvent({ title: 'Weyand lab meeting', date: '2026-08-31', time: '13:00', durationMins: 60 }, c('BLOW class', '2026-08-31', '13:00'), opts), false)
+eq('double-booked: lab meeting vs class', isSameEvent({ title: 'Okafor lab meeting', date: '2026-08-31', time: '13:00', durationMins: 60 }, c('BLOW class', '2026-08-31', '13:00'), opts), false)
 eq('a named thing vs a generic one', isSameEvent({ title: 'Dentist', date: '2026-11-13', time: '08:30', durationMins: 60 }, consult, opts), false)
-eq('"Lab meeting: Geoff" vs "Coffee with Danya"', isSameEvent(c('Lab meeting: Geoff', '2026-11-06', '08:30', 90), c('Coffee with Danya', '2026-11-06', '08:30', 90), opts), false)
+eq('"Lab meeting: Miles" vs "Coffee with Rosa"', isSameEvent(c('Lab meeting: Miles', '2026-11-06', '08:30', 90), c('Coffee with Rosa', '2026-11-06', '08:30', 90), opts), false)
 
 console.log('\n— finding it —')
 eq('finds the consultation among the day', findSameEvent({ title: "Vivian's appointment", date: '2026-11-13', time: '08:30', durationMins: 60 },

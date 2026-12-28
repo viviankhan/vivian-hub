@@ -126,7 +126,7 @@ console.log('\n— what Bloom asks —')
     t('e', 'Gym', '2026-12-07T13:00'),               // ended 14:00, grace 30 → missed
   ]
   eq('one marked as not done isn’t asked about again', M.missedTasks(tasks.map(t => ({ ...t, notDone: true })), { now, graceMins: 30, studyWords: ['mcat'] }).length, 0)
-  eq('one-tap app names: short, used twice, not taken off', M.appAskLabels({ 'Bloom dev': 7, 'Depressing horrible talking with a misogynist': 2, 'work': 2, 'Ethan Chat': 1, 'Scrolling': 2 }, ['Scrolling']), ['Bloom dev', 'work'])
+  eq('one-tap app names: short, used twice, not taken off', M.appAskLabels({ 'Bloom dev': 7, 'Long and tiring talk with a stranger': 2, 'work': 2, 'Omar Chat': 1, 'Scrolling': 2 }, ['Scrolling']), ['Bloom dev', 'work'])
   const misses = M.missedTasks(tasks, { now, graceMins: 30, studyWords: ['mcat'] })
   eq('over, not done, not a block', misses.map(m => [m.title, m.study]), [['MCAT practice', true], ['Gym', false]])
 
@@ -151,15 +151,15 @@ console.log('\n— what kind of place —')
   eq('a restaurant, from the map', K.kindFromOsm({ category: 'amenity', type: 'restaurant' }), 'food')
   eq('a climbing gym, from the map', K.kindFromOsm({ category: 'leisure', type: 'sports_centre', tags: { sport: 'climbing' } }), 'exercise')
   eq('a campus is not "studying"', K.kindFromOsm({ category: 'amenity', type: 'university' }), '')
-  eq('from the name', ['Roca Climbing Gym', 'Five Guys', "Mom's place", 'Home', 'Home Depot', 'Maple Court Apartments'].map(K.kindFromName), ['exercise', 'food', 'people', 'home', '', ''])
+  eq('from the name', ['Summit Climbing Gym', 'Five Guys', "Mom's place", 'Home', 'Home Depot', 'Maple Court Apartments'].map(K.kindFromName), ['exercise', 'food', 'people', 'home', '', ''])
   eq('what you chose wins', K.placeKind({ name: 'Five Guys', chosen: 'work', osm: 'food' }), 'work')
   eq('written down', [
-    K.describeStay({ label: 'Roca Climbing Gym, Rochester', kind: 'exercise', sport: 'climbing' }).text,
-    K.describeStay({ label: 'Roca Climbing Gym', kind: 'exercise' }).title,
+    K.describeStay({ label: 'Summit Climbing Gym, Rochester', kind: 'exercise', sport: 'climbing' }).text,
+    K.describeStay({ label: 'Summit Climbing Gym', kind: 'exercise' }).title,
     K.describeStay({ label: 'Five Guys', kind: 'food' }).text,
     K.describeStay({ label: "Mom's place", kind: 'people' }).text,
     K.describeStay({ label: 'Home', kind: 'home' }).text,
-  ], ['Climbed at Roca Climbing Gym', 'Climbing at Roca Climbing Gym', 'Ate at Five Guys', "At Mom's place", 'At home'])
+  ], ['Climbed at Summit Climbing Gym', 'Climbing at Summit Climbing Gym', 'Ate at Five Guys', "At Mom's place", 'At home'])
 
   const from = ms('2026-12-06T00:00'), to = ms('2026-12-07T00:00'), now = ms('2026-12-06T23:00')
   const stops = [
@@ -168,12 +168,12 @@ console.log('\n— what kind of place —')
     { key: null, name: '', lat: 45.4429, lng: -87.8917, start: ms('2026-12-06T18:40'), end: ms('2026-12-06T18:48') },
     { key: 'mom', name: "Mom's place", kind: 'people', lat: 45.4529, lng: -87.9017, start: ms('2026-12-06T18:48'), end: null },
   ]
-  const names = { '45.4329': 'Roca Climbing Gym', '45.4429': 'Five Guys' }
+  const names = { '45.4329': 'Summit Climbing Gym', '45.4429': 'Five Guys' }
   const rows = dayPath(stops, { from, to, now, nameOf: (lat) => names[String(lat)] || '',
     kindOf: ({ stop, label }) => ({ kind: K.placeKind({ name: label, chosen: stop.kind || '' }), sport: '' }) })
-  eq('rows carry their kind', rows.map(r => [r.label, r.placeKind]), [['Home', 'home'], ['Roca Climbing Gym', 'exercise'], ['On the way', 'food'], ["Mom's place", 'people']])
+  eq('rows carry their kind', rows.map(r => [r.label, r.placeKind]), [['Home', 'home'], ['Summit Climbing Gym', 'exercise'], ['On the way', 'food'], ["Mom's place", 'people']])
   const logs = K.activityLogs(rows, { dateKey: '2026-12-06' })
-  eq('the gym is logged; home, the drive-by and where you still are are not', logs.map(l => [l.title, l.mins, l.date]), [['Climbing at Roca Climbing Gym', 100, '2026-12-06']])
+  eq('the gym is logged; home, the drive-by and where you still are are not', logs.map(l => [l.title, l.mins, l.date]), [['Climbing at Summit Climbing Gym', 100, '2026-12-06']])
   eq('and only once', K.activityLogs(rows, { dateKey: '2026-12-06', logged: { [logs[0].id]: 1 } }), [])
 }
 

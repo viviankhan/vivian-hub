@@ -272,11 +272,11 @@ ${images.length > 1 ? `- The ${images.length} photos were sent TOGETHER because 
 - A text or email that MOVES, cancels, or changes a plan the user already has ("something came up tomorrow, could we do Friday at 10 instead?", "pushing our call to 3") is about an EXISTING task, not a new one. Find it in THE USER'S CURRENT TASKS — by the person it's with first, then the day and time it was on — and reschedule it to the new date and time both sides settled on (the last agreed time in the thread wins). Never also create a copy at the new time.
 - APPOINTMENT LISTS (a patient portal like MyChart or the Mayo Clinic app, a booking app, a list of upcoming visits): every appointment card is its own create action — never merge two cards, and never stop after the first few.
   - People scroll and screenshot as they go, so the screenshots OVERLAP: the same card appears on two or three of them, often cut off at the top or bottom, or blurred behind a floating header or tab bar. Make exactly ONE action per distinct appointment. The same date AND the same time is the same appointment, wherever it appears; combine what each copy shows.
-  - Two cards on the same day at DIFFERENT times are two different appointments — keep both, even when their titles match. Example: "Wed, Oct 7 · Arrive by 1:45 PM · OBG Procedure" and "Wed, Oct 7 · Arrive by 2:15 PM · OBG Procedure" are TWO actions.
+  - Two cards on the same day at DIFFERENT times are two different appointments — keep both, even when their titles match. Example: "Wed, Oct 7 · Arrive by 1:45 PM · Dental Procedure" and "Wed, Oct 7 · Arrive by 2:15 PM · Dental Procedure" are TWO actions.
   - Before planning, fill "seen": go through every photo, top to bottom, and list every appointment card whose date and time you can read — {"date":"YYYY-MM-DD","time":"HH:MM","title":"what the card calls it"}. Repeats across overlapping photos are fine there. Then make one action for each distinct date + time in "seen".
   - A partly hidden card still counts when its date and time can be read; skip it only if its date or time can't be read on any screenshot.
   - "Arrive by", "Check in by", or "Arrival time" is when the user must be there: that is the task's time. Ignore countdowns like "PreCheck-In available in 28 days" when choosing the date.
-  - Title it after the visit itself plus who or what it's with: "Ultrasound Pelvis Exam", "OB/GYN consult with Megan Weinhold, APRN", "Rheumatology consultation", "Video visit with Dr. Jissy Cyriac". Use the department when no provider is named.
+  - Title it after the visit itself plus who or what it's with: "Hearing Exam", "Eye consult with Nora Ellery, APRN", "Allergy consultation", "Video visit with Dr. Omar Linden". Use the department when no provider is named.
   - description: department, building, floor, and desk exactly as written; the provider; whether it's a video visit; the PreCheck-In status. durationMins 60 unless a length is shown.
 - A time-zone label printed beside a time (CST, CDT, EST, PT…) is just the clock reading — use the time exactly as printed and don't convert it.
 ${command ? "- The user's instruction below says what to do with the photo; where they disagree, the instruction wins." : '- The user sent the photo with no instruction: just schedule what it describes.'}
@@ -326,7 +326,7 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
 - create — a new single-day TASK (something to do on one day):
   {"kind":"create","title":"Dentist","date":"2026-08-25","dateFrom":"Tues Aug 25","time":"15:00","durationMins":60,"categoryIds":[],"description":"Bring insurance card","icon":"tooth","subtasks":[{"text":"call to confirm","done":false}],"reminders":[]}
 - event — a multi-day calendar EVENT spanning a range of days (a trip, a vacation, someone away/out, a conference — anything covering more than one day or phrased as an absence/trip/period). date is the START day, endDate the END day:
-  {"kind":"event","title":"Danya trip to Mexico","date":"2026-08-14","dateFrom":"14–18th","endDate":"2026-08-18","endFrom":"18th","allDay":true}
+  {"kind":"event","title":"Rosa trip to Mexico","date":"2026-08-14","dateFrom":"14–18th","endDate":"2026-08-18","endFrom":"18th","allDay":true}
 - create in the INBOX — a task with no day yet, waiting until the user gives it one. inbox:true, date "", time "", and keep its length:
   {"kind":"create","title":"Refill LN2","inbox":true,"date":"","dateFrom":"","time":"","durationMins":20,"categoryIds":[],"description":"","icon":"flask","subtasks":[],"reminders":[]}
 - create that REPEATS — add a "repeat" object. Birthdays and anniversaries are ALWAYS yearly; "every Monday and Wednesday" is weekly with those days; "every day"/"daily" is daily; "on the 1st of every month" is monthly; "every other week" is interval 2. date is the FIRST occurrence on or after today (for a birthday, its next date). endDate only when an end is stated:
@@ -337,7 +337,7 @@ Each action object is one of these shapes. COPY the shape and fill in EVERY fiel
 - addSubtasks — add subtasks to an EXISTING task (use a taskId from the list above):
   {"kind":"addSubtasks","taskId":"<existing id>","subtasks":[{"text":"read chapter 4","done":true}]}
 - addDetails — add details to an EXISTING task's notes (where, how to join, who's presenting/hosting, IDs, passcodes, contact):
-  {"kind":"addDetails","taskId":"<existing id>","details":["In person: IERB Auditorium","Teams: https://…; Meeting ID 223 086; Passcode 5Jv9","Presenter: James Han, Ph.D.","Host: Dr. Kita"]}
+  {"kind":"addDetails","taskId":"<existing id>","details":["In person: Main Auditorium","Teams: https://…; Meeting ID 123 456; Passcode Ex1","Presenter: Sam Rowe, Ph.D.","Host: Dr. Marsh"]}
 - setDone — mark an existing task complete/incomplete:
   {"kind":"setDone","taskId":"<existing id>","done":true}
 - reschedule — change an existing task's date/time:
@@ -370,10 +370,10 @@ Rules:
 - Write "summary" as one plain-language sentence a person can confirm at a glance.${nick ? ` The user goes by "${nick}". Use that name for them only where a name is needed.` : ''}${pronouns ? ` The user's pronouns are ${pronouns}; use them whenever you write about the user in the third person.` : ''}
 
 EXAMPLE (for a day where today is 2026-08-19):
-Instruction: "Danya 14–18th has a trip to Mexico. Kay is out 23rd and 6 weeks after for a hip replacement."
+Instruction: "Rosa 14–18th has a trip to Mexico. Kay is out 23rd and 6 weeks after for a hip replacement."
 Correct output:
-{"summary":"Add Danya's Mexico trip (Aug 14–18) and Kay's hip-replacement absence (Aug 23 – Oct 4).","actions":[
-  {"kind":"event","title":"Danya trip to Mexico","date":"2026-08-14","endDate":"2026-08-18","allDay":true},
+{"summary":"Add Rosa's Mexico trip (Aug 14–18) and Kay's hip-replacement absence (Aug 23 – Oct 4).","actions":[
+  {"kind":"event","title":"Rosa trip to Mexico","date":"2026-08-14","endDate":"2026-08-18","allDay":true},
   {"kind":"event","title":"Kay out for hip replacement","date":"2026-08-23","endDate":"2026-10-04","allDay":true}
 ]}
 

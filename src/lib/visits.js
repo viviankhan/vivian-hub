@@ -1,14 +1,14 @@
 // src/lib/visits.js
 // ─────────────────────────────────────────────────────────────
 // Where you spent your time, so the ✨ assistant can answer "how long was I at
-// work?", "how long have I been here?" or "how long was I at Roca climbing gym
+// work?", "how long have I been here?" or "how long was I at Summit climbing gym
 // yesterday?" without sending anything anywhere.
 //
 // While Bloom is open (and location memory is on) every position fix is filed
 // into a *stay*: one unbroken stretch at one spot. A fix near one of your
 // places (saved places, recent places, a task's place) is filed under that
 // place's name; a fix somewhere new starts a stay at that spot, which is then
-// named by a one-off reverse geocode ("Roca Climbing Gym, Seattle"), so a gym
+// named by a one-off reverse geocode ("Summit Climbing Gym, Seattle"), so a gym
 // you never saved can still be asked about by name.
 //
 // The honest limit: a web app can't see your location while it's closed. A
@@ -184,7 +184,7 @@ export function parsePlaceQuestion(text, now) {
   return { ask, target, scope, ongoing }
 }
 
-// How well a place name answers a target ("work", "roca climbing gym").
+// How well a place name answers a target ("work", "summit climbing gym").
 // 0 = not it.
 export function nameScore(name, target) {
   const n = norm(name), t = norm(target)

@@ -76,9 +76,9 @@ eq('caught once only', T.pendingTodos({ ...base, caught: { [`sub:r-1/s1/${subId}
 eq('old sub-steps are left alone', T.pendingTodos({ ...base, nowMs: made + 5 * 86400000 }).length, 0)
 eq('the key', T.pendingTodos(base)[0].key, `sub:r-1/s1/${subId}`)
 
-const dayTask = { id: 'c-day', text: 'Lab', date: '2026-12-10', done: false, subtasks: [{ id: 'x', text: 'need to order more FACS tubes', done: false }], description: 'Remember to email Jacob\nthaw went fine' }
+const dayTask = { id: 'c-day', text: 'Lab', date: '2026-12-10', done: false, subtasks: [{ id: 'x', text: 'need to order more FACS tubes', done: false }], description: 'Remember to email Felix\nthaw went fine' }
 const p2 = T.pendingTodos({ tasks: [dayTask], today: '2026-12-10' })
-eq('checklist and notes on a day', p2.map(p => [p.from.kind, p.todo, p.ready]), [['check', 'order more FACS tubes', false], ['desc', 'email Jacob', false]])
+eq('checklist and notes on a day', p2.map(p => [p.from.kind, p.todo, p.ready]), [['check', 'order more FACS tubes', false], ['desc', 'email Felix', false]])
 eq('ready when the task is ticked', T.pendingTodos({ tasks: [{ ...dayTask, done: true }], today: '2026-12-10' }).map(p => p.ready), [true, true])
 eq('Inbox checklists are saved already', T.pendingTodos({ tasks: [{ ...dayTask, date: null }], today: '2026-12-10' }).length, 0)
 

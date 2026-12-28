@@ -4,12 +4,12 @@
 //
 // The assistant is handed screenshots and calendars that repeat what Bloom
 // already has: your Family Calendar's "Vivian's appointment" at 8:30 on
-// Nov 13 is the Rheumatology "Consultation" at 8:30 that came in with the
+// Nov 13 is the Allergy "Consultation" at 8:30 that came in with the
 // Mayo schedule. Adding it again puts the same visit on the day twice.
 //
 // It's the same thing when it's on the same day, starts within a few minutes
 // and runs about as long, AND the titles agree: they share a real word
-// ("Consultation with Megan Weinhold" / "Weinhold visit"), or both are just a
+// ("Consultation with Nora Ellery" / "Ellery visit"), or both are just a
 // kind of appointment ("Vivian's appointment" / "Consultation"). Two different
 // things at the same time — a lab meeting and a class you double-booked —
 // share neither, so both stay and the clash stays visible.

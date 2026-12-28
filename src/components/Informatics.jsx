@@ -207,7 +207,7 @@ export default function Informatics({ commitments = [], recurringTasks = [], com
   const goalTime = useMemo(() => { const goals = goalsMine ? myGoals : [], now = goalProgress({ week: weekEntries, all: allEntries, rank: goalRank, goals, recurringTasks, today: week.to }), months = goalMonths({ all: allEntries, goals, today: week.to }); return { known: goalsKnown, goals, progress: [...now, ...lastProgress({ all: allEntries, goals, today: week.to, not: now.map(x => x.id) })].map(x => ({ ...x, long: months[x.id.replace(/^goal:/, '')] })) } }, [weekEntries, allEntries, goalRank, goalsMine, goalsKnown, myGoals, recurringTasks, week])
   const answerFor = (asked) => {
     if (!asked) return null
-    // "Jacob", "Jacob Ray CLL": everything logged with that person, narrowed
+    // "Felix", "Felix Lane CLL": everything logged with that person, narrowed
     // by any other words in the question.
     const who = findPerson(people, asked)
     if (who) {

@@ -2997,7 +2997,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const renderTimedAll = renderTasks.filter(t => t._mins !== null)
   // Something that runs at the same time as the task before it, and no longer
   // than it, is not a second row under it: it sits INSIDE that task, in the
-  // space beside its pill (Jacob continuing the stain while you're in class).
+  // space beside its pill (Felix continuing the stain while you're in class).
   // Only between plain tasks in the same band; a container block keeps its own
   // nesting.
   const ownStepsOf = (t) => hasOwnSteps(t.id, t.subtasks, !t.isCommitment)
@@ -3143,7 +3143,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const a = placeItem(c.withId), b = placeItem(laterId)
     return !(a && b && canShareTime(a, b))
   }))
-  // "Keep both": the pair really does happen at once (Jacob runs the flow while
+  // "Keep both": the pair really does happen at once (Felix runs the flow while
   // you're at the reception). Then it is drawn side by side, as before.
   const [clashKept, setClashKept] = useState(() => { try { return JSON.parse(localStorage.getItem('vivian_clash_kept') || '[]') } catch { return [] } })
   const saveClashKept = (next) => { setClashKept(next); try { localStorage.setItem('vivian_clash_kept', JSON.stringify(next.slice(-200))) } catch {} }

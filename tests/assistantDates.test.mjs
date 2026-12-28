@@ -53,14 +53,14 @@ eq('believed', told[0].needsDate, undefined)
 
 console.log('\n— six overlapping screenshots of a patient-portal appointment list —')
 const portal = [
-  { kind: 'create', title: 'OBG Procedure', date: '2026-10-07', time: '13:45', durationMins: 60, description: 'Building A, Entrance A2' },
-  { kind: 'create', title: 'OBG Procedure', date: '2026-10-07', time: '14:15', durationMins: 60, description: '' },
-  { kind: 'create', title: 'OBG Procedure', date: '2026-10-07', time: '14:15', durationMins: 0, description: 'Mayo Family Clinic Northwest, Building A, Entrance A2, Second Floor' },
-  { kind: 'create', title: 'Video visit with Dr. Jissy Cyriac', date: '2026-10-16', time: '15:45', reminders: [1440] },
-  { kind: 'create', title: 'Ultrasound Pelvis Exam', date: '2026-11-05', time: '07:30' },
-  { kind: 'create', title: 'OB/GYN consult with Megan Weinhold, APRN', date: '2026-11-09', time: '07:45' },
-  { kind: 'create', title: 'Consultation', date: '2026-11-09', time: '07:45', description: 'Eisenberg Building, Fourth Floor, Desk 4A' },
-  { kind: 'create', title: 'Rheumatology consultation', date: '2026-11-13', time: '08:30' },
+  { kind: 'create', title: 'Dental Procedure', date: '2026-10-07', time: '13:45', durationMins: 60, description: 'Building A, Entrance A2' },
+  { kind: 'create', title: 'Dental Procedure', date: '2026-10-07', time: '14:15', durationMins: 60, description: '' },
+  { kind: 'create', title: 'Dental Procedure', date: '2026-10-07', time: '14:15', durationMins: 0, description: 'Riverside Family Clinic, Building A, Entrance A2, Second Floor' },
+  { kind: 'create', title: 'Video visit with Dr. Omar Linden', date: '2026-10-16', time: '15:45', reminders: [1440] },
+  { kind: 'create', title: 'Hearing Exam', date: '2026-11-05', time: '07:30' },
+  { kind: 'create', title: 'Eye consult with Nora Ellery, APRN', date: '2026-11-09', time: '07:45' },
+  { kind: 'create', title: 'Consultation', date: '2026-11-09', time: '07:45', description: 'Maple Building, Fourth Floor, Desk 4A' },
+  { kind: 'create', title: 'Allergy consultation', date: '2026-11-13', time: '08:30' },
   { kind: 'create', title: 'Undated', date: '', time: '' },
   { kind: 'create', title: 'Undated', date: '', time: '' },
 ]
@@ -69,9 +69,9 @@ eq('one action per appointment (undated ones left alone)', merged.map(a => `${a.
   ['2026-10-07 13:45', '2026-10-07 14:15', '2026-10-16 15:45', '2026-11-05 07:30', '2026-11-09 07:45', '2026-11-13 08:30', ' ', ' '])
 eq('back-to-back procedures the same day both stay', merged.filter(a => a.date === '2026-10-07').length, 2)
 eq('a duplicate fills in what the first copy missed', [merged[1].description, merged[1].durationMins],
-  ['Mayo Family Clinic Northwest, Building A, Entrance A2, Second Floor', 60])
-eq('the more specific title wins', merged[4].title, 'OB/GYN consult with Megan Weinhold, APRN')
-eq('and keeps the other copy’s location', merged[4].description, 'Eisenberg Building, Fourth Floor, Desk 4A')
+  ['Riverside Family Clinic, Building A, Entrance A2, Second Floor', 60])
+eq('the more specific title wins', merged[4].title, 'Eye consult with Nora Ellery, APRN')
+eq('and keeps the other copy’s location', merged[4].description, 'Maple Building, Fourth Floor, Desk 4A')
 const hybrid = P.mergeDuplicateItems([
   { kind:"create", title:"Guest talk", date:"2026-12-14", time:"12:15", description:"Presenter: Ada from Example University\nTopic: A sufficiently long abstract" },
   { kind:"create", title:"Guest talk", date:"2026-12-14", time:"12:15", description:"Location: Room 204\nJoin: https://meet.google.com/abc-defg-hij", isMeeting:true },
@@ -85,18 +85,18 @@ eq('other kinds pass through', P.mergeDuplicateItems([{ kind: 'setDone', taskId:
 
 console.log('\n— the AI read both Oct 7 cards but planned only the 1:45 one —')
 const fivePlan = [
-  { kind: 'create', title: 'OBG Procedure', date: '2026-10-07', time: '13:45', durationMins: 60, description: 'Mayo Family Clinic Northwest, Building A', reminders: [1440, 90] },
-  { kind: 'create', title: 'Video visit with Dr. Jissy Cyriac', date: '2026-10-16', time: '15:45' },
-  { kind: 'create', title: 'Ultrasound Pelvis Exam', date: '2026-11-05', time: '07:30' },
-  { kind: 'create', title: 'OB/GYN consult with Megan Weinhold, APRN', date: '2026-11-09', time: '07:45' },
-  { kind: 'create', title: 'Rheumatology consultation', date: '2026-11-13', time: '08:30' },
+  { kind: 'create', title: 'Dental Procedure', date: '2026-10-07', time: '13:45', durationMins: 60, description: 'Riverside Family Clinic, Building A', reminders: [1440, 90] },
+  { kind: 'create', title: 'Video visit with Dr. Omar Linden', date: '2026-10-16', time: '15:45' },
+  { kind: 'create', title: 'Hearing Exam', date: '2026-11-05', time: '07:30' },
+  { kind: 'create', title: 'Eye consult with Nora Ellery, APRN', date: '2026-11-09', time: '07:45' },
+  { kind: 'create', title: 'Allergy consultation', date: '2026-11-13', time: '08:30' },
 ]
 const seen = [
-  { date: '2026-10-07', time: '13:45', title: 'OBG Procedure' },
-  { date: '2026-10-07', time: '14:15', title: 'OBG Procedure' },
-  { date: '2026-10-07', time: '14:15', title: 'OBG Procedure' },   // same card on the next screenshot
+  { date: '2026-10-07', time: '13:45', title: 'Dental Procedure' },
+  { date: '2026-10-07', time: '14:15', title: 'Dental Procedure' },
+  { date: '2026-10-07', time: '14:15', title: 'Dental Procedure' },   // same card on the next screenshot
   { date: '2026-10-16', time: '15:45', title: 'Appointment (Video Visit)' },
-  { date: '2026-11-05', time: '07:30', title: 'Ultrasound Pelvis Exam' },
+  { date: '2026-11-05', time: '07:30', title: 'Hearing Exam' },
   { date: '2026-11-09', time: '07:45', title: 'Consultation' },
   { date: '2026-11-13', time: '08:30', title: 'Consultation' },
   { date: '2026-11-20', time: '09:00', title: 'Lab draw' },          // read but never planned, nothing to copy
@@ -106,12 +106,12 @@ eq('the 2:15 visit and the lab draw are added, once each', filled.added, 2)
 eq('in date order next to their day', filled.actions.map(a => `${a.date} ${a.time}`),
   ['2026-10-07 13:45', '2026-10-07 14:15', '2026-10-16 15:45', '2026-11-05 07:30', '2026-11-09 07:45', '2026-11-13 08:30', '2026-11-20 09:00'])
 eq('the added 2:15 visit carries the 1:45 one’s place and reminders',
-  [filled.actions[1].title, filled.actions[1].description, filled.actions[1].reminders], ['OBG Procedure', 'Mayo Family Clinic Northwest, Building A', [1440, 90]])
+  [filled.actions[1].title, filled.actions[1].description, filled.actions[1].reminders], ['Dental Procedure', 'Riverside Family Clinic, Building A', [1440, 90]])
 eq('an unmatched card becomes a plain task', [filled.actions[6].title, filled.actions[6].durationMins], ['Lab draw', 60])
 eq('nothing seen, nothing changed', P.fillMissedCards(fivePlan, undefined), { actions: fivePlan, added: 0 })
 
 console.log('\n— reminders follow Settings unless the instruction asks for some —')
-const withLeads = [{ kind: 'create', title: 'OBG Procedure', reminders: [1440, 90] }, { kind: 'create', title: 'Lab', reminders: [] }, { kind: 'setDone', taskId: 'x' }]
+const withLeads = [{ kind: 'create', title: 'Dental Procedure', reminders: [1440, 90] }, { kind: 'create', title: 'Lab', reminders: [] }, { kind: 'setDone', taskId: 'x' }]
 eq('invented reminders are dropped (photo only, no instruction)', P.keepAskedReminders(withLeads, '').map(a => a.reminders), [[], [], undefined])
 eq('dropped for an instruction that never mentions them', P.keepAskedReminders(withLeads, 'add these appointments')[0].reminders, [])
 eq('kept when asked', P.keepAskedReminders(withLeads, 'add these and remind me 2 hours before')[0].reminders, [1440, 90])
