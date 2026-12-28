@@ -203,3 +203,11 @@ html:has(.db-screen.slp), html:has(.db-screen.slp) body { background: #1f2654; }
 /* A line of the clouds' bedtime story, over whichever is saying it. */
 .cl-tale { left: 0; top: 0; z-index: 400; width: 0; margin: 0; pointer-events: none; } .cl-tale span { position: absolute; bottom: 0; left: 0; translate: -50% 0; width: max-content; max-width: 176px; padding: 7px 16px; text-align: center; text-wrap: balance; font: 500 18px/1.12 'Cormorant Garamond', Georgia, serif; color: color-mix(in srgb, var(--teal) 10%, #FFF9EE); text-shadow: 0 0 6px #150f22, 0 0 14px #150f22, 0 1px 2px #150f22; background: radial-gradient(closest-side, #150f22b8, #150f2270 55%, transparent); animation: tale 12.4s ease both; } @keyframes tale { 0% { opacity: 0; translate: -50% 5px; } 12%, 82% { opacity: 1; translate: -50% 0; } 100% { opacity: 0; } }
 .cl-syn p:first-child:not(:only-child) { font-size: 20px; opacity: .82; } .cl-tap:disabled { cursor: inherit; }
+
+/* The scene tips up as you lean over the puddle, and the water comes in under it (Water.jsx). */
+.slp-scene { position: absolute; inset: 0; transition: transform 2.2s cubic-bezier(.45,0,.2,1); } .slp.pooled > .slp-scene { transform: translateY(-50%); }
+.water { position: absolute; left: 0; right: 0; top: 86%; height: 64%; z-index: 2; cursor: pointer; animation: fl-fade 1.5s ease .3s both; } .water > canvas { width: 100%; height: 100%; display: block; }
+.water > button { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; } .water > button:focus-visible { outline: 1.5px solid #fff6e2; outline-offset: -8px; }
+.water > .water-ask { left: 50%; bottom: calc(env(safe-area-inset-bottom) + 6px); width: auto; margin: 0; padding: 0 26px; translate: -50% 0; border-radius: 0; color: #fff6e2; font: italic 500 21px/1 'Cormorant Garamond', Georgia, serif; text-shadow: 0 0 16px color-mix(in srgb, var(--teal) 50%, #ffe9b8); }
+.breath { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .slp-scene { transition: none; } .water { animation-duration: .15s; animation-delay: 0s; } }
