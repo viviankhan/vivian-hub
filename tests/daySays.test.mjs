@@ -13,7 +13,7 @@ assert.deepEqual(says({ checkins: [mood(9, 4), ...low, mood(20, 4)] }), ['You ra
 assert.deepEqual(says({ checkins: [...low, mood(20, 4)] }), ['You rated your mood higher today than on any of the 6 days before it.'])
 assert.deepEqual(says({ checkins: [...low.map(c => ({ ...c, mood: 1 })), mood(20, 2)] }), [], 'the best of hard days is not said back at bedtime')
 assert.deepEqual(says({ checkins: [mood(19, 4), mood(20, 3)] }), [], 'lower than yesterday: nothing')
-assert.deepEqual(says({ checkins: [mood(19, 4), mood(20, 2, 9), mood(20, 4, 20)] }), ['Your mood went from low this morning to good tonight.'])
+assert.deepEqual(says({ checkins: [mood(19, 4), mood(20, 2, 9), mood(20, 4, 20)] }), ['Your mood was at its best at the end of the day.'], 'the hard start isn’t said')
 assert.deepEqual(says({ checkins: [mood(19, 4), mood(20, 4, 9), mood(20, 2, 20)] }), [], 'a day that went down is left alone')
 
 const chem = [3, 5, 7, 9, 11, 13].map(n => e(n, 'Chemistry reading', 40))

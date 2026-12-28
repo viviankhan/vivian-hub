@@ -22,7 +22,6 @@
 import { MOVE, dayTable, isPast, latelyOf, outdated, putAway, theoryHead } from './scientist.js'
 import { dayKey, dur } from './study.js'
 import { matchGoal } from './compass.js'
-import { rated } from './ratingWords.js'
 
 export const SAYS = { days: 5, back: 90, mins: 30, times: 3, gone: 7, row: 3, up: 1, most: 2 }
 const has = (v) => v != null && Number.isFinite(v)
@@ -59,7 +58,7 @@ export function daySays({ date, entries = [], checkins = [], goals = [], theorie
     if (best) add(key, `You rated your ${what} higher today than ${best.since ? `any day since ${say(best.since)}` : `on any of the ${best.ever} days before it`}.`)
   }
   const felt = (checkins || []).map(c => ({ at: Date.parse(c?.ts), v: Number(c?.moodFine ?? c?.mood) })).filter(c => Number.isFinite(c.at) && c.v > 0 && dayKey(c.at) === date).sort((a, b) => a.at - b.at)
-  if (felt.length >= 2 && felt.at(-1).v >= 3 && felt.at(-1).v - felt[0].v >= SAYS.up && part(felt[0].at) !== part(felt.at(-1).at)) add('mood', `Your mood went from ${rated(felt[0].v)} ${part(felt[0].at)} to ${rated(felt.at(-1).v)} ${part(felt.at(-1).at)}.`)
+  if (felt.length >= 2 && felt.at(-1).v >= 3 && felt.every(c => c.v <= felt.at(-1).v) && felt.at(-1).v - felt[0].v >= SAYS.up && part(felt[0].at) !== part(felt.at(-1).at)) add('mood', 'Your mood was at its best at the end of the day.')   // never where it started
 
   // Time toward each goal, and moving, beside the other days it was logged.
   const kinds = new Map()
