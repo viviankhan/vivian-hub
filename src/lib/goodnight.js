@@ -16,6 +16,8 @@
 
 import { stuffRank } from './coinJar.js'
 import { called } from './callYou.js'
+import { durationLabel } from './durations.js'
+import { LEAVE } from './timeSpent.js'
 import { atHour, shiftDay, dayKeyOf, clockOffsetMins } from './sleep.js'
 
 const MIN = 60000
@@ -413,10 +415,20 @@ const isSleepRow = (t, date) => {
 //   liftLines:  your own lines per kind of day { kind: [..] } (see LIFT_KINDS), or null
 //   glyphOf:    (title) → 'glyph:<id>' | null, only when the title clearly means one
 //               (lib/glyphs.jsx confidentGlyph)
-// → { date, lines: [..] (0–3), lift, kind, finished, badge: { glyph, metal, why, full }, choices: [{ glyph, why }] }
+//   before:     how many things were ticked on each of the days before (the 4 weeks before this one).
+//               A day with none is unknown (Bloom may not have been opened), so it isn't counted.
+//   runBefore:  how many days in a row, up to yesterday, had everything planned done
+// → { date, lines: [..] (0–3), lift, kind, finished, streak, badge: { glyph, metal, why, full }, choices: [{ glyph, why }] }
+//   lines — the synopsis, shown by a tap on the medal at the fire (Vivian, 2026-12-28: "Only by tapping on it
+//           when it's by the campfire is the little synopsis available"): how many beside your usual, and where
+//           the most time went. Of "You got to Breakfast, Grit and 11 more." and "You logged Car ride." read
+//           out at the fire, she said "Lame" and "IDK what that mean": a list of names is what she already knows,
+//           and the second was Bloom's own place-log said back as hers. Neither is said now.
 //   finished / badge.full — every planned thing was ticked by you, nothing untimed is open, and at least one thing was done.
 //   Something still running, or planned for later this evening, and not ticked is not done yet.
-export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), bedMs = null, glyphOf = () => null, liftLines = null, stuffs = [] } = {}) {
+//   streak — this day and the days in a row before it with everything done; 0 when this one isn't.
+export const USUAL_DAYS = 8   // earlier days with ticks before "your usual" is said (ratingWords.js USUAL.before)
+export function dayRecap({ date, tasks = [], checkins = [], activities = [], loggedDone = 0, openUntimed = 0, now = Date.now(), bedMs = null, glyphOf = () => null, liftLines = null, stuffs = [], before = [], runBefore = 0 } = {}) {
   const planned = (tasks || []).filter(t => t && !t.block)
   // Only what you ticked (or what was logged as done) counts. A tick the clock
   // made for you (t.assumed: a routine step, something inside a block) is
@@ -442,14 +454,22 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const avg = mean(moods)
   const acts = [...new Set((activities || []).map(a => String(a || '').trim()).filter(Boolean))]
   const heavy = avg != null && avg <= 2.2
-  // The thing most of the done time went on; {it} in a line of your own.
-  const top = [...done].sort((a, b) => ((b.endMs ?? b.startMs) - b.startMs) - ((a.endMs ?? a.startMs) - a.startMs))[0]?.title || ''
+  // The thing the most done time went on; {it} in a line of your own. Sleep isn't time spent,
+  // and a title that is hard on you is never read back (the same words as lib/timeSpent.js).
+  const minsOf = (t) => Math.max(0, Math.round(((t.endMs ?? t.startMs) - t.startMs) / MIN) || 0)
+  const spent = done.filter(t => !isSleepRow(t, date) && !LEAVE.test(String(t.title || ''))).sort((a, b) => minsOf(b) - minsOf(a))
+  const top = spent[0]?.title || '', topMins = spent[0] ? minsOf(spent[0]) : 0
 
-  // What was recorded, and nothing read into it. The moods are the clouds at the fire, so they aren't said too.
+  // What was recorded, beside your own days, and nothing read into it. The moods are the clouds at the fire, so they aren't said.
+  // On a low day the count isn't held up against the usual; the time still is.
   const lines = []
-  if (done.length) lines.push(`You got to ${list(done.map(t => t.title))}.`)
-  else if (logged) lines.push(logged === 1 ? 'You checked off one item.' : `You checked off ${logged} items.`)
-  if (acts.length) lines.push(`You logged ${list(acts)}.`)
+  const was = (before || []).map(Number).filter(n => Number.isFinite(n) && n > 0), usualN = was.length >= USUAL_DAYS ? mean(was) : null
+  if (done.length && usualN != null && !heavy) {
+    const n = done.length, u = Math.round(usualN)
+    const beside = n >= u + 2 && n >= usualN * 1.25 ? `more than your usual ${u}` : n <= u - 2 && n <= usualN * 0.75 ? `fewer than your usual ${u}` : 'about your usual'
+    lines.push(`${n} done, ${beside}.`)
+  } else if (!done.length && logged) lines.push(logged === 1 ? 'You checked off one item.' : `You checked off ${logged} items.`)
+  if (top && topMins >= 45) lines.push(`The most time went to ${top}, ${durationLabel(topMins)}.`)
 
   // The closing line, from your own lines for this kind of day if you have
   // given any (liftLines). Otherwise a quote (lib/blobSays.js), not a line
@@ -473,5 +493,5 @@ export function dayRecap({ date, tasks = [], checkins = [], activities = [], log
   const suggested = glyphs[0] || 'glyph:moon'
   for (const g of STOCK_SYMBOLS) if (!glyphs.includes(g)) glyphs.push(g)
   const choices = glyphs.slice(0, 6).map(glyph => ({ glyph, why: glyphLabel(glyph) }))
-  return { date, lines: lines.slice(0, 3), lift, signals, kind, finished: allDone, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver', full: allDone, ...(stuffs.length ? { stuff: stuffs.at(-1) } : {}) }, choices, stuffs }
+  return { date, lines: lines.slice(0, 3), lift, signals, kind, finished: allDone, streak: allDone ? Math.max(0, Math.floor(Number(runBefore) || 0)) + 1 : 0, badge: { glyph: suggested, why: glyphLabel(suggested), metal: 'silver', full: allDone, ...(stuffs.length ? { stuff: stuffs.at(-1) } : {}) }, choices, stuffs }
 }
