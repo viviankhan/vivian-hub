@@ -21,7 +21,7 @@ import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { Companion, MoodCloud, DayCloud, AlienSky } from '../lib/critters.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
 import { EffectIcon } from './IconPicker.jsx'
-import IconSearchSheet from './IconSearchSheet.jsx'
+import ColorIconPicker from './ColorIconPicker.jsx'
 import Segmented, { useRememberedView } from './Segmented.jsx'
 import { shiftKey } from '../lib/timeframe.js'
 import { MomentSheet, RunningCondition, GoodOrBad, StatusRow } from './DayRail.jsx'
@@ -169,8 +169,8 @@ function EffectEditor({ fresh = false, draft, onChange, onSave, onDelete, onClos
           <span>Choose an icon…</span>
         </button>
         {pickIcon && (
-          <IconSearchSheet icon={draft.icon} tint={draft.color}
-            onPick={(v) => onChange({ ...draft, icon: v })} onClose={() => setPickIcon(false)} />
+          <ColorIconPicker over icon={draft.icon} color={draft.color} removable={false} onColor={color => onChange({ ...draft, color })}
+            onIcon={(v) => onChange({ ...draft, icon: v })} onClose={() => setPickIcon(false)} />
         )}
 
         <button type="button" className="rail-log" disabled={!canSave} onClick={onSave}>Save</button>

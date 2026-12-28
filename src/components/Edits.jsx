@@ -20,6 +20,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'Food icons can have a color',
+    changes: [
+      'Tapping the icon in the food log opens the same Color & icon picker your tasks have. The color shows on the timeline and under the meal’s task, and around the photo if it has one.',
+      'The next time you log that food, it starts with the same color and icon.',
+      'Conditions use that picker too, so their color and icon are picked together.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Feelings are back to how they were',
     changes: [
       '“What kind?” under a mood is the rows of pills again, everywhere you log a mood. Tap to pick, hold one to remove some, + to add your own.',
