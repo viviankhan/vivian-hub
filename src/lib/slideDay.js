@@ -260,6 +260,27 @@ export function pushOutTargets(items, { pivotId = null, start, dur = 0 } = {}) {
   return out
 }
 
+// You're in the middle of `pivotId` (Focus is timing it) and it now runs until
+// `end`: it hasn't ended, whatever the plan said. What it runs into goes right
+// after it, in order, stepping past anything pinned (pushOutTargets); the rest
+// of the day stays. `end` is rounded up to the next five minutes, so a step
+// that runs long moves the day once in five minutes, not every minute, and
+// nothing moves to earlier than it is. Vivian (2026-12-28), of "Walk Prince
+// starting now" while Focus had her on Dental hygiene with four steps to go:
+// "I'm still clearly not able to do that or wanting to do that yet".
+// Returns { id: newStart }.
+export function runsIntoTargets(items, { pivotId = null, start, end } = {}) {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return {}
+  const to = Math.ceil(end / 5) * 5
+  const list = (items || []).filter(x => x && x.id != null && x.id !== pivotId && Number.isFinite(x.mins) && !x.started)
+  const out = pushOutTargets(list, { pivotId, start, dur: to - start })
+  for (const [id, m] of Object.entries(out)) {
+    const x = list.find(i => i.id === id)
+    if (!x || !(m > x.mins)) delete out[id]
+  }
+  return out
+}
+
 // Identify Sleep separately from wind-down. The wake time determines
 // whether a Sleep edit can affect the morning plan.
 export const isSleepItem = (t) => {

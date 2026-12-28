@@ -399,6 +399,36 @@ export function setExtraReminders(source, list) {
   try { window.dispatchEvent(new Event(EXTRA_REMINDERS_EVENT)) } catch {}
 }
 
+// ── You're in the middle of something ──────────────────────────
+// Vivian (2026-12-28), of "Walk Prince starting now" and "Rise and Shine
+// finishing now" on her phone while Focus had her on Dental hygiene with four
+// steps to go: "I'm still clearly not able to do that or wanting to do that
+// yet". Bloom could see that. So while Focus is timing a task (Today says so
+// here: { id, date, start }), nothing is said about it, or about what comes
+// after it that day and isn't pinned: their times are moving with it (lib/
+// slideDay.js runsIntoTargets), and an alert for a moved time is noise. The
+// alerts come once it's done, at the times things have then. Today says it
+// again every few minutes while it's still so; after HOLD_FOR_MS without a word
+// (Bloom put away mid-task) the hold lapses, and the plan speaks again.
+export const HOLD_FOR_MS = 15 * 60 * 1000
+let underWay = null
+export function setUnderWay(u) {
+  const next = u && u.id && u.date && Number.isFinite(u.start) ? { id: u.id, date: u.date, start: u.start, at: Date.now() } : null
+  const same = (!next && !underWay) || (next && underWay && next.id === underWay.id && next.date === underWay.date && next.start === underWay.start && Date.now() - underWay.at < HOLD_FOR_MS / 3)
+  underWay = next
+  if (same) return
+  try { window.dispatchEvent(new Event(EXTRA_REMINDERS_EVENT)) } catch {}
+}
+// Does the task you're in hold this one's alerts for now? Itself, and anything
+// on the same day after its start that doesn't keep its time.
+function heldBack({ id, date, time, fixed }, now) {
+  if (!underWay || now - underWay.at >= HOLD_FOR_MS || date !== underWay.date) return false
+  if (id === underWay.id) return true
+  if (fixed || !time) return false
+  const [h, m] = String(time).split(':').map(Number)
+  return Number.isFinite(h) && h * 60 + (m || 0) > underWay.start
+}
+
 // ── Turn commitments + events + recurring into concrete reminders ──
 // Returns [{ id, title, body, at (ms epoch), startMs, url }]
 function buildReminders(events = [], commitments = [], recurring = []) {
@@ -442,6 +472,7 @@ function buildReminders(events = [], commitments = [], recurring = []) {
   // Commitments: date (+ optional time). No time → treat as 9:00 AM.
   for (const c of commitments) {
     if (!c || c.done || !c.date) continue
+    if (heldBack(c, now)) continue                // you're in the middle of this, or of what comes before it
     const startMs = toEpoch(c.date, c.time)
     if (startMs == null) continue
     const timeLabel = c.time ? ` at ${fmt12(c.time)}` : ''
@@ -463,6 +494,7 @@ function buildReminders(events = [], commitments = [], recurring = []) {
   // carries the date so today's and tomorrow's fire independently.
   for (const r of recurring) {
     if (!r || !r.date || !r.time) continue
+    if (heldBack({ id: r.leadId || r.id, date: r.date, time: r.time, fixed: r.fixed }, now)) continue
     const startMs = toEpoch(r.date, r.time)
     if (startMs == null) continue
     // "Remind me when I get there, or at its time if I'm already there": no
@@ -580,6 +612,17 @@ export function syncReminders(events, commitments, recurring = []) {
   const useTriggers = triggersSupported() && !!swRegistration
   const liveTags = new Set()
 
+  // Two leads for one thing whose moments have both passed ("in 15 min" and
+  // "in 5 min", with it 4 minutes off) would both catch up as "in 4 min". Only
+  // the latest of them is said; the rest are recorded as handled.
+  const itemOf = (r) => String(r.id).slice(0, String(r.id).lastIndexOf(':'))
+  const lastLead = {}
+  for (const r of reminders) {
+    if (r.kind !== 'start' || r.at > now || fired[r.id]) continue
+    const k = itemOf(r)
+    if (!(lastLead[k] >= r.at)) lastLead[k] = r.at
+  }
+
   for (const r of reminders) {
     if (r.at > now) {
       // Future reminder.
@@ -611,7 +654,7 @@ export function syncReminders(events, commitments, recurring = []) {
     // triggers the OS already fired it (or will, if it's still queued), so it's
     // only marked handled here so the catch-up path doesn't double it.
     if (!fired[r.id]) {
-      if (!useTriggers && stillWorthFiring(r, now)) fire(r)
+      if (!useTriggers && stillWorthFiring(r, now) && (r.kind !== 'start' || lastLead[itemOf(r)] === r.at)) fire(r)
       fired[r.id] = now
       firedChanged = true
     }

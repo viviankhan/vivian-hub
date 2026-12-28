@@ -27,7 +27,7 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { guessFixed, isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, stepAround } from '../lib/fixed.js'
-import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt } from '../lib/slideDay.js'
+import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt, runsIntoTargets } from '../lib/slideDay.js'
 import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
@@ -70,7 +70,7 @@ import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins, notStarted, startOn } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
-import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
+import { setItemReminders, setExtraReminders, setUnderWay, notifyAssistantReady } from '../lib/notifications.js'
 import { driftReminders, driftWords, notYet, lateNow, laterReminder, LATER_MINS } from '../lib/drift.js'
 import { PromptSheet } from './PromptCheckIn.jsx'
 import { savedYou } from '../lib/callYou.js'
@@ -4879,6 +4879,48 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const t = tasksWithStatus.find(x => x.id === id)
     return !t || t.startedAt || t.endedAt || t.subDone || settled(t) ? null : t._mins
   }
+  // ── You're in the middle of it: what's after it waits (lib/slideDay.js) ──
+  // Vivian (2026-12-28), of "Walk Prince starting now" and then "Rise and Shine
+  // finishing now" on her phone while Focus had her on Dental hygiene with four
+  // steps to go: "I'm still clearly not able to do that or wanting to do that
+  // yet". Bloom could see that. So a task Focus is timing (or one with no end
+  // that's running) hasn't ended: it ends when its open steps would be done, or
+  // now at the soonest (followSteps). What it runs into goes right after it, in
+  // order, stepping past anything pinned (runsIntoTargets), quietly, in
+  // five-minute steps; nothing else on the day moves, and nothing is asked. Its
+  // own alerts and those of what comes after it wait until it's done
+  // (lib/notifications.js setUnderWay). Once it has run twice its length (half
+  // an hour over at least) Bloom stops reading it as under way: it can't tell
+  // any more, and the plan speaks again.
+  const underWay = (() => {
+    if (!isToday) return null
+    const t = tasksWithStatus.find(x => x._mins != null && !x.isBlock && !x.isBlockBand && !x._placeholder && !x._slot && !settled(x)
+      && (runningOpen(x) || focusSession(pauseKeyFor(x))?.since != null))
+    if (!t) return null
+    const planned = t._setDur ?? (t._open ? 0 : (t._dur || 0))
+    const end = Math.max(t._mins + (t._dur || 0), now + 1)
+    if (end > t._mins + planned + Math.max(30, planned)) return null
+    return { task: t, id: t.id, date: dateKey, start: t._mins, end }
+  })()
+  // Said again every few minutes while it's so, so the hold on its alerts stays fresh.
+  const underWaySig = underWay ? `${underWay.id}@${underWay.date}:${underWay.start}:${Math.ceil(now / 5)}` : ''
+  useEffect(() => { if (isToday) setUnderWay(underWay && { id: underWay.id, date: underWay.date, start: underWay.start }) }, [underWaySig])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => setUnderWay(null), [])
+  const ranInto = useRef('')
+  useEffect(() => {
+    if (!underWay || shiftPlan || !dayMovesPulled()) return
+    const settledIds = new Set(tasksWithStatus.filter(x => settled(x)).map(x => x.id))
+    const items = slideItems(underWay.id).filter(x => !settledIds.has(x.id))
+    const targets = runsIntoTargets(items, { pivotId: underWay.id, start: underWay.start, end: underWay.end })
+    const ids = Object.keys(targets)
+    if (!ids.length) return
+    // Once per outcome: a save on its way must not be asked for twice.
+    const sig = `${underWaySig}|${JSON.stringify(targets)}`
+    if (ranInto.current === sig) return
+    ranInto.current = sig
+    const delta = Math.min(...ids.map(id => targets[id] - (items.find(i => i.id === id)?.mins ?? targets[id])))
+    applyTimeShift(underWay.task, delta, ids, targets, { quiet: true })
+  })
   // The time by the clock right now: `now` can be a minute old when you tap.
   const minsNow = () => Math.floor((Date.now() - dayStartMs) / 60000)
   // A move can be undone while the task is still where Bloom put it, hasn't

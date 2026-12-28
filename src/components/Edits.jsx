@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'No “Walk Prince starting now” while you’re still in Rise and Shine',
+    changes: [
+      'You were on Dental hygiene in Focus, four steps to go, and your phone said “Walk Prince starting now”, then “Rise and Shine finishing now. Time to wrap up.” (“I’m still clearly not able to do that or wanting to do that yet”). This morning it sent four of those: Walk Prince in 15 min, in 5 min, starting now, and the routine finishing. All from the plan, none from what Focus could see.',
+      'Now, while Focus is timing a task (or a task with no end is running), Bloom reads it as still going: it ends when the steps left would be done, or now at the soonest. Nothing is said about it, or about what comes after it that day, until it’s done. Things with a fixed time (a meeting, a class) still get their alerts.',
+      'What it runs into moves along behind it, the way the evening follows Work when Work runs over: Walk Prince goes to just after the routine, in five-minute steps, and anything that would then run into Walk Prince goes after that. Nothing else on the day moves, nothing is asked, and nothing moves earlier. Then the alerts come at the new times: finish the routine at 7:41 with Walk Prince at 7:45 and you get “Walk Prince in 4 min”, then “starting now”.',
+      'Once a task has run twice its length (half an hour over at least), Bloom stops reading it as under way and the plan speaks again. If Bloom is put away mid-task, the hold lapses after a quarter of an hour.',
+      'Also: opening Bloom a few minutes before a task that had two heads-ups waiting said it twice (“in 4 min”, “in 4 min”). It says it once.',
+      'Not tried on your iPhone: that the pushes stop arriving. The queue Bloom writes for them was checked in a test.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'An order you keep for later days reaches the same step in your other routines',
     changes: [
       'Rise and Shine and Wind down each have a Dental hygiene step, and each one holds its own Floss, Brush teeth, Mouthwash and Tongue scrape. Moving Brush teeth up in one left it last in the other.',
