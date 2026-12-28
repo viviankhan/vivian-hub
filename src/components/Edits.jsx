@@ -11,6 +11,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-28',
+    summary: 'Feelings are back to how they were',
+    changes: [
+      '“What kind?” under a mood is the rows of pills again, everywhere you log a mood. Tap to pick, hold one to remove some, + to add your own.',
+      'Every feeling you added is still there, and nothing you logged changed. Conditions are still bubbles in folders.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Log time so far logs what you did',
     changes: [

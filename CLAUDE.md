@@ -205,7 +205,7 @@ Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is 
 relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
 `src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. To move one, "it should be tap and hold and move like an apple app does w folders": one press, no
 mode to turn on first. No condition is ever left off for room.
-The feelings under a mood are the same (2026-12-27): "The mental should be similar to the physical", in the "Organization of them". So both use `BubbleFolders`, and a change to one is a change to both.
+The feelings under a mood were made the same (2026-12-27), from "The mental should be similar to the physical". Seeing them, she said (2026-12-28): "This design sucks. Revert it back to what it was." So feelings are pills again (`FeelingPart` in `DayRail.jsx`), and only conditions are bubbles in folders.
 
 ## Things that just happen, and checking on what's going
 
