@@ -133,14 +133,22 @@ export function describeStay({ label = '', kind = 'place', sport = '' } = {}) {
 // → [{ id, date, mins, title, kind, start }]
 export const MIN_ACTIVITY_MINS = 15
 export const MIN_RIDE_MINS = 5
+// A ride that seems to end nowhere in particular may only be a phone gone
+// quiet on the road (no signal). Check-ins up to 45 minutes apart still join
+// into one trip (placeStamps.js TRIP_GAP_MS), so it isn't over before that.
+const QUIET_RIDE_MS = 45 * 60000
 export function activityLogs(rows, { dateKey, logged = {}, now = Date.now() } = {}) {
   const out = []
-  for (const r of rows || []) {
+  for (const [i, r] of (rows || []).entries()) {
     // A finished trip is an activity too: "Bus ride", "Walk".
     // …but only once it has been over for a quarter of an hour. Logged the
     // moment the first leg stopped, a bus journey went down as the seven
     // minutes to the stop, and the rest of it was never added.
-    if (r.kind === 'travel' && now - r.end < 15 * 60000) continue
+    // Nor while it only looks over: a long drive went down as its first 51
+    // minutes when the check-ins paused on the way.
+    const after = rows[i + 1]
+    const nowhere = !!after && after.ongoing && !after.named
+    if (r.kind === 'travel' && now - r.end < (nowhere ? QUIET_RIDE_MS : 15 * 60000)) continue
     if (r.kind === 'travel' && r.mode && !r.ongoing && r.mins >= MIN_RIDE_MINS) {
       const id = 'pl-' + Math.floor(r.start / 60000).toString(36)
       const title = modeMeta(r.mode).log
