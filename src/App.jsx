@@ -3697,7 +3697,7 @@ export default function App() {
     const finishedTimer = !!before && !before.done && !completions[id] && !opts.silent
       && !!meta.openEndedTimer && meta.openEndedTimer.endAt == null && changes.openEndedTimer?.endAt != null
     const saved = await updateCommitment(id, changes, opts)
-    if (saved && (backfill || finishedTimer)) await syncToggle(id, changes.text ?? before.text, changes.cat ?? before.cat, null, true, { endedOpenTimer: finishedTimer })
+    if (saved && (backfill || finishedTimer)) await syncToggle(id, changes.text ?? before.text, changes.cat ?? before.cat, null, true, { endedOpenTimer: finishedTimer, ...(opts.keepSteps ? { keepSteps: true, note: opts.note } : {}) })
     return saved
   }, [completions, updateCommitment, syncToggle])
 

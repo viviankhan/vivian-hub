@@ -53,19 +53,23 @@ export function knownNutrition(entries, food) {
   const hit = Object.values(entries || {}).filter(r => r && !r.foodNameMissing && String(r.food).trim().toLowerCase() === key && nutritionOf(r.nutrition)).sort((a, b) => b.updatedAt - a.updatedAt)[0]
   return hit ? nutritionOf(hit.nutrition) : null
 }
-// The icon you picked the last time you had this. A new entry starts with it.
-export function knownFoodIcon(entries, food) {
+// The icon, or color, you picked the last time you had this. A new entry starts with it.
+export const knownFoodIcon = (entries, food) => lastLook(entries, food, 'icon')
+export const knownFoodColor = (entries, food) => lastLook(entries, food, 'color')
+function lastLook(entries, food, part) {
   const key = String(food || '').trim().toLowerCase()
   if (!key) return ''
-  const last = Object.values(entries || {}).filter(r => r && !r.foodNameMissing && String(r.food).trim().toLowerCase() === key && (r.icon || r.photoAt == null)).sort((a, b) => b.updatedAt - a.updatedAt)[0]
-  return last?.icon || ''
+  const last = Object.values(entries || {}).filter(r => r && !r.foodNameMissing && String(r.food).trim().toLowerCase() === key && (r[part] || r.photoAt == null)).sort((a, b) => b.updatedAt - a.updatedAt)[0]
+  return last?.[part] || ''
 }
 // `icon` is one you picked; it shows in place of Bloom's, or of the photo.
+// `color` is what's behind it, or the ring of the photo; none is the theme's.
 // `face` is the id of the small round picture on the timeline, `crop` the part
 // of the photo it shows (lib/photoFace.js).
 const extras = d => ({
   ...(String(d?.note || '').trim() ? { note: String(d.note).trim().slice(0, 2000) } : {}),   // what you wrote about it
   ...(/^glyph:\w+$/.test(d?.icon || '') ? { icon: d.icon } : {}),
+  ...(/^#[0-9a-f]{6}$/i.test(d?.color || '') ? { color: d.color } : {}),
   ...(d?.face ? { face: String(d.face) } : {}), ...(d?.crop ? { crop: d.crop } : {}),
   ...(FOOD_AMOUNTS.some(([id]) => id === d?.amount) ? { amount: d.amount } : {}),
   ...(nutritionOf(d?.nutrition) ? { nutrition: nutritionOf(d.nutrition) } : {}),

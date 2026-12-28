@@ -442,6 +442,8 @@ const FOOD_WORDS = [
   [/\b(water)\b/, 'droplet'], [/\b(beers?|ales?|lagers?)\b/, 'beerMug'], [/\b(wines?|sangria)\b/, 'wine'],
   [/\b(champagne|prosecco)\b/, 'whiskey'], [/\b(cocktails?|margaritas?|martinis?|mojitos?)\b/, 'cocktail'],
 ]
+// The color you gave a food: behind its icon, and around its photo.
+export const foodLook = f => f?.color ? { background: f.color, color: iconColorOn(f.color), boxShadow: `0 0 0 2px ${f.color}` } : undefined
 export function foodGlyph(name) {
   for (const food of String(name || '').toLowerCase().split(/[,;+&\n]|\b(?:and|with|plus|on|over|then)\b/)) {
     let end = 0, id = ''

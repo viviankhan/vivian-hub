@@ -21,6 +21,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'Food icons can have a color',
+    changes: [
+      'Tapping the icon in the food log opens the same Color & icon picker your tasks have. The color shows on the timeline and under the meal’s task, and around the photo if it has one.',
+      'The next time you log that food, it starts with the same color and icon.',
+      'Conditions use that picker too, so their color and icon are picked together.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Feelings are back to how they were',
     changes: [
       '“What kind?” under a mood is the rows of pills again, everywhere you log a mood. Tap to pick, hold one to remove some, + to add your own.',
@@ -44,6 +53,14 @@ const EDIT_LOG = [
       'If nothing changed, Save just closes.',
       'The empty “How did it go?” box is gone from every task. The blob is what asks that. Anything you already wrote, a mood or a photo still shows on that day’s task.',
       'A long list of reminders wraps inside its row, and no longer pushes “Remind me” out of sight.',
+    ],
+  },
+  {
+    date: '2026-12-27',
+    summary: 'Focus Now works on a task with no end time',
+    changes: [
+      'A task that’s running with no end time, like Khan Academy MCAT Prep, has Focus Now on Today and in its sheet. Focus counts up from when the task started, the same time Today shows.',
+      'If you pause it there, Today says Paused and the time holds still. Mark done and End now both end it at that moment.',
     ],
   },
   {

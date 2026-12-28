@@ -1,7 +1,7 @@
 // Settings → Look → Done icon: what a done circle is filled in with, for the
 // theme that's on (lib/doneIcon.js). The last one opens every icon.
 import { useState, useSyncExternalStore } from 'react'
-import IconSearchSheet from './IconSearchSheet.jsx'
+import ColorIconPicker from './ColorIconPicker.jsx'
 import { Icon } from './IconPicker.jsx'
 import { DONE_ICONS, DONE_ICON_EVENT, doneIcon, setDoneIcon } from '../lib/doneIcon.js'
 
@@ -17,7 +17,7 @@ export default function DoneIconPick({ theme, onChange }) {
     <div className="done-picks" data-testid="done-picks">
       {DONE_ICONS.map(([v, label]) => <button key={v || 'check'} type="button" aria-label={label} aria-pressed={now === v} onClick={() => pick(v)}>{face(v)}</button>)}
       <button type="button" className={own ? '' : 'more'} aria-label="Choose another icon" aria-pressed={!!own} onClick={() => setMore(true)}>{own ? face(now) : 'More'}</button>
-      {more && <IconSearchSheet icon={now} onPick={v => { pick(v); setMore(false) }} onClose={() => setMore(false)} />}
+      {more && <ColorIconPicker over icon={now} removable={false} onIcon={pick} onClose={() => setMore(false)} />}
     </div>
   )
 }
