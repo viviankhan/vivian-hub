@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'The campfire stays whole when you touch it',
+    changes: [
+      'You said: “This happens when I scroll in the campfire”, with a picture of the scene missing its trees, fire and grass. A finger on the campfire was scrolling the Today page underneath it, and on the phone that took the scene’s picture with it.',
+      'Nothing behind the campfire, good morning or goodnight scrolls any more, and a finger on the campfire moves nothing. A tap still wakes it, and Open Bloom still opens Bloom.',
+      'The scene is also redrawn only when the screen really changes size, and the old picture is let go of first, so a phone has room for the new one.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'No more of the phone’s own “Are you sure?” boxes, anywhere',
     changes: [
       'You said it on the Thoughts page on Dec 27: “LOOK AT BLOOM AND HOW IT HANDLES DELETING”. That was fixed there and nowhere else. Records, Saved tasks, Papers, Versions and Connections were still using the phone’s pop-up. Now none of Bloom does, and a test keeps it that way.',

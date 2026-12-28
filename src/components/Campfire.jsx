@@ -112,7 +112,9 @@ export default function Campfire({ camp }) {
     const night = (c) => (tone, k) => css(tone === SNOW ? mix(mix(SNOW, [84, 94, 158], .62 - k * .3), SNOW, c.light) : mix(mix(mix(tone, [30, 34, 78], .74), [6, 8, 26], .5 - k * .34), tone, c.light * .8))
     const warm = (tone, k) => css(mix([tone[0] * 1.05 + 40, tone[1] * .72 + 14, tone[2] * .36], [255, 190, 104], k * .3))
     const setUp = () => {
-      const c = want.current; W = el.clientWidth; H = el.clientHeight; if (!W || !H) return
+      // Only a real change of size builds the scene again.
+      const c = want.current, w = el.clientWidth, h = el.clientHeight; if (!w || !h || (w === W && h === H && bed)) return
+      W = w; H = h
       K = Math.min(2, devicePixelRatio || 1); el.width = W * K; el.height = H * K; x.setTransform(K, 0, 0, K, 0, 0)
       const wide = Math.min(1.25, Math.max(.86, W / 390)), rnd = seeded(4211), tones = TONES[c.season]; fx = W / 2
       // How high up the screen the fire stands is one number in the styles (--foot), shared with CampLife.
@@ -129,12 +131,15 @@ export default function Campfire({ camp }) {
         const r = seeded(77); for (let i = 0; i < W * 1.7 * (foot + 52) / 190; i++) { const px = r() * W, py = fy - 52 + r() * (foot + 52), k = r(); if (c.snow) { g.fillStyle = ink(SNOW, k); g.globalAlpha = .07; g.beginPath(); g.ellipse(px, py, 8 + k * 14, 1.6 + k * 2, 0, 0, 7); g.fill() } else if (c.season === 'fall' && k < .5) { g.save(); g.translate(px, py); g.fillStyle = ink(pick(tones.leaf, r()), .3 + k); leaf(g, r() * 6, 2.2, 6.5); g.restore() } else { g.globalAlpha = .7; g.strokeStyle = ink(pick(tones.grass, r()), k * .7); g.lineWidth = 1; g.beginPath(); g.moveTo(px, py); g.lineTo(px + (r() - .5) * 4, py - 3 - k * 5); g.stroke() } g.globalAlpha = 1 }
         g.restore() }
       const lightOn = (g, ox, oy, w, h, far) => { g.globalCompositeOperation = 'destination-in'; const q = g.createRadialGradient(fx - ox, fy - 30 - oy, 0, fx - ox, fy - 30 - oy, far); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(.32, 'rgba(0,0,0,.62)'); q.addColorStop(.7, 'rgba(0,0,0,.18)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h) }
-      let g; [bed, g] = blank(W, H); land(g, night(c)); ;[bedLit, g] = blank(W, H); land(g, warm, true); lightOn(g, 0, 0, W, H, W * .56 + (deep - 118) * .75)
-      plants = planted(c).map(([kind, px, fwd, tall, side = 0], i) => {
+      const [bedNew, g1] = blank(W, H); land(g1, night(c)); const [bedLitNew, g2] = blank(W, H); land(g2, warm, true); lightOn(g2, 0, 0, W, H, W * .56 + (deep - 118) * .75)
+      const plantsNew = planted(c).map(([kind, px, fwd, tall, side = 0], i) => {
         const h = tall * wide * (fwd > .1 ? 1 + fwd * (deep - 118) / 420 : kind === 'pine' || kind === 'tree' ? 1 + (deep - 118) / 620 : 1), w = h * (kind === 'tree' ? 1.5 : kind === 'pine' ? .7 : 2.2) + 20, X = px * W, Y = fwd <= -.4 ? rise(X) + 26 + (fwd + 1.4) * 14 : fy + fwd * deep + 14, hh = h * 1.35 + 10, ox = X - w / 2, oy = Y - hh + 6, make = (ink) => { const [cv, q] = blank(w, hh); q.translate(w / 2, hh - 6); DRAW[kind](q, h, seeded(91 + i * 53), ink, tones, c, side); return [cv, q] }
         const [cold] = make(night(c)), [hot, q] = make(warm); q.setTransform(K, 0, 0, K, 0, 0); lightOn(q, ox, oy, w, hh, W * (fwd < -.8 ? .5 : .62))
         return { cold, hot, X, Y, w, hh, fwd, lit: fwd > .5 ? .5 : fwd < -.8 ? .55 : 1, stiff: kind === 'pine' ? .012 : kind === 'tree' ? .018 : kind === 'mushroom' ? 0 : .06, p: rnd() * 6 }
       })
+      // The new scene is kept only once all of it is drawn, and the last one's pictures are let go of first: a phone has only so much room for canvases.
+      for (const old of [bed, bedLit, ...plants.flatMap(p => [p.cold, p.hot])]) if (old) old.width = old.height = 0
+      bed = bedNew; bedLit = bedLitNew; plants = plantsNew
       flies = c.fireflies ? Array.from({ length: 9 }, () => ({ x: rnd() * W, y: fy + 18 - rnd() * 230, p: rnd() * 9, s: .3 + rnd() * .5 })) : []
     }
     const glow = (px, py, r, c, a) => { const q = x.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, css(c, a)); q.addColorStop(.4, css(c, a * .36)); q.addColorStop(1, css(c, 0)); x.fillStyle = q; x.fillRect(px - r, py - r, r * 2, r * 2) }
