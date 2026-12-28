@@ -9,7 +9,15 @@
 // order, each a little faster or slower, and it doesn't seem to repeat.
 //   fireLoop(samples, rate, secs, rnd)  → samples that join end to start without a click
 //   playCrackle(level)                  → { level(v), stop() }, or null where sound can't play
-// fireLoop is pure: tests/crackle.test.mjs.
+//   unlock()                            → call from the tap itself: an iPhone's ring/silent switch mutes
+//                                         what the Web Audio API plays, but not a playing <audio>, so a
+//                                         silent one loops beside the fire (the usual way round it), and
+//                                         the sound is woken inside the tap, the only place a phone lets it
+//                                         start. Vivian (2026-12-28), with the sound on: "I can't hear the
+//                                         campfire :(". Stopping the fire stops it too, so other apps' music
+//                                         isn't held off.
+//   silentWav(secs)                     → the bytes of that silence, a WAV file
+// fireLoop and silentWav are pure: tests/crackle.test.mjs.
 import { audio } from './sounds.js'
 
 export const CREDIT = { text: 'Fire recorded by dobroide (CC BY 3.0, edited)', url: 'https://freesound.org/people/dobroide/sounds/4211/' }
@@ -38,6 +46,24 @@ const load = (a) => (kept ||= fetch(new URL('../assets/campfire.mp3', import.met
   .then(b => new Promise((yes, no) => a.decodeAudioData(b, yes, no)))
   .then(rec => { const s = fireLoop(rec.getChannelData(0), rec.sampleRate), buf = a.createBuffer(1, s.length, rec.sampleRate); buf.getChannelData(0).set(s); return buf })
   .catch(e => { kept = null; throw e }))
+// A WAV file of nothing: 8 kHz, 8-bit, one channel, so a fifth of a second is 1.6 KB.
+export function silentWav(secs = .2) {
+  const rate = 8000, n = Math.max(1, Math.round(rate * secs)), b = new Uint8Array(44 + n), v = new DataView(b.buffer)
+  const str = (at, t) => { for (let i = 0; i < t.length; i++) b[at + i] = t.charCodeAt(i) }
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true)
+  b.fill(128, 44)   // 8-bit silence is the middle value, not 0
+  return b
+}
+let hush = null
+export function unlock() {
+  const a = audio(); if (!a) return
+  try {
+    if (!hush) { hush = new Audio(URL.createObjectURL(new Blob([silentWav()], { type: 'audio/wav' }))); hush.loop = true; hush.setAttribute('playsinline', ''); hush.preload = 'auto' }
+    if (hush.paused) hush.play().catch(() => {})
+  } catch { /* no <audio> here */ }
+}
+const hushUp = () => { try { hush?.pause() } catch { /* never started */ } }
 export function playCrackle(level = 1) {
   const a = audio(); if (!a) return null
   const loud = (v) => .95 * Math.max(.35, Math.min(1, v)); let src = null, gain = null, want = level, over = false
@@ -46,7 +72,7 @@ export function playCrackle(level = 1) {
     if (over) return
     src = a.createBufferSource(); gain = a.createGain(); src.buffer = buf; src.loop = true; gain.gain.value = 0; src.connect(gain); gain.connect(a.destination); src.start(0, Math.random() * LOOP_S); to(loud(want), .7)
   }).catch(() => {})
-  return { level: (v) => { want = v; to(loud(v), 2) }, stop: () => { over = true; to(0, .15); try { src?.stop(a.currentTime + 1) } catch { /* already stopped */ } } }
+  return { level: (v) => { want = v; to(loud(v), 2) }, stop: () => { over = true; to(0, .15); hushUp(); try { src?.stop(a.currentTime + 1) } catch { /* already stopped */ } } }
 }
 const KEY = 'bloom_fire_sound'   // on this device; off until you turn it on
 export const crackleOn = () => { try { return localStorage.getItem(KEY) === 'on' } catch { return false } }

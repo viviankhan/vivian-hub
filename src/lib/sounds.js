@@ -6,11 +6,13 @@
 // chime; the system push still uses the phone's default.)
 
 let ctx = null
+// The one AudioContext. A phone leaves it paused until a tap, and Safari also leaves it
+// 'interrupted' after a call or Siri, so anything but running is asked to go on.
 export function audio() {
   if (typeof window === 'undefined') return null
   try {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)()
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+    if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {})
     return ctx
   } catch { return null }
 }
