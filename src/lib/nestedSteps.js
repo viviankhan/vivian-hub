@@ -145,6 +145,23 @@ export function nestedWithLast(subs, completions) {
   })]))]))
 }
 
+// Change one's words, for the task and its copies. "Why the fuck can't I edit
+// the text within the sub sub tasks???" (2026-12-28): a step's words are typed
+// in the task sheet, and so are these. The same words under the same step on
+// another copy are the same step, so they change too; otherwise nestedFor
+// would show both the old and the new.
+export function renameNested(subs, taskId, stepId, entry, text) {
+  const clean = String(text || '').trim()
+  // Nothing typed, or its own words again: nothing changes (not even a copy's capitals).
+  if (!clean || clean === entry.text) return subs
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => {
+    if (seriesOf(key) !== fam || !steps?.[stepId]) return [key, steps]
+    return [key, { ...steps, [stepId]: steps[stepId].map(c =>
+      c && (c.id === entry.id || norm(c.text) === norm(entry.text)) && c.text !== clean ? { ...c, text: clean } : c) }]
+  }))
+}
+
 // Take one nested step off, from `day` on. A repeating task and its one-day
 // copies share theirs, so the same words under the same step go from all of
 // them; otherwise another copy's would take its place.
@@ -189,18 +206,6 @@ export function restoreNested(subs, taskId, stepId, entry, day) {
       return back
     }) }]
   }))
-}
-
-// Give one nested step new words. A repeating task and its one-day copies share
-// theirs, so the same words under the same step change on all of them (as
-// removeNested does); otherwise a copy with the old words would show beside it.
-// The same record back when nothing says the old words, or the new ones are empty.
-export function renameNested(subs, taskId, stepId, entry, text) {
-  const fam = seriesOf(taskId), words = String(text || '').trim()
-  const same = (c) => !!c && (c.id === entry.id || norm(c.text) === norm(entry.text)) && c.text !== words
-  if (!words || words === entry.text || !Object.entries(subs || {}).some(([key, steps]) => seriesOf(key) === fam && (steps?.[stepId] || []).some(same))) return subs
-  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
-    : [key, { ...steps, [stepId]: steps[stepId].map(c => same(c) ? { ...c, text: words } : c) }]))
 }
 
 // "Keep together": it stays one step, and Bloom doesn't offer to split it again.
@@ -251,7 +256,7 @@ export function unsplitNested(subs, taskId, stepId, entry, day) {
 
 // What was typed inside steps in the task sheet, saved with the task. `sourceId`
 // and `originalDay`: the task the sheet was opened on, and its day.
-export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, parents, draft, rules = {}, order = {} }, dated = subs) {
+export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, parents, draft, rules = {}, order = {}, texts = {} }, dated = subs) {
   // `dated`: the same steps from nestedWithLast, to know which are due that day.
   const due = (sid, c) => ruleOnDay((dated?.[sourceId]?.[sid] || []).find(x => x?.id === c.id) || c, originalDay)
   const current = subs?.[id] || {}, sourceSteps = subs?.[sourceId] || {}
@@ -276,6 +281,20 @@ export function addFromEditor(subs, sourceId, originalDay, { id, day, scope, par
   // How often one comes, changed in the sheet: { stepId: { entryId: { text, days, repeat } } }.
   // Saved for this occurrence only, it's just whether it shows that day.
   let all = { ...subs, [id]: next }
+  // Words typed over in the sheet: { stepId: { entryId: { text, was } } }. For
+  // one day only, that day's copy (made above) is what gets the new words; the
+  // series keeps its own, and the copy stands in for it there (same id).
+  for (const [sid, list] of Object.entries(texts)) for (const [cid, t] of Object.entries(list)) {
+    const clean = String(t?.text ?? t ?? '').trim()
+    if (!clean) continue
+    if (scope === 'once') {
+      const mine = all[id]?.[sid]
+      if (!mine) continue
+      all = { ...all, [id]: { ...all[id], [sid]: mine.map(c => c && (c.id === cid || (t?.was && norm(c.text) === norm(t.was))) ? { ...c, text: clean } : c) } }
+      // Another copy's own entry with the old words would show beside it that day: hidden, that day only.
+      if (t?.was) all = hideNestedOn(all, id, sid, { text: t.was }, day)
+    } else all = renameNested(all, id, sid, { id: cid, text: t?.was || '' }, clean)
+  }
   // Dragged into another order: { stepId: [entry, …] }. For one day only, that
   // day's copy holds them all, so no other day's order changes.
   for (const [sid, list] of Object.entries(order)) {

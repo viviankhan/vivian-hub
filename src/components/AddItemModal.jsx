@@ -24,7 +24,7 @@ import ColorSwatchRow, { TASK_COLORS } from './ColorSwatchRow.jsx'
 import { suggestGlyph, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
 import { isPhotoIcon, photoOfDay, taskPhoto } from '../lib/photoFace.js'
 import { snapshot as lifelogSnapshot } from '../lib/lifelog.js'
-import { StepBox, tapBox } from './TaskCheck.jsx'
+import { StepBox } from './TaskCheck.jsx'
 import { NOT_DONE_LABEL, CLEAR_LABEL } from '../lib/notDone.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { LEAD_OPTIONS, getItemReminders, getItemSound, setItemSound, setItemReminders, defaultLeadsLabel, leadsPhrase, getDefaultLeads } from '../lib/notifications.js'
@@ -466,6 +466,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const [nestedDraft, setNestedDraft] = useState({})
   const [nestedRules, setNestedRules] = useState({})   // how often a saved one comes, changed here: { stepId: { id: entry } }
   const [nestedOrder, setNestedOrder] = useState({})   // the ones you dragged: { stepId: [entry, …] }
+  const [nestedText, setNestedText] = useState({})     // words typed over a saved one: { stepId: { id: text } }
   // Any task's steps can hold steps, wherever the sheet is opened. A saved task
   // and a new component can't keep them.
   const ownNested = useEditorNested(existing || rec, occurrenceDate || existing?.date || localTodayStr(), !givenSaveNested && !editingTemplate && !componentOnly)
@@ -473,9 +474,21 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const onSaveNested = givenSaveNested || (ownNested && (draft => { ownNested.save(draft).catch(() => {}) }))
   // What is inside a step, saved and just typed, in the order you put them.
   const insideStep = (sid) => {
-    const list = [...(nestedSteps[sid] || []), ...(nestedDraft[sid] || []).map(c => ({ ...c, fresh:true }))], put = (nestedOrder[sid] || []).map(c => c.id)
+    const typed = nestedText[sid] || {}
+    const list = [...(nestedSteps[sid] || []).map(c => typed[c.id] != null ? { ...c, text: typed[c.id] } : c), ...(nestedDraft[sid] || []).map(c => ({ ...c, fresh:true }))], put = (nestedOrder[sid] || []).map(c => c.id)
     return [...put.map(id => list.find(c => c.id === id)).filter(Boolean), ...list.filter(c => !put.includes(c.id))]
   }
+  // Its words, typed in its row like a step's. One not saved yet changes in the
+  // draft; a saved one is changed by Save, for the days you pick.
+  const editNested = (sid, c, text) => c.fresh
+    ? setNestedDraft(p => ({ ...p, [sid]: (p[sid] || []).map(x => x.id === c.id ? { ...x, text } : x) }))
+    : setNestedText(p => ({ ...p, [sid]: { ...p[sid], [c.id]: text } }))
+  // What was typed over, with the saved words, so the same step on the task's
+  // other copies changes too: { stepId: { id: { text, was } } }.
+  const typedOver = () => Object.fromEntries(Object.entries(nestedText).map(([sid, byId]) => [sid, Object.fromEntries(Object.entries(byId).flatMap(([cid, text]) => {
+    const was = (nestedSteps[sid] || []).find(c => c.id === cid)
+    return was && text.trim() && text.trim() !== was.text ? [[cid, { text: text.trim(), was: was.text }]] : []
+  }))]).filter(([, byId]) => Object.keys(byId).length))
   const stageNested = (parent, text) => {
     const id = 'ss-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
     setNestedDraft(p => ({ ...p, [parent]: [...(p[parent] || []), { id, text }] }))
@@ -483,6 +496,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const saveNested = (id, day, scope) => onSaveNested?.({
     id, day, scope, parents: subtasks.filter(s => s.text.trim()).map(s => s.id), draft: nestedDraft, rules: nestedRules,
     order: Object.fromEntries(Object.keys(nestedOrder).map(sid => [sid, insideStep(sid)])),
+    texts: typedOver(),
   })
   const [newSub, setNewSub]       = useState('')
   // A step for one other day, that starts later, or that you took off: kept, but not shown here.
@@ -1293,7 +1307,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // while the task, as this sheet shows it, is happening now. Anything you
   // changed here is saved first, the way Save changes does it. If it can't be
   // saved, the sheet stays open with your edits in it.
-  const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, nestedRules, nestedOrder, newSub.trim(),
+  const draft = JSON.stringify([label, date, time, endTime, manualDur, selectedCats, description, subtasks, nestedDraft, nestedRules, nestedOrder, nestedText, newSub.trim(),
     person, location, block, useDefault, reminders, color, icon, sound, repeatFreq, routine, autoComplete, fixed, during,
     medTouched.current && isMed, recordValues, extraSlots])
   const opened = useRef(draft)
@@ -2196,9 +2210,14 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                 <NestedStepRows items={insideStep(s.id)} onReorder={list => setNestedOrder(p => ({ ...p, [s.id]: list.map(({ id, text }) => ({ id, text })) }))} row={(c, hold) => {
                   const key = `${s.id}/${c.id}`, ticks = onToggleNested && !c.fresh
                   const remove = c.fresh ? () => setNestedDraft(p => ({ ...p, [s.id]:p[s.id].filter(x => x.id !== c.id) })) : onRemoveNested && (() => onRemoveNested(s.id, c.id))
-                  const said = <span style={{ flex:1, minWidth:0, textDecoration:c.done ? 'line-through' : 'none' }}>{c.text}</span>
+                  // Its words are typed here, as a step's are above. A press on them
+                  // still lifts the row to drag it; once you're in the box, a hold
+                  // picks words instead.
+                  const said = <GrowField value={c.text} onChange={e => editNested(s.id, c, e.target.value)} aria-label={`Step inside ${s.text}`} data-testid="editor-nested-text"
+                    onPointerDown={e => { if (document.activeElement === e.currentTarget) e.stopPropagation() }}
+                    style={{ flex:1, minWidth:0, fontSize:13, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', userSelect:'text', WebkitUserSelect:'text', textDecoration:c.done ? 'line-through' : 'none', color:c.done ? 'var(--muted)' : 'var(--text)' }} />
                   return <>
-                    {ticks ? <div {...hold} className="editor-nested-item step-tap" data-testid="editor-nested-item" onClick={tapBox} style={{ ...hold.style, cursor:'pointer' }}>
+                    {ticks ? <div {...hold} className="editor-nested-item" data-testid="editor-nested-item">
                       <StepBox done={!!c.done} {...stepMarks?.of(key, !!c.done, { stepDone: stepDone(s) })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
                         onMissed={stepMarks ? on => stepMarks.set(key, c.text, on) : null} />{said}</div>
                       : <div {...hold} className="editor-nested-item" data-testid="editor-nested-item"><span aria-hidden="true" className="editor-nested-box">{c.done ? '✓' : ''}</span>{said}</div>}

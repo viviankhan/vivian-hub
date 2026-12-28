@@ -24,6 +24,16 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'The words of a step inside a step can be changed in the task sheet',
+    changes: [
+      'A step’s words in the task sheet are a box you type in. A step inside one (Floss under Dental hygiene) was plain text, so nothing happened when you tapped it (“Why the fuck can’t I edit the text within the sub sub tasks???”). It has the same box now.',
+      'Save keeps the new words and, on a repeating task, asks which days like anything else in the sheet: just this day, or this and later days. The same step on the task’s other days changes with it. A step with the same name in another routine (Floss under Wind down’s Dental hygiene) is left as it is: rename it there if you want it too.',
+      'Tapping the words no longer ticks the step; its box does, as with a step. A press on the words still lifts the row to drag it; once you’re typing in it, a hold picks words.',
+      'Looked at on a phone-sized screen: a step inside a step typed over, saved, and there with its new words when the task was opened again. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'No “Walk Prince starting now” while you’re still in Rise and Shine',
     changes: [
       'You were on Dental hygiene in Focus, four steps to go, and your phone said “Walk Prince starting now”, then “Rise and Shine finishing now. Time to wrap up.” (“I’m still clearly not able to do that or wanting to do that yet”). This morning it sent four of those: Walk Prince in 15 min, in 5 min, starting now, and the routine finishing. All from the plan, none from what Focus could see.',
