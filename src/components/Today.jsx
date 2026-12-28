@@ -4,7 +4,7 @@ import RoutineComponents from './RoutineComponents.jsx'
 import { shineOnce } from '../lib/bloom.js'
 import { spentMinutes } from '../lib/clockSpan.js'
 import { ownTime, partLen, packRunning, slideLayout, movedLayout, startPart, recordedPart, placedPartClock, partSourceClock, containerPartKey, partRevision } from '../lib/containerParts.js'
-import { partKeyOf, recurringPartKey, recipePart, makeRecipe, sameRecipe } from '../lib/containerRecipes.js'
+import { recipeFromLayout, sameRecipe } from '../lib/containerRecipes.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { sleepSpans } from '../lib/dayLanes.js'
@@ -5834,7 +5834,17 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     }
     const status = await saveContainerParts(dateKey, composeHost.id, layout, expected)
     if (status === 'saved') {
-      // This day only. The days after follow what you answer on Save (componentDays).
+      // A repeating block keeps what you picked for the days after, right now
+      // (Vivian, 2026-12-28: "I JUST ADDED the MEDS COMPONENT YESTERDAY").
+      // Days already arranged keep what they have. Nothing is asked.
+      if (hostRepeats && saveContainerRecipe) {
+        const fresh = extra && !rawPartRows.has(extra.id) ? { ...extra.template, text: extra.title, durationMins: extra.dur } : null
+        const next = recipeFromLayout(dateKey, layout, { isRepeat: id => !!rawPartRows.get(id)?.recurring,
+          rowOf: id => rawPartRows.get(id) || (fresh && extra.id === id ? fresh : null) })
+        if (!sameRecipe(next, containerRecipes?.[composeHost.id]) && !await saveContainerRecipe(composeHost.id, next)) {
+          return 'Saved for today. Bloom couldn\u2019t keep it for the days after yet; it will when you next open Bloom.'
+        }
+      }
       return ''
     }
     if (status === 'unconfirmed') return {
@@ -5856,18 +5866,6 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     return status === 'offline' ? 'Connect to save this layout. The saved order was not changed.' : 'The layout could not be saved. Nothing was rearranged.'
   }
   const componentIds = originalParts.map(p => p.id)
-  // What Save asks about a repeating block's components: the same "just this
-  // event, or all" as for anything else that repeats, never a second choice of
-  // its own beside them. null when the days after already have the same.
-  const componentDays = (() => {
-    if (!hostRepeats || componentBusy || !saveContainerRecipe) return null
-    const plan = savedHosts[composeHost.id], had = containerRecipes?.[composeHost.id]
-    // A block with nothing arranged that day (its saved ones aren't on it) isn't an answer to empty the rest.
-    if (!plan && !containerPartRows?.[containerPartKey(dateKey)]?.value?.blocks?.[composeHost.id]) return null
-    const next = makeRecipe(dateKey, originalParts.map(r => recipePart(rawPartRows.get(r.id).recurring ? recurringPartKey(r.id) : partKeyOf(r.id),
-      { ...rawPartRows.get(r.id), durationMins:r.dur, off:plan.parts.find(p => p.id === r.id).start - plan.start })))
-    return sameRecipe(next, had) ? null : { names: originalParts.map(p => p.title), save: () => saveContainerRecipe(composeHost.id, next) }
-  })()
   const componentTargets = componentMode === 'day' && !componentSaving && !componentBusy && composeHost
     ? new Set(chooseDayParts.map(p => p.id)) : null
   const changeComponents = async (next, extra = null) => {
@@ -6929,7 +6927,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         onNotDone={notDoneRowFor(editing.id, editing.date) ? (()=>{ const r = notDoneRowFor(editing.id, editing.date); markNotDone(r, !saidIt(r)) }) : null}
         notDoneOn={saidIt(notDoneRowFor(editing.id, editing.date))} stepMarks={sheetMarks(editing, editing.date)}
         onClose={()=>{ if (componentPending.current) return; endComponentPick(); setEditing(null);setEditTimeOpen(false) }} title="Edit task"/>}
-      {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} componentDays={componentDays} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
+      {editingRec&&<AddItemModal key={editingRec.id + ':' + editingRecDate} existingRecurring={editingRec} openTime={editTimeOpen} hidden={!!componentMode} components={routineComponents} protectLayout={!!savedHosts[editingRec.id] || !!containerRecipes?.[editingRec.id]} saveBusy={componentSaving}
         nestedSteps={editorNested(editingRec,editingRecDate || dateKey,true)}
         onToggleNested={(sid, cid, next)=>toggleEditorNested(editingRec, editingRecDate || dateKey, sid, cid, next)}
         onRemoveNested={(sid, cid)=>removeNestedStep(editingRec, sid, cid, editingRecDate || dateKey)}

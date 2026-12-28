@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'A component you add to a repeating block stays on the days after',
+    changes: [
+      'You added Take meds to Night routine on Dec 26 and again on Dec 27, and on Dec 28 it was gone again (“I JUST ADDED the MEDS COMPONENT YESTERDAY”). Your account has both nights saved, each for that night only, and nothing kept for the nights after. The “This and future days” box live on Dec 27 did nothing when ticked after a component was added, and the fix that replaced it with a question on Save came that night, without carrying over what you’d already arranged.',
+      'Now a component you pick for a repeating block is kept for the days after the moment you pick it, as it was meant to on Dec 17: “Changing them changes that day and the days after.” Nothing is asked. A day you already arranged or cleared keeps what you did. Taking every component out stops them coming back.',
+      'A block you arranged by hand before this, with nothing kept for its days after, gets that arrangement back when you open Bloom: the last night you arranged Night routine is what tonight and the nights after get, Take meds at the start and Wind down half an hour in. If you’ve already checked off your meds when you open Bloom tonight, tonight is left as it is and it starts tomorrow.',
+      'Save no longer asks “on which days?” about components. For anything else you change on a repeating task it asks as before.',
+      'Checked in a test copy, from a saved night like yours. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Focus: name, move and change steps the way the task sheet does',
     changes: [
       'You said the Focus screen should work like the task screen for naming, moving around and editing tasks and subtasks. In Focus you could drag steps and add one inside the step you were on; for anything else you had to leave for the task sheet.',

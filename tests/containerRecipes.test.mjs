@@ -83,3 +83,38 @@ console.log('containerRecipes: all checks pass')
   assert.deepEqual(fill(45), [['meds', 1290], ['wind', 1335]], 'one that grew never overlaps the next')
   assert.ok(sameRecipe(recipe, makeRecipe('2026-12-29', recipe.parts)) && !sameRecipe(recipe, null) && sameRecipe(null, undefined))
 }
+
+// What you pick for a repeating block is kept for the days after the moment you
+// pick it, and a block arranged by hand before that was so gets its arrangement
+// back (Vivian, 2026-12-28: "I JUST ADDED the MEDS COMPONENT YESTERDAY").
+{
+  const { recipeFromLayout, missingRecipes, recurringPartKey, makeRecipe, recipePart, sameRecipe } = await import('../src/lib/containerRecipes.js')
+  const { containerPartKey } = await import('../src/lib/containerParts.js')
+  const { default: assert } = await import('node:assert/strict')
+  const repeats = new Set(['r-night', 'r-pills', 'r-wind'])
+  const rows = { 'r-pills': { text:'Evening pills', cat:'health' }, 'r-wind': { text:'Wind down' }, 'c-tea': { text:'Make tea', durationMins:10, color:'#abc', subtasks:[{ text:'Boil water', done:true }] } }
+  const opts = { isRepeat: id => repeats.has(id), rowOf: id => rows[id] || null }
+  // Two nights arranged by hand, the second one a little differently.
+  const night26 = { start:1290, until:1370, parts:[{ id:'r-pills', start:1290, dur:5, baseTime:'21:30' }, { id:'r-wind', start:1312, dur:30, baseTime:'22:00' }] }
+  const night27 = { start:1290, until:1370, parts:[{ id:'r-pills', start:1290, dur:5, baseTime:'21:20' }, { id:'r-wind', start:1320, dur:30, baseTime:'22:00' }, { id:'c-tea', start:1350, dur:10 }] }
+  const made = recipeFromLayout('2026-12-27', night27, opts)
+  assert.deepEqual(made.parts.map(p => [p.key, p.dur, p.off]), [[recurringPartKey('r-pills'), 5, 0], [recurringPartKey('r-wind'), 30, 30], ['copy:c-tea', 10, 60]])
+  assert.deepEqual(made.parts[2].subtasks, [{ text:'Boil water' }], 'a one-day task is kept by its details, unticked')
+  assert.equal(made.parts[0].text, 'Evening pills')
+  assert.equal(recipeFromLayout('2026-12-27', { start:1290, parts:[{ id:'gone', start:1290, dur:5 }] }, opts), null, 'a task that is gone makes no recipe')
+  // Nothing kept for Night routine: the latest night it was arranged is what later nights get.
+  const saved = (date, blocks) => { const key = containerPartKey(date); return [key, { key, value:{ rev:'v', blocks } }] }
+  const days = Object.fromEntries([
+    saved('2026-12-26', { 'r-night': { rev:'a', layout:night26 } }),
+    saved('2026-12-27', { 'r-night': { rev:'b', layout:night27 }, 'c-once': { rev:'c', layout:night26 } }),
+  ])
+  const found = missingRecipes(days, {}, opts)
+  assert.deepEqual(Object.keys(found), ['r-night'], 'a block that does not repeat has no days after')
+  assert.equal(found['r-night'].from, '2026-12-27')
+  assert.ok(sameRecipe(found['r-night'], made))
+  // One that is kept already, cleared on its latest day, or filled in by Bloom, is left alone.
+  assert.deepEqual(missingRecipes(days, { 'r-night': makeRecipe('2026-12-20', [recipePart('rec:r-wind', { text:'Wind down', durationMins:30 })]) }, opts), {})
+  assert.deepEqual(missingRecipes({ ...days, ...Object.fromEntries([saved('2026-12-28', { 'r-night': { rev:'d', layout:null } })]) }, {}, opts), {}, 'cleared')
+  assert.deepEqual(missingRecipes({ ...days, ...Object.fromEntries([saved('2026-12-28', { 'r-night': { rev:'d', layout:{ ...night27, auto:true } } })]) }, {}, opts), {}, 'filled in by Bloom')
+  console.log('containerRecipes: kept for the days after')
+}

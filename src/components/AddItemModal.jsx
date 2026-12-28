@@ -313,7 +313,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentDays = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -1212,13 +1212,6 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     // repeat rule (freq/interval/day-of-month) come along too. Duration and
     // subtasks aren't part of the recurring schema.
     if (repeatOn && onSaveRecurring) {
-      if (componentDays && scope !== 'details') {
-        primarySavePending.current = true; setSavingOccurrence(true); setPrimarySaveError('')
-        const kept = await componentDays.save()
-        primarySavePending.current = false; setSavingOccurrence(false)
-        if (!kept) { setPrimarySaveError('retry'); return }
-        if (!edited) { onClose(); return }
-      }
       // "Apply to all events" on an existing series keeps the template's original
       // start date — the date field now shows the occurrence you opened, so we
       // must not let that quietly truncate when the series began. A brand-new
@@ -1315,10 +1308,12 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const canFocus = !!onFocus && !repeatOn && !block && (timerRunning(existing)
     ? date === existing.date && time === existing.time?.slice(0, 5) && !durationMins   // no end time: its timer is running
     : !!timeProg && !!nowProgress(date, time, durationMins, existing?.startedAt))
-  // Save asks which days only when there is something to save.
+  // Save asks which days only when there is something to save. A block's
+  // components are kept for its days the moment they're picked, so there is
+  // nothing to ask about them here.
   const askOrSave = () => {
     if (takeTyped()) { setAfterTyped(() => fresh => fresh.askOrSave()); return }
-    if (protectLayout && isRecEdit && !edited && !componentDays) onClose()
+    if (protectLayout && isRecEdit && !edited) onClose()
     else if (canEditOccurrence) setScopePrompt(true)
     else submit()
   }
@@ -2307,16 +2302,13 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         <div className="mind-scrim" onClick={() => { setScopePrompt(false); componentsNext.current = null }} style={{ zIndex:700 }}>
           <div className="mind-sheet" role="dialog" aria-label="Save changes to" onClick={e => e.stopPropagation()}>
             <SheetHead title="Save changes to…" onClose={() => { setScopePrompt(false); componentsNext.current = null }} />
-            <div className="mind-sub">{protectLayout ? (componentDays ? (componentDays.names.length ? `${new Intl.ListFormat('en').format(componentDays.names)} in “${label.trim()}”, on which days?` : `No components in “${label.trim()}”, on which days?`) : 'Its components stay as they are.') : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
+            <div className="mind-sub">{protectLayout ? 'Its components stay as they are.' : 'This is a repeating event. Update just this one, this one and everything after it, or every occurrence?'}</div>
             <div className="sheet-picks list">
               {!protectLayout && <button type="button" onClick={() => { setScopePrompt(false); submit('occurrence') }}>Just this event</button>}
-              {/* The components are on this day already, and nothing else was changed. */}
-              {protectLayout && componentDays && !edited && <button type="button" onClick={() => { setScopePrompt(false); onClose() }}>Just this event</button>}
               {canEditFuture && !protectLayout && (
                 <button type="button" onClick={() => { setScopePrompt(false); submit('future') }}>This &amp; all future events</button>
               )}
-              <button type="button" onClick={() => { setScopePrompt(false); submit('series') }}>{componentDays && !edited ? 'This & all future events' : 'Apply to all events'}</button>
-              {componentDays && edited && <button type="button" onClick={() => { setScopePrompt(false); submit('details') }}>All events, but components just this one</button>}
+              <button type="button" onClick={() => { setScopePrompt(false); submit('series') }}>Apply to all events</button>
             </div>
           </div>
         </div>

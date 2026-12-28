@@ -7,7 +7,7 @@
 // Today, Calendar and reminders all read the same thing they read for a day
 // you arranged by hand. A day you already arranged, or cleared, keeps what you
 // did; the recipe only fills a day that has nothing saved for that block.
-import { packRunning, partLen } from './containerParts.js'
+import { packRunning, partLen, parsePartKey } from './containerParts.js'
 
 export const RECIPE_KEY = 'container-recipes:v1'
 
@@ -62,6 +62,54 @@ export function makeRecipe(from, parts) {
   const clean = (parts || []).filter(Boolean)
   if (!DATE.test(from || '') || !clean.length) return null
   return { from, parts: clean }
+}
+
+// The recipe a day's saved order makes: what you picked for a repeating block
+// is kept for the days after the moment you pick it (Vivian, 2026-12-28, of
+// the meds she'd added to Night routine the day before: "I JUST ADDED the
+// MEDS COMPONENT YESTERDAY"). Each part keeps its minutes after the block's
+// start. A repeating task is kept by reference; anything else by its own
+// details, from `rowOf(id)`. A part whose task can't be found is left out.
+//   isRepeat(id)   whether that component is a repeating task
+//   rowOf(id)      the task's row: text or title, cat, color, icon, steps…
+export function recipeFromLayout(date, layout, { isRepeat = () => false, rowOf = () => null } = {}) {
+  if (!DATE.test(date || '') || !Number.isInteger(layout?.start) || !Array.isArray(layout?.parts)) return null
+  const parts = layout.parts.map(p => {
+    const row = rowOf(p.id)
+    if (!row) return null
+    const key = isRepeat(p.id) ? recurringPartKey(p.id) : partKeyOf(p.id)
+    return recipePart(key, { ...row, durationMins: p.dur, off: p.start - layout.start })
+  })
+  return makeRecipe(date, parts)
+}
+
+// Blocks arranged by hand with nothing kept for the days after. Before Dec 28
+// a block's components were saved for that day only unless a box was ticked, so
+// the same two tasks had to be picked again every night. The latest day a
+// repeating block was arranged by hand (not filled in by Bloom, not cleared)
+// is what its later days get. Returns { hostId: recipe } for the ones missing.
+//   rows       every saved day, as getContainerPartRows gives them
+//   recipes    what's kept already
+//   isRepeat   whether an id is a repeating task (the block's and its parts')
+//   rowOf(id, date)   a part's task row on that day
+export function missingRecipes(rows, recipes, { isRepeat = () => false, rowOf = () => null } = {}) {
+  const latest = Object.create(null)
+  for (const row of Object.values(rows || {})) {
+    const date = parsePartKey(row?.key)
+    if (!date) continue
+    for (const [hostId, entry] of Object.entries(row.value?.blocks || {})) {
+      if (!isRepeat(hostId) || recipes?.[hostId]) continue
+      if (!latest[hostId] || latest[hostId].date < date) latest[hostId] = { date, entry }
+    }
+  }
+  const out = {}
+  for (const [hostId, { date, entry }] of Object.entries(latest)) {
+    const layout = entry?.layout
+    if (!layout?.parts?.length || layout.auto) continue   // cleared, or Bloom's own fill
+    const recipe = recipeFromLayout(date, layout, { isRepeat, rowOf: id => rowOf(id, date) })
+    if (recipe) out[hostId] = recipe
+  }
+  return out
 }
 
 // Store the recipe for one block. An empty one stops the block's components

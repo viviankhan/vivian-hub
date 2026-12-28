@@ -43,7 +43,7 @@ import { getContainerPartRows, compareSetContainerPart } from './lib/containerPa
 import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock, ownTime } from './lib/containerParts.js'
 import { setOpenComponents } from './lib/openComponents.js'
 import { setDayRows, minsOn } from './lib/nextTo.js'
-import { RECIPE_KEY, withRecipe, recipeFill } from './lib/containerRecipes.js'
+import { RECIPE_KEY, withRecipe, recipeFill, missingRecipes } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
 import { loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, visibleBlockParts, partOccId, layoutParts, dayParts, isStepTickId, partForOccId } from './lib/blockParts.js'
 import { activeEpisode, endEpisode, registerEmotionPrefs, DEFAULT_EFFECTS } from './lib/wellness.js'
@@ -2610,6 +2610,34 @@ export default function App() {
       return false
     }
   }, [])
+
+  // A repeating block you arranged by hand, with nothing kept for the days
+  // after: the latest day you arranged is what its later days get. Before Dec 28
+  // a block's components were saved for that day only unless a box was ticked,
+  // so the same ones had to be picked again every night (Vivian, 2026-12-28:
+  // "I JUST ADDED the MEDS COMPONENT YESTERDAY"). Once per sign-in.
+  const recipesKept = useRef(null)
+  useEffect(() => {
+    if (loading || !containerRecipes || !containerPartRows) return
+    const uid = currentStorageUser()
+    if (!uid || recipesKept.current === uid) return
+    recipesKept.current = uid
+    const repeats = new Map(recurringTasksEnriched.map(t => [t.id, t]))
+    const found = missingRecipes(containerPartRows, containerRecipes, {
+      isRepeat: id => repeats.has(id),
+      rowOf: (id, date) => {
+        const rec = repeats.get(id)
+        if (rec) return { text: splitTimePrefix(rec.label).title, cat: rec.cat ?? null }
+        return commitments.find(c => c.id === id && c.date === date) || null
+      },
+    })
+    void (async () => {
+      for (const [hostId, recipe] of Object.entries(found)) {
+        if (currentStorageUser() !== uid) return
+        await saveContainerRecipe(hostId, recipe)
+      }
+    })()
+  }, [loading, containerRecipes, containerPartRows, recurringTasksEnriched, commitments, saveContainerRecipe])
 
   // A repeating block's components come back each day: on a day the block is
   // on and has nothing saved for its components yet, copy the kept tasks onto
