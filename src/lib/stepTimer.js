@@ -276,13 +276,19 @@ export function liveEndMins(startMins, nowMins, open) {
 //  - While the clock runs on a step: from now (or the start, if later) to
 //    when the steps still open would be done (liveEndMins), and never less
 //    than a minute past now, so the step you're on doesn't read as over.
-//  - Paused or closed: what the done steps took, plus each open step's plan
-//    or what it has run so far if that is more. It doesn't grow while you're
-//    away from it.
+//  - Paused or closed with steps still open: what the done steps took, plus
+//    each open step's plan or what it has run so far if that is more, and
+//    never ending before now, as far as the length it was given (`setMins`).
+//    It was begun and isn't finished, so it hasn't ended. Before this it
+//    ended where the steps' times added up to: a routine begun at 10:00 and
+//    left at 11:32 with 3 of 5 steps ticked read as 10:00–10:35, and the
+//    clock ticked it done (Vivian, 2026-12-27: "showed as complete even
+//    though it only had 3/5 tasks completed").
+//  - Every step ticked: what it took.
 //   steps: [{ id, done }]  (done: ticked on the day)   plan: stepPlans().plan
 //   sess: the Focus Now session; at: the clock (ms) for it; running: false
 //   keeps it from counting as running (the task is ticked, or not today)
-export function liveLengthMins({ startMins, nowMins, steps, plan, sess, at, running = true }) {
+export function liveLengthMins({ startMins, nowMins, steps, plan, sess, at, running = true, setMins = null }) {
   const list = steps || []
   if (!sess || (!Object.values(sess.acc || {}).some(v => v > 0) && sess.since == null)) return null
   const doneMs = (s) => (sess.done || {})[s.id]
@@ -296,7 +302,10 @@ export function liveLengthMins({ startMins, nowMins, steps, plan, sess, at, runn
     const d = doneMs(s)
     ms += d > 0 ? d : (s.done || d != null) ? (plan[s.id] || 0) : Math.max(plan[s.id] || 0, ranOnStep(sess, s.id, at))
   }
-  return Math.max(1, Math.round(ms / MIN))
+  const took = Math.max(1, Math.round(ms / MIN))
+  if (!running || !open.length) return took
+  const toNow = Math.ceil(nowMins + 1 - startMins)
+  return Math.max(took, setMins > 0 ? Math.min(toNow, setMins) : toNow)
 }
 
 // ── The session: which step is running and what each has used ─────────────

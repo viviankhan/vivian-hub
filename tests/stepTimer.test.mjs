@@ -110,7 +110,13 @@ eq('not opened in Focus yet: no live length (it is the steps\' plans, 17 min)', 
 eq('running, a minute into Brush teeth at 8:00: 7:55 to 8:15 (20 min)', L(running, 480), 20)
 eq('ticked or another day: not running, so what was taken plus what is left', L(running, 480, { running: false }), 18)
 const paused = { ...running, acc: { ...running.acc, 's-teeth': 400 * S }, since: null }
-eq('paused after Brush teeth ran 6:40: 2:12 + 6:40 + the rest (11:38) = 21 min, and it stays there', [L(paused, 485), L(paused, 600)], [21, 21])
+eq('paused after Brush teeth ran 6:40 at 8:05: 2:12 + 6:40 + the rest (11:38) = 21 min', L(paused, 485), 21)
+// Begun at 7:55 and still open at 10:00 (a break, or Focus closed): it hasn't ended,
+// so it runs on to now, as far as the length it was given. Never 7:55–8:16 at 10:00.
+eq('still open at 10:00: it runs to now (7:55–10:01, 126 min)', L(paused, 600), 126)
+eq('…as far as its own length: given 30 min, 30 min', L(paused, 600, { setMins: 30 }), 30)
+eq('…and what it took wins over a shorter given length', L(paused, 600, { setMins: 10 }), 21)
+eq('ticked or another day: it isn\'t running on, so just what it took and what is left', L(paused, 600, { running: false }), 21)
 const finished = { acc: running.acc, done: Object.fromEntries(rise.map(s => [s.id, 60 * S])), cur: null, since: null }
 eq('all done: what it actually took (6 min)', L(finished, 600), 6)
 const wayOver = { ...running, acc: { ...running.acc, 's-teeth': 0 }, since: t800 - 900 * S }

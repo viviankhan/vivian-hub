@@ -122,8 +122,11 @@ export default function FocusRing({ pieces, shadeOf, whole = false }) {
   const t = performance.now()
   const line = (d, w, stroke, o = 1, extra = {}) => <path d={d} fill="none" stroke={stroke} strokeOpacity={o} strokeWidth={Math.max(0, w)} {...extra} />
   const full = (x) => x.f - x.a > 0.0004
+  // The spin is on a plain box around the drawing, not on the svg itself: a
+  // transform animated on an svg is the kind of thing a phone can paint wrong.
   return (
-    <svg width="240" height="240" className={spin ? 'fs-spin' : undefined} style={{ position: 'absolute', overflow: 'visible' }} aria-hidden="true">
+    <div className={spin ? 'fs-spin' : undefined} style={{ position: 'absolute', width: 240, height: 240 }} aria-hidden="true">
+    <svg width="240" height="240" style={{ position: 'absolute', inset: 0, overflow: 'visible' }}>
       {pieces.map((p, n) => {
         const x = s.at[p.id]
         if (!x || x.b <= x.a) return null
@@ -156,5 +159,6 @@ export default function FocusRing({ pieces, shadeOf, whole = false }) {
       {spin && <circle className="fs-burst" cx="120" cy="120" r={R + 7} fill="none" stroke="#fff" strokeWidth="3" />}
       {whole && <circle className="fs-whole" cx="120" cy="120" r={R} fill="none" stroke="#fff" strokeWidth={WIDE} data-testid="ring-whole" />}
     </svg>
+    </div>
   )
 }

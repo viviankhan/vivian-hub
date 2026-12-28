@@ -2514,6 +2514,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const markedNotDone = (task) => saidIt(task) || (inMissedBlock(task)
     && missedBelow(true, { done: hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment), dose: isMedSync(task.id) }))
   const behindJar = useBehindJar()
+  const partlyDone = (task) => { const l = (task.subtasks || []).filter(s => (s.text || '').trim()); return l.some(s => s.done) && l.some(s => !s.done) }
   const effectiveDone = (task) => {
     if (task.openEndedTimer && task.openEndedTimer.endAt == null) return false
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
@@ -2523,6 +2524,11 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     // when you answer "yes" / "taking it now" to Bloom's "Did you take it?"
     // (lib/medCheck.js). Until then it stays open.
     if (isMedSync(task.id)) return false
+    // Some of its steps ticked and some not: you were on it and didn't finish, so
+    // the clock never ticks it, on any day. It waits for your tap: one for done,
+    // two for "Didn't get to it" (Vivian, 2026-12-27: it "showed as complete even
+    // though it only had 3/5 tasks completed").
+    if (partlyDone(task)) return false
     // No record: a task auto-completes once its window has passed when it opts
     // in explicitly (task.autoComplete), belongs to a routine, or lives inside
     // a time block. The explicit flag lets tasks outside any routine do this too.
@@ -2732,11 +2738,28 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // Fixed things, blocks, parts, split tasks and their own timers stay put too.
   // `_setDur` keeps the length that was set, for "Use N min".
   const recordedCommitments = new Set(todayCommitments.filter(c => c.done || c.startedAt || c.endedAt || c.startExact).map(c => c.id))
+  // Begun today: Start now was tapped, or Focus has timed any of it.
+  const begunToday = (t) => {
+    const key = pauseKeyFor(t)
+    if (focusPauses[key]?.startedAt != null) return true
+    const sess = focusSession(key)
+    return !!sess && (sess.since != null || Object.values(sess.acc || {}).some(ms => ms > 0))
+  }
   const followSteps = (t) => {
     if (!isToday || tickedByHand(t) || markedNotDone(t) || hostLogged.has(t.id) || t.startedAt || t.endedAt || t.startExact ||
       (t.isCommitment && recordedCommitments.has(t.id))) return t
-    if ((t.isCommitment && reservedPartIds.has(t.id)) || partHosts[t.id] || !(t.subtasks || []).length || !(t._dur > 0) || t.isBlock || t.block || t.isPart || t._slot || t._totalDur != null || t.openEndedTimer || isFixed(t)) return t
-    const steps = t.subtasks.filter(s => (s.text || '').trim())
+    if ((t.isCommitment && reservedPartIds.has(t.id)) || partHosts[t.id] || t.isBlock || t.block || t.isPart || t._slot || t._totalDur != null || t.openEndedTimer || isFixed(t)) return t
+    // No end time, and begun today (Start now, or timed in Focus): it runs until
+    // you tick it, as a one-off with no end does (lib/openEndedTask.js), not a
+    // point on the day. A repeating task can't carry that timer itself (Vivian,
+    // 2026-12-27: she took the end off "so it would persist until it was done",
+    // and "it shortened it to only a circle").
+    if (!(t._dur > 0)) {
+      const start = taskMins(t)
+      if (start == null || t.isCommitment || isMedSync(t.id) || !begunToday(t)) return t
+      return { ...t, _dur: Math.max(1, Math.ceil((Date.now() - dayStartMs) / 60000 - start) + 1), _open: true }
+    }
+    const steps = (t.subtasks || []).filter(s => (s.text || '').trim())
     if (!steps.length) return t
     const { plan, known, total } = stepPlans(stepTimes.runs, t.id, steps, { setMins: t._dur, plannedMins: stepTimes.plans?.[dateKey]?.[t.id] || {} })
     if (known * 2 <= steps.length) return t
@@ -2744,7 +2767,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const at = Date.now()
     const live = start == null ? null : liveLengthMins({
       startMins: start, nowMins: (at - dayStartMs) / 60000, steps, plan, sess: focusSession(pauseKeyFor(t)), at,
-      running: true,
+      running: true, setMins: t._dur,
     })
     const len = live ?? Math.max(1, Math.round(total / 60000))
     return len === t._dur ? t : { ...t, _dur: len, _setDur: t._dur }

@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'The last step in Focus finishes the task, and a task you’re still on isn’t ticked by the clock',
+    changes: [
+      'Tick the last step in Focus and that’s it: the ring closes and spins, the task is ticked and ends now, and Focus closes to Today, where the task shines and its coin goes in the jar. No Mark done to tap after. Exit during the spin leaves it open.',
+      'Wind down at 11:32 PM, 3 of 5 steps ticked, read as 10:00–10:35 PM and done: Bloom had ended it where its steps’ times added up to, and the clock ticked the routine. Now a task you’ve begun and left with steps open runs on to now, as far as the length it was given, and stays open.',
+      'The clock never ticks a task whose steps are partly ticked, on any day. It waits for your tap: one for done, two for “Didn’t get to it”.',
+      'A repeating task with no end time that you’ve started (Start now, or timed in Focus) runs until you tick it, like a one-off with no end, instead of shrinking to a dot.',
+      'Focus’s “Planned” line says 12:10 AM for a task that runs past midnight, not 11:59 PM.',
+      'The finished ring’s spin is drawn by a plainer route, and pulling down at the top of Focus no longer moves the page behind it. One of these may be the black box after scrolling up; it couldn’t be made to happen here, so say if it comes back.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'No more of the phone’s own “Are you sure?” boxes, anywhere',
     changes: [
       'You said it on the Thoughts page on Dec 27: “LOOK AT BLOOM AND HOW IT HANDLES DELETING”. That was fixed there and nowhere else. Records, Saved tasks, Papers, Versions and Connections were still using the phone’s pop-up. Now none of Bloom does, and a test keeps it that way.',
