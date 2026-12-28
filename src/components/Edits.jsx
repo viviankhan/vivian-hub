@@ -23,6 +23,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'The Assistant’s missing-date warning is short',
+    changes: [
+      'When the Assistant isn’t sure of a date, it says “Which day?” or “Pick a day”. Tap it to set the day.',
+      'A new look for the rest of the Assistant was live for a few minutes and is taken back out.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Focus: name, move and change steps the way the task sheet does',
     changes: [
       'You said the Focus screen should work like the task screen for naming, moving around and editing tasks and subtasks. In Focus you could drag steps and add one inside the step you were on; for anything else you had to leave for the task sheet.',

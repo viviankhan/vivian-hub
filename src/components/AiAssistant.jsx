@@ -453,14 +453,14 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
       </div>
       {flag && (
         <button type="button" onClick={onEdit}
-          style={{ marginTop:7, display:'block', textAlign:'left', fontSize:11.5, fontWeight:700, color:'#B4341F', background:'#FBEBE7', border:'1px solid #F3C6BC', borderRadius:8, padding:'4px 9px', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
-          <InlineIcon id="alert" /> {flag} · tap to set it
+          style={{ marginTop:7, display:'block', textAlign:'left', fontSize:12, fontWeight:600, color:'#A8503F', background:'color-mix(in srgb, #E9A08E 22%, transparent)', border:0, borderRadius:999, padding:'6px 12px', cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>
+          <InlineIcon id="alert" /> {a.guessedToday ? 'Which day?' : 'Pick a day'}
         </button>
       )}
       {chips.length > 0 && (
         <div style={{ marginTop:7, display:'flex', flexWrap:'wrap', gap:6 }}>
           {chips.map((c, j) => (
-            <span key={j} style={{ fontSize:11.5, fontWeight:600, color:'var(--forest)', background:'rgba(123,191,212,.16)', border:'1px solid rgba(123,191,212,.35)', borderRadius:8, padding:'2px 8px' }}>{c}</span>
+            <span key={j} style={{ fontSize:11.5, fontWeight:600, color:'var(--forest)', background:'color-mix(in srgb, var(--teal) 13%, transparent)', borderRadius:999, padding:'4px 11px' }}>{c}</span>
           ))}
         </div>
       )}
