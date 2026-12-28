@@ -15,6 +15,10 @@
 //     reminder while Bloom is open, and on (re)open we "catch up" — anything
 //     whose reminder time passed while the app was closed, but whose event is
 //     still upcoming, fires right away so you don't miss it.
+//   • With background push on (src/lib/push.js), the cloud queue shows every
+//     reminder at its moment, open or closed, and the two paths above stay
+//     quiet on that device. On Dec 28 "Process last week's flow data starting
+//     now" came twice at 9:34: once from the timer here, once as the push.
 // Catch-up never announces a moment that is already gone, though: a heads-up is
 // only caught up while the thing it points at is still ahead, and an alert for
 // the moment itself (a task ending) only within a short grace window. A
@@ -25,6 +29,11 @@
 
 const FIRED_KEY = 'vivian_fired_reminders'
 const SETTINGS_KEY = 'vivian_notif_settings'
+// Background push is on for this device (src/lib/push.js keeps the flag). The
+// cloud queue then shows every reminder at its moment, so Bloom's own timers and
+// catch-up stay quiet here: each would otherwise arrive twice.
+export const BG_PUSH_KEY = 'vivian_bg_push_enabled'
+export function cloudDelivers() { try { return localStorage.getItem(BG_PUSH_KEY) === '1' } catch { return false } }
 
 // The app is served from a sub-path (Vite `base`, e.g. "/bloom/"). Use it
 // for the service worker URL and for links opened from a notification.
@@ -411,7 +420,8 @@ export function setExtraReminders(source, list) {
 // again every few minutes while it's still so; after HOLD_FOR_MS without a word
 // (Bloom put away mid-task) the hold lapses, and the plan speaks again.
 export const HOLD_FOR_MS = 15 * 60 * 1000
-let underWay = null
+let underWay = null        // what Today on this device says
+let underWayAfar = null    // what another device said (src/lib/push.js pullUnderWay)
 export function setUnderWay(u) {
   const next = u && u.id && u.date && Number.isFinite(u.start) ? { id: u.id, date: u.date, start: u.start, at: Date.now() } : null
   const same = (!next && !underWay) || (next && underWay && next.id === underWay.id && next.date === underWay.date && next.start === underWay.start && Date.now() - underWay.at < HOLD_FOR_MS / 3)
@@ -419,14 +429,31 @@ export function setUnderWay(u) {
   if (same) return
   try { window.dispatchEvent(new Event(EXTRA_REMINDERS_EVENT)) } catch {}
 }
+// The same, heard from another device, with the stamp it was said at: the
+// phone is timing Rise and Shine, so the computer holds those alerts too, and
+// doesn't put them back on the phone when the morning moves (src/lib/push.js).
+// It lapses on its own, as the phone's does, once that device stops saying so.
+export function setUnderWayAfar(u) {
+  const next = u && u.id && u.date && Number.isFinite(u.start) && Number.isFinite(u.at) ? { id: u.id, date: u.date, start: u.start, at: u.at } : null
+  const same = JSON.stringify(next) === JSON.stringify(underWayAfar)
+  underWayAfar = next
+  if (same) return
+  try { window.dispatchEvent(new Event(EXTRA_REMINDERS_EVENT)) } catch {}
+}
+// The hold in force right now, said here or on another device, while it's fresh.
+export function underWayNow(now = Date.now()) {
+  const fresh = (u) => u && now - u.at < HOLD_FOR_MS ? u : null
+  return fresh(underWay) || fresh(underWayAfar)
+}
 // Does the task you're in hold this one's alerts for now? Itself, and anything
 // on the same day after its start that doesn't keep its time.
 function heldBack({ id, date, time, fixed }, now) {
-  if (!underWay || now - underWay.at >= HOLD_FOR_MS || date !== underWay.date) return false
-  if (id === underWay.id) return true
+  const u = underWayNow(now)
+  if (!u || date !== u.date) return false
+  if (id === u.id) return true
   if (fixed || !time) return false
   const [h, m] = String(time).split(':').map(Number)
-  return Number.isFinite(h) && h * 60 + (m || 0) > underWay.start
+  return Number.isFinite(h) && h * 60 + (m || 0) > u.start
 }
 
 // ── Turn commitments + events + recurring into concrete reminders ──
@@ -557,6 +584,22 @@ export function buildScheduledPushes(events, commitments, recurring = []) {
     }))
 }
 
+// What changed in the queue since this device last worked it out: rows that are
+// new or now say something else (a task moved, its length or words changed), and
+// the tags of rows that are gone while their moment was still ahead (checked
+// off, taken off the day, held while Focus times what's before it). One whose
+// moment simply went by is not a change. src/lib/push.js sends these to the
+// account's other push devices, so a move on the computer reaches the phone.
+export function queueChanges(before, after, now = Date.now()) {
+  const was = new Map((before || []).map(r => [r.tag, r]))
+  const is = new Map((after || []).map(r => [r.tag, r]))
+  const same = (a, b) => a.at === b.at && a.title === b.title && a.body === b.body && a.url === b.url && a.kind === b.kind
+    && (a.until ?? null) === (b.until ?? null) && (a.grp ?? null) === (b.grp ?? null) && JSON.stringify(a.place ?? null) === JSON.stringify(b.place ?? null)
+  const changed = [...is.values()].filter(r => !was.has(r.tag) || !same(was.get(r.tag), r))
+  const removed = [...was.values()].filter(r => !is.has(r.tag) && Date.parse(r.at) > now).map(r => r.tag)
+  return { changed, removed }
+}
+
 // Is a reminder whose moment has already passed still worth firing now?
 //
 // A lead reminder points forward, so it keeps its worth for as long as the thing
@@ -607,9 +650,13 @@ export function syncReminders(events, commitments, recurring = []) {
     delete fired[key]; firedChanged = true
   }
 
+  // With background push on, the cloud queue (src/lib/push.js) shows each
+  // reminder at its moment, open or closed: no timer, trigger or catch-up here,
+  // or it arrives twice. Each is still noted as handled.
+  const cloud = cloudDelivers()
   // Prefer OS-scheduled triggers when the browser supports them: they fire even
   // when Bloom is fully closed. The live-timer + catch-up path is the fallback.
-  const useTriggers = triggersSupported() && !!swRegistration
+  const useTriggers = !cloud && triggersSupported() && !!swRegistration
   const liveTags = new Set()
 
   // Two leads for one thing whose moments have both passed ("in 15 min" and
@@ -626,6 +673,7 @@ export function syncReminders(events, commitments, recurring = []) {
   for (const r of reminders) {
     if (r.at > now) {
       // Future reminder.
+      if (cloud) continue
       if (useTriggers) {
         // Hand it to the OS (idempotent by tag — rescheduling just replaces).
         liveTags.add(r.id)
@@ -654,13 +702,14 @@ export function syncReminders(events, commitments, recurring = []) {
     // triggers the OS already fired it (or will, if it's still queued), so it's
     // only marked handled here so the catch-up path doesn't double it.
     if (!fired[r.id]) {
-      if (!useTriggers && stillWorthFiring(r, now) && (r.kind !== 'start' || lastLead[itemOf(r)] === r.at)) fire(r)
+      if (!cloud && !useTriggers && stillWorthFiring(r, now) && (r.kind !== 'start' || lastLead[itemOf(r)] === r.at)) fire(r)
       fired[r.id] = now
       firedChanged = true
     }
   }
 
   if (useTriggers) reconcileTriggered(liveTags)
+  else if (cloud && triggersSupported() && swRegistration) reconcileTriggered(new Set())
   if (firedChanged) saveFired(fired)
 }
 

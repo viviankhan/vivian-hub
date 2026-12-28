@@ -108,7 +108,7 @@ import SearchOverlay, { SearchIcon } from './components/SearchOverlay.jsx'
 import { registerServiceWorker, syncReminders, notifyArrival, getDefaultLeads, setExtraReminders, EXTRA_REMINDERS_EVENT } from './lib/notifications.js'
 import SyncStatus from './components/SyncStatus.jsx'
 import { isOnline, pendingCount } from './lib/offline.js'
-import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.js'
+import { ensureBackgroundPush, syncScheduledPushesDebounced, pullUnderWay } from './lib/push.js'
 import { buildLabelModel, historyFromData } from './lib/predictLabel.js'
 import { geolocationSupported, watchArrivals, distanceMeters } from './lib/geofence.js'
 import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
@@ -2296,15 +2296,20 @@ export default function App() {
   // things ever need it set by hand. Anything whose label or name says it
   // happens at a set time (a class, meeting, appointment, deadline…) and whose
   // switch has never been touched gets fixed: true. See lib/fixed.js.
-  // Times moved for a day on another device: fetch them once the app has
-  // loaded, and again each time it comes back to the front.
+  // Times moved for a day on another device, and what it has under way in
+  // Focus: fetch them once the app has loaded, each time it comes back to the
+  // front, and every minute while it's in front. Before, a task moved on the
+  // computer kept its old time on an open phone until the phone was put away
+  // and picked up again (Dec 28, "Not synced with computer bloom").
   useEffect(() => {
     if (loading) return
-    pullDayMoves()
+    const pull = () => { pullDayMoves(); pullUnderWay() }
+    pull()
     pullBloomUse()
-    const onVis = () => { if (document.visibilityState === 'visible') { pullDayMoves(); pullBloomUse() } }
+    const onVis = () => { if (document.visibilityState === 'visible') { pull(); pullBloomUse() } }
     document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
+    const beat = setInterval(() => { if (document.visibilityState === 'visible') pull() }, 60 * 1000)
+    return () => { document.removeEventListener('visibilitychange', onVis); clearInterval(beat) }
   }, [loading])
 
   const fixedStamped = useRef(false)

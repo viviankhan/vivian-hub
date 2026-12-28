@@ -20,7 +20,7 @@
 //   mirroredShifts(date)       what was last pulled or pushed for a day
 //   dayMovesPulled()           true once the first pull has finished (or failed)
 // ─────────────────────────────────────────────────────────────
-import { dbGet, dbSet } from './storage.js'
+import { dbGetChanged, dbSet } from './storage.js'
 import { prune, newerDays } from './dayMovesPure.js'
 
 const MIRROR = 'bloom_day_moves'
@@ -36,20 +36,31 @@ const announce = () => { try { window.dispatchEvent(new Event(DAY_MOVES_EVENT));
 export const dayMovesPulled = () => pulled
 export function mirroredShifts(date) { return readMirror()[date]?.shifts || null }
 
+// The cloud copy's stamp last read, so a pull every minute while Bloom is open
+// (App.jsx) costs one small check, and the days are read only when it changed.
+let seenAt = null
 export async function pullDayMoves() {
+  let changed = false
   try {
-    const remote = await dbGet('day_moves')
-    const mirror = readMirror()
-    const take = newerDays(remote, mirror)
-    for (const date of take) {
-      mirror[date] = remote[date]
-      try { localStorage.setItem('vivian_timeshift_' + date, JSON.stringify(remote[date].shifts || {})) } catch {}
-      if (Array.isArray(remote[date].removed)) { try { localStorage.setItem('vivian_deleted_' + date, JSON.stringify(remote[date].removed)) } catch {} }
+    const res = await dbGetChanged('day_moves', seenAt)
+    if (res.status === 'changed') {
+      seenAt = res.updatedAt
+      const remote = res.value
+      const mirror = readMirror()
+      const take = newerDays(remote, mirror)
+      for (const date of take) {
+        mirror[date] = remote[date]
+        try { localStorage.setItem('vivian_timeshift_' + date, JSON.stringify(remote[date].shifts || {})) } catch {}
+        if (Array.isArray(remote[date].removed)) { try { localStorage.setItem('vivian_deleted_' + date, JSON.stringify(remote[date].removed)) } catch {} }
+      }
+      if (take.length) { writeMirror(prune(mirror)); changed = true }
     }
-    if (take.length) writeMirror(prune(mirror))
   } catch {}
+  const first = !pulled
   pulled = true
-  announce()
+  // Said when a day came in, and the first time, so the minute's pull doesn't
+  // redraw a day that didn't change.
+  if (changed || first) announce()
 }
 
 export function pushDayMoves(date, shifts, removed = []) {

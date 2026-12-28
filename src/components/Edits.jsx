@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'What you change on the computer changes the phone’s reminders right away',
+    changes: [
+      'At 9:34 your phone said “Process last week’s flow data starting now”, twice, for a task that had been moved to 11:34 at 9:29 (“Not synced with computer bloom”). The phone’s reminders are a list the phone writes for itself from what it knows, and it only learned of the move when it was picked up at 9:40.',
+      'Now a change made on any device, a task moved, checked off, taken off the day or given a new length, goes straight to the reminders of the device that gets them. The computer has no reminders of its own; it keeps the phone’s current. A change made just before the phone is locked reaches the list too, instead of when the phone is next opened.',
+      'The second copy, as far as Claude can tell, came from the phone itself: Bloom was open at 9:34, and its own timer said what the push was already saying. With pushes on, Bloom no longer says a reminder from inside the app as well. The push is the one you get.',
+      'What Focus is timing on the phone is known to the computer too, so the hold on the alerts after it, from this morning’s fix, isn’t undone from there.',
+      'While Bloom is open, a day moved on another device shows within a minute. Before, only when Bloom came back to the front.',
+      'Checked in unit tests (what a change sends, the hold heard from another device, nothing said twice), the full test run and the build. Not tried on your iPhone: please say if a reminder still comes for a task you moved on the computer.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'A component you add to a repeating block stays on the days after',
     changes: [
       'You added Take meds to Night routine on Dec 26 and again on Dec 27, and on Dec 28 it was gone again (“I JUST ADDED the MEDS COMPONENT YESTERDAY”). Your account has both nights saved, each for that night only, and nothing kept for the nights after. The “This and future days” box live on Dec 27 did nothing when ticked after a component was added, and the fix that replaced it with a question on Save came that night, without carrying over what you’d already arranged.',

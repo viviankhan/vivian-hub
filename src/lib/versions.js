@@ -48,7 +48,7 @@ const FOLD_MS = 60 * 1000
 // the per-change undo list, look-and-feel prefs (held in localStorage too, so
 // a kv restore alone wouldn't take), live location presence, one-time markers.
 const SKIP_KEYS = new Set([
-  'change_history', 'ui_prefs', 'bloom_bg_custom', 'bloom_bg_custom_mobile', 'wellness_presence',
+  'change_history', 'ui_prefs', 'bloom_bg_custom', 'bloom_bg_custom_mobile', 'wellness_presence', 'under_way',
 ])
 const skipKey = key => SKIP_KEYS.has(key) || /^migration_/.test(key)
 

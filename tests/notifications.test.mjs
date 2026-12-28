@@ -291,6 +291,58 @@ NOW = at(7, 5) + N.HOLD_FOR_MS
 ok('a quarter of an hour with no word from Today: the plan speaks again', N.buildScheduledPushes([], [], [walk('08:00')]).length === 1)
 N.setUnderWay(null)
 
+// ── The phone is in Rise and Shine; the computer hears it (Dec 28) ──
+// Without this, the computer reads the plan as it stands and, when the morning
+// moves, puts Walk Prince's alerts back on the phone's queue.
+console.log('\n— the hold heard from another device —')
+reset([0])
+NOW = at(7, 5)
+N.setUnderWayAfar({ id: 'r-rise', date: DAY, start: 7 * 60 + 4, at: at(7, 4) })
+ok('held here too', N.buildScheduledPushes([], [], [walk('08:00')]).length === 0)
+NOW = at(7, 4) + N.HOLD_FOR_MS
+ok('and it lapses by that device\'s own stamp', N.buildScheduledPushes([], [], [walk('08:00')]).length === 1)
+N.setUnderWayAfar(null)
+const today = readFileSync(resolve(REPO, 'src/components/Today.jsx'), 'utf8')
+ok('Today shares the hold with the other devices, and App listens for theirs every minute', /shareUnderWay\(/.test(today) && !/\bsetUnderWay\(/.test(today) && /pullUnderWay\(\)/.test(app) && /setInterval\(\(\) => \{ if \(document\.visibilityState === 'visible'\) pull\(\) \}/.test(app))
+
+// ── What a change here sends to the other devices (Dec 28) ──────
+// "Process last week's flow data" was moved from 9:34 to 11:34 on the computer
+// at 9:29; the phone said "starting now" at 9:34 ("Not synced with computer bloom").
+console.log('\n— what a move on the computer sends to the phone —')
+NOW = at(9, 0)
+const row = (tag, h, m, over = {}) => ({ tag, at: new Date(at(h, m)).toISOString(), title: 'Flow data', body: 'at 9:34 AM', url: '/', kind: 'time', until: null, place: null, grp: null, ...over })
+const before = [row('flow:m15', 9, 19), row('flow:m0', 9, 34), row('walk:m0', 8, 50), row('clock:m0', 9, 34)]
+const after = [row('flow:m15', 11, 19), row('flow:m0', 11, 34), row('clock:m0', 9, 34)]
+const diff = N.queueChanges(before, after, NOW)
+ok('the moved task\'s rows go over, at their new times', diff.changed.map(r => r.tag).sort().join('|') === 'flow:m0|flow:m15' && diff.changed.every(r => Date.parse(r.at) >= at(11, 19)))
+ok('a row whose moment simply went by is not a change', !diff.removed.includes('walk:m0'))
+ok('what stayed is left alone', diff.removed.length === 0 && !diff.changed.some(r => r.tag === 'clock:m0'))
+const gone = N.queueChanges(after, [row('clock:m0', 9, 34)], NOW)
+ok('checked off: its rows ahead are taken off the other devices', gone.removed.sort().join('|') === 'flow:m0|flow:m15' && gone.changed.length === 0)
+ok('new words or a new length count as a change too', N.queueChanges(after, after.map(r => r.tag === 'flow:m0' ? { ...r, body: 'at 11:34 AM' } : r), NOW).changed.length === 1)
+ok('nothing changed, nothing sent', N.queueChanges(after, after, NOW).changed.length === 0 && N.queueChanges(after, after, NOW).removed.length === 0)
+const push = readFileSync(resolve(REPO, 'src/lib/push.js'), 'utf8')
+ok('push.js sends the change to every other push device of the account', /pushDevices\(\)\)\.filter\(d => d !== mine\)/.test(push) && /queueChanges\(lastRows, rows, now\)/.test(push))
+ok('and writes a pending queue when Bloom goes to the back', /visibilityState === 'hidden'\) flushScheduledPushes\(\)/.test(push) && /'pagehide', flushScheduledPushes/.test(push))
+
+// ── Push on: the cloud says it, Bloom's own timers don't (Dec 28) ──
+// "Process last week's flow data starting now" came twice at 9:34: once from
+// the phone's own timer while Bloom was open, once as the push.
+console.log('\n— with background push on, nothing is said twice —')
+reset([60, 'end'])
+localStorage.setItem(N.BG_PUSH_KEY, '1')
+NOW = at(12, 0)
+N.syncReminders([], [task()], [])
+ok('no timer is armed for the push to double', pending.length === 0)
+NOW = at(13, 10)
+N.syncReminders([], [task()], [])
+ok('and nothing is caught up by hand either', shown.length === 0)
+ok('the cloud queue still carries it', N.buildScheduledPushes([], [task()], []).some(q => q.tag === 't1:end'))
+reset([60, 'end'])
+NOW = at(13, 10)
+N.syncReminders([], [task()], [])
+ok('push off: the catch-up speaks, once, as before', titles().join('|') === 'Kay and Felix in 20 min')
+
 unlinkSync(shimPath)
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

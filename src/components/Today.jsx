@@ -70,7 +70,8 @@ import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
 import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins, notStarted, startOn } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
-import { setItemReminders, setExtraReminders, setUnderWay, notifyAssistantReady } from '../lib/notifications.js'
+import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
+import { shareUnderWay } from '../lib/push.js'
 import { driftReminders, driftWords, notYet, lateNow, laterReminder, LATER_MINS } from '../lib/drift.js'
 import { PromptSheet } from './PromptCheckIn.jsx'
 import { savedYou } from '../lib/callYou.js'
@@ -4924,7 +4925,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // order, stepping past anything pinned (runsIntoTargets), quietly, in
   // five-minute steps; nothing else on the day moves, and nothing is asked. Its
   // own alerts and those of what comes after it wait until it's done
-  // (lib/notifications.js setUnderWay). Once it has run twice its length (half
+  // (lib/push.js shareUnderWay: here and, through the account, on your other
+  // devices). Once it has run twice its length (half
   // an hour over at least) Bloom stops reading it as under way: it can't tell
   // any more, and the plan speaks again.
   const underWay = (() => {
@@ -4939,8 +4941,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   })()
   // Said again every few minutes while it's so, so the hold on its alerts stays fresh.
   const underWaySig = underWay ? `${underWay.id}@${underWay.date}:${underWay.start}:${Math.ceil(now / 5)}` : ''
-  useEffect(() => { if (isToday) setUnderWay(underWay && { id: underWay.id, date: underWay.date, start: underWay.start }) }, [underWaySig])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => setUnderWay(null), [])
+  useEffect(() => { if (isToday) shareUnderWay(underWay && { id: underWay.id, date: underWay.date, start: underWay.start }) }, [underWaySig])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => shareUnderWay(null), [])
   const ranInto = useRef('')
   useEffect(() => {
     if (!underWay || shiftPlan || !dayMovesPulled()) return

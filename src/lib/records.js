@@ -47,6 +47,7 @@ export const RECORDS = [
   kv('recurring_meta', 'More about a repeat: when it was last done, its own color or note', { read: 'when a thing counted from its last time is due (`fromLast.js`)' }),
   kv('commitment_meta', 'More about a one-off task: a note, a color, what it holds', { read: 'its note is in your words (`notesFrom`)' }),
   kv('day_moves', 'Where a repeat was moved to for one day', { read: 'the day’s schedule (`dayMoves.js`); the move itself is a `slip`' }),
+  kv('under_way', 'The task Focus is timing right now, said by the device timing it so the others hold its alerts too (`push.js` shareUnderWay)', { left: 'a moment’s signal between your devices, cleared when the task ends; the run itself is in `focus_breaks`' }),
   table('categories', 'Your labels: name, color, icon, what they ask for', { read: '`aggregate` in Time, and a goal matched by its label (`matchGoal`)' }),
   kv('label_meta', 'What a label asks for on a task: money, hours, miles, words', { read: 'what it asked for goes to Records (`tracker_entries`)' }),
   kv('task_templates', 'Saved tasks, to put on a day later', { left: 'not on a day until used; then it is a task like any other' }),
