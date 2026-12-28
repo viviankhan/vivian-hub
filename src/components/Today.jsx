@@ -3379,9 +3379,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (!c) return
     syncToggle(subTickId(task, stepId, subId), c.text, task.tag || task.cat || null, day, !!next, { quiet: true })
   }
-  const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft, rules = {}, order = {} }) => {
-    if (!parents.some(sid => (draft[sid] || []).length) && !Object.keys(rules).length && !Object.keys(order).length && source.id === id) return
-    saveStepTimes(p => ({ ...p, subs: addFromEditor(p.subs, source.id, originalDay, { id, day, scope, parents, draft, rules, order }, nestedWithLast(p.subs, todos)) }))
+  const saveEditorNested = (source, originalDay, { id, day, scope, parents, draft, rules = {}, order = {}, texts = {} }) => {
+    if (!parents.some(sid => (draft[sid] || []).length) && !Object.keys(rules).length && !Object.keys(order).length && !Object.keys(texts).length && source.id === id) return
+    saveStepTimes(p => ({ ...p, subs: addFromEditor(p.subs, source.id, originalDay, { id, day, scope, parents, draft, rules, order, texts }, nestedWithLast(p.subs, todos)) }))
   }
   // The record as it is now, for an Undo tapped later.
   const stepTimesNow = useRef(stepTimes)

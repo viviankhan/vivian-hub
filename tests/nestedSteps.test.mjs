@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addFromEditor, orderNested, orderNestedBack, alikeSteps, insideIds, nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
+import { addFromEditor, orderNested, orderNestedBack, alikeSteps, insideIds, nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole, renameNested } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -211,3 +211,39 @@ console.log('hiding a nested step for one day passed')
   const saved = addFromEditor(had, 'r', '2026-12-28', { id:'r', day:'2026-12-03', scope:'task', parents:['a'], draft:{}, order:{ a: list } })
   assert.equal(on(saved, 'w', 'd'), 'Floss,Brush teeth,Tongue scrape,mouthwash')
 }
+
+// Typing over the words of a step inside a step, in the task sheet ("Why the
+// fuck can't I edit the text within the sub sub tasks???", 2026-12-28). A
+// step's words were a box to type in; these were plain text.
+{
+  const R = 'r', C20 = 'occ-r-2026-12-20', C21 = 'occ-r-2026-12-21'
+  const had = {
+    [R]: { a:[{ id:'x', text:'Floss' }, { id:'b', text:'Brush teeth' }] },
+    [C20]: { a:[{ id:'x2', text:'Floss', day:'2026-12-20', reuse:'task' }] },   // the same step, copied onto one day
+    w: { d:[{ id:'k', text:'Floss' }] },                                        // another routine's own Floss
+  }
+  const on = (subs, id, day, sid = 'a') => (nestedFor(subs, id, day)[sid] || []).map(c => c.text).join()
+  // For good: the task and its copies, by id or by the same words; never another task's.
+  const named = renameNested(had, R, 'a', { id:'x', text:'Floss' }, 'Floss well')
+  assert.equal(on(named, R, '2026-12-28'), 'Floss well,Brush teeth')
+  assert.equal(on(named, C20, '2026-12-20'), 'Floss well,Brush teeth')
+  assert.equal(named[C20].a[0].text, 'Floss well')        // the copy's own entry changed too, so no "Floss" beside "Floss well"
+  assert.equal(on(named, 'w', '2026-12-28', 'd'), 'Floss')
+  assert.equal(renameNested(had, R, 'a', { id:'x', text:'Floss' }, '   '), had)   // nothing typed: no change
+  // Save in the task sheet, every day: { stepId: { id: { text, was } } }.
+  const all = addFromEditor(had, R, '2026-12-28', { id:R, day:'2026-12-01', scope:'task', parents:['a'], draft:{}, texts:{ a:{ x:{ text:'Floss well', was:'Floss' } } } })
+  assert.equal(on(all, R, '2026-12-28'), 'Floss well,Brush teeth')
+  assert.equal(on(all, C20, '2026-12-20'), 'Floss well,Brush teeth')
+  // Just this day: only that day's copy says it; the series and other days keep the old words.
+  const once = addFromEditor(had, R, '2026-12-21', { id:C21, day:'2026-12-21', scope:'once', parents:['a'], draft:{}, texts:{ a:{ x:{ text:'Floss well', was:'Floss' } } } })
+  assert.equal(on(once, C21, '2026-12-21'), 'Floss well,Brush teeth')
+  assert.equal(on(once, R, '2026-12-28'), 'Floss,Brush teeth')
+  assert.equal(on(once, C20, '2026-12-20'), 'Floss,Brush teeth')
+  // This and later days (a new series): the new one has the new words, the old series keeps its own for the days before.
+  const later = addFromEditor(had, R, '2026-12-21', { id:'r2', day:'2026-12-21', scope:'future', parents:['a'], draft:{}, texts:{ a:{ x:{ text:'Floss well', was:'Floss' } } } })
+  assert.equal(on(later, 'r2', '2026-12-21'), 'Floss well,Brush teeth')
+  assert.equal(on(later, R, '2026-12-20'), 'Floss,Brush teeth')
+  // Typed and then emptied: not a rename.
+  assert.deepEqual(addFromEditor(had, R, '2026-12-28', { id:R, day:'2026-12-01', scope:'task', parents:['a'], draft:{}, texts:{ a:{ x:{ text:'', was:'Floss' } } } }), { ...had, [R]: { ...had[R] } })
+}
+console.log('changing the words of a nested step passed')
