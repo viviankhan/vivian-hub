@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Insights writes the lines behind your medal',
+    changes: [
+      'You said of the lines at the end of the night: “crappy ending messages”, and that Insights should help. Now a tap on the medal by the fire says only what was news about that day beside your other ones. For example: “You rated your mood higher today than any day since December 9.”, “Your mood went from low this morning to good tonight.”, or the most time on a goal in a while.',
+      'When one of Insights’ patterns has held up on new days and the day had that in it, it can say so there. None of yours has got that far yet, so you won’t see one at first.',
+      'The count of what you ticked is gone from there, and so is “Everything you planned is done.” by itself. It’s said from two days in a row. A low day isn’t brought back up. On a day with nothing that stands out, it says where the most time went, or nothing.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The campfire stays whole when you touch it',
     changes: [
       'You said: “This happens when I scroll in the campfire”, with a picture of the scene missing its trees, fire and grass. A finger on the campfire was scrolling the Today page underneath it, and on the phone that took the scene’s picture with it.',

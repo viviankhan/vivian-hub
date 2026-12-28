@@ -3408,8 +3408,9 @@ export default function App() {
   const placeAskKeys = useMemo(() => locReview.map(t => t.key), [locReview])
   // Changes when an answer about today's doses would change the reminder before bed.
   const medsVer = useMemo(() => [0, 1, 2, 3, 4, 5, 6].map(i => { const d = dayKey(new Date().setHours(12) + i * 86400000); return medsLeft(d, Infinity) ? 1 : 0 }).join(''), [medsLeft, medNow])
+  const insightRows = useRef(null)   // filled below, once the tasks have their details
   const mindWatch = useMindWatch({
-    momentLogged, endFx, rateFx, medsLeft, medsVer,
+    insightRows, momentLogged, endFx, rateFx, medsLeft, medsVer,
     ready: !loading && placeEventsRead, now: medNow, todayVisible: tab === 'today',
     scheduledOn, planVer, placeStops, placeEvents,
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
@@ -4062,6 +4063,7 @@ export default function App() {
     recordValues: commitmentMeta[c.id]?.recordValues ?? null,
     extraSlots: commitmentMeta[c.id]?.extraSlots ?? [],
   }))
+  insightRows.current = { commitments: commitmentsView, recurringTasks: recurringTasksEnriched, completions }
 
   const sharedProps = {
     // Every consumer reads todos[k] || weekState[k] — both point at the same

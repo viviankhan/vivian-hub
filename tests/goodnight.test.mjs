@@ -45,18 +45,13 @@ const PEACE = 'I hope the rest of your evening is peaceful.'
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, true, { icon: 'glyph:book' }), task('Gym', '17', 45, true)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T09:00', mood: 4 }], activities: ['Dinner out'] })
   eq('the synopsis: where the most time went, and nothing read into it; no list of names, and what Bloom logged from a place is not said as yours', r.lines, ['The most time went to MCAT practice, 1.5h.'])
-  eq('no usual yet (fewer than 8 earlier days with ticks): the count is not held up against one', G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('MCAT practice', '07', 90, true)], before: [3, 4, 0, 0, 5] }).lines, ['The most time went to MCAT practice, 1.5h.'])
   eq('a quote to end on, not a made-up line', [r.kind, r.lift, !!r.signals], ['allDone', '', true])
   eq('the coin: the task’s own icon, in silver, called what it is', [r.badge.glyph, r.badge.metal, r.badge.why], ['glyph:book', 'silver', 'Book'])
   eq('other symbols, each named literally', r.choices.map(c => c.why), ['Book', 'Dumbbell', 'Moon', 'Star', 'Heart', 'Sun'])
 }
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('A', '07', 30, true), task('B', '08', 30, true), task('C', '09', 30, true), task('D', '10', 30, true), task('Laundry', '19', 30, false)] })
-  eq('nothing long enough to name, no usual: nothing said', r.lines, [])
-  const many = (n) => G.dayRecap({ date: '2026-12-09', glyphOf, before: [2, 3, 2, 0, 2, 3, 2, 2, 2, 0], tasks: Array.from({ length: n }, (_, i) => task(String(i), '07', 30, true)) })
-  eq('beside your usual, from the earlier days with ticks (days with none are unknown, not 0)', [many(4).lines, many(2).lines, many(1).lines, many(3).lines], [['4 done, more than your usual 2.'], ['2 done, about your usual.'], ['1 done, about your usual.'], ['3 done, about your usual.']])
-  eq('fewer: at least two under, and under three quarters', G.dayRecap({ date: '2026-12-09', glyphOf, before: Array(8).fill(9), tasks: [task('A', '07', 30, true), task('B', '08', 30, true)] }).lines, ['2 done, fewer than your usual 9.'])
-  eq('on a low day the count is not held up against the usual', G.dayRecap({ date: '2026-12-09', glyphOf, before: Array(8).fill(9), tasks: [task('A', '07', 60, true)], checkins: [{ date: '2026-12-09', ts: '2026-12-09T15:00', mood: 1 }] }).lines, ['The most time went to A, 1h.'])
+  eq('nothing long enough to name: nothing said', r.lines, [])
   eq('sleep, and a title that is hard on you, are never where the time went', G.dayRecap({ date: '2026-12-09', glyphOf, tasks: [task('Sleep', '00', 480, true), task('Wasted morning', '09', 120, true), task('Reading', '13', 50, true)] }).lines, ['The most time went to Reading, 50m.'])
   eq('the streak: this day and the days in a row before it with everything done', [G.dayRecap({ date: '2026-12-09', glyphOf, runBefore: 2, tasks: [task('A', '07', 30, true)] }).streak, G.dayRecap({ date: '2026-12-09', glyphOf, runBefore: 2, tasks: [task('A', '07', 30, true), task('B', '08', 30, false)] }).streak], [3, 0])
   eq('no clear symbol: the moon', [r.badge.glyph, r.badge.why, r.badge.metal], ['glyph:moon', 'Moon', 'silver'])
@@ -69,7 +64,7 @@ const PEACE = 'I hope the rest of your evening is peaceful.'
 {
   const r = G.dayRecap({ date: '2026-12-09', glyphOf })
   eq('nothing recorded: no list, just the quote and a coin', [r.lines, !!r.signals, r.badge.glyph], [[], true, 'glyph:moon'])
-  eq('a count with no names', [G.dayRecap({ date: '2026-12-09', loggedDone: 1 }).lines, G.dayRecap({ date: '2026-12-09', loggedDone: 4 }).lines], [['You checked off one item.'], ['You checked off 4 items.']])
+  eq('a tally is never said', G.dayRecap({ date: '2026-12-09', loggedDone: 4 }).lines, [])
   const mix = G.dayRecap({ date: '2026-12-09', glyphOf, loggedDone: 3, tasks: [task('A', '07', 30, true), task('B', '08', 30, false)] })
   eq('a log total is never used once a finished task can be named', mix.lines, [])
 }

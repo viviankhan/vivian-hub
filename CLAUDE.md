@@ -399,8 +399,8 @@ as floating pictures with labels: "I don't like this very much at all", "That sh
 fire. No coin page. Saving the clothes shows what the day will be like and what's on.
 Then (2026-12-28), of "You got to Breakfast, Grit and 11 more." and "You logged Car ride." read out at the fire: "Lame" and "IDK what that mean"; and "Only by tapping on it when it's by the campfire is the little synopsis
 available", with "you can cut the medal being explained. The icon for this one was self explanatory". So the fire shows the medal and says "Sleep tight", nothing read out (`Closing` in `Daybreak.jsx`); the synopsis is a tap
-on the medal where it hangs (`CampLife.jsx`), its lines from `dayRecap` (`goodnight.js`): how many done beside her usual, where the most time went, everything done and the days in a row. Never a list of names, never
-what Bloom logged from a place said back as hers, and nothing about the medal's symbol. The same day: goodnight "didn't brief me on what was happening tomorrow". So tomorrow gets the morning's own What's ahead page
+on the medal where it hangs (`CampLife.jsx`). Never a list of names, never
+what Bloom logged from a place said back as hers, and nothing about the medal's symbol. Then (2026-12-28), with a picture of the old ones: the "crappy ending messages", "Isnights should help with that". So its lines are from Insights (`src/lib/daySays.js`): only what was news about that day beside her others, by Insights' own rules, two at most, nothing on a low day, never a tally. The same day: goodnight "didn't brief me on what was happening tomorrow". So tomorrow gets the morning's own What's ahead page
 (`DayPath`, `aheadFor`, `dayBeads` in `daybreak.js`), the `ahead` part of the night.
 
 Vivian (2026-12-26): "After sleep tight, bloom should enter a sleep mode where it's just nature and sleep". That is `SleepMode` in

@@ -46,9 +46,10 @@ import { nutritionWords } from '../lib/foodIntake.js'
 import { SLOT_WORD, mealFace, useFoodPhoto, whenWords } from './FoodPhoto.jsx'
 import { mealEvidenceFromFood, readFoodEntries, updateFoodEntry } from '../lib/foodIntake.js'
 import { removeFoodPhoto, sweepFoodPhotos, writeFoodPhoto } from '../lib/foodPhotoCache.js'
-import { getJournal } from '../lib/lifelog.js'
+import { getJournal, loadLifelog, snapshot as lifelog } from '../lib/lifelog.js'
 import { useMissing } from '../lib/useCoverage.js'
-import { linksFrom, breakAsk as findBreakAsk } from '../lib/moodLinks.js'
+import { useFocusRuns } from '../lib/focusRuns.js'
+import { allMoods, linksFrom, breakAsk as findBreakAsk } from '../lib/moodLinks.js'
 import { getVisits as presenceVisits, PRESENCE_EVENT } from '../lib/presence.js'
 import { dayPath } from '../lib/dayPath.js'
 import { spotName, PLACE_NAMES_EVENT } from '../lib/placeNames.js'
@@ -119,7 +120,7 @@ export function useMindWatch({
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUnlistedOn = null, nightDoneOn = null,
   endFx, rateFx, persistEffects = null, persistEmotionPrefs = null, game = null, persistGame = null, setAside = null, renameTask = null, pushUndo = null, momentLogged = null, openDaybreak = null, closeSettings = null,
-  medsLeft = () => false, medsVer = '',   // is a dose planned before then still not checked off (App.jsx)
+  medsLeft = () => false, medsVer = '', insightRows = null,   // the rows Insights reads what you did from; is a dose planned before then still not checked off (App.jsx)
 }) {
   // ── The synced blob ──────────────────────────────────────────
   const [mind, setMind_] = useState(null)
@@ -724,20 +725,13 @@ export function useMindWatch({
   const nightDate = nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
   // The day said back, as it stands now (lib/goodnight.js dayRecap). Time blocks
   // go in too, so one still under way keeps the day from counting as finished.
-  // For the synopsis (dayRecap): how many were ticked on each of the 28 days before, kept per day and plan so it
-  // isn't counted again each minute, and how many days in a row before this one have the finished-day coin.
-  const beforeKept = useRef({})
-  const beforeFor = (date) => {
-    const k = `${date}|${planVer}`, on = scheduledRef.current
-    if (!beforeKept.current[k]) beforeKept.current = { [k]: on ? Array.from({ length: 28 }, (_, i) => on(shiftDay(date, -1 - i)).filter(t => t && !t.block && t.done && !t.assumed).length) : [] }
-    return beforeKept.current[k]
-  }
+  // For the synopsis: how many days in a row before this one have the finished-day coin.
   const runBeforeOf = (date) => { let n = 0; for (let d = shiftDay(date, -1); n < 366 && (badges || {})[d]?.full === true; d = shiftDay(d, -1)) n++; return n }
   const recapFor = (date) => {
     const scheduledOn = scheduledRef.current
     const bedMs = askAt(date)
     return dayRecap({
-      before: beforeFor(date), runBefore: runBeforeOf(date),
+      runBefore: runBeforeOf(date),
       date,
       tasks: scheduledOn ? scheduledOn(date) : [],
       checkins,
@@ -862,19 +856,35 @@ export function useMindWatch({
   // What goes with your mood (lib/moodLinks.js): the same links the study
   // page shows, and the break ask a found one can bring. The journal's moods
   // and your "Not me" marks are read every 15 minutes.
-  const [linkExtra, setLinkExtra] = useState({ journal: [], feedback: {} })
+  const focusRuns = useFocusRuns()
+  const [linkExtra, setLinkExtra] = useState({ journal: [], feedback: {}, theories: {}, dayNotes: {} })
   const linkTick = Math.floor(now / 900000)
   useEffect(() => {
     if (!ready) return
     let alive = true
-    Promise.all([getJournal().catch(() => []), dbGet('study').catch(() => null)])
-      .then(([journal, study]) => { if (alive) setLinkExtra({ journal: Array.isArray(journal) ? journal : [], feedback: (study && study.feedback) || {} }) })
+    Promise.all([getJournal().catch(() => []), dbGet('study').catch(() => null), loadLifelog().then(() => lifelog().dayNotes).catch(() => null)])
+      .then(([journal, study, dayNotes]) => { if (alive) setLinkExtra({ read: true, journal: Array.isArray(journal) ? journal : [], feedback: (study && study.feedback) || {}, theories: (study && study.theories) || {}, dayNotes: dayNotes || {} }) })
     return () => { alive = false }
   }, [ready, linkTick])
   // Not from a history that was cut off (lib/coverage.js).
   const cutOff = useMissing('place_events', 'web_visits?') !== 'no'
   const moodLinked = useMemo(() => cutOff ? { links: [], sittings: [] } : linksFrom({ appUse: sessions, webRows, checkins, journal: linkExtra.journal, timeLogs, episodes, effects: careFx, plays, songFeels, feelChoices, now }),
     [sessions, webRows, checkins, linkExtra, timeLogs, episodes, careFx, plays, songFeels, feelChoices, cutOff, Math.floor(now / 300000)])   // eslint-disable-line react-hooks/exhaustive-deps
+  // What Insights has to say about the day, for the medal's synopsis at the fire
+  // (lib/daySays.js). Only at night, and never from a history that was cut off.
+  const dayCut = useMissing('completions', 'log', 'commitments', 'recurring_tasks', 'place_events') !== 'no'
+  const saysFor = asleep ? asleep.date : told ? told.date : nightDate, [said, setSaid] = useState({ date: null, lines: [] })
+  useEffect(() => {
+    if (!saysFor || !ready || dayCut || !linkExtra.read || !insightRows?.current) return
+    let alive = true
+    Promise.all([import('../lib/daySays.js'), import('../lib/insights.js')]).then(([{ daySays }, { computeEntries }]) => {
+      if (!alive) return
+      const { theories, feedback, journal, dayNotes } = linkExtra
+      setSaid({ date: saysFor, lines: daySays({ date: saysFor, now, goals: goals || [], theories, feedback, journal, episodes, effects: careFx, sessions, plays, placeStops, data: { dayNotes },
+        entries: computeEntries({ ...insightRows.current, log, timeLogs, focusRuns }), checkins: allMoods({ checkins, journal, dayNotes }) }) })
+    }).catch(e => console.warn('The day could not be read for the fire', e))
+    return () => { alive = false }
+  }, [saysFor, ready, dayCut, linkExtra, checkins, log, timeLogs, goals, focusRuns, planVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const careBreak = useMemo(() => findBreakAsk({ links: moodLinked.links, feedback: linkExtra.feedback, sittings: moodLinked.sittings, now }), [moodLinked, linkExtra, now])
   const careAsk = useMemo(() => {
     if (!mind || careSnooze > now) return null
@@ -1182,11 +1192,12 @@ export function useMindWatch({
   if (!overlay && opened) overlay = <AskClose.Provider value={{ close: () => setOpenKey(null), no: () => { opened.dismiss(); setOpenKey(null) } }}>{opened.sheet}</AskClose.Provider>
   const fire = bye || (told && !overlay ? told : null) || (asleep && !overlay ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : null)
   // The day's little synopsis, behind a tap on the medal hanging by the fire (CampLife.jsx). Vivian (2026-12-28): "Only by
-  // tapping on it when it's by the campfire is the little synopsis available". "Everything you planned is done" only on
+  // tapping on it when it's by the campfire is the little synopsis available". What Insights has to say about the day comes first (lib/daySays.js). "Everything you planned is done" only on
   // today's own recap, never on the saved coin's word, since something may have been unticked since.
   const synopsisFor = (date) => {
     const r = recapFor(date), { saysDone } = goodnightCoin(normalizeBadge(badges?.[date]), r)
-    return [...r.lines, ...(saysDone ? [r.streak >= 2 ? `Everything you planned is done, ${r.streak} days in a row.` : 'Everything you planned is done.'] : [])]
+    const lines = [...(said.date === date ? said.lines : []), ...(saysDone && r.streak >= 2 ? [`Everything you planned is done, ${r.streak} days in a row.`] : [])]
+    return lines.length ? lines.slice(0, 2) : r.lines
   }
   if (fire && (!overlay || morningOpen)) overlay = [overlay, <SleepMode key="fire" told={bye ? null : told} nick={mind.you?.nick} synopsis={nightParts.includes('day') ? synopsisFor(fire.date) : null} onPick={(c) => { const badge = { ...told.badge, ...c }; setTold({ ...told, badge }); saveBadge(told.date, badge) }} onTold={() => setTold(null)} leaving={!!bye} ask={asking && !bye} onYes={upEarly} onNo={() => setAsking(false)} now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={() => { setTold(null); wakeUp() }} />]
   else if (overlay && morningOpen) overlay = [overlay]   // kept in the same place, so the fire can go without the morning starting over
