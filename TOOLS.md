@@ -58,7 +58,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Rate a song | `FeelSheet` in `NowPlaying.jsx` | |
 | Say what she did in an app | `AppAskSheet` in `Mind.jsx` | It becomes a finished task at that time |
 | Say which days a stretch covered | `StretchCalendar.jsx` | Used by the blob's catch-up sheet |
-| Remember a past day | Look Back, `DayRecall.jsx` | |
+| Log how a past day was | The mood sheet: on that day, tap the line at the side of the timeline (hold and drag for a stretch), or the blob | Look back was taken out: "Look at the redundant and much better features in place... the timeline tap" (2026-12-28). Don't bring it back |
 | Record money, hours or miles | Records: `Insights.jsx`, `TrackerFolder.jsx` | Fields a label asks for on a task: `LabelFields.jsx` |
 
 ## Things Bloom already knows (look here before asking her)

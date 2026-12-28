@@ -289,7 +289,7 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   // (and can be tapped) through it. Asleep is drawn by the night sky alone, with
   // nothing of the panel behind it.
   const px = (t) => frac(t) * high
-  // The sidebar starts where the day does. Above that are Look back, the
+  // The sidebar starts where the day does. Above that are the
   // calendars and Bloom's line, and it must never show behind those.
   const dayTop = px(from), down = (t) => px(t) - dayTop, tall = high - dayTop
   // All of the time asleep is night. It comes in before you fell asleep and melts

@@ -26,6 +26,24 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'The campfire stays whole when you touch it',
+    changes: [
+      'You said: “This happens when I scroll in the campfire”, with a picture of the scene missing its trees, fire and grass. A finger on the campfire was scrolling the Today page underneath it, and on the phone that took the scene’s picture with it.',
+      'Nothing behind the campfire, good morning or goodnight scrolls any more, and a finger on the campfire moves nothing. A tap still wakes it, and Open Bloom still opens Bloom.',
+      'The scene is also redrawn only when the screen really changes size, and the old picture is let go of first, so a phone has room for the new one.',
+    ],
+  },
+  {
+    date: '2026-12-28',
+    summary: 'Look back is gone, and the timeline tap always answers',
+    changes: [
+      'The Look back line on Today, and the box it opened, are taken out. Tapping the line at the side of the timeline has the same purpose and does it better: tap the time you mean, on any day, or hold and drag for a stretch.',
+      'Notes you saved in Look back aren’t deleted, but there’s no longer a page that shows them. A mood or energy saved there still counts in Insights.',
+      'Tapping that line did nothing for about 8 seconds after you closed a mood sheet, while its small picture was in the corner. Now it opens right away.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Goodnight briefs tomorrow, the fire keeps the day’s synopsis behind the medal, and the campfire’s sound on an iPhone',
     changes: [
       'Goodnight didn’t brief you on tomorrow: after the clothes it only had a small line with the first thing. Now tomorrow has the same page the morning has for today: the path of beads, one per thing, tap one to read it, with the first thing, anything big, a busy run and free time. Settings → Morning & night → Goodnight → Tomorrow’s day turns it off.',

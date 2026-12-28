@@ -434,6 +434,8 @@ The same day: "The sun too please like in the morning", and "It should be ashes 
 She added: "I want it to be accessible between sleep and wake times on bloom too via blob but to disappear during the day", and "Something's fun about the
 inaccessibility". So it's in the blob's menu at night only (`campOpen` in `src/lib/goodnight.js`), and nothing by day points to it. A wellness part of the app
 where these places can be found is a maybe, for later.
+Vivian (2026-12-28), with a picture of the scene without its trees, fire or grass: "This happens when I scroll in the campfire". The Today page under it had scrolled. So nothing behind a morning, night or sleep
+screen scrolls (`html:has(.db-screen)` in `daybreak.css`), and sleep mode takes no scroll gesture at all; the scene's canvas (`Campfire.jsx`) is rebuilt only on a real change of size.
 
 ## Working in the repo
 
