@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Insights reads everything Bloom keeps',
+    changes: [
+      'The patterns in Insights now read every record Bloom has, not only the phone, moods, tasks and weather. New in the day table: the stars and effects you give songs (soothed, lifted, agitated…), songs you tagged manic or depressive, the days you named yourself, how far your timed steps ran over their plan, minutes worked in Focus and how many pauses, time in Bloom, calories, caffeine and added sugar from the food log, money out from Records, days off and remote days, minutes on the move and on foot, timed study, minutes on each goal, and how full the moon was.',
+      'Your own bed and wake times for a night now stand in for what the phone showed, in the patterns too.',
+      'Each new thing is tested like the rest: a difference has to be big enough and hard to get by shuffling the days, and nothing is said until it holds up on new days. Something unrecorded stays unknown, never 0, and a number from a log is said as “recorded”.',
+      'There is now one list of everything Bloom keeps about you and what Insights does with each thing, or why it leaves it out. A test fails when something is saved and not on the list, so nothing gets missed again.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Restart a step’s clock in Focus, and “Not yet” restarts it too',
     changes: [
       'In Focus, the small ↺ under the clock restarts the step you’re on from 0:00. Undo puts its time back.',
