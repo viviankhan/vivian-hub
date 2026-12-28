@@ -3,6 +3,9 @@
 // moving with the weather, "a board of medals off to the left" for the days before,
 // and the day's moods as clouds that are "cute pets", whose "behaviors reflect what
 // they are". Only what was logged is there: no clothes, no medal, no clouds without it.
+// Vivian (2026-12-28): "Only by tapping on it when it's by the campfire is the little synopsis
+// available". So a tap on the medal shows the day's lines (`synopsis`, from lib/goodnight.js
+// dayRecap), and a tap anywhere puts them away. Nothing here looks like an app's button.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
 import { asleepPet, cast, climateOf, makePets, poseOf, stepPets } from '../lib/pets.js'
@@ -99,8 +102,9 @@ function Pets({ list, camp, climate, late, naps, deep }) {
   return list.map(p => <span key={p.id} ref={el => { els.current[p.id] = el }} className="cl-pet" data-testid="camp-pet" data-id={p.id} data-asleep={closed.includes(p.id) ? '1' : undefined} style={{ width: p.size, height: p.size }}><MoodCloud v={p.v} size={p.size} emotions={p.emotions} nap={closed.includes(p.id)} /></span>)
 }
 
-export default function CampLife({ camp, temp = null, date, outfit, wardrobe, badges, checkins, late = false }) {
-  const root = useRef(null), [k, setK] = useState(1), [deep, setDeep] = useState(0), [open, setOpen] = useState(false)
+export default function CampLife({ camp, temp = null, date, outfit, wardrobe, badges, checkins, synopsis = null, late = false }) {
+  const root = useRef(null), [k, setK] = useState(1), [deep, setDeep] = useState(0), [open, setOpen] = useState(false), [syn, setSyn] = useState(false)
+  useEffect(() => { if (!syn) return; const off = () => setSyn(false); document.addEventListener('click', off); return () => document.removeEventListener('click', off) }, [syn])
   useEffect(() => { const see = () => { const w = Math.min(1.25, Math.max(.84, window.innerWidth / 390)); setK(w)
     // The clouds have the ground down to just above the buttons.
     setDeep(Math.max(62, Math.min(130, ((parseFloat(getComputedStyle(root.current).bottom) || 138) - 122) / w))) }; see(); window.addEventListener('resize', see); return () => window.removeEventListener('resize', see) }, [])
@@ -115,10 +119,13 @@ export default function CampLife({ camp, temp = null, date, outfit, wardrobe, ba
       {pieces.length > 0 && <Clothes pieces={pieces} pile={pile} top={top} />}
       {medal && <div className={`cl-medal ${camp.wind >= .8 ? 'fly' : camp.snowing ? 'twist' : camp.rain ? 'rain' : ''}`} data-testid="camp-medal" style={{ left: MEDAL.x, top: MEDAL.y }}>
         <svg viewBox="-34 -112 50 114" width="50" height="114" aria-hidden="true"><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#3a2a30" strokeWidth="5.4" strokeLinecap="round" /><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#8d6652" strokeWidth="3" strokeLinecap="round" /></svg>
-        <span className="cl-swing"><i /><DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live /></span>
+        <span className="cl-swing"><i />{synopsis?.length > 0
+          ? <button type="button" className="cl-tap" data-testid="camp-medal-tap" aria-label="Your medal. Tap for the day’s synopsis" aria-expanded={syn} onClick={e => { e.stopPropagation(); setSyn(!syn); setOpen(false) }}><DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live /></button>
+          : <DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live />}</span>
       </div>}
       {deep > 0 && <Pets list={list} camp={camp} climate={climate} late={late} naps={naps} deep={deep} />}
     </div>
     {open && <button type="button" className="cl-big" data-testid="camp-board-big" aria-label="Put the board back" onClick={() => setOpen(false)}><Medals badges={badges} month={month} date={date} size={36} /></button>}
+    {syn && synopsis?.length > 0 && <div className="cl-syn" data-testid="camp-synopsis" onClick={e => { e.stopPropagation(); setSyn(false) }}>{synopsis.map((l, n) => <p key={n} style={{ '--n': n }}>{l}</p>)}</div>}
   </>
 }

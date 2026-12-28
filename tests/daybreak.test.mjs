@@ -7,7 +7,7 @@ const T = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime()
 const row = (title, h, mins = 30, more = {}) => ({ id: title, key: title, title, startMs: T(27, 0) + h * 3600000, endMs: T(27, 0) + h * 3600000 + mins * 60000, ...more })
 
 ok('the morning starts with a sunrise, a quote, the weather and what’s ahead', D.partsOf({}, 'morning').join() === 'sunrise,quote,weather,ahead')
-ok('the night has everything', D.partsOf({}, 'night').join() === 'checkin,tomorrow,quote,sunset,coin,day,sleep')
+ok('the night has everything', D.partsOf({}, 'night').join() === 'checkin,tomorrow,ahead,quote,sunset,coin,day,sleep')
 const added = D.togglePart({}, 'morning', 'sleep', true)
 ok('add one and it’s in its place', D.partsOf(added, 'morning').join() === 'sunrise,quote,weather,ahead,sleep')
 ok('take one out, then put it back, and nothing is left behind', JSON.stringify(D.togglePart(D.togglePart({}, 'morning', 'quote', false), 'morning', 'quote', true)) === '{"morning":{},"night":{}}')

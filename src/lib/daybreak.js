@@ -6,7 +6,9 @@
 //                Goodnight is the morning in reverse: the day behind you, then
 //                tomorrow, then a quote, then the sun goes down.
 //   normalizeParts, togglePart   your own choice of them
-//   aheadFor     what today holds, from what's planned: read off, not judged
+//   aheadFor     what a day holds, from what's planned: read off, not judged.
+//                Today in the morning; tomorrow at goodnight (Vivian, 2026-12-28:
+//                goodnight "didn't brief me on what was happening tomorrow").
 //
 // Pure: tests/daybreak.test.mjs.
 // ─────────────────────────────────────────────────────────────
@@ -23,11 +25,12 @@ export const PARTS = {
   ],
   night: [
     { id: 'checkin', name: 'A check-in', hint: 'How you are, before the day is read back.', on: true },
-    { id: 'tomorrow', name: 'Tomorrow', hint: 'The forecast, the first thing on, and what to wear. Tap the clothes to change them.', on: true },
+    { id: 'tomorrow', name: 'Tomorrow', hint: 'The forecast and what to wear. Tap the clothes to change them.', on: true },
+    { id: 'ahead', name: 'Tomorrow’s day', hint: 'What’s on, as a path: first thing, busy stretches, free time and anything big.', on: true },
     { id: 'quote', name: 'A quote', hint: 'One that fits the day.', on: true },
     { id: 'sunset', name: 'Tonight’s sky', hint: 'Behind the pages: the moon where it really is, or the sun if it’s still up.', on: true },
     { id: 'coin', name: 'Your medal', hint: 'Given to you at the fire, and saved to your calendar.', on: true },
-    { id: 'day', name: 'Your day', hint: 'Said back to you at the fire.', on: true },
+    { id: 'day', name: 'Your day', hint: 'A little synopsis, behind a tap on your medal at the fire.', on: true },
     { id: 'sleep', name: 'Sleep mode', hint: 'After “Sleep tight”, only the sky and a campfire until you wake. Tap it to come back.', on: true },
   ],
 }
