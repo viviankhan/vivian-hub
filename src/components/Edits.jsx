@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Components: one question about which days, on Save',
+    changes: [
+      'The “This and future days” box under Components is gone. Save asks which days, the same as for anything else that repeats: just this event, or this and all future ones. The box also did nothing if you ticked it after adding a component.',
+      'On later days each component keeps the time it has in the block, so Wind down stays at 10:00 instead of moving up to right after your meds.',
+      'If nothing changed, Save just closes.',
+      'The empty “How did it go?” box is gone from every task. The blob is what asks that. Anything you already wrote, a mood or a photo still shows on that day’s task.',
+      'A long list of reminders wraps inside its row, and no longer pushes “Remind me” out of sight.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The end of the day is never hidden behind the coin jar',
     changes: [
       'The box of finished tasks behind the jar was sitting on top of the last thing on Today. A folded block is only one row, so Night routine, with Wind down and Take meds inside it, was completely covered and looked deleted. Now the page always leaves room for the whole box.',

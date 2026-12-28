@@ -230,6 +230,8 @@ never turned down. Don't add a filter back. A fixed task goes in at its time; on
 Then (2026-12-27), of "Show another task inside this one" on some tasks and Components on others: it's "very outdated. It should be replaced with the components", and "not every task or even a new task has that.
 Prime example of incingruency". And "if componentS are added, it automatically becomes a time block". So every task's sheet has Components, new ones too (`goComponents` in `AddItemModal.jsx` saves it first, then opens
 it on Today to pick), and it's a time block for as long as it has any. Names saved with the old row still work (`during.js`) and can be taken off under Components. Saved tasks have none: they aren't on a day.
+Of a "This and future days" box under Components (2026-12-27): "That box is redundant", "Look at BLOOMS DESIGN". So which days a change to components is for is asked by Save, like anything else that repeats (`componentDays` in `Today.jsx`).
+The same day, of an empty "How did it go?" in every task's sheet: "pointless as hell". So it shows there only when something was kept (`DayNote.jsx`); asking is the blob's.
 Once a task has subtasks, those get the whole width and Components goes under them, as in the picture she picked (2026-12-27).
 
 ## The circle on a task

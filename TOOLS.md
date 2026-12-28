@@ -27,7 +27,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Move the rest of the day after a change | `ShiftChooser.jsx` (all, some, none) | Without asking: `slideDay.js`, `fitDay.js`, `stepAround` in `fixed.js`; `FitNote.jsx` says what moved |
 | Undo anything | `pushUndo(label, undo)` | Several changes, one Undo: `asOneUndo(run)`. Both come from `App.jsx` |
 | Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js`. The words on the add line: `addWords.js`, from what the list is of (`listKind.js`) |
-| Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
+| Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet once there's something in it; asking how it went is the blob's | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
 | Delete from a list | Hold it: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx` | A note on the corkboard is different: tapping its tape deletes it |
 | Drag to reorder | `reorder.js` | Steps inside a step, held and dragged in the task sheet: `NestedStepRows` (`NestedStepControls.jsx`), saved by `orderNested` (`nestedSteps.js`). On the timeline, `holdDrag.js` |
 

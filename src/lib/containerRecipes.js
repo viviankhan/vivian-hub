@@ -42,6 +42,7 @@ export function recipePart(partKey, src) {
     key: partKey,
     text: src.text || src.title || 'Task',
     dur,
+    ...(Number.isInteger(src.off) && src.off >= 0 ? { off: src.off } : {}),   // minutes after the block starts
     ...(src.cat != null ? { cat: src.cat } : {}),
     ...(Array.isArray(src.cats) ? { cats: src.cats } : {}),
     ...(src.color ? { color: src.color } : {}),
@@ -49,6 +50,12 @@ export function recipePart(partKey, src) {
     ...(src.description ? { description: src.description } : {}),
     subtasks: (src.subtasks || []).filter(s => s && s.text).map(s => ({ text: s.text })),
   }
+}
+
+// Whether a block's later days would already look like this one.
+export const sameRecipe = (a, b) => {
+  const of = r => JSON.stringify((r?.parts || []).map(p => [p.key, p.dur, p.off ?? null]))
+  return of(a) === of(b)
 }
 
 export function makeRecipe(from, parts) {
@@ -101,12 +108,18 @@ export function recipeFill({ uid, date, hostId, recipe, hostStart, hostLen = 0, 
   if (!Number.isInteger(hostStart)) return null
   const adds = []
   const rows = []
+  // Each keeps the time you gave it in the block (Wind down at 10:00, not right
+  // after the meds), unless a length changed since and two would now overlap.
+  const offs = recipe.parts.map(p => { const o = p.key.startsWith(REC) ? repeats.get(p.key.slice(REC.length)) : null; return { off: p.off, end: p.off + (o ? partLen(o) : p.dur) } })
+    .sort((a, b) => a.off - b.off)
+  const spaced = offs.every((x, i) => Number.isInteger(x.off) && hostStart + x.end <= 1440 && (!i || offs[i - 1].end <= x.off))
+  const placeOf = part => (spaced ? { at: hostStart + part.off } : {})
   for (const part of recipe.parts) {
     if (part.key.startsWith(REC)) {
       const o = repeats.get(part.key.slice(REC.length))
       if (!o) continue                 // not on this day
       if (o.done) return null          // you've taken this day in hand
-      rows.push({ id: o.id, dur: partLen(o), baseTime: o.time ? o.time.slice(0, 5) : null, title: part.text, ...fixedAt(o, hostStart) })
+      rows.push({ id: o.id, dur: partLen(o), baseTime: o.time ? o.time.slice(0, 5) : null, title: part.text, ...placeOf(part), ...fixedAt(o, hostStart) })
       continue
     }
     const c = recipeCommitment(uid, date, part)
@@ -115,7 +128,7 @@ export function recipeFill({ uid, date, hostId, recipe, hostStart, hostLen = 0, 
     // ticked off means you've taken this day in hand, so Bloom leaves it.
     if (have && (have.done || have.time || Number(have.durationMins) !== part.dur || have.text !== c.text || (have.cat || '') !== (c.cat || ''))) return null
     if (!have) adds.push(c)
-    rows.push({ id: c.id, dur: part.dur, baseTime: null, title: part.text })
+    rows.push({ id: c.id, dur: part.dur, baseTime: null, title: part.text, ...placeOf(part) })
   }
   if (!rows.length) return null
   // Recorded and fixed times are checked when the day is read, the same as
