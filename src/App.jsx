@@ -2129,7 +2129,7 @@ export default function App() {
       const had = Array.isArray(prev[id]?.subtasks) ? prev[id].subtasks : []
       const keep = checklist === undefined ? had : task.subtasksComplete ? checklist : [
         ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}), ...stepDates(p) } }),
-        ...had.filter(h => (h.days?.length || Object.keys(stepDates(h)).length) && !checklist.some(c => c.id === h.id)),
+        ...had.filter(h => (h.days?.length || Object.keys(stepDates({ ...h, at: null })).length) && !checklist.some(c => c.id === h.id)),
       ]
       if (keep && keep.length) extra.subtasks = keep
       // What happens during it (lib/during.js): kept when this save didn't say.

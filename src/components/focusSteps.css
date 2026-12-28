@@ -30,6 +30,11 @@
 .fs-total { width: 100%; margin-bottom: 10px; font-size: 13px; line-height: 1.45; }
 .fs-total > :last-child { opacity: .85; }
 .fs-list { width: 100%; display: grid; gap: 8px; }
+/* Hold a step to drag it: no text gets selected under the finger. */
+.fs-drag { min-width: 0; border-radius: 16px; transition: background .15s, box-shadow .15s; }
+.fs-drag > * > .fs-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fs-drag.lifted { position: relative; z-index: 1; background: color-mix(in srgb, var(--fb) 78%, white); box-shadow: 0 8px 22px color-mix(in srgb, var(--fd) 70%, transparent); }
+.fs-subs .fs-drag.lifted { border-radius: 10px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--fb) 78%, white), 0 8px 22px var(--fd); }
 .fs-step { min-width: 0; border-radius: 16px; padding: 10px 12px; border: 1.5px solid transparent; }
 .fs-step[data-current] { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.6); }
 .fs-step[data-done], .fs-sub[data-done] { opacity: .6; }

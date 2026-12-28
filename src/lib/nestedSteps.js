@@ -6,9 +6,10 @@
 // it off: it shows on the days before that, with their ticks, and not after.
 // `off` lists single days it is hidden on (it is a step of its own that day).
 // `pos` is its place among the others, once you've dragged them into an order.
+// `at` is that for single days only: { day: place }.
 // `days` and `repeat` say how often it comes, as for any step (stepList.js).
 import { seriesOf } from './stepTimer.js'
-import { ruleOnDay } from './stepList.js'
+import { ruleOnDay, inDayOrder } from './stepList.js'
 import { waits } from './fromLast.js'
 
 const isGone = (entry, day) => (!!entry.gone && day >= entry.gone) || (Array.isArray(entry.off) && entry.off.includes(day))
@@ -57,7 +58,7 @@ export function nestedFor(subs, taskId, day, { all: every = false } = {}) {
       }
     }
   }
-  for (const sid of Object.keys(out)) out[sid] = inOrder(out[sid])
+  for (const sid of Object.keys(out)) out[sid] = inDayOrder(inOrder(out[sid]), day)
   return out
 }
 // In the order you dragged them into; one added since comes after those.
@@ -68,12 +69,27 @@ const inOrder = (list) => {
 
 // Put the steps inside one step in this order (`list`: those steps, in it), for
 // the task and its copies. The place is kept on each one, because saved lists
-// are merged between devices by id and not by where each stands.
-export function orderNested(subs, taskId, stepId, list) {
+// are merged between devices by id and not by where each stands. `day`: on that
+// day only.
+export function orderNested(subs, taskId, stepId, list, day = null) {
   const fam = seriesOf(taskId)
   const place = (c) => { const i = list.findIndex(x => x.id === c.id); return i >= 0 ? i : list.findIndex(x => norm(x.text) === norm(c.text)) }
   return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
-    : [key, { ...steps, [stepId]: steps[stepId].map(c => { const i = c ? place(c) : -1; return i < 0 ? c : { ...c, pos: i } }) }]))
+    : [key, { ...steps, [stepId]: steps[stepId].map(c => { const i = c ? place(c) : -1; if (i < 0) return c
+      if (day) return { ...c, at: { ...c.at, [day]: i } }
+      const { at, ...rest } = c
+      return { ...rest, pos: i } }) }]))
+}
+// Undo that: each one's place as it was in `was`, the same steps before it.
+export function orderNestedBack(subs, was, taskId, stepId) {
+  const fam = seriesOf(taskId)
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
+    : [key, { ...steps, [stepId]: steps[stepId].map(c => {
+      const old = (was?.[key]?.[stepId] || []).find(x => x?.id === c?.id)
+      if (!old) return c
+      const { pos, at, ...rest } = c
+      return { ...rest, ...(old.pos != null ? { pos: old.pos } : {}), ...(old.at ? { at: old.at } : {}) }
+    }) }]))
 }
 
 // The same, with when each one that waits a week from its last time was last

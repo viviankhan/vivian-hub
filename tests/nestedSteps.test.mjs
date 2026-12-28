@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addFromEditor, insideIds, nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
+import { addFromEditor, orderNested, orderNestedBack, insideIds, nestedStepOn, nestedFor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../src/lib/nestedSteps.js'
 import { pendingTodos } from '../src/lib/todoCatch.js'
 const d = '2026-12-14', n = '2026-12-15', prev = '2026-12-13'
 const subs = { s: [
@@ -172,4 +172,14 @@ console.log('hiding a nested step for one day passed')
   const later = addFromEditor(had, 'r', '2026-12-20', { ...save, id:'r2', scope:'future' })
   assert.equal(on(later, 'r2', '2026-12-21'), 'z,n,x,y')
   assert.equal(on(later, 'r', '2026-12-19'), on(had, 'r', '2026-12-19'))
+}
+
+// Dragged in Focus for one day: only that day changes, on copies too, and it can be put back.
+{
+  const had = { r:{ a:[{ id:'x', text:'Floss', pos:0 }, { id:'y', text:'Brush', pos:1 }] } }, on = (subs, id, day) => nestedFor(subs, id, day).a.map(c => c.id).join()
+  const got = orderNested(had, 'r', 'a', [{ id:'y', text:'Brush' }, { id:'x', text:'Floss' }], '2026-12-28')
+  assert.deepEqual([on(got, 'r', '2026-12-28'), on(got, 'occ-r-2026-12-28', '2026-12-28'), on(got, 'r', '2026-12-29')], ['y,x', 'y,x', 'x,y'])
+  assert.deepEqual(orderNestedBack(got, had, 'r', 'a'), had)
+  const good = orderNested(got, 'r', 'a', [{ id:'x', text:'Floss' }, { id:'y', text:'Brush' }])
+  assert.equal(on(good, 'r', '2026-12-28'), 'x,y')
 }
