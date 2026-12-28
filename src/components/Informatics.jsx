@@ -8,6 +8,7 @@
 // share one timeframe: the past 7 days unless you set another. The arithmetic
 // lives in lib/insights.js, lib/skills.js, lib/wellness.js and lib/timeframe.js.
 // ─────────────────────────────────────────────────────────────
+import DateField from './DateField.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import PlacesDay from './PlacesDay.jsx'
 import StudyView from './StudyView.jsx'
@@ -163,7 +164,7 @@ function LogTimeCard({ categories, onSave, onClose }) {
         </span>
       </div>
       <div className="in-form-row">
-        <input type="date" className="in-date" value={date} onChange={e => setDate(e.target.value)} max={todayStr()} aria-label="Date" />
+        <DateField className="in-date" value={date} onChange={v => { if (v) setDate(v) }} max={todayStr()} style={{ width: 170 }} aria-label="Date" />
         <button type="button" className="in-primary" disabled={!(mins > 0)} onClick={save}>Log {mins > 0 ? fmtHours(mins) : 'time'}</button>
       </div>
     </section>

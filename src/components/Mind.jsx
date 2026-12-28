@@ -20,6 +20,7 @@
 // with a mood is also a check-in, so it lands on the rail and in the charts
 // with what it was about.
 // ─────────────────────────────────────────────────────────────
+import TimeField from './TimeField.jsx'
 import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PromptCheckIn, { AskClose, PromptSheet, SleepSheetClose } from './PromptCheckIn.jsx'
@@ -1643,8 +1644,8 @@ function NightFix({ date, night, fix, onSave, usual = '' }) {
         ? <button type="button" className="mind-ghost" data-testid="night-wrong" onClick={() => setFixing(true)}>Not right? Set the times</button>
         : (
           <div className="mind-fix-row">
-            <label>Fell asleep<input type="time" value={bed} data-testid="fix-bed" onChange={e => setBed(e.target.value)} /></label>
-            <label>Got up<input type="time" value={wake} data-testid="fix-wake" onChange={e => setWake(e.target.value)} /></label>
+            <label>Fell asleep<TimeField value={bed} data-testid="fix-bed" onChange={setBed} style={{ width: 130 }} /></label>
+            <label>Got up<TimeField value={wake} data-testid="fix-wake" onChange={setWake} style={{ width: 130 }} /></label>
             <button type="button" className="mind-chip on" data-testid="fix-save" disabled={!dirty || (!bed && !wake)} onClick={() => onSave(date, { bed, wake })}>Save</button>
             {fix && <button type="button" className="mind-link" data-testid="fix-clear" onClick={() => { setBed(''); setWake(''); onSave(date, null) }}>Use what Bloom saw</button>}
           </div>
@@ -1924,12 +1925,12 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
       <Section id="night" open={open} onOpen={go} testid="ms-night" title="Sleep & evenings" summary={`${rules.sleepNeedHours}h sleep · goodnight ${!rules.goodnight ? 'off' : rules.wakeTime ? `up by ${fmtOffset(clockOffsetMins(rules.wakeTime))}` : 'from your schedule'}`}>
         <label className="mind-field">
           <span>Up by, when nothing is scheduled</span>
-          <input type="time" className="mind-time" value={rules.wakeTime} data-testid="ms-wake" onChange={e => onRules({ wakeTime: e.target.value })} />
+          <TimeField className="mind-time" value={rules.wakeTime} data-testid="ms-wake" onChange={v => onRules({ wakeTime: v })} style={{ width: 120, margin: 0 }} />
         </label>
         <p className="mind-note">Goodnight is ready when tonight’s sleep starts on your schedule, or eight and a half hours before tomorrow’s wake time. The time here is for mornings with nothing scheduled, or when you’re up before your first thing. What’s in goodnight, and turning it off, is in Settings → Morning & night.</p>
         <label className="mind-field">
           <span>A night counts as late past</span>
-          <input type="time" className="mind-time" value={rules.lateAfter} onChange={e => e.target.value && onRules({ lateAfter: e.target.value })} />
+          <TimeField className="mind-time" value={rules.lateAfter} onChange={v => v && onRules({ lateAfter: v })} style={{ width: 120, margin: 0 }} />
         </label>
         <label className="mind-field">
           <span>Shortcut to run after Done</span>

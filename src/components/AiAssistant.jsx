@@ -10,6 +10,8 @@
 // wait: tap "Plan it" and you're free to close the sheet — or the app. Each
 // request is read in the background, and its suggestions wait in the queue to
 // be edited, accepted, or deleted whenever you come back to them.
+import TimeField from './TimeField.jsx'
+import DateField from './DateField.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { savedYou } from '../lib/callYou.js'
 import { aiScheduleAvailable, runAssistantJob, readPart, MAX_ASSISTANT_IMAGES, REPEAT_FREQS, describeRepeat, normalizeRepeat } from '../lib/parseEvent.js'
@@ -120,8 +122,8 @@ function RepeatField({ value, date, allowOnce, onChange }) {
             onChange={e => onChange({ ...r, interval: Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)) })}
             style={{ ...field, width:60, padding:'5px 8px' }} />
           <span style={{ fontSize:12.5, color:'var(--muted)' }}>{{ daily:'day', weekly:'week', monthly:'month', yearly:'year' }[r.freq]}{r.interval > 1 ? 's' : ''}, until</span>
-          <input type="date" value={r.endDate || ''} onChange={e => onChange({ ...r, endDate: e.target.value })}
-            style={{ ...field, width:'auto', flex:1, padding:'5px 8px' }} />
+          <div style={{ flex:1, minWidth:0 }}><DateField value={r.endDate || ''} onChange={v => onChange({ ...r, endDate: v })}
+            style={{ ...field, padding:'5px 8px' }} /></div>
         </div>
       )}
       {r && r.freq === 'yearly' && date && (
@@ -230,10 +232,10 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
       {hasWhen && !(d.kind === 'create' && d.inbox) && (<>
         <div style={row}>
           <Field label="Date" style={{ flex:1 }}>
-            <input type="date" value={d.date || ''} onChange={e => set('date', e.target.value)} style={field} />
+            <DateField value={d.date || ''} onChange={v => set('date', v)} style={field} />
           </Field>
           <Field label="Time" style={{ flex:1 }}>
-            <input type="time" value={d.time || ''} onChange={e => set('time', e.target.value)} style={field} />
+            <TimeField value={d.time || ''} onChange={v => set('time', v)} style={field} />
           </Field>
         </div>
       </>)}
@@ -246,10 +248,10 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
       {d.kind === 'event' && (<>
         <div style={row}>
           <Field label="Start" style={{ flex:1 }}>
-            <input type="date" value={d.startDate || ''} onChange={e => set('startDate', e.target.value)} style={field} />
+            <DateField value={d.startDate || ''} onChange={v => set('startDate', v)} style={field} />
           </Field>
           <Field label="End" style={{ flex:1 }}>
-            <input type="date" value={d.endDate || ''} onChange={e => set('endDate', e.target.value)} style={field} />
+            <DateField value={d.endDate || ''} onChange={v => set('endDate', v)} style={field} />
           </Field>
         </div>
         <label style={{ display:'flex', alignItems:'center', gap:8, marginTop:10, fontSize:13, color:'var(--text)' }}>
@@ -258,10 +260,10 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
         {d.allDay === false && (
           <div style={row}>
             <Field label="From" style={{ flex:1 }}>
-              <input type="time" value={d.startTime || ''} onChange={e => set('startTime', e.target.value)} style={field} />
+              <TimeField value={d.startTime || ''} onChange={v => set('startTime', v)} style={field} />
             </Field>
             <Field label="To" style={{ flex:1 }}>
-              <input type="time" value={d.endTime || ''} onChange={e => set('endTime', e.target.value)} style={field} />
+              <TimeField value={d.endTime || ''} onChange={v => set('endTime', v)} style={field} />
             </Field>
           </div>
         )}

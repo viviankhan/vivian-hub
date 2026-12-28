@@ -3513,3 +3513,8 @@ body:has(.put-by) .bloom-feedback-stack { bottom: calc(180px + env(safe-area-ins
 .th-folder .picker-remove-action[data-revealed=true] { position: absolute; z-index: 2; top: -17px; right: -15px; margin: 0; }
 .th-open { display: block; width: 100%; margin-bottom: 12px; border-radius: 4px; padding: 16px 18px; font: 500 16px/1.5 'DM Sans', sans-serif; }
 .th-new .photo-picker { margin: 0; } .th-new .photo-row { gap: 8px; }
+
+/* Picking a day: Bloom's calendar, opening on the box itself (DateField.jsx). */
+.day-field { position: relative; } .day-time { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; max-width: 340px; }
+.day-field-mark { position: absolute; right: 6px; top: 50%; translate: 0 -50%; width: 26px; height: 26px; padding: 0; border: 0; background: none; display: grid; place-items: center; color: var(--muted); cursor: pointer; } .day-field-mark[data-on] { color: var(--teal); }
+.day-field-pop { position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; width: 290px; max-width: calc(100vw - 40px); box-sizing: border-box; padding: 12px; border: 1px solid var(--glass-edge); border-radius: 22px; background: var(--sheet); box-shadow: 0 16px 40px color-mix(in srgb, var(--forest) 24%, transparent); text-transform: none; letter-spacing: 0; } .day-field-pop.left { left: auto; right: 0; }

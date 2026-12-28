@@ -228,7 +228,7 @@ export default function FoodLog({ entries = {}, drafts, editId = null, startId =
         {when && <div className="food-rows">
           <label><span>Meal</span><select value={d.slot} onChange={e => set('slot', e.target.value)}>{FOOD_SLOTS.map(s => <option key={s} value={s}>{SLOT_WORD[s]}</option>)}</select></label>
           <div className="food-time"><span>Time</span><TimeField value={d.time} onChange={v => set('time', v)} aria-label="Time" placeholder="12:30 PM" /></div>
-          <label><span>Day</span><DateField value={d.day} onChange={v => set('day', v)} /></label>
+          <div className="food-time"><span>Day</span><DateField value={d.day} onChange={v => set('day', v)} aria-label="Day" /></div>
           {(d.photoAt || d.nutrition) && <label><span>How much</span><select value={d.amount} onChange={e => set('amount', e.target.value)}>
             <option value="">Not said</option>{(d.guess || d.nutrition) && FOOD_AMOUNTS.map(([id, w]) => <option key={id} value={id}>{w}</option>)}
             {d.photoAt && <option value="later">Not eaten yet</option>}{d.guess && <option value="none">None, just a photo</option>}</select></label>}

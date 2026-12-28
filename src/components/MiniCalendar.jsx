@@ -15,7 +15,8 @@ function parse(v) {
   return new Date(+m[1], +m[2]-1, +m[3], 12)
 }
 
-export default function MiniCalendar({ value, onChange }) {
+// `bare` is the one that opens on a day's own box (DateField): no box of its own.
+export default function MiniCalendar({ value, onChange, bare = false, min = '', max = '' }) {
   // The month currently shown. Follows `value` when it changes to another month.
   const [view, setView] = useState(() => parse(value) || new Date())
   useEffect(() => {
@@ -36,15 +37,15 @@ export default function MiniCalendar({ value, onChange }) {
   const shift = (delta) => setView(new Date(y, mo + delta, 1))
   const monthLabel = view.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 
-  const navBtn = { width:30, height:30, borderRadius:9, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }
+  const navBtn = { width:30, height:30, borderRadius: bare ? '50%' : 9, border:'1px solid var(--border)', background: bare ? 'var(--glass)' : 'white', color:'var(--muted)', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }
 
   return (
-    <div style={{ marginTop:10, background:'white', border:'1px solid var(--border)', borderRadius:12, padding:'10px 12px 12px' }}>
+    <div style={bare ? undefined : { marginTop:10, background:'white', border:'1px solid var(--border)', borderRadius:12, padding:'10px 12px 12px' }}>
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:8 }}>
         <button type="button" onClick={() => shift(-1)} aria-label="Previous month" style={navBtn}>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="14 6 9 12 14 18"/></svg>
         </button>
-        <span style={{ fontSize:14, fontWeight:700, color:'var(--text)' }}>{monthLabel}</span>
+        <b style={bare ? { font:"600 20px/1.2 'Cormorant Garamond', serif", color:'var(--forest)' } : { fontSize:14, fontWeight:700, color:'var(--text)' }}>{monthLabel}</b>
         <button type="button" onClick={() => shift(1)} aria-label="Next month" style={navBtn}>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="10 6 15 12 10 18"/></svg>
         </button>
@@ -59,10 +60,10 @@ export default function MiniCalendar({ value, onChange }) {
           if (!d) return <div key={i} />
           const key = ymd(d)
           const sel = key === value
-          const isToday = key === today
+          const isToday = key === today, off = !!((min && key < min) || (max && key > max))
           return (
-            <button key={i} type="button" onClick={() => onChange(key)}
-              style={{ aspectRatio:'1 / 1', border:'none', cursor:'pointer', borderRadius:'50%', fontSize:13, fontFamily:'DM Sans,sans-serif',
+            <button key={i} type="button" disabled={off} onClick={() => onChange(key)}
+              style={{ opacity: off ? .35 : 1, aspectRatio:'1 / 1', border:'none', cursor:'pointer', borderRadius:'50%', fontSize:13, fontFamily:'DM Sans,sans-serif',
                 display:'flex', alignItems:'center', justifyContent:'center',
                 fontWeight: sel ? 700 : (isToday ? 700 : 500),
                 background: sel ? 'var(--teal)' : 'transparent',

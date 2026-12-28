@@ -6,6 +6,7 @@
 // never disagree. Presets are a number of days ending today — the past 7 days
 // unless you choose otherwise — and "Custom…" opens two date fields.
 // ─────────────────────────────────────────────────────────────
+import DateField from './DateField.jsx'
 import { useMemo, useSyncExternalStore } from 'react'
 import { dayKey } from '../lib/wellness.js'
 import { PRESETS, resolveTimeframe, getTimeframe, setTimeframe, subscribeTimeframe } from '../lib/timeframe.js'
@@ -41,8 +42,8 @@ export function TimeframePicker({ compact = false, className = '' }) {
       </div>
       {tf.id === 'custom' && (
         <div className="tf-custom">
-          <label><span>From</span><input type="date" value={tf.from} max={tf.to} onChange={e => setFrom(e.target.value)} /></label>
-          <label><span>To</span><input type="date" value={tf.to} min={tf.from} max={today} onChange={e => setTo(e.target.value)} /></label>
+          <label><span>From</span><DateField value={tf.from} max={tf.to} onChange={setFrom} /></label>
+          <label><span>To</span><DateField value={tf.to} min={tf.from} max={today} onChange={setTo} /></label>
         </div>
       )}
     </div>

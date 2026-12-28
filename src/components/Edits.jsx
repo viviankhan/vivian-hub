@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'One calendar and one time wheel, everywhere',
+    changes: [
+      'Picking a day opens Bloom’s calendar right there, and it reads “Sun, Dec 27” instead of 12/27/2026: food, Events, when a repeat starts and ends, Records, Insights, the Assistant, and spreading tasks out in Calendar.',
+      'The phone’s own date and time pickers are gone from Bloom. Meds, sleep times and the Assistant use Bloom’s, too.',
+      'A task’s own date and time look and work as before.',
+      'The time wheel in a task’s sheet was see-through, with other words showing behind it. Now it’s solid.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The campfire stays whole when you touch it',
     changes: [
       'You said: “This happens when I scroll in the campfire”, with a picture of the scene missing its trees, fire and grass. A finger on the campfire was scrolling the Today page underneath it, and on the phone that took the scene’s picture with it.',

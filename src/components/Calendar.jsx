@@ -1,3 +1,4 @@
+import DateField from './DateField.jsx'
 import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import { stepMarks } from '../lib/stepMarks.js'
 import { stepTicks } from '../lib/stepList.js'
@@ -653,8 +654,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
                 <div style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, marginTop:9 }}>
                   <label style={{ fontSize:12, color:'var(--muted)', display:'flex', alignItems:'center', gap:6 }}>
                     Start
-                    <input type="date" value={spreadStart} min={today} max={selected} onChange={e => setSpreadStart(e.target.value)}
-                      style={{ fontSize:12, padding:'4px 6px', borderRadius:7, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }} />
+                    <DateField value={spreadStart} min={today} max={selected} onChange={setSpreadStart}
+                      style={{ width:150, fontSize:12, padding:'4px 6px', borderRadius:7, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif' }} />
                   </label>
                   <button onClick={() => spreadOut(g)}
                     style={{ fontSize:11, padding:'5px 11px', borderRadius:14, border:'none', background:g.color, color:iconColorOn(g.color), cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700 }}>Spread {g.spans.length} tasks</button>
