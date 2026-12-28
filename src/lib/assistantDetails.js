@@ -3,8 +3,8 @@
 // Details are not subtasks.
 //
 // Given a seminar flyer, the assistant listed "In person: Phoenix – IERB
-// Auditorium", "Virtual: Teams – https://…", "Presenter: James Han…" and
-// "Host: Dr. Hirohito Kita" as SUBTASKS — four checkboxes for things nobody
+// Auditorium", "Virtual: Teams – https://…", "Presenter: Sam Rowe…" and
+// "Host: Dr. Elena Marsh" as SUBTASKS — four checkboxes for things nobody
 // does. Where, how to join, who's speaking, IDs and passcodes belong in the
 // task's notes. A subtask is a step you do and tick off.
 //

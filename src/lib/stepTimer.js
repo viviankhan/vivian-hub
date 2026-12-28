@@ -346,6 +346,36 @@ export function switchTo(sess, key, now, paused = false) {
   const next = { ...b, cur: key, since: key && !paused ? now : null }
   return key && !paused ? markObservedStart(next, key, now) : next
 }
+// Restart the step being timed: from 0:00, running from now (or waiting, on a
+// break). Vivian (2026-12-28), told the 0:43 on Floss was time Focus had counted
+// on it before she tapped Shower: "that's fine. Operating as it should. There
+// should be a restart function".
+export function restart(sess, now, paused = false) {
+  if (!sess.cur || sess.done[sess.cur] != null) return sess
+  return switchTo(dropOpen(sess, sess.cur), sess.cur, now, paused)
+}
+// Forget what ran on an open key: its time, and that it ever started.
+function dropOpen(sess, key) {
+  const { [key]: _t, ...acc } = sess.acc || {}
+  const { [key]: _f, ...firstAt } = sess.firstAt || {}
+  return { ...sess, acc, firstAt, since: null }
+}
+// Is `key` (a step, or step/sub) the one being timed, or the step it sits in?
+const timing = (sess, key) => !!sess?.cur && (sess.cur === key || sess.cur.startsWith(key + '/'))
+// "Not yet", to a check-in about the step being timed: you hadn't started it, so
+// nothing it ran was it, and its clock waits at 0:00 until you start it (Start
+// on the check-in, "Yes" to the next one, tapping the step, or opening Focus
+// again). Vivian (2026-12-28), nine minutes into Floss: "I confessed not yet
+// ... and it DIDNT RESTART THE 9 minute flossing timer".
+export function notStarted(sess, key) {
+  if (!timing(sess, key) || sess.done[sess.cur] != null) return sess
+  return dropOpen(sess, sess.cur)
+}
+// "Yes" (or Start) to a check-in about the step being timed: its clock runs from
+// now if it was waiting. Any other step: nothing changes.
+export function startOn(sess, key, now) {
+  return timing(sess, key) ? resume(sess, now) : sess
+}
 export function pause(sess, now) { const b = bank(sess, now); return { ...b, since: null } }
 export function resume(sess, now) {
   return sess.cur && sess.since == null ? markObservedStart({ ...sess, since: now }, sess.cur, now) : sess

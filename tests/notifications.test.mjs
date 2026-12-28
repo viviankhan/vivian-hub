@@ -58,7 +58,7 @@ const MIN = 60 * 1000
 
 // One 30-minute task, 1:30–2:00 PM, with both an hour-before lead and an
 // end-of-task alert turned on.
-const task = (over = {}) => ({ id: 't1', text: 'Kay and Jacob', date: DAY, time: '13:30', durationMins: 30, ...over })
+const task = (over = {}) => ({ id: 't1', text: 'Kay and Felix', date: DAY, time: '13:30', durationMins: 30, ...over })
 
 function reset(leads = [60, 'end']) {
   store.clear()
@@ -89,7 +89,7 @@ console.log('\n— reopening just after it ended —')
 reset()
 NOW = at(14, 2)                       // two minutes past the end
 N.syncReminders([], [task()], [])
-ok('the end alert still catches up', titles().join('|') === 'Kay and Jacob finishing now')
+ok('the end alert still catches up', titles().join('|') === 'Kay and Felix finishing now')
 ok('and it says what it is for', shown[0].body === 'Time to wrap up.')
 
 console.log('\n— on time, through a live timer —')
@@ -100,7 +100,7 @@ ok('nothing fires yet', shown.length === 0)
 ok('the end alert is armed for 2:00', pending.some(t => t.at === at(14, 0)))
 NOW = at(14, 0)
 runDueTimers()
-ok('and it arrives at the end', titles().join('|') === 'Kay and Jacob finishing now')
+ok('and it arrives at the end', titles().join('|') === 'Kay and Felix finishing now')
 
 console.log('\n— a timer the device slept through —')
 reset()
@@ -115,7 +115,7 @@ console.log('\n— a lead reminder for something still ahead —')
 reset([60])
 NOW = at(13, 10)                      // the 12:30 "1 hour before" moment is past
 N.syncReminders([], [task()], [])
-ok('it still fires, re-worded for the real gap', titles().join('|') === 'Kay and Jacob in 20 min')
+ok('it still fires, re-worded for the real gap', titles().join('|') === 'Kay and Felix in 20 min')
 
 console.log('\n— a lead reminder for something already started —')
 reset([60])

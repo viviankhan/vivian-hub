@@ -8,7 +8,7 @@
 //     "When did I run out of Novaline?"     how you were doing on them
 //   • "When did I last have a migraine?" → your condition log
 //   • "How was my mood at work?"         → moods logged while you were there
-//   • "How long was I at Roca?"          → the visit log (see visits.js)
+//   • "How long was I at Summit?"          → the visit log (see visits.js)
 //   • "What did I write at work today?"  → journal + notes from that place
 //
 // Everything is answered here on the device; nothing is sent to the AI. Every

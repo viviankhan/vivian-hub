@@ -20,7 +20,7 @@ ok('something you never mentioned doesn’t', !nextFollowUp({ events: [show], no
 ok('a small one is asked that day or the next, then dropped', nextFollowUp({ events: [show], texts: [W(12, 'So nervous for the pottery showcase')], now: at(15, 18) })?.id === 'c3' && !nextFollowUp({ events: [show], texts: [W(12, 'So nervous for the pottery showcase')], now: at(16, 18), checkins: [C(16, 18, 4)] }))
 { const dev = { id: 'd', date: D(14), title: 'Bloom dev', end: at(14, 16) }, hope = [W(13, 'I hope Bloom goes well, excited')], q = (o) => nextFollowUp({ events: [dev], texts: hope, now: at(14, 18), ...o })
   ok('something you do regularly isn’t asked about', q() && !q({ repeats: ['Bloom dev'] }) && !q({ events: [dev, { ...dev, id: 'e', date: D(9), title: 'Bloom development', end: at(9) }] }) && !q({ texts: [...hope, W(5, 'Bloom'), W(7, 'bloom again'), W(9, 'Worked on Bloom')] }))
-  ok('writing about it isn’t enough', !q({ texts: [W(10, 'Bloom development and MCAT study is not going as well as I hoped.'), W(12, 'Bloom today')] })) }
+  ok('writing about it isn’t enough', !q({ texts: [W(10, 'Garden project and MCAT study is not going as well as I wanted.'), W(12, 'Bloom today')] })) }
 // The answer, if it's already somewhere.
 const note = (x) => ({ notes: { [`${D(14)}_c1`]: x } })
 ok('a score in its own note is the answer; “it was fine” isn’t one', !ask(note({ score: '82' })) && !ask(note({ text: 'Got an 82%' })) && !ask(note({ text: 'Passed!' })) && !ask(note({ notDone: true })) && ask(note({ text: 'It was fine.', mood: 4 })))

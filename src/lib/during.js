@@ -5,7 +5,7 @@
 // The MCAT session IS the walk with Prince: it starts when the walk starts and
 // lasts as long as the walk does. So the walk says what happens during it
 // (during: ['MCAT morning walk']), and anything on that day whose name starts
-// that way sits inside the walk, the way "meanwhile · Jacob" sits inside a
+// that way sits inside the walk, the way "meanwhile · Felix" sits inside a
 // class, instead of being a second row with a clock of its own.
 //
 // The host is the one you named it on, whichever of the two is longer. Names

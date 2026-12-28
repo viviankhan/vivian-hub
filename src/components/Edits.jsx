@@ -25,6 +25,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'Restart a step’s clock in Focus, and “Not yet” restarts it too',
+    changes: [
+      'In Focus, the small ↺ under the clock restarts the step you’re on from 0:00. Undo puts its time back.',
+      '“Not yet” to “Are you flossing right now?” now restarts that step: the time it had run is forgotten and its clock waits at 0:00, saying “not yet”, until you start it: Start on that check-in, Yes to the next one, a tap on the step in Focus, or opening Focus again.',
+      'The 0:43 on Dental Hygiene right after the shower was time Focus had counted on Floss, its first open step, while Shower was being added from the side tab. That stays as it was: the first open step is timed from when Focus opens, and tapping another step moves the clock to it. ↺ is for when that time isn’t yours.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Bloom keeps your pauses in Focus, and knows Khan Academy is Khan Academy',
     changes: [
       'A finished task with pauses in it now says how much of it you worked, after its times: “8:31 – 9:34 PM (1h 3m) · 48 min worked”. Yesterday’s “shows how long it took” counted the pauses as work.',
@@ -2249,8 +2258,8 @@ const EDIT_LOG = [
     summary: 'Bloom now flags two things in different places that overlap, or that leave too little time to get from one to the other',
     changes: [
       'Bloom works out where a task happens from its name and notes: lab steps like Thaw, Blocking, Stain, Comps and Refill LN2 are at the lab; "Coffee at Bravo" is at Bravo; coffee, lunch, dinner, drinks and happy hours are out; a "Location:" line in the notes, or a place set on the task, names the place. Anything else, like Breakfast or a Zoom chat, has no known place and is never flagged for this',
-      'When two things in different places overlap, the later one says so in a box, for example "Coffee with Ann Tuma and Thaw overlap", with a button that moves the lab step to after the coffee, leaving time to get back. Lab steps after it move along. An outing with someone keeps its time; lab steps are the ones that move',
-      'When two things in different places leave less than 15 minutes between them, the box says how many minutes there are, for example "5 min to get from Stain to Coffee with Ann Tuma". If both have a place set, Bloom uses the distance between them instead of 15 minutes',
+      'When two things in different places overlap, the later one says so in a box, for example "Coffee with Rosa Hale and Thaw overlap", with a button that moves the lab step to after the coffee, leaving time to get back. Lab steps after it move along. An outing with someone keeps its time; lab steps are the ones that move',
+      'When two things in different places leave less than 15 minutes between them, the box says how many minutes there are, for example "5 min to get from Stain to Coffee with Rosa Hale". If both have a place set, Bloom uses the distance between them instead of 15 minutes',
       'Coffee no longer holds a lab step inside it on the timeline. The two show as separate rows, so the overlap is visible',
       'Lab steps you start and leave running (Thaw, anything starting with "Start", Incubate, Spin down) only count at their first and last 10 minutes. Going out in between is fine, as long as there is time to get there and back',
       'Nothing moves until you tap the button, Undo puts it back, and "Keep as is" hides the box for those times',
@@ -2286,7 +2295,7 @@ const EDIT_LOG = [
       'Your morning here is your wake-up task (Rise and Shine) and the tasks right after it, like the walk and breakfast',
       'When you push something later and the rest of the day slides with it, things you put on that one day, like coffee with Ann at 9, now stay where they are, the same as a class or anything marked fixed',
       'If that slide would make your morning run into one of them, Bloom moves your wake-up and the rest of the morning earlier for that day, so the morning ends when the event starts. The note at the bottom of the screen says the new wake-up time. Undo puts it back',
-      'If the morning runs into an event some other way, for example you moved Rise and Shine yourself, Rise and Shine says so in a box, for example "Your morning runs into Coffee with Ann Tuma at 9:00 AM", with "Wake at 7:55 AM". Nothing moves until you tap it. "Keep as is" hides the box for those times',
+      'If the morning runs into an event some other way, for example you moved Rise and Shine yourself, Rise and Shine says so in a box, for example "Your morning runs into Coffee with Rosa Hale at 9:00 AM", with "Wake at 7:55 AM". Nothing moves until you tap it. "Keep as is" hides the box for those times',
       'The box only shows before the wake-up time, and not when there is no room earlier in the morning (before 4 AM, or into something else with a set time)',
       'Fixing two tasks that overlap no longer pushes one onto an event like that. The earlier task moves earlier instead',
     ]
@@ -2627,7 +2636,7 @@ const EDIT_LOG = [
     date: '2026-12-08',
     summary: 'Happens during this: one task carries another, and you set it up in the task itself',
     changes: [
-      'A task has a new row, "Happens during this". Open Walk Prince, type how the other thing\'s name starts ("MCAT morning walk") and add it. From then on anything that day with that name sits inside the walk, like "meanwhile · Jacob" inside a class',
+      'A task has a new row, "Happens during this". Open Walk Prince, type how the other thing\'s name starts ("MCAT morning walk") and add it. From then on anything that day with that name sits inside the walk, like "meanwhile · Felix" inside a class',
       'The task you named it on is always the outer one, whichever is longer, and the one inside lasts as long as it does. Before the session has been logged, its name holds the place inside the walk',
       'Two tasks can carry the same name (a morning and an evening walk both carrying "MCAT"): the nearer one in time takes it, and nothing more than three hours away is taken at all',
       'It works both ways for done: ticking the outer task shows the one inside as done, and a session logged as finished logs the walk it rode in, unless you untick the walk yourself',
@@ -2653,7 +2662,7 @@ const EDIT_LOG = [
     date: '2026-12-08',
     summary: 'Ask Bloom about anything you recorded; it asks you back; app time gets a name; the bus is the bus',
     changes: [
-      'The You page has a question box. Ask in plain words about anything recorded: "How much time with Jacob?", "When did I last have a migraine?", "How was my mood last week?", "What did I do yesterday?", "When do I usually wake up?". It answers from your records and lists what the answer rests on. Add "last week", "in November" or "the last 10 days" to narrow it',
+      'The You page has a question box. Ask in plain words about anything recorded: "How much time with Felix?", "When did I last have a migraine?", "How was my mood last week?", "What did I do yesterday?", "When do I usually wake up?". It answers from your records and lists what the answer rests on. Add "last week", "in November" or "the last 10 days" to narrow it',
       'It answers by counting through your own records on your device. Nothing is sent to an outside AI, so it can find and count but it cannot reason about things the way a chatbot would',
       'Bloom asks you questions too: one or two at a time, each from something it found ("your mood dips at one time of day; what is it about that time?"), with likely answers and room for your own. What you say is kept on the page',
       'After a quarter of an hour or more in one app, Bloom asks what it was for (for a video app, what you watched). One tap on something you called it before, or a few words, and the time is logged under that name, so it counts in your hours and comes up in search',
@@ -2928,8 +2937,8 @@ const EDIT_LOG = [
     date: '2026-12-08',
     summary: 'Look up a person and see every time they appear',
     changes: [
-      'Bloom now reads who a task was with: the "with" field, a name leading the title ("Jacob: continue the stain"), or "with Jacob Ray" in the title or description. A first name and a full name are treated as one person',
-      'Informatics lists your people under the question box with the time logged with each. Tap one, or ask "Jacob" or "Jacob Ray CLL", and you get every finished session with them, the total, and what it went on',
+      'Bloom now reads who a task was with: the "with" field, a name leading the title ("Felix: continue the stain"), or "with Felix Lane" in the title or description. A first name and a full name are treated as one person',
+      'Informatics lists your people under the question box with the time logged with each. Tap one, or ask "Felix" or "Felix Lane CLL", and you get every finished session with them, the total, and what it went on',
       'This is people only so far. Places already have their own view; tagging things and actions the same way is not built yet',
     ]
   },
@@ -2939,7 +2948,7 @@ const EDIT_LOG = [
     changes: [
       'Each task now carries the mood it sat in. Its pill is lighter where you were high and darker where you were low, sliding from one to the other between your check-ins. A high that felt unhealthy makes it spiky; a low that felt unhealthy makes it drip. Container blocks do the same across their whole wash',
       'What was on shows where it happened: small chips on a task or block for the apps open and songs played through it ("▶ Crunchyroll 40m", "♪ Speed Drive +2"), and a thin lane down the left rail with a bar for each stretch an app was open and a dot for each song. Tap a bar or dot to see what it was',
-      'Something at the same time as another task now sits inside it ("meanwhile · Jacob"), with its own tick, not as a second row underneath',
+      'Something at the same time as another task now sits inside it ("meanwhile · Felix"), with its own tick, not as a second row underneath',
       'The card on Today is down to the read, the two-week beads and five dots. Sleep, phone, songs, sites and settings are behind one "Details" button',
       'Today on the calendar has a firm ring and its number on a filled badge',
     ]
@@ -2972,7 +2981,7 @@ const EDIT_LOG = [
       'Routines are gone. Each one that had timed repeating tasks (your Morning routine) is now a repeating time block covering those tasks, like Work and After Work. The tasks keep their times. The Routines tab and the "file under a routine" choice are gone with them',
       'Bloom asks for a mood check-in when your day gives a reason to, so you do not have to remember: phone use after midnight, a long stretch of video, getting back from the gym, or nothing logged by mid-afternoon. It shows as one quiet line above the card on Today saying why it is asking; tap it to answer, or × to wave it off. With the app closed it sends a notification for late-night phone use or after a long video sitting, at most one every six hours',
       'Bloom no longer guesses about days before it started watching, and no longer calls a day stable just because you opened the app. That is what produced "stable for 20 days"',
-      'Two things at the same time (class and "Jacob continues the stain", both 2:00 to 4:00) no longer draw as two full-length stretches one under the other. The second is compact and says "same time as" the first',
+      'Two things at the same time (class and "Felix continues the stain", both 2:00 to 4:00) no longer draw as two full-length stretches one under the other. The second is compact and says "same time as" the first',
     ]
   },
   {

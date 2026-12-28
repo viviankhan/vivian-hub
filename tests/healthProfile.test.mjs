@@ -15,7 +15,7 @@ const data = {
   recurring: [
     { id: 'r-lunch', label: '12:30 — Lunch', days: [], startDate: '2026-12-01', freq: 'daily', durationMins: 30 },
     { id: 'r-meds', label: '21:00 — Take meds', days: [], startDate: '2026-12-01', freq: 'daily', durationMins: 5,
-      subtasks: [{ id: 's1', text: 'Calovan' }, { id: 's2', text: 'Bexarin' }, { id: 's3', text: 'Folic Acid' }, { id: 's4', text: 'Calcium' }] },
+      subtasks: [{ id: 's1', text: 'Calovan' }, { id: 's2', text: 'Bexarin' }, { id: 's3', text: 'Vitamin C' }, { id: 's4', text: 'Calcium' }] },
   ],
   commitments: [],
   medIds: { 'r-meds': true },
@@ -41,7 +41,7 @@ const data = {
     { id: 'c2', mood: 4, ts: iso(10, 9), emotions: [], note: '' },
   ],
   journal: [
-    { id: 'j1', at: iso(8, 21), text: 'Started folic acid today' },
+    { id: 'j1', at: iso(8, 21), text: 'Started vitamin c today' },
     { id: 'j2', at: iso(9, 22), text: 'Lab all day' },
     { id: 'j3', at: iso(9, 23), text: 'Need a refill soon' },
   ],
@@ -49,7 +49,7 @@ const data = {
 }
 const p = healthProfile(data, { from: '2026-12-04', to: '2026-12-10', now })
 
-assert.deepEqual(medNames(data), ['Calovan', 'Bexarin', 'Folic Acid', 'Calcium'], '"Take meds" alone is too vague to look for')
+assert.deepEqual(medNames(data), ['Calovan', 'Bexarin', 'Vitamin C', 'Calcium'], '"Take meds" alone is too vague to look for')
 assert.equal(partOfDay(new Date(2026, 11, 8, 15).getTime()), 'afternoon')
 
 // Physical and mental, apart.
@@ -82,7 +82,7 @@ assert.deepEqual(p.mood.notes.map(n => n.text), ['Long day'])
 assert.equal(p.meds.length, 1)
 assert.equal(p.meds[0].taken, 5)
 assert.deepEqual(p.meds[0].skipped.map(s => s.date), ['2026-12-08'])
-assert.deepEqual(p.medNotes.map(n => n.text), ['Need a refill soon', 'Skipped calovan, stomach', 'Started folic acid today'], 'by name or by medicine words, newest first; "Lab all day" is not one')
+assert.deepEqual(p.medNotes.map(n => n.text), ['Need a refill soon', 'Skipped calovan, stomach', 'Started vitamin c today'], 'by name or by medicine words, newest first; "Lab all day" is not one')
 
 {
   // A step with days of its own is counted by itself, and a dose you couldn't take is neither taken nor skipped.
@@ -111,9 +111,9 @@ assert.deepEqual(p.meals.map(m => [m.title, m.had, m.days, m.missedDates]), [
 // A medicine written about that isn't on the med list.
 {
   const x = healthProfile({ ...data, journal: [...data.journal,
-    { id: 'j5', at: iso(8, 13), text: 'I took prednisone this morning. Flaring up a little.' },
-    { id: 'j6', at: iso(9, 18), text: 'Took prednisone again. Worried about the deadline.' }] }, { from: '2026-12-04', to: '2026-12-10', now })
-  assert.deepEqual(x.newMeds.map(m => [m.name, m.dates]), [['Prednisone', ['2026-12-08', '2026-12-09']]], 'named by its spelling; "deadline" is not a medicine')
+    { id: 'j5', at: iso(8, 13), text: 'I took lisinopril this morning. Flaring up a little.' },
+    { id: 'j6', at: iso(9, 18), text: 'Took lisinopril again. Worried about the deadline.' }] }, { from: '2026-12-04', to: '2026-12-10', now })
+  assert.deepEqual(x.newMeds.map(m => [m.name, m.dates]), [['Lisinopril', ['2026-12-08', '2026-12-09']]], 'named by its spelling; "deadline" is not a medicine')
   assert.deepEqual(newMedMentions([{ at: iso(8, 9), text: 'Started calovan and 10 mg Zyrtec' }], ['Calovan']).map(m => m.name), [], 'one on the list is not new; a brand name before its dose is not caught')
   assert.deepEqual(newMedMentions([{ at: iso(8, 9), text: 'Zyrtec 10 mg at night' }], []).map(m => m.name), ['Zyrtec'], 'a word right before a dose is')
   assert.deepEqual(p.newMeds, [])
@@ -141,9 +141,9 @@ assert.equal(healthProfile({}, { from: '2026-12-04', to: '2026-12-10', now }).em
   assert.deepEqual(x.episodes.map(e => e.id), ['e1', 'e2', 'e3'], 'only the timeframe')
   assert.equal(x.episodes[0].note, 'Sweaty, rock in my stomach, heartbeat in my stomach, shaky')
   assert.deepEqual(x.conditions.map(c => c.name), ['Hungry', 'Anxious'])
-  assert.deepEqual(x.journal.map(j => j.text), ['Started folic acid today', 'Lab all day', 'Need a refill soon'])
+  assert.deepEqual(x.journal.map(j => j.text), ['Started vitamin c today', 'Lab all day', 'Need a refill soon'])
   assert.equal('2026-12-08_r-meds' in x.ticks, true)
-  assert.deepEqual(x.medications[0].items, ['Calovan', 'Bexarin', 'Folic Acid', 'Calcium'])
+  assert.deepEqual(x.medications[0].items, ['Calovan', 'Bexarin', 'Vitamin C', 'Calcium'])
   assert.equal(JSON.stringify(x).includes('"place"'), false, 'no places in the file')
 }
 console.log('healthProfile: all cases pass')

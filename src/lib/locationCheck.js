@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────
 // Does where you were line up with what you planned?
 //
-// A task with a place (Weyand lab meeting → Mayo Clinic) has a window: its
+// A task with a place (Okafor lab meeting → Mayo Clinic) has a window: its
 // time to its time + duration. Once the window is over and the task isn't
 // ticked, Bloom looks at what it knows about where you were:
 //

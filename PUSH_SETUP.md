@@ -57,7 +57,7 @@ gave you the public and private keys in chat — keep the private one secret.**
    |------|-------|
    | `VAPID_PUBLIC_KEY`  | the **public** key Claude gave you |
    | `VAPID_PRIVATE_KEY` | the **private** key Claude gave you |
-   | `VAPID_SUBJECT`     | `mailto:` + your email, e.g. `mailto:viviankhan384@gmail.com` |
+   | `VAPID_SUBJECT`     | `mailto:` + your email, e.g. `mailto:you@example.com` |
 
 3. Save.
 

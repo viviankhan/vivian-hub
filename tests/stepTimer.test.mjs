@@ -138,6 +138,31 @@ s = { ...s, done: { ...s.done, b: T.stepTime(s, 'b', ['x', 'y'], 590000) } }
 eq('ticking the step itself moves past all of it', T.nextKey(s, steps), 'c')
 
 
+console.log('\n— restart —')
+// Focus opened on Floss and counted 43 seconds while Shower was added from the side tab.
+let rs = T.switchTo(T.emptySession(), 'dental/floss', 0)
+rs = T.restart(rs, 43 * S)
+eq('the step you\'re on starts again from 0:00, running', [rs.cur, rs.since, T.timeOn(rs, 'dental/floss', 50 * S)], ['dental/floss', 43 * S, 7 * S])
+eq('on a break it waits at 0:00', T.restart(T.switchTo(T.emptySession(), 'a', 0), 10 * S, true).since, null)
+const idle = T.emptySession()
+eq('nothing being timed: nothing changes', T.restart(idle, 5 * S), idle)
+let kept = T.switchTo(T.emptySession(), 'a', 0)
+kept = T.switchTo(T.bank(kept, 60 * S), 'b', 60 * S)
+eq('tapping another step keeps the time the first had, as before', T.timeOn(T.switchTo(kept, 'a', 90 * S), 'a', 100 * S), 70 * S)
+
+console.log('\n— "Not yet" to a check-in —')
+// Nine minutes ran on Floss after the shower; "Are you flossing right now?" "Not yet."
+let ny = T.switchTo(T.emptySession(), 'dental/floss', 0)
+ny = T.notStarted(ny, 'dental/floss')
+eq('Floss forgets the nine minutes and waits at 0:00', [ny.cur, ny.since, T.timeOn(ny, 'dental/floss', 9 * M)], ['dental/floss', null, 0])
+eq('asked about the step it sits in: the same', T.notStarted(T.switchTo(T.emptySession(), 'dental/floss', 0), 'dental').since, null)
+const other = T.switchTo(T.emptySession(), 'dental/floss', 0)
+eq('about another step: nothing changes', T.notStarted(other, 'shower'), other)
+ny = T.startOn(ny, 'dental/floss', 10 * M)
+eq('"Yes" (or Start) starts it from now', [ny.since, T.timeOn(ny, 'dental/floss', 12 * M)], [10 * M, 2 * M])
+eq('"Yes" about another step starts nothing', T.startOn(T.notStarted(other, 'dental'), 'shower', M).since, null)
+eq('"Yes" while it runs changes nothing', T.startOn(ny, 'dental/floss', 11 * M), ny)
+
 const t0 = Date.parse('2026-12-10T23:50:00Z')
 const first = T.switchTo(T.emptySession(), 'walk/x', t0)
 const stopped = T.pause(first, t0 + 10 * M)
