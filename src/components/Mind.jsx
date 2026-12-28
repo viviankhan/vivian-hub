@@ -915,7 +915,7 @@ export function useMindWatch({
     onAddEffect: persistEffects ? (draft) => { if (!(draft?.name || '').trim()) return; const made = makeEffect(draft); persistEffects([...fxList, made]); return made.id } : undefined,
     onDeleteEffect: persistEffects ? (id) => persistEffects(fxList.map(f => (f.id === id ? { ...f, hidden: true } : f))) : undefined,
     onEditEffects: persistEffects ? (change) => persistEffects(change(fxList)) : undefined,
-    ...emotionEdits(emotionPrefs, options, persistEmotionPrefs), checkins,
+    ...emotionEdits(emotionPrefs, options, persistEmotionPrefs),
   }
   const snooze = () => setSnoozedUntil(Date.now() + SNOOZE_MS)
   const closeBedtime = () => {

@@ -1,7 +1,7 @@
-// Your conditions and your feelings, as bubbles: the shapes, pictures and sizes
+// Your conditions, as bubbles: the shapes, pictures and sizes
 // from Insights. A bigger one was logged on more of the last 28 days. A folder
-// is a blob with what's in it drawn inside. ConditionPart and FeelingPart in
-// DayRail.jsx hold what's picked; the rules are in lib/fxFolders.js.
+// is a blob with what's in it drawn inside. ConditionPart in
+// DayRail.jsx holds what's picked; the rules are in lib/fxFolders.js.
 //
 //   BubbleFolders   the bubbles with their folders: opening, naming and filling one, and adding
 //   Bubbles         only the bubbles, and moving them
@@ -17,10 +17,6 @@ import { Living, Pic, colorOf } from './InsightPictures.jsx'
 
 const HOLD_MS = 450
 const pic = (f) => ({ kind: 'symptom', icon: f.icon, color: f.color })
-// A feeling's cloud sits in the same soft circle a condition's icon does.
-export const Face = ({ it, size }) => (it.kind === 'feeling'
-  ? <span className="pic-disc" style={{ width: size * .84, height: size * .84, '--c': colorOf(it) }}><Pic it={it} size={size * .8} /></span>
-  : <Pic it={it} size={size} />)
 const seedOf = (s) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 7
 
 function FolderArt({ it, art }) {
@@ -28,7 +24,7 @@ function FolderArt({ it, art }) {
   const minis = pack(shown.map((f, i) => ({ id: f.id, fx: f, size: 1 - i * .12, label: '', wide: 1, tall: 1 })), w, h, { most: s * .3, least: 14, gap: 2 })
   return <>
     <Living className="fx-shape" w={s} h={s} d={cellPath(s, s, seedOf(it.folder))} spots={[{ x: s / 2, y: s * .42, r: s * .72, color: it.list.length ? colorOf(art(it.list[0])) : 'color-mix(in srgb, var(--teal) 45%, var(--cream))' }]} />
-    {minis.map(m => <span key={m.id} className="fx-mini" style={{ left: x + m.x - m.s * .42, top: y + m.y - m.s * .42 }}><Face it={art(m.fx)} size={m.s} /></span>)}
+    {minis.map(m => <span key={m.id} className="fx-mini" style={{ left: x + m.x - m.s * .42, top: y + m.y - m.s * .42 }}><Pic it={art(m.fx)} size={m.s} /></span>)}
     <b style={{ top: s * .64, fontSize: Math.max(13, Math.min(s * .16, 26, s * 1.5 / (it.folder.length || 1))) }}>{it.folder}</b>
   </>
 }
@@ -91,7 +87,7 @@ function Bubbles({ list, days, art, within, flat, editing, stateOf, onTap, onFol
         <button type="button" className={`fx-bub ${p.folder ? 'folder' : p.add ? 'add' : ''} ${st.picked ? 'sel' : ''} ${st.on ? 'on' : ''} ${drag?.over === p.id ? 'over' : ''}`} aria-disabled={(!editing && st.lock) || undefined} aria-label={name}
           aria-pressed={p.fx ? !!st.picked : undefined} data-n={p.n} data-testid={p.add ? 'fx-add' : p.folder ? 'fx-folder' : 'fx-one'} style={{ '--fx': p.folder ? p.list[0].color : p.fx?.color }}
           onClick={() => tap(p)} onPointerDown={e => down(e, p)} onPointerMove={move} onPointerUp={letGo} onPointerCancel={() => { end(); put(null) }} onPointerLeave={() => { if (press.current?.timer) end() }} onContextMenu={e => e.preventDefault()}>
-          {p.folder ? <FolderArt it={p} art={art} /> : p.add ? '＋' : <><span className="fx-disc" style={{ marginTop: p.s * .02, marginBottom: p.s * .08 }}><Face it={art(p.fx)} size={p.s * .88} /></span><i>{p.label}</i></>}
+          {p.folder ? <FolderArt it={p} art={art} /> : p.add ? '＋' : <><span className="fx-disc" style={{ marginTop: p.s * .02, marginBottom: p.s * .08 }}><Pic it={art(p.fx)} size={p.s * .88} /></span><i>{p.label}</i></>}
         </button>
         {editing && !moving && (p.folder ? onUngroup : p.fx && !st.on) && <button type="button" className="rail-emo-del" style={{ right: Math.max(0, p.w / 2 - p.s * .44 - 4) }} aria-label={p.folder ? `Let everything out of ${p.folder}` : `Remove ${p.fx.name}`} data-testid="fx-del"
           onClick={() => (p.folder ? onUngroup(p.folder) : onDelete(p.fx.id))}>✕</button>}
@@ -102,14 +98,14 @@ function Bubbles({ list, days, art, within, flat, editing, stateOf, onTap, onFol
 
 // Hold one to move it: they wiggle with a ✕ each, and one dropped on another makes
 // a folder, open, with its name there to change. Edit list starts the wiggle too.
-//   word     what one is called: condition, feeling
+//   word     what one is called: condition
 //   art      how one is drawn (Pic in InsightPictures.jsx)
 //   blank    what a new one starts as, given what's in the open folder
 //   colors   the colors a new one can be
 //   preview  a new one as it will look, given { draft, setDraft }
 //   form     what else is asked about a new one, if anything
 //   onEdit   gets a change to make to the whole list (lib/fxFolders.js)
-export default function BubbleFolders({ list, days, word, art = pic, kinds, stateOf, onTap, onEdit, onAdd, onDelete, onClose, blank, colors, preview, form, most = 24, busy, className, label, testId, before, children }) {
+export default function BubbleFolders({ list, days, word, art = pic, stateOf, onTap, onEdit, onAdd, onDelete, onClose, blank, colors, preview, form, most = 24, busy, className, label, testId, before, children }) {
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(null)       // the folder you're in
   const [gather, setGather] = useState(null)   // choosing what goes in one: { name, ids, fresh }
@@ -119,7 +115,7 @@ export default function BubbleFolders({ list, days, word, art = pic, kinds, stat
   const inside = list.filter(f => f.folder === open), names = foldersOf(list), Word = word[0].toUpperCase() + word.slice(1)
   // The last one left it: back to all of them.
   useEffect(() => { if (open && !inside.length && !gather) setOpen(null) }, [open, inside.length, gather])
-  const fits = draft?.makes ? suggestFor(draft.name, list, kinds) : []
+  const fits = draft?.makes ? suggestFor(draft.name, list) : []
   const openAdd = () => setDraft({ name: '', ...blank(open ? inside : []), ...(open ? { folder: open } : {}) })
   // Made while choosing what goes in a folder, it's ticked for that folder and you're back there.
   const commitAdd = () => {
@@ -131,7 +127,7 @@ export default function BubbleFolders({ list, days, word, art = pic, kinds, stat
   const startFolder = () => {
     const name = draft.name.trim(); if (!name) return
     const had = names.find(n => n.toLowerCase() === name.toLowerCase())
-    setGather({ name: had || name, ids: had ? list.filter(f => f.folder === had).map(f => f.id) : suggestFor(name, list, kinds), fresh: !had })
+    setGather({ name: had || name, ids: had ? list.filter(f => f.folder === had).map(f => f.id) : suggestFor(name, list), fresh: !had })
     setDraft(null)
   }
   const saveGather = () => { onEdit(l => fillFolder(l, gather.name, gather.ids)); setOpen(gather.ids.length ? gather.name : null); setGather(null) }
@@ -144,7 +140,7 @@ export default function BubbleFolders({ list, days, word, art = pic, kinds, stat
   const drop = (id, onto) => {
     if (open) onEdit(l => putIn(l, [id], null))
     else if (onto?.folder) onEdit(l => putIn(l, [id], onto.folder))
-    else if (onto) { const name = nameFor([onto.fx, list.find(f => f.id === id)], names, kinds); onEdit(l => putIn(l, [onto.id, id], name)); setOpen(name) }
+    else if (onto) { const name = nameFor([onto.fx, list.find(f => f.id === id)], names); onEdit(l => putIn(l, [onto.id, id], name)); setOpen(name) }
   }
   // Tapping outside the open blob goes back one step, on the sheet or on the page behind it. With none open, it ends the wiggle.
   const deep = !busy && !!(open || gather || editing), choosing = !!(gather || draft), backRef = useRef(back); backRef.current = back
