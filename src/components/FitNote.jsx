@@ -10,10 +10,26 @@ const NO_ROOM = {
   day: 'I couldn’t find another time for it today without moving your other plans.',
 }
 // moves: [{ id, name, from, to, at, wall }]   stuck: { id, name, wall, at } | null
-export default function FitNote({ moves = [], stuck = null, ask = null, onPutBack, onKeep, onUndo, onSeen, onTomorrow, onLeave }) {
+// splits: [{ id, name, wall, wallAt, pauseAt, at, can }]   a task split around something fixed (lib/fixed.js splitAround)
+export default function FitNote({ moves = [], stuck = null, ask = null, splits = [], onPutBack, onKeep, onUndo, onSeen, onTomorrow, onLeave }) {
   const [open, setOpen] = useState(false)
   // Undo, when something is at the old time now.
   const words = ask?.wall ? undoWords(ask.wall, ask) : null
+  if (splits.length) {
+    const p = splits[0]
+    return (
+      <section className="work-off" data-testid="fit-split">
+        <p>{p.wall && p.wallAt != null ? <>{p.wall} is at {clock(p.wallAt)}, so </> : <>Something fixed is in the way, so </>}
+          <strong>{p.name} pauses at {clock(p.pauseAt)} and goes on at {clock(p.at)}</strong>{splits.length > 1 ? `, and ${splits.length - 1} more.` : '.'}</p>
+        {open && splits.length > 1 && <ul className="fit-list">{splits.map(x => <li key={x.id}>{x.name}: pauses {clock(x.pauseAt)}, goes on {clock(x.at)}</li>)}</ul>}
+        <div className="work-off-actions">
+          {splits.length > 1 && <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)}>See changes</button>}
+          {splits.some(x => x.can) && <button type="button" onClick={onUndo}>Undo</button>}
+          <button type="button" onClick={onSeen}>Okay</button>
+        </div>
+      </section>
+    )
+  }
   if (ask) return (
     <section className="work-off" data-testid="fit-back">
       <p>{words ? <>{words.said}{words.ask && <> <strong>{words.ask}</strong></>}</> : <strong>{clock(ask.from)} is free. Put {ask.name} back?</strong>}</p>

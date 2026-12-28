@@ -73,4 +73,22 @@ ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)',
   ok('and goes when it is undone', !Object.keys(undoFit(day, ['a'], () => at(11)).shifts).some(k => k.startsWith('fitby')))
   ok('a move kept before that has no cause to name', fitted({ 'fit:a': 600, 'fitto:a': 660, 'fitat:a': 600 })[0].by === null)
 }
+// A new appointment in the middle of a long task: split around it, with room (lib/fixed.js splitAround).
+{
+  const { noteSplit, splitParts, splitTouched, seenSplit, undoSplit } = await import('../src/lib/fitDay.js')
+  const clinic = { key: 'loc:dentist', name: 'the dentist', kind: 'set' }
+  const r = run([task('data', at(9, 30), 210), wall('dentist', at(12, 50), 30, { place: clinic })])
+  ok('the first part ends a trip before it, and the rest comes a trip after', JSON.stringify(r.moves) === JSON.stringify([{ id: 'data', from: at(9, 30), wallId: 'dentist', wallMins: at(12, 50), to: at(9, 30), split: { before: 185, at: at(13, 35), dur: 25 } }]), r.moves)
+  ok('the rest lands clear of what is there', run([task('data', at(9, 30), 210), wall('dentist', at(12, 50), 30, { place: clinic }), task('mail', at(13, 35), 30)]).moves[0].split.at === at(14, 5))
+  ok('a task ending at an appointment it has no place for is left as it is: Bloom never moves what fits', !run([task('data', at(9, 30), 210), wall('dentist', at(13), 30, { place: clinic })]).moves.length)
+  ok('a short one, or a meal, moves whole as before', !run([task('a', at(12, 30), 50), wall('dentist', at(13), 30)]).moves[0].split && !run([task('lunch', at(12), 90, { meal: true }), wall('dentist', at(13), 30)]).moves[0].split)
+  ok('a hands-on lab step is not split', !run([task('stain', at(12), 90, { spans: [{ s: at(12), e: at(13, 30) }] }), wall('dentist', at(13), 30)]).moves[0]?.split)
+  ok('one already split or undone today is not touched again', !run([task('data', at(9, 30), 210, { can: !splitTouched({ 'partno:data': 1 }, 'data') }), wall('dentist', at(12, 50), 30)]).moves.length)
+  const day = noteSplit({ x: 1 }, [{ id: 'data', before: 195, at: at(13, 45), dur: 15, by: { name: 'Data', wallId: 'dentist', wall: 'Dentist', at: at(13) } }])
+  ok('the day keeps the parts', JSON.stringify(splitParts(day)) === JSON.stringify([{ id: 'data', before: 195, at: at(13, 45), dur: 15, by: { name: 'Data', wallId: 'dentist', wall: 'Dentist', at: at(13) }, seen: false }]), splitParts(day))
+  ok('and knows it was touched', splitTouched(day, 'data') && !splitTouched(day, 'x'))
+  ok('seen stays a part', splitParts(seenSplit(day, ['data']))[0].seen === true)
+  const back = undoSplit(day, ['data'])
+  ok('undo makes it whole again, leaves the rest, and it is not split again today', !splitParts(back).length && back.x === 1 && splitTouched(back, 'data') && back['partno:data'] === 1, back)
+}
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

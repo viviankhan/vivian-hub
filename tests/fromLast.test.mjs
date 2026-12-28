@@ -39,6 +39,33 @@ is('done a day early, inside another task: two days from then, and not asked for
 is('the same from a one-day copy', shower({ commitments: [{ id: 'c', date: '2026-12-26', subtasks: [{ id: 'i', of: 's', done: true }] }] }), ['2026-12-25', '2026-12-28', '2026-12-30', '2027-01-01'])
 ok('nothing set to count this way: the same object back', (() => { const m = { x: { freq: 'daily' } }; return withLast({ meta: m }) === m })())
 
+// Added to another task from its inventory (a guest step), ticked there, and the step
+// gone from the list since: the tick is still the last time (2026-12-28).
+{
+  const W = { s: { freq: 'daily', interval: 2, fromLast: '2026-12-25' }, w: { freq: 'daily', inventory: [{ id: 'sh', of: 's', text: 'Shower' }], subtasks: [{ id: 'd', text: 'Dental' }] } }
+  const on = (over) => { const m = withLast({ meta: W, ...over }).s; return days('2026-12-25', 9).filter(d => recurringActiveOn({ id: 's', startDate: '2026-09-04', ...m }, d)) }
+  is('a guest ticked, with the step gone: two days from then', on({ completions: { '2026-12-27_w~inv-sh-2026-12-27': true } }), ['2026-12-25', '2026-12-29', '2026-12-31', '2027-01-02'])
+  is('a guest un-ticked counts for nothing', on({ completions: { '2026-12-27_w~inv-sh-2026-12-27': false } }), ['2026-12-25', '2026-12-27', '2026-12-29', '2026-12-31', '2027-01-02'])
+  is('a guest of something else is not it', on({ completions: { '2026-12-27_w~inv-zz-2026-12-27': true } }), ['2026-12-25', '2026-12-27', '2026-12-29', '2026-12-31', '2027-01-02'])
+}
+
+// A step named the same as a repeating task is that task: Wind down's Shower and the
+// Shower itself. Done as either, both count from then; the step every other day too.
+{
+  const K = { s: { freq: 'daily', interval: 2, fromLast: '2026-12-25' }, w: { freq: 'daily', inventory: [{ id: 'sh', of: 's', text: 'Shower' }], subtasks: [{ id: 'st', text: 'Shower', repeat: { freq: 'daily', interval: 2, since: '2026-12-26', startDate: '2026-12-26' } }] } }
+  const names = { s: 'Shower', w: 'Wind down' }
+  const both = (over) => { const m = withLast({ meta: K, names, ...over }); return [days('2026-12-25', 9).filter(d => recurringActiveOn({ id: 's', startDate: '2026-09-04', ...m.s }, d)), days('2026-12-26', 8).filter(d => stepOnDay(m.w.subtasks[0], d))] }
+  is('the step ticked one night: neither comes back until two days after', both({ completions: { '2026-12-26_w~st': true } }), [['2026-12-25', '2026-12-28', '2026-12-30', '2027-01-01'], ['2026-12-26', '2026-12-28', '2026-12-30', '2027-01-01']])
+  is('then the guest the next night: both move on from there', both({ completions: { '2026-12-26_w~st': true, '2026-12-27_w~inv-sh-2026-12-27': true } }), [['2026-12-25', '2026-12-29', '2026-12-31', '2027-01-02'], ['2026-12-26', '2026-12-29', '2026-12-31', '2027-01-02']])
+  is('the task itself done: the step waits too', both({ completions: { '2026-12-27_s': true } }), [['2026-12-25', '2026-12-27', '2026-12-29', '2026-12-31', '2027-01-02'], ['2026-12-26', '2026-12-29', '2026-12-31', '2027-01-02']])
+  is('different names: strangers', (() => { const m = withLast({ meta: K, names: { s: 'Bath', w: 'Wind down' }, completions: { '2026-12-27_s': true } }); return days('2026-12-26', 8).filter(d => stepOnDay(m.w.subtasks[0], d)) })(), ['2026-12-26', '2026-12-28', '2026-12-30', '2027-01-01'])
+  // A plain task with the step's name: the step still counts the task's tick, and nothing is written on the task.
+  const P = { t: { freq: 'daily' }, w: { freq: 'daily', subtasks: [{ id: 'st', text: 'Shower', repeat: { freq: 'daily', interval: 2, since: '2026-12-26', startDate: '2026-12-26' } }] } }
+  const m = withLast({ meta: P, names: { t: 'shower ' }, completions: { '2026-12-27_t': true } })
+  is('a plain task of the same name counts for the step', days('2026-12-26', 8).filter(d => stepOnDay(m.w.subtasks[0], d)), ['2026-12-26', '2026-12-29', '2026-12-31', '2027-01-02'])
+  ok('and is left as it was', m.t === P.t)
+}
+
 // Weekly, on no particular day: a week after the last one, every day until it's taken.
 {
   const { withStepRule } = await import('../src/lib/stepList.js')

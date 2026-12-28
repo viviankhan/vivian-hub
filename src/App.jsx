@@ -1223,8 +1223,10 @@ export default function App() {
   // (lib/fromLast.js). Only what is saved is ever written back.
   const recurringMeta = useMemo(() => {
     const { medIds, dayNotes } = lifelogSnapshot()
-    return withLast({ meta: savedRecurringMeta, completions, dayNotes, medIds, log, commitments: commitments.map(c => ({ ...c, subtasks: commitmentMeta[c.id]?.subtasks })) })
-  }, [savedRecurringMeta, completions, log, commitments, commitmentMeta, lifelogVer])
+    // Each task's name, so a step named the same as a task counts as that task.
+    const names = Object.fromEntries(recurringTaskRows.map(r => [r.id, splitTimePrefix(r.label || '').title]))
+    return withLast({ meta: savedRecurringMeta, completions, dayNotes, medIds, log, names, commitments: commitments.map(c => ({ ...c, subtasks: commitmentMeta[c.id]?.subtasks })) })
+  }, [savedRecurringMeta, completions, log, commitments, commitmentMeta, lifelogVer, recurringTaskRows])
   const recurringTasksEnriched = useMemo(() => recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), [recurringTaskRows, recurringMeta])
   const savedRepeats = useSavedRepeats({ loading, series:recurringTasksEnriched, completions,
     exceptions:savedExceptions, manualTemplates:manualTaskTemplates })
@@ -2137,7 +2139,20 @@ export default function App() {
       // on one day only sees that day's items, so items limited to other
       // weekdays (zentrol on Fridays) and each item's weekdays are kept.
       const had = Array.isArray(prev[id]?.subtasks) ? prev[id].subtasks : []
-      const keep = checklist === undefined ? had : task.subtasksComplete ? checklist : [
+      // A whole list from the sheet: a step it never showed (added from another screen or
+      // phone since it opened) stays where it was, so a Save only takes off what it showed.
+      const seen = task.subtasksComplete && Array.isArray(task.subtasksSeen) ? new Set(task.subtasksSeen) : null
+      const unseenKept = (list) => {
+        let out = list
+        had.forEach((h, i) => {
+          if (seen.has(h.id) || out.some(c => c.id === h.id)) return
+          const before = had.slice(0, i).reverse().find(x => out.some(c => c.id === x.id))
+          const at = before ? out.findIndex(c => c.id === before.id) + 1 : 0
+          out = [...out.slice(0, at), h, ...out.slice(at)]
+        })
+        return out
+      }
+      const keep = checklist === undefined ? had : task.subtasksComplete ? (seen ? unseenKept(checklist) : checklist) : [
         ...checklist.map(c => { const p = had.find(h => h.id === c.id); return { ...c, ...(c.days ? {} : p?.days ? { days: p.days } : {}), ...stepDates(p) } }),
         ...had.filter(h => (h.days?.length || Object.keys(stepDates({ ...h, at: null })).length) && !checklist.some(c => c.id === h.id)),
       ]

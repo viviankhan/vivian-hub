@@ -11,57 +11,86 @@
 // The caller works that out and passes it as `keeps`. Everything else moves,
 // time blocks like Work included.
 //
-//   items: [{ id, mins, dur, isBlock, keeps, done }]
+//   items: [{ id, mins, dur, isBlock, keeps, done, trip, place, busy, meal, person, med }]
 //     mins/dur  start and length in minutes from midnight
 //     isBlock   a time block (Work); it is a container, so it moves but never
 //               steps around anything inside it
 //     keeps     pinned: never moves, and nothing that moves may land on it
 //     done      ticked off by hand: it happened where it was, so it stays
+//     trip      it gets you somewhere (the walk to coffee)
+//     place     where it is (lib/placeClash.js placeOf), for the time to get between places
+//     busy, meal, person, med   cues that it can't be split (lib/fixed.js splitAround)
 //
 // Pure: no clock, no storage. tests/slideDay.test.mjs.
 // ─────────────────────────────────────────────────────────────
+import { splitAround, roomBetween } from './fixed.js'
 
 const endOf = (x) => x.mins + Math.max(0, x.dur || 0)
 const overlaps = (s, e, w) => s < endOf(w) && e > w.mins
 // A trip that gets you to a pinned event (the walk to Bravo before coffee at
 // 9:15) ends at or just before it. Running late, it can't sensibly step to
 // after the coffee: it stays where the slide puts it, and the day's clash
-// flag shows that you'll be late for the event.
+// flag shows that you'll be late for the event. Only a trip: anything else
+// that now runs into something fixed ends before it (Vivian, 2026-12-28, of a
+// task slid four minutes onto an appointment: "A flexible task should end
+// before a fixed one").
 const LEAD_IN = 10
 
 // Running late: move `moverIds` later (or earlier) by `delta`, keeping their
-// spacing. A task that would now land on something pinned steps to just after
-// it, and anything that was going to follow it is pushed along behind it.
-// Returns { id: newStart } for every mover.
-export function slideTargets(items, moverIds, delta) {
+// spacing. A task that would now land on something pinned is split around it
+// when it can be (lib/fixed.js splitAround: the first part ends before it with
+// time to get there, the rest comes after), else steps to just after it, and
+// anything that was going to follow it is pushed along behind it.
+//   fix: ids of tasks that already run into something pinned where they are,
+//        to be split or stepped the same way without moving (delta may be 0)
+// Returns { targets: { id: newStart }, splits: [{ id, before: { start, dur }, after: { start, dur }, wallId }] }
+export function slidePlan(items, moverIds, delta, { fix = [] } = {}) {
   const list = (items || []).filter(x => x && x.id != null && Number.isFinite(x.mins))
-  const ids = new Set(moverIds || [])
-  const movers = list.filter(x => ids.has(x.id) && !x.keeps && !x.done)
-  const walls = list.filter(x => x.keeps && !ids.has(x.id) && (x.dur || 0) > 0)
-  const out = {}
-  for (const m of movers) out[m.id] = m.mins + delta
-  if (!delta || !walls.length) return out
+  const ids = new Set(moverIds || []), fixIds = new Set(fix || [])
+  const movers = list.filter(x => (ids.has(x.id) || fixIds.has(x.id)) && !x.keeps && !x.done)
+  const walls = list.filter(x => x.keeps && !ids.has(x.id) && !fixIds.has(x.id) && (x.dur || 0) > 0)
+  const out = {}, splits = []
+  for (const m of movers) out[m.id] = m.mins + (ids.has(m.id) ? delta : 0)
+  if ((!delta && !fixIds.size) || !walls.length) return { targets: out, splits }
   // Tasks only: a block is a frame for the day, and pinned events sit inside it.
   const tasks = movers.filter(m => !m.isBlock).sort((a, b) => a.mins - b.mins)
   const stepped = []                                   // { id, start, end } of tasks that had to step aside
+  const clear = (m, s, dur) => {
+    for (let i = 0; i < walls.length + stepped.length + 1; i++) {
+      const w = walls.find(x => overlaps(s, s + dur, x))
+      if (w) { s = endOf(w) + roomBetween(m.place, w.place); continue }
+      const p = stepped.find(x => s < x.end && s + dur > x.start)
+      if (p) { s = p.end; continue }
+      break
+    }
+    return s
+  }
   for (const m of tasks) {
     const dur = Math.max(5, m.dur || 0)
-    let s = out[m.id]
+    let s = out[m.id], split = null
     // Already on a pinned thing before the move (planned during a class): leave that alone.
-    const wasOn = new Set(walls.filter(w => overlaps(m.mins, m.mins + dur, w)).map(w => w.id))
-    const leadsInto = new Set(walls.filter(w => w.mins >= endOf(m) && w.mins - endOf(m) <= LEAD_IN).map(w => w.id))
+    // One being fixed in place is there to be taken off it, unless it was planned to start during it.
+    const wasOn = new Set(walls.filter(w => overlaps(m.mins, m.mins + dur, w) && !(fixIds.has(m.id) && m.mins < w.mins)).map(w => w.id))
+    const leadsInto = new Set(m.trip ? walls.filter(w => w.mins >= endOf(m) && w.mins - endOf(m) <= LEAD_IN).map(w => w.id) : [])
     for (let i = 0; i < walls.length + stepped.length + 1; i++) {
       const w = walls.find(x => !wasOn.has(x.id) && !leadsInto.has(x.id) && overlaps(s, s + dur, x))
-      if (w) { s = endOf(w); continue }
+      if (w) {
+        const room = roomBetween(m.place, w.place), parts = splitAround({ ...m, start: s, dur }, w, room)
+        if (parts) { split = { id: m.id, before: parts.before, after: { ...parts.after, start: clear(m, parts.after.start, parts.after.dur) }, wallId: w.id }; break }
+        s = endOf(w) + room; continue
+      }
       const p = stepped.find(x => s < x.end && s + dur > x.start && !(m.mins < x.origEnd && m.mins + dur > x.origStart))
       if (p) { s = p.end; continue }
       break
     }
-    if (s !== out[m.id]) stepped.push({ id: m.id, start: s, end: s + dur, origStart: m.mins, origEnd: m.mins + dur })
+    if (split) { splits.push(split); stepped.push({ id: m.id, start: split.after.start, end: split.after.start + split.after.dur, origStart: m.mins, origEnd: m.mins + dur }) }
+    else if (s !== out[m.id]) stepped.push({ id: m.id, start: s, end: s + dur, origStart: m.mins, origEnd: m.mins + dur })
     out[m.id] = s
   }
-  return out
+  return { targets: out, splits }
 }
+// The same, as only where each mover goes.
+export const slideTargets = (items, moverIds, delta) => slidePlan(items, moverIds, delta).targets
 
 // Running late from `from` by `delta` minutes: who moves. Everything that
 // starts at or after `from` (strictly after, for the task that was moved

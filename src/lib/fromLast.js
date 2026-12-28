@@ -8,12 +8,21 @@
 // Nothing is saved when it moves: it is worked out from what is recorded, so
 // taking a tick off, or Undo, puts the days back by itself.
 //
-//   withLast({ meta, completions, dayNotes, medIds, log, commitments }) → meta,
+//   withLast({ meta, completions, dayNotes, medIds, log, commitments, names }) → meta,
 //     with `last` on each such task or step: [{ from, at, other }], oldest first
 //       from   the day it was recorded for
 //       at     the day it was really done, which the next one counts from
-//       other  done inside another task that day (added to it from the inventory)
+//       other  done inside another task that day (added to it from the inventory),
+//              or as the step or task of the same name
+//     names: { taskId: title }, to tell a step and a task with the same name apart from strangers
 //   lastRule(last, every, day) → true or false, or null for its usual days
+//
+// A step that repeats every few days (every other day) is counted this way too,
+// from the day that rule was set, and so is a step added to another task from its
+// inventory (stepList.js `guestId`): its tick is read from the host's inventory,
+// so it still counts once the step itself is gone from the list. A step with the
+// same name as a repeating task is the same thing as that task (Wind down's
+// Shower and the Shower itself, 2026-12-28): done as either, both count from then.
 //
 // Weekly with no weekday picked is counted this way too. Vivian (2026-12-27):
 // "not specifying a day should default to adding it on after a week since the
@@ -64,28 +73,41 @@ export function lastRule(last, every, day) {
   return gap > 0 && gap % every === 0
 }
 
-export function withLast({ meta = {}, completions = {}, dayNotes = {}, medIds = {}, log = [], commitments = [] } = {}) {
+// Every few days, by its own rule: counted from the last time like the task would be.
+const spaced = (s) => s?.repeat?.freq === 'daily' && (Number(s.repeat.interval) || 1) > 1
+const sameName = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()
+
+export function withLast({ meta = {}, completions = {}, dayNotes = {}, medIds = {}, log = [], commitments = [], names = {} } = {}) {
   const want = []
   for (const [id, m] of Object.entries(meta || {})) {
-    if (m?.fromLast) want.push({ id, since: waits(m) ? '' : m.fromLast, med: !!medIds?.[id], ids: [id] })
-    for (const s of m?.subtasks || []) if (s?.fromLast && s.id) {
+    if (m?.fromLast) want.push({ id, since: waits(m) ? '' : m.fromLast, med: !!medIds?.[id], ids: [id], text: names?.[id] })
+    for (const s of m?.subtasks || []) if ((s?.fromLast || spaced(s)) && s.id) {
       // The same step in the series this one was split from: "this and future"
       // makes a new series, and the last dose is still the last dose.
       const ids = Object.keys(meta).filter(k => k === id || (meta[k]?.subtasks || []).some(x => x?.id === s.id && x.text === s.text))
-      want.push({ id, step: s.id, since: waits({ ...(s.repeat || { days: s.days }), fromLast: s.fromLast }) ? '' : s.fromLast, med: !!medIds?.[id], ids })
+      const rule = { ...(s.repeat || { days: s.days }), fromLast: s.fromLast }
+      want.push({ id, step: s.id, since: waits(rule) ? '' : (s.fromLast || s.repeat?.since || ''), med: !!medIds?.[id], ids, text: s.text })
     }
   }
   if (!want.length) return meta
+  // A task with a counted step's name, only to read when it was done (`quiet`: nothing is written on it).
+  for (const w of want.filter(x => x.step)) for (const [id, title] of Object.entries(names || {}))
+    if (sameName(title, w.text) && !want.some(x => !x.step && x.id === id)) want.push({ id, since: '', med: !!medIds?.[id], ids: [id], text: title, quiet: true })
   const tapped = {}
   for (const l of log || []) { const t = Date.parse(l?.ts || ''); if (l?.storageKey && Number.isFinite(t) && !(tapped[l.storageKey] > t)) tapped[l.storageKey] = t }
   // Steps that stand for one of these inside another task (`of`).
   const inside = []
   for (const [id, m] of Object.entries(meta)) for (const s of m?.subtasks || []) if (s?.of && s.only && completions[`${s.only}_${id}~${s.id}`] === true) inside.push([s.of, s.only])
   for (const c of commitments || []) for (const s of c?.subtasks || []) if (s?.of && s.done && c.date) inside.push([s.of, c.date])
+  // A guest from the inventory, ticked: it counts whether or not the step is still in the list.
+  for (const [k, done] of Object.entries(completions || {})) {
+    const g = done === true && /^(\d{4}-\d{2}-\d{2})_(.+)~inv-(.+)-\d{4}-\d{2}-\d{2}$/.exec(k)
+    const item = g && (meta[g[2]]?.inventory || []).find(x => x?.id === g[3])
+    if (item?.of && !dayNotes?.[k]?.skipped) inside.push([item.of, g[1]])
+  }
   // A repeating task changed for one day is a copy with its own id.
   const copies = (commitments || []).map(c => ({ c, of: /^occ-(.+)-\d{4}-\d{2}-\d{2}$/.exec(String(c?.id ?? ''))?.[1] })).filter(x => x.of && x.c.date)
-  const out = { ...meta }
-  for (const w of want) {
+  const gather = (w) => {
     const last = [], keys = new Set(w.ids.map(i => w.step ? `${i}~${w.step}` : i))
     for (const [k, done] of Object.entries(completions || {})) {
       const from = k.slice(0, 10)
@@ -106,9 +128,23 @@ export function withLast({ meta = {}, completions = {}, dayNotes = {}, medIds = 
       if (done || completions[key] === true || completions[`${c.date}_${key}`] === true) last.push({ from: c.date, at: c.date, other: true })
     }
     if (!w.step) for (const [of, day] of inside) if (of === w.id && day >= w.since && !last.some(x => x.from === day)) last.push({ from: day, at: day, other: true })
-    last.sort((a, b) => a.from.localeCompare(b.from))
-    if (!last.length) continue
-    out[w.id] = w.step ? { ...out[w.id], subtasks: out[w.id].subtasks.map(s => s.id === w.step ? { ...s, last } : s) } : { ...out[w.id], last }
+    return last
   }
+  const lasts = want.map(gather)
+  // A step and a task of the same name: done as either, and it was done.
+  want.forEach((w, i) => {
+    for (let j = 0; j < want.length; j++) {
+      const k = want[j]
+      if (j === i || !!w.step === !!k.step || !sameName(w.text, k.text)) continue
+      for (const x of lasts[j]) if (x.from >= w.since && !lasts[i].some(y => y.from === x.from)) lasts[i].push({ from: x.from, at: x.at, other: true })
+    }
+  })
+  const out = { ...meta }
+  want.forEach((w, i) => {
+    if (w.quiet) return
+    const last = lasts[i].sort((a, b) => a.from.localeCompare(b.from))
+    if (!last.length) return
+    out[w.id] = w.step ? { ...out[w.id], subtasks: out[w.id].subtasks.map(s => s.id === w.step ? { ...s, last } : s) } : { ...out[w.id], last }
+  })
   return out
 }

@@ -161,6 +161,20 @@ console.log('— running behind, with something fixed ahead —')
   eq('a walk and breakfast that land on it move to after it, in order, and none is taken off', F.stepAround({ rise: 570, walk: 585, bfast: 605 }, tasks, fixed), { rise: 570, walk: 900, bfast: 920 })
   eq('nothing fixed that day: nothing changes', F.stepAround(slid, tasks, []), slid)
 }
+// Around an appointment: a long flexible task is split with room to spare (Vivian, 2026-12-28).
+{
+  const clinic = { key: 'loc:clinic', name: 'the clinic', kind: 'set' }, lab = { key: 'lab', name: 'the lab', kind: 'lab' }
+  const far = { key: 'loc:far', lat: 44.0, lng: -92.5 }, here = { key: 'loc:here', lat: 44.02, lng: -92.5 }
+  eq('room: the usual trip when only the fixed thing is somewhere, none when it has no place or is at the lab', [F.roomBetween(null, clinic), F.roomBetween(null, null), F.roomBetween(null, lab), F.roomBetween(lab, clinic)], [15, 0, 0, 15])
+  eq('room: from the distance when both are known, none for the same place', [F.roomBetween(here, far), F.roomBetween(clinic, clinic)], [10, 0])
+  const draw = { mins: 780, dur: 30 }   // the dentist at 1:00
+  eq('a long task running into it: the first part ends a trip before, the rest comes a trip after', F.splitAround({ start: 574, dur: 210 }, draw, 15), { before: { start: 574, dur: 191 }, after: { start: 825, dur: 19 }, room: 15 })
+  eq('mins works as the start too', F.splitAround({ mins: 574, dur: 210 }, draw, 0).before, { start: 574, dur: 206 })
+  eq('the rest is never under five minutes', F.splitAround({ start: 572, dur: 210 }, draw, 0).after, { start: 810, dur: 5 })
+  eq('not running into it: nothing', [F.splitAround({ start: 540, dur: 210 }, draw, 0), F.splitAround({ start: 790, dur: 60 }, draw, 0), F.splitAround({ start: 810, dur: 60 }, draw, 0)], [null, null, null])
+  eq('under an hour, or under half an hour of it before: nothing', [F.splitAround({ start: 740, dur: 50 }, draw, 0), F.splitAround({ start: 760, dur: 90 }, draw, 0)], [null, null])
+  eq('a trip, a meal, a dose, a lab step, a block, someone in it, or one told not to: nothing', ['trip', 'meal', 'med', 'busy', 'isBlock', 'person'].map(k => F.splitAround({ start: 574, dur: 210, [k]: true }, draw, 0)).concat([F.splitAround({ start: 574, dur: 210, split: false }, draw, 0)]), [null, null, null, null, null, null, null])
+}
 // Generic nudge, Mind & Body and notification entry share the same offer state.
 {
   const Mi = await import('../src/lib/mind.js')

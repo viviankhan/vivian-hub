@@ -27,14 +27,14 @@ import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { guessFixed, isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, stepAround } from '../lib/fixed.js'
-import { slideTargets, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt, runsIntoTargets } from '../lib/slideDay.js'
+import { slidePlan, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt, runsIntoTargets } from '../lib/slideDay.js'
 import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { firstUpFrom, publishFirstUp } from '../lib/firstUp.js'
 import { isWakeUp, morningOpenShifts, morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, presence, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
-import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo } from '../lib/fitDay.js'
+import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo, noteSplit, splitParts, splitTouched, seenSplit, undoSplit } from '../lib/fitDay.js'
 import FitNote, { MoveHistory } from './FitNote.jsx'
 import QuietOffers, { FoldLine } from './QuietOffers.jsx'
 import { rankLines } from '../lib/oneLine.js'
@@ -2775,10 +2775,24 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const len = live ?? Math.max(1, Math.round(total / 60000))
     return len === t._dur ? t : { ...t, _dur: len, _setDur: t._dur }
   }
+  // Split around something fixed, for today only (lib/fixed.js splitAround, kept as
+  // the day's `part:` moves): two rows of the one task, the way a task done in
+  // pieces is drawn (withExtraSlots), so one checkbox, one sheet, one Focus.
+  const withDayParts = (t) => {
+    const before = timeOverrides['part:' + t.id], at = timeOverrides['partat:' + t.id], rest = timeOverrides['partdur:' + t.id]
+    if (t._slot || t.isBlock || !(before > 0) || !Number.isFinite(at) || !(rest > 0) || taskMins(t) == null) return [t]
+    const total = before + rest, name = t.title || stripTimePrefix(t.label || ''), part = (i) => `Part ${i} of 2 · ${durLabel(total)} total`
+    const slots = (sourceOf(t)?.extraSlots || []).filter(x => x && x.time).length
+    return [
+      { ...t, _dur: before, _totalDur: total, _lastEnd: at + rest, note: [t.note, part(1)].filter(Boolean).join(' · ') },
+      { ...t, _key: `${t.id}@p`, _slot: slots + 1, label: `${fmt12(minsToHHMM(at))} — ${name}`, _time: minsToHHMM(at), _dur: rest, _totalDur: total, _lastEnd: at + rest, startedAt: null, note: [t.note, part(2)].filter(Boolean).join(' · ') },
+    ]
+  }
   const allTasks = applyOverrides(rawTasks).map(t => (t.isCommitment && !t._slot && !partPositions[t.id] && tripFollow[t.id] != null)
     ? { ...t, _time: minsToHHMM(tripFollow[t.id]), followsWork: true } : t).map(followSteps)
     // Made shorter for today only (components/MomentNote.jsx).
     .map(t => (Number.isFinite(timeOverrides['len:' + t.id]) && !t._slot ? { ...t, _dur: timeOverrides['len:' + t.id] } : t))
+    .flatMap(withDayParts)
 
   const timedSorted = allTasks
     .map(t=>({...t,_mins:taskMins(t)}))
@@ -4367,8 +4381,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (!offset) return
     const items = slideItems().filter(x => x.isBlock || timedUndone.some(t => t.id === x.id))
     const ids = followersOf(items, { from: earliestMins })
-    const targets = offset > 0 ? slideTargets(items, ids, offset) : null
-    if (ids.length) applyTimeShift({ id: timedUndone[0].id, title: timedUndone[0].title, label: timedUndone[0].label, _mins: earliestMins }, offset, ids, targets)
+    const plan = offset > 0 ? slidePlan(items, ids, offset) : null
+    if (ids.length) applyTimeShift({ id: timedUndone[0].id, title: timedUndone[0].title, label: timedUndone[0].label, _mins: earliestMins }, offset, ids, plan?.targets ?? null, { splits: plan?.splits || [] })
   }
 
   // A task with no time of its own that a shift pushes past midnight. It comes
@@ -4568,11 +4582,12 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       return
     }
     const items = slideItems(row.id)
-    const targets = delta > 0 ? slideTargets(items, followersOf(items, { from:row._mins - 0.5, pivotId:row.id }), delta) : {}
+    const plan = delta > 0 ? slidePlan(items, followersOf(items, { from:row._mins - 0.5, pivotId:row.id }), delta) : { targets: {}, splits: [] }
+    const targets = plan.targets
     const clash = items.some(x => targets[x.id] != null && inTheWay({ _mins:x.mins, _dur:x.dur }))
     if (clash && ask && offerShiftChoices(row, delta, targets, { pivotTo:to, starts:task })) return
     const along = clash && !ask ? targets : {}
-    beginTask(task, () => applyTimeShift(row, delta, [row.id, ...Object.keys(along)], { ...along, [row.id]:to }, { strictSelection:true, note:ask }))
+    beginTask(task, () => applyTimeShift(row, delta, [row.id, ...Object.keys(along)], { ...along, [row.id]:to }, { strictSelection:true, note:ask, splits: clash && !ask ? plan.splits : [] }))
   }
 
   // Start now on the medication card starts the dose's row here as well.
@@ -4591,7 +4606,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // override. Re-timed routine/block/auto-complete steps drop their explicit
   // check so the checkmark re-derives from the clock — ticked once the new slot
   // has passed, unticked until then.
-  const applyTimeShift = (pivot, delta, selectedIds, targets = null, { quiet = false, note = true, strictSelection = false, manual = false } = {}) => {
+  // splits: tasks split around something fixed by the slide (lib/slideDay.js slidePlan), kept as the day's parts
+  // fits: tasks it stepped past something fixed in place, said as a fit (lib/fitDay.js noteFit)
+  const applyTimeShift = (pivot, delta, selectedIds, targets = null, { quiet = false, note = true, strictSelection = false, manual = false, splits = [], fits = [] } = {}) => {
     if ((!delta && !targets) || !selectedIds.length) return
     const sel = new Set(selectedIds)
     const overrides = { ...timeOverrides }
@@ -4641,6 +4658,20 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
           clearCompletion(t.id, t.isCommitment ? null : dateKey)
         }
       })
+    // Split around something fixed, or stepped past it in place: kept with the
+    // day's moves, said in one line with Undo (components/FitNote.jsx).
+    const nameOf = (x) => x?.title || stripTimePrefix(x?.label || '') || ''
+    const byWall = (id, m) => { const w = pool.find(x => x.id === id && !x._slot); return { name: nameOf(m), wallId: id, wall: nameOf(w), at: w?._mins ?? null } }
+    for (const sp of splits || []) {
+      const t = pool.find(x => x.id === sp.id && !x._slot && sel.has(x.id))
+      if (!t || isFixed(t) || tickedByHand(t) || t.isPart || partPositions[t.id] || partHosts[t.id]) continue
+      Object.assign(overrides, noteSplit({}, [{ id: sp.id, before: sp.before.dur, at: sp.after.start, dur: sp.after.dur, by: byWall(sp.wallId, t) }]))
+      shifted++
+    }
+    for (const f of fits || []) {
+      const t = pool.find(x => x.id === f.id && !x._slot && sel.has(x.id))
+      if (t && pos[f.id] != null && pos[f.id] !== f.from) Object.assign(overrides, noteFit({}, [{ id: f.id, from: f.from, to: pos[f.id], wallMins: f.wallMins, by: byWall(f.wallId, t) }]))
+    }
     // A later night slid the wake-up along, and now the morning runs into
     // something that keeps its time (coffee at 9). The wake-up moves earlier
     // so the whole morning ends before it. Not when you moved the morning
@@ -4686,12 +4717,15 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       // A block's parts move with the block, never on their own.
       if (t._mins == null || t._slot || t.isPart || t.id === skip || seen.has(t.id)) continue
       seen.add(t.id)
-      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: !!partPositions[t.id] || !!partHosts[t.id] || (manual ? keepsManualTime(t) : keepsTime(t)), done: tickedByHand(t), started: !!t.startedAt && !t.endedAt, trip: TRIP_WORDS.test(t.title || stripTimePrefix(t.label || '')), busy: placeOf({ ...t, title: t.title || stripTimePrefix(t.label || ''), cat: t.cat || t.tag })?.kind === 'lab' })
+      const name = t.title || stripTimePrefix(t.label || ''), place = placeOfRow(t)
+      // place, meal, person, med and busy: for the time to get between places, and whether it can be split around something fixed (lib/fixed.js splitAround).
+      out.push({ id: t.id, mins: t._mins, dur: t._dur || 0, isBlock: false, keeps: !!partPositions[t.id] || !!partHosts[t.id] || (manual ? keepsManualTime(t) : keepsTime(t)), done: tickedByHand(t), started: !!t.startedAt && !t.endedAt, trip: TRIP_WORDS.test(name), busy: place?.kind === 'lab',
+        place, meal: /\b(breakfast|brunch|lunch|dinner|snack)\b/i.test(name), person: !!(t.person && String(t.person).trim()), med: isMedSync(t.id) })
     }
     for (const b of blockShiftItems()) {
       if (b.id === skip || seen.has(b.id)) continue
       seen.add(b.id)
-      out.push({ id: b.id, mins: b._mins, dur: b._dur || 0, isBlock: true, keeps: manual ? keepsManualTime(b) : keepsTime(b), done: false, started: b.located })
+      out.push({ id: b.id, mins: b._mins, dur: b._dur || 0, isBlock: true, keeps: manual ? keepsManualTime(b) : keepsTime(b), done: false, started: b.located, place: placeOfRow(b) })
     }
     return out
   }
@@ -4712,8 +4746,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (!(delta > 0)) return
     const items = slideItems(pivot.id)
     const ids = followersOf(items, { from, pivotId: pivot.id })
-    const targets = slideTargets(items, ids, delta)
-    if (ids.length) applyTimeShift(pivot, delta, ids, targets, { quiet })
+    const { targets, splits } = slidePlan(items, ids, delta)
+    if (ids.length) applyTimeShift(pivot, delta, ids, targets, { quiet, splits })
   }
   // ── After work ──────────────────────────────────────────────
   // Vivian (2026-12-10): "It has my location, having not left work,
@@ -4870,12 +4904,12 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       const yours = !isFixed(t) && !t.person && !t.isPart && !t.isBlock && !t.isBlockBand && !partPositions[t.id] && !partHosts[t.id] && !hasOpenTimer(t)
         && !t.startedAt && !t.endedAt && !t.subDone && !isMedSync(t.id) && !REPEAT_STAYS.test(nameOf(t)) && !pinnedForEvening(t) && !isTripRow(t)
         && !riding.has(t.id)
-      const can = yours && !keepsTime(t) && !morningChain.has(rowKey(t)) && timeOverrides[t.id] == null && !fitTouched(timeOverrides, t.id)
+      const can = yours && !keepsTime(t) && !morningChain.has(rowKey(t)) && timeOverrides[t.id] == null && !fitTouched(timeOverrides, t.id) && !splitTouched(timeOverrides, t.id)
         && !clashKept.some(k => k.includes(`${t.id}@${t._mins}`))
       const inside = frames.filter(b => b.id !== t.id && t._mins >= b.start && t._mins < b.end).sort((a, b) => (a.end - a.start) - (b.end - b.start))[0]
       const timer = place?.kind === 'lab' && isTimerStep({ title: nameOf(t), timer: t.timer })
       const mins = began ?? t._mins
-      items.push({ id: t.id, mins, dur: t._dur, can, place, wall: keepsTime(t) || late, mine: yours, trim: yours && place?.kind !== 'out', name: nameOf(t), oneOff: !!t.isCommitment, meal: /\b(breakfast|brunch|lunch|dinner|snack)\b/i.test(nameOf(t)),
+      items.push({ id: t.id, mins, dur: t._dur, can, place, wall: keepsTime(t) || late, mine: yours, trim: yours && place?.kind !== 'out', name: nameOf(t), oneOff: !!t.isCommitment, meal: /\b(breakfast|brunch|lunch|dinner|snack)\b/i.test(nameOf(t)), busy: place?.kind === 'lab',
         placedAt: t.isCommitment ? arrangedAt(t.id) : 0, newAt: late ? Date.parse(t.startedAt) : t.isCommitment ? addedAt(t.id) : 0,
         block: inside ? { id: inside.id, start: inside.start, end: inside.end } : null, spans: timer ? presence({ mins, dur: t._dur, timer: true }) : null })
     }
@@ -4894,8 +4928,11 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   })()
   useEffect(() => {
     if (!fitPlan.moves.length || !dayMovesPulled()) return
-    const next = noteFit(timeOverrides, fitPlan.moves.map(m => ({ ...m, by: { name: fitName(m.id), wallId: m.wallId, wall: fitName(m.wallId) } })))
-    for (const m of fitPlan.moves) {
+    const by = (m) => ({ name: fitName(m.id), wallId: m.wallId, wall: fitName(m.wallId), at: m.wallMins })
+    const moved = fitPlan.moves.filter(m => !m.split), parts = fitPlan.moves.filter(m => m.split)
+    // Split around the new thing (lib/fixed.js splitAround): kept as the day's parts, the task's own time untouched.
+    const next = noteSplit(noteFit(timeOverrides, moved.map(m => ({ ...m, by: by(m) }))), parts.map(m => ({ id: m.id, ...m.split, by: by(m) })))
+    for (const m of moved) {
       if (fitPlan.items.find(x => x.id === m.id)?.oneOff) updateCommitment(m.id, { time: minsToHHMM(m.to) }, { silent: true })
       else next[m.id] = m.to
     }
@@ -5018,6 +5055,31 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     onLeave={() => saveFit({ ...timeOverrides, ['fitno:' + fitStuck.id]: 1 })} />
   const fitNote = fitMoves.length > 0 && <FitNote moves={fitMoves.map(m => ({ ...m, can: canUndo(m) }))}
     onUndo={undoFits} onSeen={() => saveFit(seenFit(timeOverrides, fitMoves.map(m => m.id)))} />
+  // Split around something fixed today (lib/fixed.js splitAround): one line, until
+  // you've seen it or the rest of it has begun. Undo makes it whole again where it is.
+  const fitSplits = isToday ? splitParts(timeOverrides).map(p => {
+    const t = tasksWithStatus.find(x => x.id === p.id && !x._slot)
+    return { ...p, name: (t && (t.title || stripTimePrefix(t.label || ''))) || p.by?.name || '', wall: p.by?.wall || '', wallAt: p.by?.at ?? null, pauseAt: t ? t._mins + p.before : null, can: p.at > now && !!t && !t.startedAt }
+  }).filter(p => !p.seen && p.at > now && p.name && p.pauseAt != null) : []
+  const fitSplitNote = fitSplits.length > 0 && <FitNote splits={fitSplits}
+    onUndo={() => saveFit(undoSplit(timeOverrides, fitSplits.filter(p => p.can).map(p => p.id)))} onSeen={() => saveFit(seenSplit(timeOverrides, fitSplits.map(p => p.id)))} />
+  // A flexible task already running into something fixed where it is (slid onto it
+  // before this rule, or on another device): split in place the same way, once.
+  // Vivian (2026-12-28): "A flexible task should end before a fixed one."
+  const ranOnto = useRef('')
+  useEffect(() => {
+    if (!isToday || shiftPlan || !dayMovesPulled()) return
+    const items = slideItems()
+    const walls = items.filter(x => x.keeps && !x.isBlock && x.dur > 0 && x.mins > now)
+    const fix = items.filter(x => !x.keeps && !x.done && !x.started && !x.isBlock && !splitTouched(timeOverrides, x.id) && walls.some(w => x.mins < w.mins && x.mins + x.dur > w.mins)).map(x => x.id)
+    if (!fix.length) return
+    const { splits } = slidePlan(items, [], 0, { fix })
+    if (!splits.length) return
+    const sig = `${dateKey}|${JSON.stringify(splits)}`
+    if (ranOnto.current === sig) return
+    ranOnto.current = sig
+    applyTimeShift({ id: splits[0].id }, 0, splits.map(x => x.id), {}, { quiet: true, splits })
+  })
   // ── Two offers, one at a time (lib/moments.js) ──
   const quietNow = fitMoves.length > 0 || !!askBack || !!fitStuck || !!workDaysOff[dateKey]?.maybe || !!workOffAsk
   const nextUp = isToday ? tasksWithStatus.filter(t => t._mins != null && t._mins >= now && !t._slot && !t.isBlock && !t.isBlockBand && !settled(t)).sort((a, b) => a._mins - b._mins)[0] : null
@@ -6272,6 +6334,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     fitBack && { key: 'fit-back:' + askBack.id, kind: 'fit-back', about: onDay([askBack.id]), node: fitBack },
     fitAsk && { key: 'fit-ask:' + fitStuck.id, kind: 'fit-ask', about: onDay([fitStuck.id]), until: lineAt((fitItem(fitStuck.id)?.mins ?? 0) + (fitItem(fitStuck.id)?.dur ?? 0)), node: fitAsk },
     fitNote && { key: 'fit-note', kind: 'fit-note', about: onDay(fitMoves.map(m => m.id)), until: lineAt(Math.max(...fitMoves.map(m => m.to))), node: fitNote },
+    fitSplitNote && { key: 'fit-split', kind: 'fit-note', about: onDay(fitSplits.map(p => p.id)), until: lineAt(Math.max(...fitSplits.map(p => p.at))), node: fitSplitNote },
     showBusEvening && busEveningLine(),
     showOffWork && !showBusEvening && offWorkEvening(),
     dayOff && !dayOff.putBack && { key: 'work-off', topic: 'work', kind: dayOff.maybe ? 'work-maybe' : 'work', node: <WorkOffNote now day={dayOff} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} /> },

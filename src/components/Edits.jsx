@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'A long task splits around an appointment, with room to get there; a Shower ticked inside Wind down counts',
+    changes: [
+      'From your bug doc: a task “cannot coexist with a doctor appointment. It needs to have something that lets it smartly split up with room to spare”, and on Dec 28 a three-hour task of yours had slid four minutes onto a fixed appointment, with no travel time left. Now a flexible task that would run into something fixed ends before it, with time to get there (the trip between their places when both are known; a quarter hour when only the appointment is somewhere), and the rest of it comes right after, with time to get back. Today draws the two parts of the one task, and one line says so (“Dentist is at 1:00 PM, so Read the paper pauses at 12:45 PM and goes on at 1:45 PM”), with Undo and Okay. Undo makes it whole again where it is.',
+      'The cues settle it, so nothing is asked: a task of your own that is an hour or more, with at least half an hour of it before the appointment, is split. A trip, a meal, a dose, a hands-on lab step, a block, something under an hour, or something with someone isn’t, and goes whole to after it, as before. Only a trip to a fixed thing (the walk to coffee) still stays timed to it.',
+      'The same when an appointment is added on top of a long task you had planned, and once for today’s plan as it is: the task sitting across Monday’s appointment is split in place when you open Bloom. The appointment itself was never moved.',
+      'The Shower you ticked inside Wind down on Dec 27 came back for Dec 28, because the step it was ticked on was no longer in Wind down’s saved steps and Bloom only counted the tick while the step was there. Now a tick on a step added from the inventory counts whether or not the step is still in the list; a step with the same name as a repeating task is that task, so done as either, both count from then; and a step that repeats every few days counts from the last time it was done, like the task would. The Shower is next on Dec 29, in both.',
+      'A Save in the task sheet no longer takes off a step it never showed (one added from another screen, or on another phone, since the sheet opened). That is the most likely way the step went; it isn’t certain.',
+      'Unit tests for each rule, the full test run and the build. The split line was not looked at on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'A component you add to a repeating block stays on the days after',
     changes: [
       'You added Take meds to Night routine on Dec 26 and again on Dec 27, and on Dec 28 it was gone again (“I JUST ADDED the MEDS COMPONENT YESTERDAY”). Your account has both nights saved, each for that night only, and nothing kept for the nights after. The “This and future days” box live on Dec 27 did nothing when ticked after a component was added, and the fix that replaced it with a question on Save came that night, without carrying over what you’d already arranged.',

@@ -2,6 +2,8 @@
 // A fixed thing keeps its time when you shift your day: a class, a meeting,
 // an appointment. Everything else moves with you.
 //
+import { travelBetween, TRAVEL_MINS } from './placeClash.js'
+
 // The task's own "Fixed time" switch decides (fixed: true / false). Where you
 // have never touched it, class, meeting, deadline and urgent things count as
 // fixed, the way they always have.
@@ -144,4 +146,46 @@ export function stepAround(shifts, tasks, fixed) {
     busy.push({ start: s, end: s + dur }); busy.sort((a, b) => a.start - b.start)
   }
   return out
+}
+
+// ── Around an appointment ──
+// Vivian (2026-12-28), of a long flexible task and a doctor's appointment: it
+// "cannot coexist with a doctor appointment. It needs to have something that
+// lets it smartly split up with room to spare if the user would like that to
+// happen. Context cues help for whether that should be asked." The same day a
+// three-hour task had slid four minutes onto a fixed appointment, with no
+// travel time left: "A flexible task should end before a fixed one."
+//
+// So a flexible task that runs into something fixed ends before it, with time
+// to get there, and the rest of it comes right after, with time to get back.
+// The cues settle it, so nothing is asked: a long task of your own (an hour or
+// more, with half an hour of it before) can be split; a trip, a meal, a dose, a
+// hands-on lab step, a block, or something with someone can't, and goes whole
+// to after it, as before. What was split is said in one line, with Undo
+// (components/FitNote.jsx), and is kept as the day's moves (lib/fitDay.js).
+export const SPLIT = { least: 60, before: 30, after: 5 }
+
+// Minutes to leave between a task and something fixed: the trip between their
+// places when both are known; the usual trip when only the fixed thing is
+// somewhere (you're where the day has you, it's elsewhere); none otherwise.
+export function roomBetween(from, to) {
+  if (!to) return 0
+  if (!from) return to.kind === 'lab' ? 0 : TRAVEL_MINS
+  return travelBetween(from, to)
+}
+
+// item: { start (or mins), dur, isBlock, trip, busy, meal, person, med, split }
+// wall: { mins, dur }   room: minutes kept on each side (roomBetween)
+// → { before: { start, dur }, after: { start, dur }, room } or null when it
+//   can't be split, or isn't running into the wall at all.
+export function splitAround(item, wall, room = 0) {
+  if (!item || !wall || !(item.dur >= SPLIT.least)) return null
+  if (item.isBlock || item.trip || item.busy || item.meal || item.person || item.med || item.split === false) return null
+  const start = Number.isFinite(item.start) ? item.start : item.mins
+  if (!Number.isFinite(start) || !Number.isFinite(wall.mins)) return null
+  const end = start + item.dur, wallEnd = wall.mins + Math.max(0, wall.dur || 0)
+  if (!(start < wall.mins && end > wall.mins)) return null
+  const pad = Math.max(0, room || 0), before = wall.mins - pad - start
+  if (before < SPLIT.before) return null
+  return { before: { start, dur: before }, after: { start: wallEnd + pad, dur: Math.max(SPLIT.after, item.dur - before) }, room: pad }
 }

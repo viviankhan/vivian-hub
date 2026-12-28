@@ -463,6 +463,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       })).filter(s => s.text.trim())
     : Array.isArray(presetSubtasks) ? presetSubtasks.map((t, i) => ({ id: 'st-' + Date.now() + '-' + i, text: (typeof t === 'string' ? t : (t?.text || '')).trim(), done: false })).filter(s => s.text)
     : [])
+  // The steps this sheet was opened with: Save takes off only what it showed (App.jsx keeps the rest).
+  const stepsSeen = useRef(rec && Array.isArray(rec.subtasks) ? rec.subtasks.map(s => s.id).filter(Boolean) : [])
   const [nestedDraft, setNestedDraft] = useState({})
   const [nestedRules, setNestedRules] = useState({})   // how often a saved one comes, changed here: { stepId: { id: entry } }
   const [nestedOrder, setNestedOrder] = useState({})   // the ones you dragged: { stepId: [entry, …] }
@@ -1078,6 +1080,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
       // whole list, so a removed item really goes.
       subtasks: subtasks.filter(s => (s.text || '').trim()).map(({ id, text, days, ...x }) => ({ ...stepDates(x), id, text: text.trim(), ...(days && days.length ? { days } : {}) })),
       subtasksComplete: true,
+      subtasksSeen: stepsSeen.current,
     }
   }
 

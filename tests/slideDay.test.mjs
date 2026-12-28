@@ -17,13 +17,13 @@ const at = (h, m = 0) => h * 60 + m
 // Clock In 8:50 inside Work, walk to Bravo 8:55, coffee with Ann 9:00 (pinned),
 // walk back 10:00, email 10:10, class 2:00 (pinned), Baustin 3:30 (pinned).
 const day = () => [
-  { id: 'drive', mins: at(8, 20), dur: 5 },
-  { id: 'bus', mins: at(8, 25), dur: 25 },
+  { id: 'drive', mins: at(8, 20), dur: 5, trip: true },
+  { id: 'bus', mins: at(8, 25), dur: 25, trip: true },
   { id: 'work', mins: at(8, 30), dur: 550, isBlock: true },
   { id: 'clockin', mins: at(8, 50), dur: 5 },
-  { id: 'walkBravo', mins: at(8, 55), dur: 5 },
+  { id: 'walkBravo', mins: at(8, 55), dur: 5, trip: true },
   { id: 'coffee', mins: at(9), dur: 40, keeps: true },
-  { id: 'walkBack', mins: at(10), dur: 10 },
+  { id: 'walkBack', mins: at(10), dur: 10, trip: true },
   { id: 'email', mins: at(10, 10), dur: 20 },
   { id: 'class', mins: at(14), dur: 85, keeps: true },
   { id: 'baustin', mins: at(15, 30), dur: 30, keeps: true },
@@ -35,9 +35,9 @@ const day = () => [
   const ids = S.followersOf(items, { from: at(8, 20), pivotId: 'drive' })
   eq('followers: everything after the drive that is not pinned, Work included', ids, ['bus', 'work', 'clockin', 'walkBravo', 'walkBack', 'email'])
   const t = S.slideTargets(items, ids, 20)
-  eq('bus slides 20 min', t.bus, at(8, 45))
+  eq('the bus slides 20 min: a trip ending at the coffee stays timed to it', t.bus, at(8, 45))
   eq('Work slides 20 min with everything else', t.work, at(8, 50))
-  eq('Clock In slides 20 min', t.clockin, at(9, 10))
+  eq('Clock In would land on the coffee, so it goes after it: a flexible task ends before a fixed one', t.clockin, at(9, 40))
   eq('the walk to coffee leads into it, so it is not stepped past the coffee', t.walkBravo, at(9, 15))
   eq('walk back slides by the same 20 (coffee is over by then)', t.walkBack, at(10, 20))
   eq('email slides by the same 20', t.email, at(10, 30))
@@ -71,8 +71,48 @@ const day = () => [
   ]
   const t = S.slideTargets(items, ['a', 'b', 'c'], 30)
   eq('a lands on class: after it', t.a, at(15, 25))
-  eq('b leads into class (ends at 2:00), so it is not stepped past it', t.b, at(14, 15))
-  eq('c would sit on a, which stepped aside: after a', t.c, at(16, 10))
+  eq('b lands on class too (it is no trip to it), so it goes after a', t.b, at(16, 10))
+  eq('c would sit on a and b, which stepped aside: after them', t.c, at(16, 25))
+  const trip = S.slideTargets(items.map(x => x.id === 'b' ? { ...x, trip: true } : x), ['a', 'b', 'c'], 30)
+  eq('the walk to class leads into it, so it stays where the slide puts it', trip.b, at(14, 15))
+}
+
+// A long flexible task that runs into something fixed is split around it, with
+// room to get there and back (lib/fixed.js splitAround). Vivian (2026-12-28),
+// of a three-hour task (9:30 to 1:00) slid four minutes onto a fixed 1:00
+// appointment, with no travel time left: "A flexible task should end before a
+// fixed one". A made-up day: a data task, the dentist.
+{
+  const clinic = { key: 'loc:dentist', name: 'the dentist', kind: 'set' }
+  const items = [
+    { id: 'data', mins: at(9, 30), dur: 210 },
+    { id: 'dentist', mins: at(13), dur: 30, keeps: true, place: clinic },
+    { id: 'notes', mins: at(13, 30), dur: 30 },
+  ]
+  const plan = S.slidePlan(items, ['data', 'notes'], 4)
+  eq('it starts where the slide puts it', plan.targets.data, at(9, 34))
+  eq('and is split: the first part ends a trip before the dentist, the rest comes a trip after it', plan.splits,
+    [{ id: 'data', before: { start: at(9, 34), dur: 191 }, after: { start: at(13, 45), dur: 19 }, wallId: 'dentist' }])
+  eq('what followed steps past the rest of it', plan.targets.notes, at(14, 4))
+  eq('slideTargets alone gives only the starts', S.slideTargets(items, ['data', 'notes'], 4), { data: at(9, 34), notes: at(14, 4) })
+  // No place on the fixed thing: no room is kept.
+  eq('no place set: it ends at the fixed thing and goes on right after', S.slidePlan(items.map(x => ({ ...x, place: undefined })), ['data'], 4).splits[0],
+    { id: 'data', before: { start: at(9, 34), dur: 206 }, after: { start: at(13, 30), dur: 5 }, wallId: 'dentist' })
+  // A short task, a meal, a trip, or something with someone isn't split: whole after, with room.
+  const whole = (x, delta = 20) => S.slidePlan([{ id: 'x', mins: at(11, 40), dur: 70, ...x }, { id: 'dentist', mins: at(13), dur: 30, keeps: true, place: clinic }], ['x'], delta)
+  eq('a meal goes whole to after it, with the trip back', [whole({ meal: true }).targets.x, whole({ meal: true }).splits.length], [at(13, 45), 0])
+  eq('a task of under an hour, or with someone, or a dose, or a lab step, too', [whole({ dur: 50, mins: at(12) }), whole({ person: true }), whole({ med: true }), whole({ busy: true })].map(p => p.targets.x), [at(13, 45), at(13, 45), at(13, 45), at(13, 45)])
+  eq('too little of it before the fixed thing (under half an hour): whole after', [whole({}, 60).splits.length, whole({}, 60).targets.x], [0, at(13, 45)])
+  eq('enough of it before: split', whole({}).splits[0], { id: 'x', before: { start: at(12), dur: 45 }, after: { start: at(13, 45), dur: 25 }, wallId: 'dentist' })
+  // Already on the fixed thing where it is (slid there before this rule): `fix` splits it in place, moving nothing else.
+  const on = [{ id: 'data', mins: at(11, 34), dur: 210 }, { id: 'dentist', mins: at(13), dur: 30, keeps: true, place: clinic }, { id: 'later', mins: at(16), dur: 30 }]
+  const fixed = S.slidePlan(on, [], 0, { fix: ['data'] })
+  eq('fixed in place: the same start, split around the dentist', [fixed.targets, fixed.splits], [{ data: at(11, 34) }, [{ id: 'data', before: { start: at(11, 34), dur: 71 }, after: { start: at(13, 45), dur: 139 }, wallId: 'dentist' }]])
+  eq('one planned to start during the fixed thing is left there', S.slidePlan([{ id: 'notes', mins: at(13, 10), dur: 60 }, { id: 'dentist', mins: at(13), dur: 30, keeps: true }], [], 0, { fix: ['notes'] }), { targets: { notes: at(13, 10) }, splits: [] })
+  eq('nothing to fix: nothing', S.slidePlan(on, [], 0), { targets: {}, splits: [] })
+  // The rest of it lands clear of the next fixed thing too.
+  const two = S.slidePlan([{ id: 'data', mins: at(9, 30), dur: 210 }, { id: 'dentist', mins: at(13), dur: 30, keeps: true }, { id: 'class', mins: at(13, 30), dur: 60, keeps: true }], ['data'], 30)
+  eq('the rest comes after the class that follows the dentist', two.splits[0].after, { start: at(14, 30), dur: 30 })
 }
 
 // Something planned during a pinned thing (notes during class) stays during it.
