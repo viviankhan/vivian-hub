@@ -95,9 +95,9 @@ const day = () => [
     [{ id: 'data', before: { start: at(9, 34), dur: 191 }, after: { start: at(13, 45), dur: 19 }, wallId: 'dentist' }])
   eq('what followed steps past the rest of it', plan.targets.notes, at(14, 4))
   eq('slideTargets alone gives only the starts', S.slideTargets(items, ['data', 'notes'], 4), { data: at(9, 34), notes: at(14, 4) })
-  // No place on the fixed thing: no room is kept.
-  eq('no place set: it ends at the fixed thing and goes on right after', S.slidePlan(items.map(x => ({ ...x, place: undefined })), ['data'], 4).splits[0],
-    { id: 'data', before: { start: at(9, 34), dur: 206 }, after: { start: at(13, 30), dur: 5 }, wallId: 'dentist' })
+  // No place on the fixed thing: "room to spare" all the same (Vivian, 2026-12-28).
+  eq('no place set: still a quarter hour each side', S.slidePlan(items.map(x => ({ ...x, place: undefined })), ['data'], 4).splits[0],
+    { id: 'data', before: { start: at(9, 34), dur: 191 }, after: { start: at(13, 45), dur: 19 }, wallId: 'dentist' })
   // A short task, a meal, a trip, or something with someone isn't split: whole after, with room.
   const whole = (x, delta = 20) => S.slidePlan([{ id: 'x', mins: at(11, 40), dur: 70, ...x }, { id: 'dentist', mins: at(13), dur: 30, keeps: true, place: clinic }], ['x'], delta)
   eq('a meal goes whole to after it, with the trip back', [whole({ meal: true }).targets.x, whole({ meal: true }).splits.length], [at(13, 45), 0])
@@ -112,7 +112,7 @@ const day = () => [
   eq('nothing to fix: nothing', S.slidePlan(on, [], 0), { targets: {}, splits: [] })
   // The rest of it lands clear of the next fixed thing too.
   const two = S.slidePlan([{ id: 'data', mins: at(9, 30), dur: 210 }, { id: 'dentist', mins: at(13), dur: 30, keeps: true }, { id: 'class', mins: at(13, 30), dur: 60, keeps: true }], ['data'], 30)
-  eq('the rest comes after the class that follows the dentist', two.splits[0].after, { start: at(14, 30), dur: 30 })
+  eq('the rest comes after the class that follows the dentist', two.splits[0].after, { start: at(14, 30), dur: 45 })
 }
 
 // Something planned during a pinned thing (notes during class) stays during it.

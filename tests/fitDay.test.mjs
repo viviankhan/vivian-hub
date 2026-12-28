@@ -75,7 +75,7 @@ ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)',
 }
 // A new appointment in the middle of a long task: split around it, with room (lib/fixed.js splitAround).
 {
-  const { noteSplit, splitParts, splitTouched, seenSplit, undoSplit } = await import('../src/lib/fitDay.js')
+  const { noteSplit, splitParts, splitTouched, seenSplit, undoSplit, refitSplits, splitMins } = await import('../src/lib/fitDay.js')
   const clinic = { key: 'loc:dentist', name: 'the dentist', kind: 'set' }
   const r = run([task('data', at(9, 30), 210), wall('dentist', at(12, 50), 30, { place: clinic })])
   ok('the first part ends a trip before it, and the rest comes a trip after', JSON.stringify(r.moves) === JSON.stringify([{ id: 'data', from: at(9, 30), wallId: 'dentist', wallMins: at(12, 50), to: at(9, 30), split: { before: 185, at: at(13, 35), dur: 25 } }]), r.moves)
@@ -87,6 +87,16 @@ ok('Work set aside on a possible day off is not free time (ChatGPT, comms #54)',
   const day = noteSplit({ x: 1 }, [{ id: 'data', before: 195, at: at(13, 45), dur: 15, by: { name: 'Data', wallId: 'dentist', wall: 'Dentist', at: at(13) } }])
   ok('the day keeps the parts', JSON.stringify(splitParts(day)) === JSON.stringify([{ id: 'data', before: 195, at: at(13, 45), dur: 15, by: { name: 'Data', wallId: 'dentist', wall: 'Dentist', at: at(13) }, seen: false }]), splitParts(day))
   ok('and knows it was touched', splitTouched(day, 'data') && !splitTouched(day, 'x'))
+  // Moved since it was split: the parts follow. (Made-up day.)
+  const cut = noteSplit({}, [{ id: 'q', before: 153, at: at(13, 45), dur: 57, by: { name: 'Q', wallId: 'w', wall: 'Dentist', at: at(13) } }])
+  const appt = (h, m = 0) => ({ id: 'w', mins: at(h, m), dur: 30, keeps: true }), q = (h, m) => ({ id: 'q', mins: at(h, m), dur: 153 })
+  const pts = (x) => x && splitParts(x).map(p => [p.before, p.at, p.dur])
+  ok('nothing moved: nothing to do', refitSplits(cut, [q(10, 12), appt(13)], at(11)) === null)
+  ok('started later: it still stops before the appointment', JSON.stringify(pts(refitSplits(cut, [q(11, 0), appt(13)], at(11)))) === JSON.stringify([[105, at(13, 45), 105]]))
+  ok('the appointment moved: the parts go with it', JSON.stringify(pts(refitSplits(cut, [q(10, 12), appt(12)], at(11)))) === JSON.stringify([[93, at(12, 45), 117]]))
+  ok('the appointment is gone: whole again, and free to split later', (() => { const x = refitSplits(cut, [q(10, 12)], at(11)); return !!x && !splitParts(x).length && !splitTouched(x, 'q') })())
+  ok('the appointment has begun, or it is finished: left as it went', refitSplits(cut, [q(10, 12)], at(13, 5)) === null && refitSplits(cut, [{ ...q(11, 0), done: true }, appt(13)], at(11)) === null)
+  ok('it wraps up when the rest of it ends', splitMins(cut, 'q', '10:12') === 270 && splitMins(cut, 'z', '10:12') === null)
   ok('seen stays a part', splitParts(seenSplit(day, ['data']))[0].seen === true)
   const back = undoSplit(day, ['data'])
   ok('undo makes it whole again, leaves the rest, and it is not split again today', !splitParts(back).length && back.x === 1 && splitTouched(back, 'data') && back['partno:data'] === 1, back)

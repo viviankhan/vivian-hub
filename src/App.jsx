@@ -51,6 +51,7 @@ import { dueCheck, rateEpisode, skipCheck } from './lib/conditionCheck.js'
 import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
+import { splitMins } from './lib/fitDay.js'
 import { stepOnDay, stepDates, tickedWithIt, tickedByHand } from './lib/stepList.js'
 import { insideIds, nestedWithLast } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
@@ -1458,7 +1459,7 @@ export default function App() {
         const answer = isMedSync(o.id) ? doseAnswer({ done: completions[`${key}_${o.id}`], note: lifelogSnapshot().dayNotes[noteKey(key, o.id)] }) : null
         if (answer === 'unavailable') continue
         const medCheck = !arrive && isMedSync(o.id) && !answer
-        out.push({ id: `rec:${o.id}@${key}`, leadId: o.id, date: key, time, text: o.title || o.text || 'Task', durationMins: containerDayFor(key).where[o.id]?.dur ?? o._dur, medCheck, arrive, fixed: isFixed(o) })
+        out.push({ id: `rec:${o.id}@${key}`, leadId: o.id, date: key, time, text: o.title || o.text || 'Task', durationMins: splitMins(shifts, o.id, time) ?? containerDayFor(key).where[o.id]?.dur ?? o._dur, medCheck, arrive, fixed: isFixed(o) })
       }
     }
     return out
@@ -1853,7 +1854,10 @@ export default function App() {
       const time = placedPartClock({ ...c, ...meta, startedAt }, part)
       // `fixed`: keeps its time, so the task you're in the middle of never holds its alerts (lib/notifications.js heldBack).
       const fixed = isFixed({ ...c, ...meta })
-      return time && !c.done ? { ...c, time, fixed } : { ...c, fixed }
+      // Split around an appointment: it wraps up when the rest of it ends, not during the appointment.
+      let moves = null
+      try { moves = JSON.parse(localStorage.getItem('vivian_timeshift_' + c.date) || 'null') } catch {}
+      return time && !c.done ? { ...c, time, fixed, durationMins: splitMins(moves, c.id, time) ?? c.durationMins } : { ...c, fixed }
     })
     const resync = () => syncReminders(events, remindable, recurringReminderItems)
     resync()
@@ -1888,7 +1892,7 @@ export default function App() {
       window.removeEventListener(EXTRA_REMINDERS_EVENT, onExtra)
       clearInterval(beat)
     }
-  }, [containerDayFor, loading, events, commitments, commitmentMeta, recurringReminderItems, placeByOcc])
+  }, [containerDayFor, loading, events, commitments, commitmentMeta, recurringReminderItems, placeByOcc, dayEditsVer])
 
   // ── Label prediction model ───────────────────────────────────
   // Learn which labels your tasks tend to carry, so the add sheet can predict a

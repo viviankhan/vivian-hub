@@ -163,7 +163,9 @@ export function stepAround(shifts, tasks, fixed) {
 // hands-on lab step, a block, or something with someone can't, and goes whole
 // to after it, as before. What was split is said in one line, with Undo
 // (components/FitNote.jsx), and is kept as the day's moves (lib/fitDay.js).
-export const SPLIT = { least: 60, before: 30, after: 5 }
+// "With room to spare": a quarter hour each side at least, also when no place is known.
+export const SPLIT = { least: 60, before: 30, after: 5, room: 15 }
+export const splitRoom = (from, to) => Math.max(SPLIT.room, roomBetween(from, to))
 
 // Minutes to leave between a task and something fixed: the trip between their
 // places when both are known; the usual trip when only the fixed thing is

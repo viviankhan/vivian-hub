@@ -37,7 +37,7 @@
 // Pure: tests/fitDay.test.mjs.
 // ─────────────────────────────────────────────────────────────
 import { travelBetween } from './placeClash.js'
-import { splitAround, roomBetween } from './fixed.js'
+import { splitAround, splitRoom } from './fixed.js'
 
 export const FIT = { reach: 180, step: 5, until: 22 * 60 + 30 }
 const spansOf = (x) => x.spans || [{ s: x.mins, e: x.mins + x.dur }]
@@ -62,7 +62,7 @@ export function fitDay(items, { now, until = FIT.until, holds = [] } = {}) {
       return null
     }
     const said = { id: t.id, from: t.mins, wallId: wall.id, wallMins: wall.mins }
-    const parts = splitAround({ ...t, start: t.mins, busy: t.busy || !!t.spans }, wall, roomBetween(t.place, wall.place))
+    const parts = splitAround({ ...t, start: t.mins, busy: t.busy || !!t.spans }, wall, splitRoom(t.place, wall.place))
     const restAt = parts && free(t.mins, parts.before.dur) ? find(Math.min(parts.after.start + FIT.reach, until - parts.after.dur, t.block ? t.block.end - parts.after.dur : Infinity), parts.after.start, parts.after.dur) : null
     if (restAt != null) {
       t.dur = parts.before.dur; delete t.spans
@@ -150,7 +150,36 @@ export const noteSplit = (shifts, splits) => { const next = { ...shifts }; for (
 export const splitParts = (shifts) => Object.keys(shifts || {}).filter(k => k.startsWith('part:')).map(k => k.slice(5))
   .map(id => ({ id, before: shifts['part:' + id], at: shifts['partat:' + id], dur: shifts['partdur:' + id], by: shifts['partby:' + id] || null, seen: !!shifts['partok:' + id] }))
   .filter(p => Number.isFinite(p.before) && p.before > 0 && Number.isFinite(p.at) && Number.isFinite(p.dur) && p.dur > 0)
+// From its start ("10:12") to the end of the rest of it, for "Time to wrap up"; null when it isn't split.
+export const splitMins = (shifts, id, time) => {
+  const p = splitParts(shifts).find(x => x.id === id), [h, m] = String(time || '').split(':').map(Number)
+  const mins = p ? p.at + p.dur - (h * 60 + m) : null
+  return mins > 0 ? mins : null
+}
 export const splitTouched = (shifts, id) => ['part', 'partno'].some(k => (shifts || {})[`${k}:${id}`] != null)
+// The parts were worked out where things stood then. When the task or the fixed
+// thing has moved since, they're worked out again; when they no longer meet (or
+// it was taken off), the task is whole again, and may be split again later.
+//   items: slideItems in Today.jsx, whose `dur` for a split task is its first part's
+// → the day's moves, or null when nothing changes.
+export function refitSplits(shifts, items, now = 0) {
+  let next = shifts
+  for (const p of splitParts(shifts)) {
+    const t = (items || []).find(x => x.id === p.id)
+    // Finished, or the fixed thing has begun: how it went is how it stays.
+    if (!t || t.done || !p.by?.wallId) continue
+    const w = items.find(x => x.id === p.by.wallId && x.keeps && x.dur > 0)
+    if ((w ? w.mins : p.by.at ?? p.at) <= now) continue
+    const end = w ? w.mins + w.dur : 0
+    if (w && t.mins + p.before <= w.mins && p.at >= end && w.mins === p.by.at) continue
+    const parts = w ? splitAround({ ...t, dur: p.before + p.dur }, w, splitRoom(t.place, w.place)) : null
+    next = { ...next }
+    for (const k of PARTS) delete next[`${k}:${p.id}`]
+    if (parts) next = noteSplit(next, [{ id: p.id, before: parts.before.dur, at: parts.after.start, dur: parts.after.dur, by: { ...p.by, at: w.mins } }])
+    if (parts && p.seen) next['partok:' + p.id] = 1
+  }
+  return next === shifts ? null : next
+}
 export const seenSplit = (shifts, ids) => ({ ...shifts, ...Object.fromEntries(ids.map(id => ['partok:' + id, 1])) })
 // Undo: the task is whole again where it is, and isn't split again today.
 export const undoSplit = (shifts, ids) => { const next = { ...shifts }; for (const id of ids) { for (const k of PARTS) delete next[`${k}:${id}`]; next['partno:' + id] = 1 } return next }

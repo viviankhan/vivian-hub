@@ -34,7 +34,7 @@ import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clash
 import { firstUpFrom, publishFirstUp } from '../lib/firstUp.js'
 import { isWakeUp, morningOpenShifts, morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, presence, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
-import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo, noteSplit, splitParts, splitTouched, seenSplit, undoSplit } from '../lib/fitDay.js'
+import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo, noteSplit, splitParts, splitTouched, seenSplit, undoSplit, refitSplits } from '../lib/fitDay.js'
 import FitNote, { MoveHistory } from './FitNote.jsx'
 import QuietOffers, { FoldLine } from './QuietOffers.jsx'
 import { rankLines } from '../lib/oneLine.js'
@@ -560,7 +560,7 @@ function BlockBand({ seg, onEdit, onAdd, onCollapse, onToggle = null, checked = 
         {/* Spine spacer — the block's window already reads inline on the band
             (its range beside the label), so a gutter time here would be redundant. */}
         <div style={{ width:52, flexShrink:0 }} />
-        {(seg.label || seg.showMenu) && (
+        {seg.label && (
           <div style={{ paddingTop:9, paddingLeft:11, paddingRight:8, flex:1, minWidth:0 }}>
           {/* One line: icon, name, window, controls. A long name is cut short
               with "…" rather than pushing the window and the controls onto
@@ -2093,9 +2093,11 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const placeKeyOf = (x) => { if (x.block) return null; const p = placeOf(x); return p ? p.key : null }
   // While you're picking a component every task is drawn as itself, so it can be
   // tapped, and one that is a component stays a task.
+  // One split around an appointment (`part:`) isn't around it any more.
+  const isCut = (id) => timeOverrides['part:' + id] > 0
   const autoBlocks = pickingParts ? new Set() : autoBlockIds([
-    ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:plannedLen(c.id, c.durationMins || 0), block:!!c.block, inRoutine:inRoutine(c), ownSteps:reservedPartIds.has(c.id) || hasOwnSteps(c.id, c.subtasks), place:placeKeyOf(c) })),
-    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:plannedLen(o.id, o._dur || 0), block:!!o.block, inRoutine:inRoutine(o), ownSteps:reservedPartIds.has(o.id) || hasOwnSteps(o.id, o.subtasks, true), place:placeKeyOf(o) })),
+    ...todayCommitments.filter(c => c.time && !currentOpenTimer(c) && !riding.has(c.id)).map(c => ({ id:c.id, start:blockStart(c.id, hhmmToMins(c.time)), dur:plannedLen(c.id, c.durationMins || 0), block:!!c.block, inRoutine:inRoutine(c), ownSteps:isCut(c.id) || reservedPartIds.has(c.id) || hasOwnSteps(c.id, c.subtasks), place:placeKeyOf(c) })),
+    ...templateTodos.filter(o => o._time && !riding.has(o.id)).map(o => ({ id:o.id, start:blockStart(o.id, hhmmToMins(o._time)), dur:plannedLen(o.id, o._dur || 0), block:!!o.block, inRoutine:inRoutine(o), ownSteps:isCut(o.id) || reservedPartIds.has(o.id) || hasOwnSteps(o.id, o.subtasks, true), place:placeKeyOf(o) })),
   ])
   // One you gave components holds them, like a time block, on the days it has them.
   if (!pickingParts) for (const id of Object.keys(partHosts)) autoBlocks.add(id)
@@ -2775,6 +2777,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const len = live ?? Math.max(1, Math.round(total / 60000))
     return len === t._dur ? t : { ...t, _dur: len, _setDur: t._dur }
   }
+  // The saved task behind a row. Up here because withDayParts needs it while the rows are made.
+  const sourceOf = (t) => (t.isCommitment ? (commitments || []).find(c => c.id === t.id)
+    : (recurringTasks || []).find(r => r.id === (t.recurringId || t.id))) || null
   // Split around something fixed, for today only (lib/fixed.js splitAround, kept as
   // the day's `part:` moves): two rows of the one task, the way a task done in
   // pieces is drawn (withExtraSlots), so one checkbox, one sheet, one Focus.
@@ -3035,7 +3040,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       blockHeadIds.add(b.id)
     }
     if (lastEnd < b.end || kidLast) {
-      blockSegments.push({ id:b.id+':tail', bid:b.id, depth, outer, opacity:segFilm(Math.min(lastEnd, b.end), b.end), start:Math.min(lastEnd, b.end), end:b.end, color:b.color, label:null, showMenu:true, roundTop:false, roundBottom:true })
+      blockSegments.push({ id:b.id+':tail', bid:b.id, depth, outer, opacity:segFilm(Math.min(lastEnd, b.end), b.end), start:Math.min(lastEnd, b.end), end:b.end, color:b.color, label:null, roundTop:false, roundBottom:true })
       blockTailIds.add(b.id)
     }
   }
@@ -3172,8 +3177,6 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // clashes leave out. A lab step you start and leave running (Thaw) only needs
   // you at its start and end, so an outing in between is fine when there's
   // time to get there and back.
-  const sourceOf = (t) => (t.isCommitment ? (commitments || []).find(c => c.id === t.id)
-    : (recurringTasks || []).find(r => r.id === (t.recurringId || t.id))) || null
   const placeOfRow = (t) => {
     const src = sourceOf(t) || {}
     return placeOf({ title: t.title || stripTimePrefix(t.label || ''), cat: t.tag || t.cat || src.cat, note: src.note || t.note, location: t.location || src.location })
@@ -5055,6 +5058,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     onLeave={() => saveFit({ ...timeOverrides, ['fitno:' + fitStuck.id]: 1 })} />
   const fitNote = fitMoves.length > 0 && <FitNote moves={fitMoves.map(m => ({ ...m, can: canUndo(m) }))}
     onUndo={undoFits} onSeen={() => saveFit(seenFit(timeOverrides, fitMoves.map(m => m.id)))} />
+  // From where each split task starts to where the rest of it begins.
+  const fitRooms = splitParts(timeOverrides).map(p => ({ from: tasksWithStatus.find(x => x.id === p.id && !x._slot)?._mins, to: p.at })).filter(x => x.from != null)
   // Split around something fixed today (lib/fixed.js splitAround): one line, until
   // you've seen it or the rest of it has begun. Undo makes it whole again where it is.
   const fitSplits = isToday ? splitParts(timeOverrides).map(p => {
@@ -5069,7 +5074,16 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   const ranOnto = useRef('')
   useEffect(() => {
     if (!isToday || shiftPlan || !dayMovesPulled()) return
-    const items = slideItems()
+    // A task drawn as a block only because the appointment is wholly inside it is still a
+    // task ("This task cannot coexist with a doctor appointment", Vivian, 2026-12-28).
+    const items = slideItems().map(x => {
+      const b = x.isBlock && !partHosts[x.id] ? blocks.find(y => y.id === x.id && y.auto) : null
+      if (!b) return x
+      const src = sourceOf({ id: b.id, isCommitment: b.isCommitment }) || {}
+      return { ...x, isBlock: false, done: autoBlockDone(b), trip: TRIP_WORDS.test(b.label), busy: x.place?.kind === 'lab', meal: /\b(breakfast|brunch|lunch|dinner|snack)\b/i.test(b.label), person: !!String(src.person || '').trim(), med: isMedSync(b.id) }
+    })
+    const again = refitSplits(timeOverrides, items, now)
+    if (again) { saveFit(again); return }
     const walls = items.filter(x => x.keeps && !x.isBlock && x.dur > 0 && x.mins > now)
     const fix = items.filter(x => !x.keeps && !x.done && !x.started && !x.isBlock && !splitTouched(timeOverrides, x.id) && walls.some(w => x.mins < w.mins && x.mins + x.dur > w.mins)).map(x => x.id)
     if (!fix.length) return
@@ -6488,6 +6502,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
           if (cur.end == null || startMins == null) return null
           const g = startMins - cur.end
           if (g < 5) return null
+          // The room left on each side of what a task was split around isn't a break to fill.
+          if (g <= 30 && fitRooms.some(x => cur.end >= x.from && startMins <= x.to)) return null
           // Capture this gap's real clock window so its "Add Task" can pre-fill a
           // task that fills the break (minus a transition on each side).
           const gapStart = cur.end, gapEnd = startMins
@@ -6588,7 +6604,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
             out.push(
               bb({ ...s, id:s.id+':nt', end:now, roundBottom:false }, true),
               <NowMarker key={'now-'+s.id} now={now} bandTint={s.color} bandOpacity={s.opacity ?? BLOCK_FILM_OPACITY} outerTints={s.outer} />,
-              bb({ ...s, id:s.id+':nb', start:now, roundTop:false, label:null, showMenu:false }, false),
+              bb({ ...s, id:s.id+':nb', start:now, roundTop:false, label:null }, false),
             )
           } else {
             // Folded with "now" inside: the row itself carries the dot.

@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'The two white up arrows, and more on splitting around an appointment',
+    changes: [
+      'You asked what the two white circles with up arrows were. Both folded the same block: one sat on its header, and the other was a second copy at the bottom of it. The bottom one is gone, on every block. The one on the header still folds it, and unfolds it.',
+      'The split that went live earlier today didn’t work for the task in your screenshot: a task with the whole appointment inside it was still drawn as a box around it. And drawing any split could make Today fail to open. Both are fixed: it is two parts now, with the appointment on its own between them.',
+      'A task split around an appointment now has a quarter hour free on each side even when the appointment has no place saved. Before, it stopped right as the appointment began.',
+      'If you start the task at another time, or the appointment moves or comes off the day, the two parts follow. If they no longer overlap, it’s one task again.',
+      'That free quarter hour doesn’t ask you to fill it any more, and “Time to wrap up” comes when the last part ends, not in the middle of the appointment.',
+      'Looked at in a test copy at phone width. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'A long task splits around an appointment, with room to get there; a Shower ticked inside Wind down counts',
     changes: [
       'From your bug doc: a task “cannot coexist with a doctor appointment. It needs to have something that lets it smartly split up with room to spare”, and on Dec 28 a three-hour task of yours had slid four minutes onto a fixed appointment, with no travel time left. Now a flexible task that would run into something fixed ends before it, with time to get there (the trip between their places when both are known; a quarter hour when only the appointment is somewhere), and the rest of it comes right after, with time to get back. Today draws the two parts of the one task, and one line says so (“Dentist is at 1:00 PM, so Read the paper pauses at 12:45 PM and goes on at 1:45 PM”), with Undo and Okay. Undo makes it whole again where it is.',

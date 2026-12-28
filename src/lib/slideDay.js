@@ -23,7 +23,7 @@
 //
 // Pure: no clock, no storage. tests/slideDay.test.mjs.
 // ─────────────────────────────────────────────────────────────
-import { splitAround, roomBetween } from './fixed.js'
+import { splitAround, roomBetween, splitRoom } from './fixed.js'
 
 const endOf = (x) => x.mins + Math.max(0, x.dur || 0)
 const overlaps = (s, e, w) => s < endOf(w) && e > w.mins
@@ -75,7 +75,7 @@ export function slidePlan(items, moverIds, delta, { fix = [] } = {}) {
     for (let i = 0; i < walls.length + stepped.length + 1; i++) {
       const w = walls.find(x => !wasOn.has(x.id) && !leadsInto.has(x.id) && overlaps(s, s + dur, x))
       if (w) {
-        const room = roomBetween(m.place, w.place), parts = splitAround({ ...m, start: s, dur }, w, room)
+        const room = roomBetween(m.place, w.place), parts = splitAround({ ...m, start: s, dur }, w, splitRoom(m.place, w.place))
         if (parts) { split = { id: m.id, before: parts.before, after: { ...parts.after, start: clear(m, parts.after.start, parts.after.dur) }, wallId: w.id }; break }
         s = endOf(w) + room; continue
       }
