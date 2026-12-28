@@ -27,7 +27,8 @@ import { LittleGlobe } from './TravelMap.jsx'
 import { placeAnswer } from '../lib/placeAnswer.js'
 import { buildIndex } from '../lib/searchIndex.js'
 import { gatherRecallData } from '../lib/recallData.js'
-import { getThoughts, getTimeLogs, getNotes, getTrackerEntries, getTrackerFolders } from '../lib/storage.js'
+import { getThoughts, getTimeLogs, getNotes, getTrackerEntries, getTrackerFolders, getVacations, getStudyTimes } from '../lib/storage.js'
+import { tripMode } from '../lib/ride.js'
 import { listPapers, papersAvailable } from '../lib/papers.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { emotionMeta } from '../lib/wellness.js'
@@ -60,7 +61,7 @@ const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ' }
 
-export default function StudyView({ sessions = [], checkins: checked = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], focusRuns = {}, episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
+export default function StudyView({ sessions = [], checkins: checked = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], focusRuns = {}, episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], songTags = {}, phases = {}, nightFix = {}, entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -94,8 +95,8 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
   useEffect(() => {
     let alive = true
     const safe = (p, fb) => Promise.resolve().then(p).catch(() => fb)
-    Promise.all([safe(gatherRecallData, {}), safe(getThoughts, []), safe(getTimeLogs, []), safe(getNotes, ''), safe(() => (papersAvailable ? listPapers() : []), []), safe(getTrackerEntries, []), safe(getTrackerFolders, []), safe(() => Promise.all(Array.from({ length: 120 }, (_, i) => dbGet('wellness_day_recall_' + shift(today, -i)))), [])])
-      .then(([life, thoughts, timeLogs, notes, papers, records, folders, remembered]) => { if (alive) setRecall({ data: life || {}, thoughts: Array.isArray(thoughts) ? thoughts : [], records, folders, remembered: remembered.flat().filter(Boolean) }); if (alive) setLogged(Array.isArray(timeLogs) ? timeLogs : []); if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
+    Promise.all([safe(gatherRecallData, {}), safe(getThoughts, []), safe(getTimeLogs, []), safe(getNotes, ''), safe(() => (papersAvailable ? listPapers() : []), []), safe(getTrackerEntries, []), safe(getTrackerFolders, []), safe(getVacations, []), safe(getStudyTimes, {}), safe(() => Promise.all(Array.from({ length: 120 }, (_, i) => dbGet('wellness_day_recall_' + shift(today, -i)))), [])])
+      .then(([life, thoughts, timeLogs, notes, papers, records, folders, vacations, studyTimes, remembered]) => { if (alive) setRecall({ data: life || {}, thoughts: Array.isArray(thoughts) ? thoughts : [], records, folders, vacations, studyTimes, remembered: remembered.flat().filter(Boolean) }); if (alive) setLogged(Array.isArray(timeLogs) ? timeLogs : []); if (alive) setIndex(buildIndex({ ...life, thoughts, timeLogs, notes, papers: Array.isArray(papers) ? papers : [], places: (() => { try { return getSavedPlaces() } catch { return [] } })(), emotionName: (id) => emotionMeta(id)?.name || '' })) })
     return () => { alive = false }
   }, [])
   // Every mood you kept, on a check-in, a journal entry or a task's own note.
@@ -145,9 +146,9 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
     if (!blob || !recall || !whole) return null
     const work = (recurringTasks || []).find(t => t.block && t.location?.name)?.location?.name || ''
     try {
-      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders, recalled, weather }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
+      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, feelChoices, songTags, phases, nightFix, focusRuns, vacations: recall.vacations, studyTimes: recall.studyTimes, modeOf: tripMode, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders, recalled, weather }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
     } catch (e) { console.error('The portrait could not be worked out', e); return null }
-  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, goalTime, whole, weather])
+  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, feelChoices, songTags, phases, nightFix, focusRuns, goalTime, whole, weather])
   useEffect(() => {
     if (portrait?.ledgerChanged && latest.current) save({ ...latest.current, since: latest.current.since || today, theories: portrait.ledger })
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps
