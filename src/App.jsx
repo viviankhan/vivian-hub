@@ -94,6 +94,7 @@ import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canP
 import { pastValues } from './lib/versions.js'
 import { foldersBack } from './lib/fxFolders.js'
 import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
+import { useFocusRuns } from './lib/focusRuns.js'
 import { computeEntries } from './lib/insights.js'
 import { tagPeople } from './lib/people.js'
 import { useMissWhy } from './components/MissWhy.jsx'
@@ -3859,7 +3860,8 @@ export default function App() {
   const bigDays = useMemo(() => eventsFor(commitments, externalSpans), [commitments, externalSpans])
   const repeats = useMemo(() => recurringTaskRows.map(r => String(r?.label || '').replace(/^\d\d?:\d\d\s*—\s*/, '')), [recurringTaskRows])
   const missWhy = useMissWhy({ on: mindWatch.askMissed !== false, planOf: scheduledOn, stops: placeStops, sessions: appUse, texts: doseTexts, checkins: wlCheckins, episodes: wlEpisodes, effects: wlEffects, now: medNow, pushUndo })
-  const whoEntries = useCallback(() => tagPeople(computeEntries({ log, commitments, recurringTasks: recurringTaskRows, completions, timeLogs })), [log, commitments, recurringTaskRows, completions, timeLogs])
+  const focusRuns = useFocusRuns()
+  const whoEntries = useCallback(() => tagPeople(computeEntries({ log, commitments, recurringTasks: recurringTaskRows, completions, timeLogs, focusRuns })), [log, commitments, recurringTaskRows, completions, timeLogs, focusRuns])
   const feelingNames = useMemo(() => Object.fromEntries((wlEmotions?.custom || []).map(e => [e.id, e.name])), [wlEmotions])
   const howItWent = useFollowUp({ repeats, planOf: (d) => scheduledOn(d).filter(t => Number.isFinite(t.startMs)).map(t => ({ s: t.startMs, e: t.endMs, done: t.done, block: t.block })), events: bigDays, checkins: wlCheckins, feels: mindWatch.songFeels, quiet: !!missWhy.line || missWhy.askedToday, episodes: wlEpisodes, now: medNow, pushUndo, entriesOf: whoEntries, feelings: feelingNames })
   const quietOffers = [...(mindWatch.offers || []),

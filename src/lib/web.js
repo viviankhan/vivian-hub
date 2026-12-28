@@ -51,8 +51,14 @@ const SERVICES = [
   ['Amazon', /(^|\.)(amazon\.com|media-amazon\.com|ssl-images-amazon\.com)$/],
   ['Wikipedia', /(^|\.)(wikipedia\.org|wikimedia\.org)$/],
   ['Khan Academy', /(^|\.)(khanacademy\.org|kastatic\.org)$/],
+  ['DoorDash', /(^|\.)(doordash\.com)$/],
+  ['Notability', /(^|\.)(notability\.com)$/],
+  ['Pinterest', /(^|\.)(pinterest\.com|pinimg\.com)$/],
   ['Bloom', /(^|\.)(github\.io)$/],
 ]
+export const siteNames = SERVICES.map(([name]) => name)
+// The name Bloom has for a site, or null for one it doesn't know by name.
+export const knownSite = (root) => SERVICES.find(([, re]) => re.test(String(root || '').toLowerCase()))?.[0] || null
 export const isNoise = (root) => NOISE.test(String(root || '').toLowerCase())
 export function siteName(root) {
   const r = String(root || '').toLowerCase()

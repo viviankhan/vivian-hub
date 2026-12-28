@@ -60,7 +60,7 @@ const shift = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() + n * DAY
 const nice = (key) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 const LEVEL = { 1: 'The rhythm of your days', 2: 'How your days differ' }
 
-export default function StudyView({ sessions = [], checkins: checked = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
+export default function StudyView({ sessions = [], checkins: checked = [], placeStops = [], mapStops = placeStops, travelIn = null, recurringTasks = [], webRows = [], focusRuns = {}, episodes = [], effects = [], plays = [], genres = {}, songFeels = [], feelChoices = [], entries = [], areas = {}, nights = [], goalTime = null, start = null, onOpened, time = null }) {
   const today = dayKey(Date.now())
   const [blob, setBlob] = useState(null)
   const saved = useRef(false)
@@ -154,7 +154,7 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
 
   const feed = blob?.feedback || null
   const org = useMemo(() => (portrait ? organism({ table: portrait.table, symptomDays: portrait.strata.rows.flatMap(r => r.dates), stops: mapStops, genres, theories: portrait.theories, hidden: id => putAway(feed || {}, id) }) : null), [portrait, mapStops, genres, feed])
-  const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, feed])
+  const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, focusRuns, webRows, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, focusRuns, webRows, feed])
   // The pictures, and a row of days for Mind and Body. Nothing is drawn from a history still loading, or cut off.
   const scene = useMemo(() => (!portrait ? { mind: moodScene([], today), body: bodyScene({ today }), goals: [] } : { mind: moodScene(checkins, today), body: bodyScene({ checkins, episodeDays: portrait?.strata.rows || [], effects, today }), goals: goalScene(goalTime?.progress) }), [checkins, portrait, effects, goalTime, today])
   // Days you didn't log, worked out from the rest, and what was recorded on a day.

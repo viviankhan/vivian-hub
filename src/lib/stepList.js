@@ -82,6 +82,31 @@ export function orderBack(list, was) {
   return orderSteps(all, was.map(s => s.id)).map(s => old.get(s.id)?.at ? { ...s, at: old.get(s.id).at } : s)
 }
 
+// Something added to one day from the inventory (FocusShelf.jsx) is a step with
+// this id. It isn't in the routine on other days, so it has no order to keep
+// there. Its inventory entry remembers where it goes instead: `after`, the
+// routine's own step it follows ('' for first).
+export const guestId = (item, day) => `inv-${item}-${day}`
+export const isGuest = (id) => String(id).startsWith('inv-')
+export function guestSpots(inventory, ids, day) {
+  const at = new Map()
+  let after = ''
+  for (const id of ids) if (isGuest(id)) at.set(id, after); else after = id
+  const moved = (x) => at.has(guestId(x.id, day)) && at.get(guestId(x.id, day)) !== x.after
+  return (inventory || []).some(moved) ? inventory.map(x => moved(x) ? { ...x, after: at.get(guestId(x.id, day)) } : x) : inventory
+}
+// The day's steps with that one put where it goes. `all`: the routine's own
+// steps, for when the one it follows isn't on that day: then the one before that.
+export function placeGuest(ids, id, after, all) {
+  const rest = ids.filter(x => x !== id)
+  if (after == null) return [...rest, id]
+  const own = (all || []).map(s => s.id), i = own.indexOf(after)
+  if (after && i < 0) return [...rest, id]
+  const before = after && own.slice(0, i + 1).reverse().find(x => rest.includes(x))
+  const to = before ? rest.indexOf(before) + 1 : 0
+  return [...rest.slice(0, to), id, ...rest.slice(to)]
+}
+
 // Take one off a repeating task: on `day` only, or from `day` on. The same list
 // back when it isn't there or is already off then.
 export function dropStep(list, id, day, todayOnly) {
