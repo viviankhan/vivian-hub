@@ -137,10 +137,10 @@ function RepeatField({ value, date, allowOnce, onChange }) {
 
 const REMIND_PRESETS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
 
-const field = { width:'100%', fontSize:13.5, padding:'8px 10px', borderRadius:9, border:'1px solid var(--glass-edge)', fontFamily:'DM Sans,sans-serif', outline:'none', background:'var(--glass)', color:'var(--text)', boxSizing:'border-box' }
+const field = { width:'100%', fontSize:13.5, padding:'8px 10px', borderRadius:9, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', background:'white', color:'var(--text)', boxSizing:'border-box' }
 const lbl = { fontSize:11, fontWeight:700, color:'var(--muted)', textTransform:'uppercase', letterSpacing:.6, marginBottom:4, display:'block' }
 const pill = (on) => ({ fontSize:12, fontWeight:600, borderRadius:8, padding:'4px 9px', cursor:'pointer', fontFamily:'DM Sans,sans-serif',
-  border: on ? '1px solid var(--forest)' : '1px solid var(--border)', background: on ? 'var(--go)' : 'var(--glass)', color: on ? 'var(--green-light)' : 'var(--muted)' })
+  border: on ? '1px solid var(--forest)' : '1px solid var(--border)', background: on ? 'var(--forest)' : 'white', color: on ? 'var(--green-light)' : 'var(--muted)' })
 
 function Field({ label, children, style }) {
   return <label style={{ display:'block', ...style }}><span style={lbl}>{label}</span>{children}</label>
@@ -208,7 +208,7 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
                 style={{ position:'relative', width:50, height:50, borderRadius:14, border:'none', background:tint, color:iconColorOn(tint), cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', padding:0 }}>
                 {liveIcon ? <Icon value={liveIcon} size={24} color={iconColorOn(tint)} />
                   : <span style={{ fontSize:20, fontWeight:700 }}>{((d.title || '').trim()[0] || '?').toUpperCase()}</span>}
-                <span aria-hidden="true" style={{ position:'absolute', bottom:-5, right:-5, width:20, height:20, borderRadius:'50%', background:'var(--glass)', boxShadow:'0 1px 4px rgba(0,0,0,.25)', fontSize:11, lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center' }}><InlineIcon id="palette" size={12} color="var(--text)" /></span>
+                <span aria-hidden="true" style={{ position:'absolute', bottom:-5, right:-5, width:20, height:20, borderRadius:'50%', background:'white', boxShadow:'0 1px 4px rgba(0,0,0,.25)', fontSize:11, lineHeight:1, display:'flex', alignItems:'center', justifyContent:'center' }}><InlineIcon id="palette" size={12} color="var(--text)" /></span>
               </button>
             </div>
           )}
@@ -331,7 +331,7 @@ function ActionEditor({ action, categories, onSave, onCancel }) {
           <span style={lbl}>Reminders</span>
           <div style={{ display:'flex', flexWrap:'wrap', gap:6, alignItems:'center' }}>
             {d.reminders.map((m, j) => (
-              <span key={j} style={{ fontSize:12, background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:8, padding:'3px 4px 3px 8px', display:'inline-flex', alignItems:'center', gap:4 }}>
+              <span key={j} style={{ fontSize:12, background:'#F3F2F6', border:'1px solid var(--border)', borderRadius:8, padding:'3px 4px 3px 8px', display:'inline-flex', alignItems:'center', gap:4 }}>
                 {remindLabel(m)}
                 <button type="button" aria-label="Remove reminder" onClick={() => set('reminders', d.reminders.filter((_, k) => k !== j))}
                   style={{ border:'none', background:'none', color:'var(--muted)', cursor:'pointer', fontSize:11, padding:'0 3px' }}>✕</button>
@@ -412,8 +412,8 @@ function agoLabel(ms) {
   return new Date(ms).toLocaleDateString('en-US', { month:'short', day:'numeric' })
 }
 
-const card = { padding:'13px 0', borderTop:'1px solid var(--glass-edge)' }
-const small = { border:'1px solid var(--glass-edge)', background:'var(--glass)', borderRadius:999, padding:'6px 13px', fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
+const card = { background:'white', borderRadius:12, border:'1px solid var(--border)', padding:'12px 14px', marginBottom:8 }
+const small = { border:'1px solid var(--border)', background:'white', borderRadius:8, padding:'3px 9px', fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }
 
 // One suggested change, read-only, with Edit and ✕.
 function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
@@ -441,14 +441,14 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
       <div style={{ display:'flex', gap:9, alignItems:'flex-start' }}>
         {a.kind === 'create' && (
           <button type="button" onClick={onEdit} aria-label="Change icon" title="Change icon"
-            style={{ width:34, height:34, borderRadius:'50%', background:tint, border:'none', padding:0, flexShrink:0, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:iconColorOn(tint) }}>
+            style={{ width:30, height:30, borderRadius:9, background:tint, border:'none', padding:0, flexShrink:0, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:iconColorOn(tint) }}>
             {icon ? <Icon value={icon} size={17} color={iconColorOn(tint)} /> : <span style={{ fontWeight:700, fontSize:14 }}>{((a.title || '').trim()[0] || '?').toUpperCase()}</span>}
           </button>
         )}
         <div style={{ flex:1, minWidth:0, fontSize:13.5, fontWeight:600, color:'var(--text)', lineHeight:1.4, overflowWrap:'anywhere', paddingTop: a.kind === 'create' ? 5 : 0 }}>{headline(a, titleOf)}</div>
         <div style={{ display:'flex', gap:5, flexShrink:0 }}>
-          <button type="button" onClick={onEdit} aria-label="Edit" style={{ width:32, height:32, border:0, background:'none', color:'var(--forest)', cursor:'pointer' }}><InlineIcon id="pencil" /></button>
-          <button type="button" onClick={onRemove} aria-label="Remove this change" style={{ width:32, height:32, border:0, background:'none', color:'var(--muted)', fontSize:17, cursor:'pointer' }}>×</button>
+          <button type="button" onClick={onEdit} style={{ ...small, color:'var(--forest)' }}>Edit</button>
+          <button type="button" onClick={onRemove} aria-label="Remove this change" style={{ ...small, color:'var(--muted)' }}>✕</button>
         </div>
       </div>
       {flag && (
@@ -460,7 +460,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
       {chips.length > 0 && (
         <div style={{ marginTop:7, display:'flex', flexWrap:'wrap', gap:6 }}>
           {chips.map((c, j) => (
-            <span key={j} style={{ fontSize:11.5, fontWeight:600, color:'var(--forest)', background:'color-mix(in srgb, var(--teal) 13%, transparent)', border:'1px solid transparent', borderRadius:999, padding:'3px 10px' }}>{c}</span>
+            <span key={j} style={{ fontSize:11.5, fontWeight:600, color:'var(--forest)', background:'color-mix(in srgb, var(--teal) 13%, transparent)', borderRadius:999, padding:'4px 11px' }}>{c}</span>
           ))}
         </div>
       )}
@@ -496,7 +496,7 @@ function ActionCard({ a, categories, titleOf, onEdit, onRemove }) {
       {reminders.length > 0 && (
         <div style={{ marginTop:8, fontSize:11.5, color:'var(--muted)', display:'flex', flexWrap:'wrap', gap:6, alignItems:'center' }}>
           <span style={{ opacity:.8, display:'inline-flex' }}><InlineIcon id="bell" /></span>
-          {reminders.map((m, j) => <span key={j} style={{ background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:8, padding:'2px 7px' }}>{remindLabel(m)}</span>)}
+          {reminders.map((m, j) => <span key={j} style={{ background:'#F3F2F6', border:'1px solid var(--border)', borderRadius:8, padding:'2px 7px' }}>{remindLabel(m)}</span>)}
         </div>
       )}
     </div>
@@ -526,11 +526,11 @@ function QueueItem({ item, categories, titleOf, onAccept, onAsk }) {
 
   return (
     <div data-testid="assistant-queue-item" data-status={item.status}
-      style={{ background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:22, padding:'14px 16px 16px', marginBottom:12 }}>
+      style={{ background:'#FBFAFD', border:'1px solid var(--border)', borderRadius:16, padding:12, marginBottom:12 }}>
       <div style={{ display:'flex', gap:10, alignItems:'center', cursor: ready ? 'pointer' : 'default' }} onClick={() => ready && setOpen(o => !o)}>
         {item.photos && item.photos[0]
-          ? <img src={item.photos[0].url} alt="" style={{ width:42, height:42, objectFit:'cover', borderRadius:9, border:'1px solid var(--glass-edge)', flexShrink:0, background:'var(--glass)' }} />
-          : <span aria-hidden="true" style={{ width:42, height:42, borderRadius:'50%', background:'var(--go)', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', fontSize:18 }}><InlineIcon id={(item.docs || []).length ? 'file' : 'sparkles'} size={20} color="#17313f" /></span>}
+          ? <img src={item.photos[0].url} alt="" style={{ width:42, height:42, objectFit:'cover', borderRadius:9, border:'1px solid var(--border)', flexShrink:0, background:'white' }} />
+          : <span aria-hidden="true" style={{ width:42, height:42, borderRadius:9, background:'linear-gradient(135deg,#7BBFD4,#C8BFDF)', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', fontSize:18 }}><InlineIcon id={(item.docs || []).length ? 'file' : 'sparkles'} size={20} color="#17313f" /></span>}
         <div style={{ flex:1, minWidth:0 }}>
           <div style={{ fontSize:13, fontWeight:700, color:'var(--text)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{itemLabel(item)}</div>
           <div style={{ fontSize:11.5, color:'var(--muted)', marginTop:2 }}>
@@ -572,18 +572,19 @@ function QueueItem({ item, categories, titleOf, onAccept, onAsk }) {
                 onEdit={() => setEditingIdx(i)}
                 onRemove={() => { setActions(actions.filter((_, k) => k !== i)); setEditingIdx(null) }} />
             ))}
-        {editingIdx !== null && <div style={{ fontSize:11.5, color:'var(--muted)', marginTop:4 }}>Save the change you’re editing first.</div>}
+        {editingIdx !== null && <div style={{ fontSize:11.5, color:'var(--muted)', marginTop:4 }}>Tap Done on the change you’re editing to accept.</div>}
         {editingIdx === null && undated > 0 && (
           <div style={{ fontSize:11.5, color:'#B4341F', marginTop:4, lineHeight:1.45 }}>
-            {undated === 1 ? 'One needs' : `${undated} need`} a day first.
+            Set a date for the {undated === 1 ? 'item' : `${undated} items`} marked with a warning sign (or remove {undated === 1 ? 'it' : 'them'}) to accept — so nothing lands on the wrong day.
           </div>
         )}
-        <div>
+        <div style={{ display:'flex', gap:8, marginTop:10 }}>
+          <button type="button" onClick={() => removeItem(item.id)}
+            style={{ padding:'11px 14px', borderRadius:12, border:'1px solid var(--border)', background:'white', color:'#B42318', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600, fontSize:13.5 }}>Delete</button>
           <button type="button" onClick={() => { if (canAccept) onAccept(item) }} disabled={!canAccept}
-            className="rail-log">
+            style={{ flex:1, padding:'11px', borderRadius:12, border:'none', background: canAccept ? 'var(--forest)' : '#E1E1E6', color: canAccept ? 'var(--green-light)' : '#9CA3AF', cursor: canAccept ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:14 }}>
             {actions.length ? `Accept ${actions.length} change${actions.length > 1 ? 's' : ''}` : 'Accept'}
           </button>
-          <div className="mind-links"><button type="button" className="mind-link" onClick={() => removeItem(item.id)}>Delete</button></div>
         </div>
       </div>)}
     </div>
@@ -831,10 +832,15 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
               if (!q || answer?.pending) return
               setQuestion(''); askPlace(q)
             }}>
-              <label htmlFor="assistant-question" className="aa-hid">Ask about your records</label>
+              <label htmlFor="assistant-question" style={{ display:'block', marginBottom:6, fontWeight:700 }}>Ask about your records</label>
               <textarea id="assistant-question" value={question} onChange={e => setQuestion(e.target.value)}
                 placeholder="What did I work on yesterday?"
-                style={{ width:'100%', boxSizing:'border-box', minHeight:88, padding:12, borderRadius:12, border:'1px solid var(--glass-edge)', font:'inherit', background:'var(--glass)' }} />
+                style={{ width:'100%', boxSizing:'border-box', minHeight:88, padding:12, borderRadius:12, border:'1px solid var(--border)', font:'inherit', background:'white' }} />
+              <button type="submit" disabled={!question.trim() || answer?.pending}
+                style={{ width:'100%', margin:'8px 0 12px', padding:12, borderRadius:12, border:'none',
+                  background: question.trim() && !answer?.pending ? 'var(--forest)' : '#E1E1E6',
+                  color: question.trim() && !answer?.pending ? 'var(--green-light)' : 'var(--muted)', font:'inherit', fontWeight:700 }}>Get answer</button>
+            </form>
             <div style={{ marginBottom:12, display:'flex', gap:8, flexWrap:'wrap' }}>
               <input type="file" accept="image/*" hidden ref={askPhotoInput} data-testid="ask-photo-input"
                 onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; chooseAskPhoto(file) }} />
@@ -849,10 +855,8 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                 {askPhotos.map((p, i) => <img key={p.id || i} src={p.url} alt={`Reference photo ${i + 1}`} style={{ maxWidth:'100%', width:140, objectFit:'contain' }} />)}
               </div>
             </div>}
-              <button type="submit" disabled={!question.trim() || answer?.pending} className="rail-log">Get answer</button>
-            </form>
             {scan?.message && <p role="status">{scan.message}</p>}
-            {scan && !scan.pending && !scan.message && <div style={{ marginBottom:12, padding:12, borderRadius:12, background:'var(--glass)', border:'1px solid var(--glass-edge)' }}>
+            {scan && !scan.pending && !scan.message && <div style={{ marginBottom:12, padding:12, borderRadius:12, background:'white', border:'1px solid var(--border)' }}>
               {scan.lines.length ? <>
                 <div style={{ fontWeight:700 }}>Review the proposed times</div>
                 <p style={{ margin:'6px 0', fontSize:13 }}>
@@ -873,7 +877,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
               </details>}
             </div>}
             {answer && (
-              <div data-testid="assistant-place-answer" aria-live="polite" style={{ marginTop:16, background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:14, padding:'12px 14px', marginBottom:12 }}>
+              <div data-testid="assistant-place-answer" aria-live="polite" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:12 }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:8 }}>
                   <div style={{ fontSize:11.5, color:'var(--muted)', fontStyle:'italic' }}>“{answer.q}”</div>
                   <button type="button" onClick={() => setAnswer(null)} aria-label="Dismiss answer"
@@ -885,7 +889,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                 {answer.items?.length > 0 && (
                   <div style={{ marginTop:10, display:'flex', flexDirection:'column', gap:8 }}>
                     {answer.items.map((it, i) => (
-                      <div key={i} style={{ background:'var(--glass)', borderRadius:10, padding:'8px 10px' }}>
+                      <div key={i} style={{ background:'#F7F6FA', borderRadius:10, padding:'8px 10px' }}>
                         <div style={{ fontSize:11.5, color:'var(--muted)' }}><b style={{ color:'var(--text)' }}>{it.when}</b>{it.title ? ` · ${it.title}` : ''}{it.meta ? ` · ${it.meta}` : ''}</div>
                         {it.text && <div style={{ fontSize:13.5, color:'var(--text)', lineHeight:1.5, marginTop:3, whiteSpace:'pre-wrap', wordBreak:'break-word' }}>{it.text}</div>}
                         {it.photos?.length > 0 && <div style={{ marginTop:6 }}><PhotoStrip ids={it.photos} /></div>}
@@ -904,18 +908,18 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
               </div>
             )}
           </>) : view === 'new' && !aiScheduleAvailable ? (
-            <div data-testid="assistant-setup" style={{ background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:14, padding:'14px 16px', fontSize:14, lineHeight:1.5, color:'var(--text)' }}>
+            <div data-testid="assistant-setup" style={{ background:'white', border:'1px solid var(--border)', borderRadius:14, padding:'14px 16px', fontSize:14, lineHeight:1.5, color:'var(--text)' }}>
               <b>Planning isn’t set up here</b>
               <div style={{ marginTop:4 }}>It needs a Bloom account, and this copy of Bloom isn’t connected to one. Ask still works: it looks through your records on this device.</div>
             </div>
           ) : view === 'new' ? (<>
             <div style={{ position:'relative' }}>
               <textarea aria-label="Plan a task or event" value={command} onChange={e => setCommand(e.target.value)} onPaste={onPaste} autoFocus
-                placeholder="Dentist next Tue 3pm, bring insurance card"
-                style={{ width:'100%', fontSize:14, padding:'12px 14px', borderRadius:12, border:'1px solid var(--glass-edge)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.55, resize:'vertical', minHeight:140, background:'var(--glass)', color:'var(--text)', boxSizing:'border-box' }} />
+                placeholder={"e.g. Add the Aug 17 assignments to my Orgo task’s subtasks and check them off. Or: Dentist next Tue 3pm, bring insurance card. Or attach a syllabus below and say “just the exams and due dates”."}
+                style={{ width:'100%', fontSize:14, padding:'12px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.55, resize:'vertical', minHeight:140, background:'white', color:'var(--text)', boxSizing:'border-box' }} />
               {command && (
                 <button type="button" onClick={() => { setCommand(''); setErr('') }} aria-label="Clear"
-                  style={{ position:'absolute', top:8, right:8, height:26, padding:'0 10px', borderRadius:13, border:'1px solid var(--glass-edge)', background:'rgba(255,255,255,.9)', color:'var(--muted)', fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Clear</button>
+                  style={{ position:'absolute', top:8, right:8, height:26, padding:'0 10px', borderRadius:13, border:'1px solid var(--border)', background:'rgba(255,255,255,.9)', color:'var(--muted)', fontSize:12, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif' }}>Clear</button>
               )}
             </div>
 
@@ -928,19 +932,19 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
             <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:10, flexWrap:'wrap' }}>
               <button type="button" onClick={() => fileRef.current?.click()}
                 disabled={photos.length >= MAX_ASSISTANT_IMAGES}
-                style={{ padding:'9px 15px', borderRadius:999, border:'1px solid var(--glass-edge)', fontFamily:'DM Sans,sans-serif', fontWeight:600, fontSize:13,
-                  background: photos.length >= MAX_ASSISTANT_IMAGES ? 'transparent' : 'var(--glass)',
+                style={{ padding:'9px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', fontWeight:600, fontSize:13,
+                  background: photos.length >= MAX_ASSISTANT_IMAGES ? '#EDEDF1' : 'white',
                   color: photos.length >= MAX_ASSISTANT_IMAGES ? '#9CA3AF' : 'var(--forest)',
                   cursor: photos.length >= MAX_ASSISTANT_IMAGES ? 'default' : 'pointer' }}>
                 <InlineIcon id="camera" /> {photos.length ? 'Add another photo' : 'Add a photo'}
               </button>
               <button type="button" onClick={() => docRef.current?.click()}
                 disabled={docs.length >= MAX_ASSISTANT_DOCS}
-                style={{ padding:'9px 15px', borderRadius:999, border:'1px solid var(--glass-edge)', fontFamily:'DM Sans,sans-serif', fontWeight:600, fontSize:13,
-                  background: docs.length >= MAX_ASSISTANT_DOCS ? 'transparent' : 'var(--glass)',
+                style={{ padding:'9px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', fontWeight:600, fontSize:13,
+                  background: docs.length >= MAX_ASSISTANT_DOCS ? '#EDEDF1' : 'white',
                   color: docs.length >= MAX_ASSISTANT_DOCS ? '#9CA3AF' : 'var(--forest)',
                   cursor: docs.length >= MAX_ASSISTANT_DOCS ? 'default' : 'pointer' }}>
-                <InlineIcon id="file" /> {docs.length ? 'Add another file' : 'Add a file'}
+                <InlineIcon id="file" /> {docs.length ? 'Add another file' : 'Add a PDF or Word file'}
               </button>
               <span style={{ fontSize:11.5, color:'var(--muted)' }}>
                 {loadingDocs > 0
@@ -949,7 +953,7 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
                   ? 'Preparing photo…'
                   : (photos.length || docs.length)
                     ? [photos.length ? `${photos.length} photo${photos.length > 1 ? 's' : ''}` : '', docs.length ? `${docs.length} file${docs.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') + ' added'
-                    : ''}
+                    : 'Screenshot an email, snap a flyer, or attach a syllabus or agenda.'}
               </span>
             </div>
 
@@ -957,9 +961,9 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
               <div style={{ display:'flex', gap:8, marginTop:10, flexWrap:'wrap' }}>
                 {photos.map(p => (
                   <div key={p.id} style={{ position:'relative' }}>
-                    <img src={p.url} alt="Attached" style={{ width:74, height:74, objectFit:'cover', borderRadius:10, border:'1px solid var(--glass-edge)', display:'block', background:'var(--glass)' }} />
+                    <img src={p.url} alt="Attached" style={{ width:74, height:74, objectFit:'cover', borderRadius:10, border:'1px solid var(--border)', display:'block', background:'white' }} />
                     <button type="button" onClick={() => removePhoto(p.id)} aria-label="Remove photo"
-                      style={{ position:'absolute', top:-6, right:-6, width:22, height:22, borderRadius:'50%', border:'1px solid var(--glass-edge)', background:'var(--glass)', color:'var(--muted)', fontSize:11, lineHeight:1, cursor:'pointer', boxShadow:'0 1px 4px rgba(20,40,60,.18)' }}>✕</button>
+                      style={{ position:'absolute', top:-6, right:-6, width:22, height:22, borderRadius:'50%', border:'1px solid var(--border)', background:'white', color:'var(--muted)', fontSize:11, lineHeight:1, cursor:'pointer', boxShadow:'0 1px 4px rgba(20,40,60,.18)' }}>✕</button>
                   </div>
                 ))}
               </div>
@@ -968,14 +972,14 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
             {docs.length > 0 && (
               <div style={{ display:'flex', flexDirection:'column', gap:6, marginTop:10 }}>
                 {docs.map(d => (
-                  <div key={d.id} style={{ display:'flex', alignItems:'center', gap:10, background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:10, padding:'8px 10px' }}>
+                  <div key={d.id} style={{ display:'flex', alignItems:'center', gap:10, background:'white', border:'1px solid var(--border)', borderRadius:10, padding:'8px 10px' }}>
                     <span aria-hidden="true" style={{ width:30, height:30, borderRadius:8, flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', fontSize:9.5, fontWeight:800, letterSpacing:.4, color:'white',
                       background: d.kind === 'pdf' ? '#C2410C' : d.kind === 'docx' ? '#2B579A' : '#64748B' }}>
                       {d.kind === 'pdf' ? 'PDF' : d.kind === 'docx' ? 'DOC' : 'TXT'}
                     </span>
                     <span style={{ flex:1, minWidth:0, fontSize:13, color:'var(--text)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{d.name}</span>
                     <button type="button" onClick={() => removeDoc(d.id)} aria-label={`Remove ${d.name}`}
-                      style={{ width:24, height:24, flexShrink:0, borderRadius:'50%', border:'1px solid var(--glass-edge)', background:'var(--glass)', color:'var(--muted)', fontSize:11, lineHeight:1, cursor:'pointer' }}>✕</button>
+                      style={{ width:24, height:24, flexShrink:0, borderRadius:'50%', border:'1px solid var(--border)', background:'white', color:'var(--muted)', fontSize:11, lineHeight:1, cursor:'pointer' }}>✕</button>
                   </div>
                 ))}
               </div>
@@ -983,10 +987,14 @@ export default function AiAssistant({ categories = [], tasks = [], onApply, onCl
 
             {err && <div style={{ fontSize:12, color:'#B42318', background:'#FEF3F2', border:'1px solid #FECDCA', borderRadius:10, padding:'9px 12px', marginTop:10, lineHeight:1.45 }}>{err}</div>}
             <button onClick={plated} disabled={!canPlan || preparing > 0}
-              className="rail-log">
+              style={{ width:'100%', marginTop:12, padding:'14px', borderRadius:14, border:'none',
+                background:(!canPlan||preparing>0)?'#E1E1E6':'var(--forest)', color:(!canPlan||preparing>0)?'#9CA3AF':'var(--green-light)',
+                cursor:(!canPlan||preparing>0)?'default':'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:700, fontSize:15 }}>
               Plan it
             </button>
-            <details className="aa-where"><summary>Read by Gemma, an AI model run by Cloudflare</summary>Uses a free AI model — your text, any photos and files you add, and your tasks are sent to Gemma, an open model run by Cloudflare. Cloudflare says it doesn’t train AI on them. Photos are shrunk on your phone first. They wait in this device’s queue until you accept, delete, or clear them — never in your planner. Nothing changes until you tap Accept.</details>
+            <div style={{ fontSize:10.5, color:'var(--muted)', marginTop:10, textAlign:'center', lineHeight:1.5 }}>
+              Uses a free AI model — your text, any photos and files you add, and your tasks are sent to Gemma, an open model run by Cloudflare. Cloudflare says it doesn’t train AI on them. Photos are shrunk on your phone first. They wait in this device’s queue until you accept, delete, or clear them — never in your planner. Nothing changes until you tap Accept.
+            </div>
           </>) : (<>
             {justQueued && working > 0 && (
               <div style={{ fontSize:12.5, color:'#2D5B78', background:'#EEF4FA', border:'1px solid #CFE0EE', borderRadius:12, padding:'10px 12px', marginBottom:12, lineHeight:1.5 }}>

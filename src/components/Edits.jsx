@@ -12,12 +12,10 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
-    summary: 'The Assistant matches the rest of Bloom, and its blue top stays',
+    summary: 'The Assistant’s missing-date warning is short',
     changes: [
-      'Under the blue, the Assistant has Bloom’s soft buttons instead of the big square ones.',
-      'What it suggests is one list with round icons, a pencil to edit and × to take one out, not boxes inside boxes.',
-      'The long warning about a missing date is “Which day?” or “Pick a day”. Tap it to set the day.',
-      'Where your words and photos go is one line. Tap it to read all of it.',
+      'When the Assistant isn’t sure of a date, it says “Which day?” or “Pick a day”. Tap it to set the day.',
+      'A new look for the rest of the Assistant was live for a few minutes and is taken back out.',
     ],
   },
   {

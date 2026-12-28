@@ -116,7 +116,7 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 - Vivian (2026-12-28), of the food log's own icon list, with no colors in it: "This clearly doesn't follow suit for the rest of bloom bc I can't CHANGE THE COLOR". So there is one icon picker, `ColorIconPicker.jsx`, with the colors on it.
   Then: "ideally the color reflects the food in default". So a food starts in its own color (steak red-brown, broccoli green: `foodColor` in `glyphs.jsx`), one of the few fixed colors there are; hers wins, and a food Bloom doesn't know has the theme's. "It auto logs, I can retroactively edit": nothing is asked when it's logged; she changes it after if she wants.
 - Vivian (2026-12-28), shown one new look for picking days and times: the task sheet's own date (typing box and calendar) and time wheel as they were are "Better than new except the new day is better". So those two stay as they are, and any other day opens the calendar on its own box (`DateField.jsx`). Never the phone's own picker (`tests/sheetLook.test.mjs`).
-- Vivian (2026-12-28), shown the Assistant with its blue top taken out to match other sheets: "DONT CHANGE THE BKUE BRUH". So its blue top stays as it is, with its title, line and tabs; only what's under it was restyled.
+- Vivian (2026-12-28), shown the Assistant redrawn: "DONT CHANGE THE BKUE BRUH", then "Why do you keep insisting on making every icon circular", and of the short "Which day?" over the date and reminders, "What i circled is the only improvement". So the Assistant stays as it was but for that. Don't round off icons that are squares, and an answer about one part of a picture is not a yes to the rest: ask.
 
 ## The Thoughts page
 
