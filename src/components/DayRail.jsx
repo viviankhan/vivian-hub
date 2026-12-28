@@ -37,7 +37,7 @@ import { energyToSave } from '../lib/energy.js'
 import { applyDetails, draftFrom } from '../lib/quickLog.js'
 import { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { foodGlyph, Glyph, iconColorOn } from '../lib/glyphs.jsx'
+import { foodGlyph, foodLook, Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { cloudFill, GuideBlob, MoodCloud } from '../lib/critters.jsx'
 import DateField from './DateField.jsx'
 import ColorPickRow from './ColorPickRow.jsx'
@@ -45,7 +45,7 @@ import { EffectIcon, Icon, InlineIcon } from './IconPicker.jsx'
 import BubbleFolders, { Face } from './ConditionBubbles.jsx'
 import { Pic } from './InsightPictures.jsx'
 import { FEELING_KINDS, feelingDays, loggedDays, topOf } from '../lib/fxFolders.js'
-import IconSearchSheet from './IconSearchSheet.jsx'
+import ColorIconPicker from './ColorIconPicker.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { snapMins } from '../lib/holdDrag.js'
@@ -852,7 +852,7 @@ export default function DayRail({
           const f = m.data, say = `${f.food} · ${clockTime(f.eatenAt)}`
           const drawn = <Icon value={f.icon || foodGlyph(f.food)} size={19} color="currentColor" />
           return (
-            <button key={m.key} type="button" className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-food" style={held ? heldStyle : restStyle}
+            <button key={m.key} type="button" className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-food" style={{ ...(held ? heldStyle : restStyle), ...foodLook(f) }}
               title={say} aria-label={say} onClick={() => onOpenMeal?.(f.id)}>
               {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={34} fallback={drawn} /> : drawn}
             </button>
@@ -1637,7 +1637,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
         <button type="button" className="fx-new-pic" aria-label="Choose an icon" data-testid="fx-new-icon" onClick={() => setPickIcon(true)}>
           <Pic it={{ kind: 'symptom', icon: draft.icon, color: draft.color }} size={100} /><span className="fx-new-pen"><Icon value="glyph:pencil" size={14} /></span>
         </button>
-        {pickIcon && <IconSearchSheet icon={draft.icon} tint={draft.color} onPick={v => setDraft(d => ({ ...d, icon: v }))} onClose={() => setPickIcon(false)} />}
+        {pickIcon && <ColorIconPicker over icon={draft.icon} color={draft.color} removable={false} onColor={color => setDraft(d => ({ ...d, color }))} onIcon={v => setDraft(d => ({ ...d, icon: v }))} onClose={() => setPickIcon(false)} />}
       </>}
       form={({ draft, setDraft }) => (
         <div className="fx-new-kinds">

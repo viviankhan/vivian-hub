@@ -83,6 +83,8 @@ of the default colours of apps and songs, "Gradients of the theme colors but yea
 - Bloom has no dark mode yet. Offered a dark sidebar, Vivian said (2026-12-26): "forget dark version, for now. That's a
   later thing." So build for light, from the variables, so that dark can come later in one place.
 
+- Vivian (2026-12-28), of the food log's own icon list, with no colors in it: "This clearly doesn't follow suit for the rest of bloom bc I can't CHANGE THE COLOR". So there is one icon picker, `ColorIconPicker.jsx`, with the colors on it.
+
 ## The Thoughts page
 
 Vivian (2026-12-27): "I want this to behave more like Google keep", and the page was "objectively not bloom-like". Of a draft with rounded notes on a plain wash: "those notecards don't look like notecards any more and

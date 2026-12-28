@@ -415,7 +415,7 @@ export function isGoodState(fx) {
 export const EFFECT_COLORS = ['#B5838D', '#C97A6D', '#D0956B', '#89B0AE', '#6F9F8B', '#7BB0A6', '#8896B0', '#9A8FB0', '#A79CB5', '#8FA9C0']
 // Legacy default-condition icon ids (bare hand-drawn glyphs). Kept so the
 // built-in DEFAULT_EFFECTS still resolve; custom conditions now pick from the
-// full searchable icon set (see IconSearchSheet) and store "glyph:<id>" values.
+// full searchable icon set (see ColorIconPicker) and store "glyph:<id>" values.
 export const EFFECT_ICONS = ['brain', 'droplet', 'battery', 'flame', 'cloud', 'rain', 'storm', 'sun', 'moon', 'heart', 'pulse', 'meditation', 'yoga', 'target', 'sparkle', 'bed', 'coffee', 'bulb', 'star', 'shield', 'flower', 'leaf']
 
 // Some things happen and are over: they're logged at that time and never run.
