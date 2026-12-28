@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'A step you typed is saved, even if you didn’t tap Add',
+    changes: [
+      'In a task’s sheet, a step still in the “add a step” box was dropped when you tapped Save, because only Add or Enter put it on the list. Save now puts it on the list first, then saves. Focus now already did this.',
+      'It works for one-time tasks, repeating tasks (just this one, or all of them), saved tasks, and a step typed inside another step. If a save fails and you try again, the step is there once, not twice.',
+      'Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The pattern card: no white box, real words, and the top of it opens',
     changes: [
       'You said of the “Maybe …” box on a pattern: “That white bubble is obtrusive and the text looks shit”. It was a plain white pill laid over the picture. It is now a quiet small line under the picture, in the card’s own muted color, with the word, a small picture and the name only. The open card still says the whole of it.',

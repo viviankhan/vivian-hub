@@ -592,6 +592,21 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     setSubtasks(prev => [...prev, { id: 'st-' + Date.now(), text: newSub.trim(), done: false }])
     setNewSub('')
   }
+  // A step typed but not yet added goes in with the rest on Save, Focus now or
+  // opening components: the words were there to be seen, so they're meant.
+  // True if there were any; the sheet has them on its next render.
+  const typedInside = useRef({})   // a step being typed inside another, by that step's id
+  const [typedTaken, setTypedTaken] = useState(0)   // empties the boxes those were typed in
+  const [afterTyped, setAfterTyped] = useState(null)
+  const takeTyped = () => {
+    const inside = Object.entries(typedInside.current).filter(([parent, text]) => text.trim() && subtasks.some(s => s.id === parent))
+    if (!newSub.trim() && !inside.length) return false
+    addSub()
+    for (const [parent, text] of inside) stageNested(parent, text.trim())
+    typedInside.current = {}
+    if (inside.length) setTypedTaken(n => n + 1)
+    return true
+  }
   // A repeating task's steps are ticked for the day it is open on, the same
   // ticks as on Today and at once. One only typed here waits for Save.
   const live = (id) => !!stepTicks?.has(id)
@@ -1081,6 +1096,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     if (kind) openComponents({ id, date: day, kind })
   }
   const goComponents = (kind) => {
+    if (takeTyped()) { setAfterTyped(() => fresh => fresh.goComponents(kind)); return }
     if (!label.trim()) { sheet.current?.querySelector('.add-title-input')?.focus(); return }
     if (!date || !time) { setExpanded(date ? 'time' : 'date'); sheet.current?.scrollTo?.({ top: 0, behavior: 'smooth' }); return }
     if (!canSave) return
@@ -1287,19 +1303,19 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     : !!timeProg && !!nowProgress(date, time, durationMins, existing?.startedAt))
   // Save asks which days only when there is something to save.
   const askOrSave = () => {
+    if (takeTyped()) { setAfterTyped(() => fresh => fresh.askOrSave()); return }
     if (protectLayout && isRecEdit && !edited && !componentDays) onClose()
     else if (canEditOccurrence) setScopePrompt(true)
     else submit()
   }
   const [focusing, setFocusing] = useState(false)
-  const typedInside = useRef({})   // a step being typed inside another, by that step's id
-  // A step typed but not yet added goes in with the rest, so the effect runs
-  // once the sheet has it.
-  const focusNow = () => {
-    addSub()
-    for (const [parent, text] of Object.entries(typedInside.current)) if (text.trim() && subtasks.some(s => s.id === parent)) stageNested(parent, text.trim())
-    setFocusing(true)
-  }
+  const focusNow = () => { takeTyped(); setFocusing(true) }
+  // What was waiting on a typed step runs again once the sheet has it.
+  useEffect(() => {
+    if (!afterTyped) return
+    setAfterTyped(null)
+    afterTyped({ askOrSave, goComponents })
+  }, [afterTyped])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!focusing) return
     setFocusing(false)
@@ -2192,7 +2208,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
                   </>
                 }} />
                 <div className="editor-step-actions">
-                  <NestedStepEntry variant="editor" label={s.text} items={[...(nestedSteps[s.id] || []), ...(nestedDraft[s.id] || [])]} onDraft={text=>{ typedInside.current[s.id] = text }} onAdd={text=>stageNested(s.id,text)} />
+                  <NestedStepEntry key={typedTaken} variant="editor" label={s.text} items={[...(nestedSteps[s.id] || []), ...(nestedDraft[s.id] || [])]} onDraft={text=>{ typedInside.current[s.id] = text }} onAdd={text=>stageNested(s.id,text)} />
                   {subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
                 </div>
               </div>}
