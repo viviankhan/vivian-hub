@@ -191,6 +191,18 @@ export function restoreNested(subs, taskId, stepId, entry, day) {
   }))
 }
 
+// Give one nested step new words. A repeating task and its one-day copies share
+// theirs, so the same words under the same step change on all of them (as
+// removeNested does); otherwise a copy with the old words would show beside it.
+// The same record back when nothing says the old words, or the new ones are empty.
+export function renameNested(subs, taskId, stepId, entry, text) {
+  const fam = seriesOf(taskId), words = String(text || '').trim()
+  const same = (c) => !!c && (c.id === entry.id || norm(c.text) === norm(entry.text)) && c.text !== words
+  if (!words || words === entry.text || !Object.entries(subs || {}).some(([key, steps]) => seriesOf(key) === fam && (steps?.[stepId] || []).some(same))) return subs
+  return Object.fromEntries(Object.entries(subs || {}).map(([key, steps]) => seriesOf(key) !== fam || !steps?.[stepId] ? [key, steps]
+    : [key, { ...steps, [stepId]: steps[stepId].map(c => same(c) ? { ...c, text: words } : c) }]))
+}
+
 // "Keep together": it stays one step, and Bloom doesn't offer to split it again.
 export function keepWhole(subs, taskId, stepId, entry) {
   const fam = seriesOf(taskId)

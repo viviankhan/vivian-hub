@@ -144,6 +144,15 @@ export function putStep(list, afterId, step) {
   return all.flatMap(x => x.id === afterId ? [x, step] : [x])
 }
 
+// Give one step new words, wherever it is in the list (a step hidden on some
+// days is still the same step). The same list back when it isn't there or
+// already says that.
+export function nameStep(list, id, text) {
+  const all = list || [], words = String(text || '').trim()
+  if (!words || !all.some(x => x.id === id && x.text !== words)) return all
+  return all.map(x => x.id === id && x.text !== words ? { ...x, text: words } : x)
+}
+
 // Undo that: only that step, only if it still says what it said.
 export function takeStep(list, step) {
   const all = list || []

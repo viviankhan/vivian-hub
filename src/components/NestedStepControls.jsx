@@ -2,7 +2,17 @@ import { addWords } from './addWords.js'
 import { useEffect, useRef, useState } from 'react'
 import StepMinutes from './StepMinutes.jsx'
 import { useDragReorder } from '../lib/reorder.js'
+import { useRename } from './useRename.jsx'
 import './nestedSteps.css'
+
+// A step's name as a box to type in, after Rename in its ⋯: Enter or tapping away
+// keeps it (onSave), Escape leaves it. Either way it closes (onClose). The same
+// rename as a record's folder (useRename, TrackerFolder.jsx). Anything else on it
+// (className, data-testid, onPointerDown) goes on the box.
+export function StepNameBox({ value, onSave, onClose, style = undefined, ...rest }) {
+  const naming = useRename(value, onSave, { startOpen: true, onClose })
+  return naming.field(style, rest)
+}
 
 // While something is open, a tap anywhere outside it only closes it: whatever
 // was under the finger doesn't get the tap. The Undo note still does.
@@ -72,12 +82,14 @@ export function NestedStepEntry({ label, items = [], onAdd, ask = false, variant
   </form>
 }
 
-// What you can do with a step. It opens in its own
+// What you can do with a step, on Today's checklist and in Focus. It opens in its own
 // space under the step, over nothing. `ask`: a repeating task, so moving it
 // asks for which days; `askRemove`: so does removing it, onRemove(scope).
-// `own`: one of the task's own steps on Today; `onAdd`: to put a step inside it.
-// `time`: { minutes, onSave } to offer Set time.
-export function NestedStepMenu({ label, items = [], parent = '', ask = false, askRemove = false, own = false, onOwnStep = null, onAdd = null, onRemove, time = null }) {
+// `own`: one of the task's own steps on Today; `onAdd`: to put a step inside it
+// (`onAddTap` instead: the screen opens its own box for that, as Focus does).
+// `time`: { minutes, onSave } to offer Set time. `onRename`: to offer Rename; the
+// screen then shows the name as a box (StepNameBox). No `onRemove`: no Remove.
+export function NestedStepMenu({ label, items = [], parent = '', ask = false, askRemove = false, own = false, onOwnStep = null, onAdd = null, onAddTap = null, onRename = null, onRemove = null, time = null }) {
   const [mode, setMode] = useState(null)   // null | 'menu' | 'when' | 'remove' | 'time' | 'add'
   const box = useRef(null)
   const close = () => setMode(null)
@@ -94,10 +106,11 @@ export function NestedStepMenu({ label, items = [], parent = '', ask = false, as
         : mode === 'time' ? <div className="step-menu-time"><StepMinutes startOpen label={label} minutes={time.minutes} explicit={time.minutes}
             onSave={v => { close(); time.onSave(v) }} onCancel={close} /></div>
         : <>
+          {onRename && row(() => { close(); onRename() }, 'Rename', { 'aria-label': `Rename ${label}` })}
           {time && row(() => setMode('time'), 'Set time')}
           {onOwnStep && row(() => { if (ask) setMode('when'); else { close(); onOwnStep() } }, 'Move out', { 'aria-label': `Move ${label} out of ${parent}` })}
-          {onAdd && row(() => setMode('add'), addWords(label, items, 'a step inside'))}
-          {row(() => { if (askRemove) setMode('remove'); else { close(); onRemove() } }, 'Remove', { 'data-remove': '' })}
+          {(onAddTap || onAdd) && row(() => { if (onAddTap) { close(); onAddTap() } else setMode('add') }, addWords(label, items, 'a step inside'))}
+          {onRemove && row(() => { if (askRemove) setMode('remove'); else { close(); onRemove() } }, 'Remove', { 'data-remove': '' })}
         </>}
     </div>}
   </>

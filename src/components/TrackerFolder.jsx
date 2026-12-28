@@ -6,6 +6,7 @@
 // (auto-read by AI). Summary rolls it into the financial cascade + charts;
 // Setup manages categories, people, finances, fixed costs and budgets.
 import DateField from './DateField.jsx'
+import { useRename } from './useRename.jsx'
 import SheetHead from './SheetHead.jsx'
 import { useMemo, useState, useRef } from 'react'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -33,19 +34,6 @@ const SUBTABS = [['summary', 'Summary'], ['entries', 'Entries'], ['labels', 'Lab
 // Renaming happens in place: the name becomes a box to type in. Enter or tapping away
 // keeps the new name, Escape leaves it as it was. Never the phone's own pop-up box.
 const renameBtn = { background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '4px 9px', fontSize: 11.5, color: 'var(--muted)', cursor: 'pointer', fontFamily: 'DM Sans,sans-serif' }
-function useRename(value, onSave) {
-  const [draft, setDraft] = useState(null)   // null while not renaming
-  const done = useRef(false)                 // the box is closing: ignore the blur that follows
-  const close = () => { done.current = true; setDraft(null) }
-  const keep = () => { if (done.current) return; const n = (draft ?? '').trim(); if (n && n !== value) onSave(n); close() }
-  return {
-    on: draft !== null,
-    start: () => { done.current = false; setDraft(value || '') },
-    field: (style) => <input autoFocus value={draft ?? ''} aria-label="Name" onChange={e => setDraft(e.target.value)} onBlur={keep}
-      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); keep() } else if (e.key === 'Escape') { e.stopPropagation(); close() } }} style={style} />,
-  }
-}
-
 // Which labels a task carries — the extra `cats` list when it has one, else its
 // single primary label.
 export function taskLabelIds(task) {

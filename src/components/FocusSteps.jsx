@@ -19,7 +19,7 @@ import { NOT_DONE_LABEL } from '../lib/notDone.js'
 import { ringPieces } from '../lib/focusRing.js'
 import FocusShelf from './FocusShelf.jsx'
 import { isGuest } from '../lib/stepList.js'
-import { StepScope, NestedStepRows } from './NestedStepControls.jsx'
+import { StepScope, NestedStepRows, NestedStepMenu, StepNameBox } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
   startShares, stepPlans, recordedChecklistMs,
@@ -73,7 +73,7 @@ function FocusCheck({ done, missed, held, name, testId, onDone, onMissed }) {
   </button>
 }
 
-export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, addStepAsks = false, repeating = false, onAllDone }) {
+export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, onRename = null, onRenameSub = null, onPlanMinutes = null, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -382,18 +382,44 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
   }
 
   const completedTimes = { ...sess.done, ...recordedMsByStep }
-  // Adding a step inside the one you're on.
-  const [adding, setAdding] = useState(null)   // { step: { id, text }, phase: 'name'|'when' }
+  // Adding a step inside one (the one you're on has its own + line; any other
+  // from its ⋯), or after the last one (`after`: the line under the list).
+  const [adding, setAdding] = useState(null)   // { step: { id, text }, phase: 'name'|'when', after }
   const [draft, setDraft] = useState('')
   const addBox = useRef(null)
   const stopAdding = () => { setAdding(null); setDraft('') }
   const addTo = activeStep && onAddSub ? activeStep : null
   const add = (scope) => {
     const words = draft.trim()
-    onAddSub(adding.step.id, words, scope)
+    ;(adding.after ? onAddStep : onAddSub)(adding.step.id, words, scope)
     stopAdding()
   }
   useEffect(() => { if (adding) addBox.current?.scrollIntoView({ block: 'nearest' }) }, [adding])
+  // The steps are edited here the way the task sheet edits them, from the ⋯ on
+  // each (NestedStepControls.jsx, the same ⋯ as Today's checklist): Rename, Set
+  // time, a step inside, Move out, Remove. Rename turns the name into a box to
+  // type in; what's typed is saved where every screen reads it.
+  const [naming, setNaming] = useState(null)   // the step being renamed: its id, or 'step/inside'
+  const rename = (key, words) => { const [sid, cid] = key.split('/'); if (cid) onRenameSub?.(sid, cid, words); else onRename?.(sid, words) }
+  // A press in the ⋯, its menu or the name box is never the start of a drag.
+  const still = { onPointerDown: e => e.stopPropagation() }
+  // Not on another task shown inside this one, nor on that task's own boxes.
+  const stepMenu = (s, isDone) => !String(s.id).startsWith('in:') && (onRename || onPlanMinutes || onAddSub || onRemoveStep) ? (
+    <span className="fs-more" {...still}>
+      <NestedStepMenu own label={s.text} items={s.subs} askRemove={addStepAsks}
+        onRename={onRename ? () => setNaming(s.id) : null}
+        time={onPlanMinutes && !isDone ? { minutes: plannedMins[s.id], onSave: v => onPlanMinutes(s.id, v) } : null}
+        onAddTap={onAddSub ? () => setAdding({ step: { id: s.id, text: s.text }, phase: 'name' }) : null}
+        onRemove={onRemoveStep ? scope => onRemoveStep(s.id, scope) : null} />
+    </span>) : null
+  const subMenu = (s, c, k, cDone) => !c.own && (onRenameSub || onPlanMinutes || onOwnStep || onRemoveSub) ? (
+    <span className="fs-more" {...still}>
+      <NestedStepMenu label={c.text} parent={s.text} ask={!!c.ask}
+        onRename={onRenameSub ? () => setNaming(k) : null}
+        time={onPlanMinutes && !cDone ? { minutes: plannedMins[k], onSave: v => onPlanMinutes(k, v) } : null}
+        onOwnStep={onOwnStep ? scope => onOwnStep(s.id, c.id, scope) : null}
+        onRemove={onRemoveSub ? () => onRemoveSub(s.id, c.id) : null} />
+    </span>) : null
 
   // Every row on the list once: each step, and each one inside it.
   const rows = list.flatMap(s => [[s.id, s.done], ...s.subs.map(c => [subKey(s.id, c.id), c.done])])
@@ -423,12 +449,15 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allDone])
-  // One row: name, its time, then the circle.
-  const row = ({ key, text, done, cur, stepDone = false, inside = null, side, note = '', dot = null, hold = {} }) => (
+  // One row: name (or the box it becomes under Rename), its time, its ⋯, then the circle.
+  const row = ({ key, text, done, cur, stepDone = false, inside = null, side, note = '', dot = null, hold = {}, menu = null }) => (
     <div {...hold} className="fs-row" data-testid="focus-row" data-now={cur ? '' : undefined} data-done={done ? '' : undefined}>
       {dot && <span className="fs-dot" style={{ background: dot }} />}
-      <button type="button" className="fs-label" data-testid="focus-step-name" data-text={text} aria-label={text} aria-current={cur ? 'step' : undefined} onClick={() => { if (!done) pick(key) }}><span>{inside && cur ? '▸ ' : ''}{text}</span></button>
+      {naming === key
+        ? <StepNameBox className="fs-name-box" data-testid="focus-name-box" value={text} onSave={words => rename(key, words)} onClose={() => setNaming(null)} onClick={e => e.stopPropagation()} {...still} />
+        : <button type="button" className="fs-label" data-testid="focus-step-name" data-text={text} aria-label={text} aria-current={cur ? 'step' : undefined} onClick={() => { if (!done) pick(key) }}><span>{inside && cur ? '▸ ' : ''}{text}</span></button>}
       <span className="fs-side">{done ? (completedTimes[key] > 0 ? `✓ ${fmtLeft(completedTimes[key])}` : '✓') : side}{!done && note && <small>{note}</small>}</span>
+      {menu}
       {(() => { const mark = markAt?.(key, done, stepDone)
         return <FocusCheck done={done} missed={!done && !!mark?.missed} held={!!mark?.held} name={text} testId={inside ? 'focus-substep-check' : 'focus-step-check'}
           onDone={next => next ? tick(key) : reopen(key)} onMissed={mark ? on => miss(key, text, on) : null} /> })()}
@@ -470,7 +499,7 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
             <div className="fs-step" data-testid="focus-step" data-current={isCur ? '1' : undefined} data-done={isDone ? '' : undefined}>
               {row({ hold, key: s.id, text: s.text, done: isDone, cur: isCur && !inSub, dot: isDone ? '#fff' : shade(color, i, list.length),
                 side: isCur ? fmtLeft(stepTarget != null ? stepTarget - curRan : curRan) : timedSteps.has(s.id) ? est(shares[s.id]) : '',
-                note: inSub ? (stepTarget == null ? 'step so far' : stepTarget < curRan ? 'step over' : 'step left') : '' })}
+                note: inSub ? (stepTarget == null ? 'step so far' : stepTarget < curRan ? 'step over' : 'step left') : '', menu: stepMenu(s, isDone) })}
               {s.subs.length > 0 && (
                 <div className="fs-subs" role="group" aria-label={`Inside ${s.text}`} data-testid="focus-subtask-group">
                   <div className="fs-count"><span>Subtasks</span><span>{doneSubs} of {s.subs.length} done</span></div>
@@ -480,7 +509,7 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
                       <div className="fs-sub" data-testid="focus-substep" data-done={cDone ? '' : undefined}>
                         {row({ hold, key: k, text: c.text, done: cDone, cur: cCur, stepDone: isDone, inside: s.text,
                           side: cCur ? fmtLeft(subTarget != null ? subTarget - subUsed : subUsed) : est(ownSubMs(s.id, c)),
-                          note: !cCur ? '' : subTarget == null ? 'so far' : subTarget < subUsed ? 'subtask over' : 'subtask left' })}
+                          note: !cCur ? '' : subTarget == null ? 'so far' : subTarget < subUsed ? 'subtask over' : 'subtask left', menu: subMenu(s, c, k, cDone) })}
                       </div>
                     )
                   }} />
@@ -490,13 +519,15 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
               {adding?.step.id === s.id ? (adding.phase === 'when'
                 ? <div ref={addBox} className="step-menu fs-when" data-testid="focus-add"><StepScope heading="Add this step to your routine?" onCancel={stopAdding} onPick={add} /></div>
                 : <form ref={addBox} className="fs-form" data-testid="focus-add" onSubmit={e => { e.preventDefault(); if (!draft.trim()) stopAdding(); else if (addStepAsks) setAdding(a => ({ ...a, phase: 'when' })); else add('today') }}>
-                  <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label="Step name" placeholder="Step inside this one" data-testid="focus-add-name" />
+                  <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} aria-label="Step name" placeholder={adding.after ? 'New step' : 'Step inside this one'} data-testid="focus-add-name" />
                   <button type="submit">Add</button>
                 </form>)
                 : isCur && addTo && <button type="button" className="fs-add" data-testid="focus-add-step" onClick={() => setAdding({ step: { id: s.id, text: s.text }, phase: 'name' })}>+ {addWords(s.text, s.subs, 'subtask')}</button>}
             </div>
           )
         }} />
+        {onAddStep && !allDone && !adding?.after && list.length > 0 && <button type="button" className="fs-add fs-add--end" data-testid="focus-add-after"
+          onClick={() => { const last = list[list.length - 1]; setAdding({ step: { id: last.id, text: last.text }, phase: 'name', after: true }) }}>+ {addWords(title, list, 'subtask')}</button>}
       </div>
       {shelf && !allDone && <FocusShelf {...shelf} />}
       </div>

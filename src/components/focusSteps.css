@@ -63,6 +63,15 @@
 .fs-subs .fs-check > span { width: 26px; height: 26px; border-width: 1.5px; font-size: 12px; }
 .fs-screen .fs-add { display: block; min-height: 30px; margin: 2px 0 -4px 20px; padding: 0; border: 0; background: none; opacity: .75; font-size: 12.5px; font-weight: 600; }
 .fs-when { margin-top: 8px; }
+/* The ⋯ on every step (NestedStepControls.jsx), between its time and its circle,
+   and the box its name becomes after Rename. The same ⋯ as Today's checklist. */
+.fs-more { display: contents; }
+.fs-row .nested-step-more { width: 30px; min-height: 34px; margin: 0 -4px; font-size: 20px; opacity: .85; }
+.fs-subs .fs-row .nested-step-more { min-height: 26px; font-size: 18px; }
+.fs-row .fs-name-box { flex: 1; min-width: 0; box-sizing: border-box; min-height: 34px; padding: 4px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.9); font: 700 16px 'DM Sans', sans-serif; }
+.fs-subs .fs-row .fs-name-box { min-height: 26px; font-size: 14px; font-weight: 600; }
+/* The line under the list that adds a step after the last one, as the task sheet's does. */
+.fs-screen .fs-add--end { justify-self: start; margin: 6px 0 0 32px; }
 .fs-form { display: flex; gap: 6px; margin: 8px 0 0 20px; }
 .fs-form input { flex: 1; min-width: 0; font: 16px 'DM Sans', sans-serif; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.9); }
 .fs-screen .fs-form button { min-height: 44px; padding: 7px 14px; border-radius: 10px; border: 0; background: #fff; color: var(--fb); font-weight: 700; font-size: 13px; }
