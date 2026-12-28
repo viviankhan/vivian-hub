@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Feelings go in folders again, as plain clouds',
+    changes: [
+      'Hold a feeling and drag it onto another to make a folder, or onto a folder to put it in, the same as your conditions. Tap + for a new feeling or folder.',
+      'Every feeling is now the same cloud, the one you picked for your mood, with no face. Only its color and its effect change: rain, wind, lightning or stars.',
+      'Every feeling you added is still there, and so are any folders you had made.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Feelings are back to how they were',
     changes: [
       '“What kind?” under a mood is the rows of pills again, everywhere you log a mood. Tap to pick, hold one to remove some, + to add your own.',

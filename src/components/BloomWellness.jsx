@@ -737,7 +737,7 @@ export default function BloomWellness({
 
             {editing ? (
               <MomentSheet inSheet isToday onLog={submitCheckIn} effects={effectList} episodes={episodes} byId={byId}
-                emotions={emotionOptions} {...editEmotions}
+                emotions={emotionOptions} {...editEmotions} checkins={checkins}
                 onEndEffect={endEffect} onRateEffect={rateEffect}
                 onAddEffect={draft => { const made = makeEffect(draft); persistEffects([...effectList, made]); return made.id }}
                 onDeleteEffect={id => persistEffects(effectList.map(fx => fx.id === id ? { ...fx, hidden: true } : fx))}
