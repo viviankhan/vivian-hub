@@ -16,7 +16,7 @@ assert.deepEqual(playCounts([{ at: at(1, 9) }, { at: at(1, 10) }, {}]), { [D(1)]
 console.log('Day inputs: all passed')
 
 // ── The rest of what Bloom keeps (INPUTS) ─────────────────────
-import { tuneDays, tagDays, phaseDays, stepOverDays, focusDays, appMinutes, foodDays, spentDays, offDays, moveDays, studyMinutes, goalMinutes, moonDays, nightFixes, inputColumns, inputOf, inputDriver, inputOutcome, inputTwice, INPUTS, MOST } from '../src/lib/dayInputs.js'
+import { tuneDays, tagDays, phaseDays, stepOverDays, focusDays, appMinutes, foodDays, spentDays, offDays, moveDays, studyMinutes, goalMinutes, moonDays, nightFixes, inputColumns, inputOf, inputDriver, inputOutcome, inputTwice, INPUTS, MOST, inputLabel } from '../src/lib/dayInputs.js'
 
 const tunes = tuneDays({ songFeels: [{ at: at(1, 9), feels: ['soothed'], stars: 4 }, { at: at(1, 20), feels: ['soothed', 'lifted'], stars: 2 }, { at: at(2, 9), feels: [], stars: 5 }, { at: at(3, 9), feels: ['down'] }] })
 assert.deepEqual(tunes.stars, { [D(1)]: 3, [D(2)]: 5 }, 'stars are the day’s average; a day without stars has none')
@@ -86,3 +86,10 @@ console.log('Day inputs (the rest): all passed')
   const cols = inputColumns({ today: D(2), placeStops: stops, modes: ['walk', 'drive'], keep: ['walk', 'onway'] }, { minSide: 5 })
   assert.deepEqual(cols.cols.walk, a.walk, 'a list of modes gives the same walking minutes')
 }
+
+// The few words on a pattern's picture: the input's own, with her name for it.
+assert.equal(inputLabel('on:MCAT', null, true), 'More time on MCAT')
+assert.equal(inputLabel('tune:lifted', 'Lifted my mood', false), '“Lifted my mood” less often')
+assert.equal(inputLabel('kcal', null, true), 'More food logged')
+assert.equal(inputLabel('phase:luteal', 'luteal', true), null, 'a phase is not a result')
+assert.equal(inputLabel('mood', null, true), null, 'not for the columns the scientist had already')

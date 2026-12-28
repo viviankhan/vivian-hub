@@ -328,6 +328,17 @@ export const INPUTS = [
 ]
 const match = (i, key) => (i.key.endsWith(':') ? String(key).startsWith(i.key) : i.key === key)
 export const inputOf = (key) => INPUTS.find(i => match(i, key)) || null
+// The few words on a pattern's picture when one of these is the result: more of it,
+// or less. A named one (a song effect, a goal) gets its name as she wrote it.
+const SHORT = { stars: ['Rated music higher', 'Rated music lower'], 'tune:': n => [`“${n}” more often`, `“${n}” less often`], 'tag:': n => [`More ${n} songs`, `Fewer ${n} songs`],
+  over: ['Steps ran longer', 'Steps ran shorter'], focus: ['More Focus time', 'Less Focus time'], pauses: ['More Focus pauses', 'Fewer Focus pauses'], bloom: ['More time in Bloom', 'Less time in Bloom'],
+  kcal: ['More food logged', 'Less food logged'], caffeine: ['More caffeine', 'Less caffeine'], sugar: ['More added sugar', 'Less added sugar'], spent: ['More spending', 'Less spending'],
+  onway: ['More time on the move', 'Less time on the move'], walk: ['More walking', 'Less walking'], studied: ['More timed study', 'Less timed study'], 'on:': n => [`More time on ${n}`, `Less time on ${n}`] }
+export function inputLabel(key, name, up) {
+  const i = inputOf(key), s = i?.out ? SHORT[i.key] : null; if (!s) return null
+  const pair = typeof s === 'function' ? s(name || String(key).slice(i.key.length)) : s
+  return pair[up ? 0 : 1]
+}
 const nameIn = (key) => String(key).slice(String(key).indexOf(':') + 1)
 const fill = (w, n) => (typeof w === 'function' ? w(n) : w)
 // A driver, as lib/scientist.js DRIVERS has them, with its name filled in.

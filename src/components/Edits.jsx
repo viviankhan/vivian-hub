@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'The pattern card: no white box, real words, and the top of it opens',
+    changes: [
+      'You said of the “Maybe …” box on a pattern: “That white bubble is obtrusive and the text looks shit”. It was a plain white pill laid over the picture. It is now a quiet small line under the picture, in the card’s own muted color, with the word, a small picture and the name only. The open card still says the whole of it.',
+      'A result that is one of the new columns had been labelled by its key (“More on:Body: …”). It now has its own words: “More time on Body: …”, “Rated music higher”, “‘Lifted my mood’ less often”, “More caffeine”, and so on, with your names as you wrote them. A long label gets a slightly bigger picture and smaller type instead of spilling.',
+      'You said: “I can’t tap people either”. The thing a card starts from (People, a place, a task) was a heading. It is now a button: tapping it opens the strongest pattern under it, with its days and what else was going on, and tapping again closes it. The same at the start of a chain.',
+      'A goal’s minutes are drawn as that goal, and each new column has a picture of its family: headphones for music, a fork for food, a runner for moving, a book for study.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Insights stopped making Bloom stutter',
     changes: [
       'You said: “BLOOM IS SUPER JITTERY … ITS LAGGING SO BAD”. It was the last change. With every record now read, the search for patterns took about ten times longer, and it was being run again every time anything on the screen changed, on the same thread that draws it. Sorry.',
