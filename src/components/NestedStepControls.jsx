@@ -22,14 +22,15 @@ export function useOutside(box, open, close) {
   }, [open])
 }
 
-// The steps inside a step, in the task sheet. Hold one and drag it up or down to
-// change their order. `row(c, hold)` draws one; `hold` goes on what you press.
-export function NestedStepRows({ items, onReorder, row }) {
+// The steps inside a step in the task sheet, and every step in Focus. Hold one and
+// drag it up or down to change their order. `row(c, hold)` draws one; `hold` goes
+// on what you press. No `onReorder`: they stay put.
+export function NestedStepRows({ items, onReorder, row, className = 'editor-nested-row', scrolls = false }) {
   const byId = new Map(items.map(c => [c.id, c]))
-  const drag = useDragReorder({ ids: items.map(c => c.id), onReorder: ids => onReorder(ids.map(id => byId.get(id))), disabled: items.length < 2 })
+  const drag = useDragReorder({ ids: items.map(c => c.id), onReorder: (ids, id) => onReorder(ids.map(x => byId.get(x)), byId.get(id)), disabled: !onReorder || items.length < 2, scrolls })
   return drag.order.map(id => {
     const { ref, ...hold } = drag.itemProps(id)
-    return <div key={id} ref={ref} className={`editor-nested-row${drag.dragId === id ? ' lifted' : ''}`}>{row(byId.get(id), drag.disabled ? {} : hold)}</div>
+    return <div key={id} ref={ref} className={`${className}${drag.dragId === id ? ' lifted' : ''}`}>{row(byId.get(id), drag.disabled ? {} : hold)}</div>
   })
 }
 

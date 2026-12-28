@@ -26,6 +26,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 const HOLD_MS = 240   // press this long on a tap-able item before its drag arms
+const EDGE_PX = 90    // this near the edge of the page, it scrolls (`scrolls`)
 const MOVE_PX = 7     // ...or move a grip handle this far
 
 // Move `id` to `index`, closing the gap it left behind.
@@ -52,15 +53,17 @@ export function sameOrder(a = [], b = []) {
 }
 
 // ── The hook ────────────────────────────────────────────────────
-// `ids` is the list as it stands; `onReorder(nextIds)` is called once, on
-// release, with the list as the user left it.
+// `ids` is the list as it stands; `onReorder(nextIds, movedId)` is called
+// once, on release, with the list as the user left it.
 //
 // `groupOf(id)` is for a list shown in sections — the task sheet shows the
 // chain split by record folder. Two things in different sections never swap
 // with each other (dropping one on the other would move it somewhere it isn't
 // even displayed), but the order handed back is still the whole chain, so one
 // order is kept no matter which section it was rearranged in.
-export function useDragReorder({ ids = [], onReorder = () => {}, disabled = false, holdMs = HOLD_MS, groupOf = null }) {
+//
+// `scrolls`: carrying one to the top or bottom edge scrolls the page it is on.
+export function useDragReorder({ ids = [], onReorder = () => {}, disabled = false, holdMs = HOLD_MS, groupOf = null, scrolls = false }) {
   const [dragId, setDragId]   = useState(null)
   const [preview, setPreview] = useState(null)   // the live order under the finger
   const els        = useRef(new Map())           // id → element, for hit-testing
@@ -143,7 +146,12 @@ export function useDragReorder({ ids = [], onReorder = () => {}, disabled = fals
     }
     if (e.cancelable) e.preventDefault()
     p.moved = true
-    const over = idAt(e.clientX, e.clientY)
+    p.x = e.clientX; p.y = e.clientY
+    hover(p)
+  }
+
+  const hover = (p) => {
+    const over = idAt(p.x, p.y)
     if (!over || over === p.id) { p.over = null; return }
     // Still on the one just traded with (a tall row under a short one): trading
     // again would only put it back.
@@ -174,7 +182,7 @@ export function useDragReorder({ ids = [], onReorder = () => {}, disabled = fals
       setTimeout(() => { suppress.current = false }, 350)
     }
     const next = previewRef.current
-    if (next && !sameOrder(next, ids)) onReorder(next)
+    if (next && !sameOrder(next, ids)) onReorder(next, p.id)
     else applyPreview(null)
   }
 
@@ -202,6 +210,27 @@ export function useDragReorder({ ids = [], onReorder = () => {}, disabled = fals
     on.forEach(([type, f]) => window.addEventListener(type, f))
     return () => on.forEach(([type, f]) => window.removeEventListener(type, f))
   }, [dragId])
+
+  const hoverNow = useRef(hover)
+  hoverNow.current = hover
+  useEffect(() => {
+    if (!dragId || !scrolls) return
+    let box = els.current.get(dragId)?.parentElement
+    while (box && !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement
+    if (!box) return
+    let frame = 0
+    const step = () => {
+      const p = press.current
+      if (p?.active && p.y != null) {
+        const r = box.getBoundingClientRect(), was = box.scrollTop
+        const by = p.y < r.top + EDGE_PX ? -7 : p.y > r.bottom - EDGE_PX ? 7 : 0
+        if (by) { box.scrollTop += by; if (box.scrollTop !== was) hoverNow.current(p) }
+      }
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [dragId, scrolls])
 
   // Arrow keys on a focused grip do the same thing without a mouse.
   const keyMove = (e, id) => {

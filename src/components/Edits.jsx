@@ -30,6 +30,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'Drag steps into another order in Focus',
+    changes: [
+      'In Focus, hold a step and drag it up or down. The ones inside a step (Floss, Mouthwash) move the same way, within that step.',
+      'The task’s list on Today follows, and so does the order Focus goes through them.',
+      'If it repeats, Bloom asks under it: just today, or today and later days. Leave that alone and it’s just today. Undo or Cancel puts it back.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The coin you pick counts for similar tasks, and all five are there',
     changes: [
       'Tap a coin in the jar and you can pick any of the five, drawn as they are in the jar: copper, silver, gold, rose gold, and opal, the rainbow one. Before there were only three circles.',

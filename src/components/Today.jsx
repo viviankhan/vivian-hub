@@ -61,8 +61,8 @@ import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControls.jsx'
-import { putStep, takeStep, dropStep, undropStep, restoreStep } from '../lib/stepList.js'
-import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
+import { putStep, takeStep, dropStep, undropStep, restoreStep, orderSteps, orderBack } from '../lib/stepList.js'
+import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, orderNested, orderNestedBack, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
 import { focusSession, putFocusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
@@ -3388,6 +3388,29 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (was && (!one || scope === 'later') && editSteps(fam, true, l => dropStep(l, stepId, dateKey, today))) backs.push(() => editSteps(fam, true, l => undropStep(l, was, dateKey, today)))
     if (backs.length && pushUndo) pushUndo(`Removed ${step.text}.${repeats(task) ? DAYS[scope] || '' : ''}`, () => backs.map(back => back()).every(Boolean) ? undefined : STEP_CHANGED, { sentence: true })
   }
+  // Steps dragged into another order in Focus: the task's own (`inside` null) or
+  // the ones inside a step. Saved where every screen reads them, so the list on
+  // Today and the task sheet follow. `scope` for a repeating task: 'today', or
+  // 'later' for this day and on. save() returns how to put them back, or null.
+  const orderOf = (task) => {
+    if (!task || !editSteps) return null
+    const fam = seriesOf(task.recurringId || task.id), again = repeats(task)
+    const one = task.isCommitment ? (commitments || []).find(x => x.id === task.id) : null
+    const save = (inside, ids, scope) => {
+      const day = again && scope !== 'later' ? dateKey : null
+      if (inside) {
+        const list = nestedFor(datedSubs, task.id, dateKey)[inside] || [], was = stepTimesNow.current.subs
+        saveStepTimes(p => ({ ...p, subs: orderNested(p.subs, task.id, inside, ids.map(id => list.find(c => c.id === id)).filter(Boolean), day) }))
+        return () => { saveStepTimes(p => ({ ...p, subs: orderNestedBack(p.subs, was, task.id, inside) })); return true }
+      }
+      const to = [...(one ? [[one.id, false, one.subtasks]] : []),
+        ...(again && (!one || scope === 'later') ? [[fam, true, (recurringTasks || []).find(x => x.id === fam)?.subtasks]] : []),
+        ...(again && scope === 'later' ? (commitments || []).filter(c => c.id !== task.id && c.date > dateKey && seriesOf(c.id) === fam).map(c => [c.id, false, c.subtasks]) : [])]
+      const done = to.filter(([id, repeating]) => editSteps(id, repeating, l => orderSteps(l, ids, repeating ? day : null)))
+      return done.length ? () => done.map(([id, repeating, was]) => editSteps(id, repeating, l => orderBack(l, was || []))).every(Boolean) : null
+    }
+    return { save, say: (text, scope, back) => pushUndo?.(`Moved ${text}.${scope ? DAYS[scope] : ''}`, () => back() ? undefined : STEP_CHANGED, { sentence: true }) }
+  }
   // Put a step right after another one. `scope` for a repeating task: 'today'
   // (this day only) or 'later' (from this day on, and in the later days that
   // were edited on their own). Days before this one never change. Returns how
@@ -6660,6 +6683,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         onSubDone={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, true)}
         onSubUndo={(sid, cid)=>setSubStep(focusLive || focusTask, sid, cid, false)}
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
+        onOrder={orderOf(focusLive || focusTask)}
         onAddSub={(sid, text, scope)=>addNestedStep(focusLive || focusTask, sid, text, scope)}
         onAddStep={(focusLive || focusTask).subtasks?.length ? (sid, text, scope)=>addNextStep(focusLive || focusTask, sid, text, scope) : null} addStepAsks={repeats(focusLive || focusTask)} repeating={repeats(focusLive || focusTask)} taskDone={effectiveDone(focusLive || focusTask)}
         shelf={shelfFor(focusLive || focusTask)}

@@ -29,7 +29,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Add, move or time steps | `NestedStepControls.jsx`, `StepMinutes.jsx`, `SubtaskReorder.jsx` | Rules: `stepList.js`, `nestedSteps.js`, `stepTimer.js`. The words on the add line: `addWords.js`, from what the list is of (`listKind.js`) |
 | Keep words or photos about how one task went | `DayNote.jsx`, in the task sheet once there's something in it; asking how it went is the blob's | Save to it from anywhere with `setDayNote` (`lifelog.js`) |
 | Delete from a list | Hold it: `HoldRow`, or `usePickerRemove`, in `PickerRemove.jsx` | A note on the corkboard is different: tapping its tape deletes it |
-| Drag to reorder | `reorder.js` | Steps inside a step, held and dragged in the task sheet: `NestedStepRows` (`NestedStepControls.jsx`), saved by `orderNested` (`nestedSteps.js`). On the timeline, `holdDrag.js` |
+| Drag to reorder | `reorder.js` | Steps, held and dragged: `NestedStepRows` (`NestedStepControls.jsx`), for the ones inside a step in the task sheet and for all of them in Focus. Saved by `orderSteps` (`stepList.js`) and `orderNested` (`nestedSteps.js`), for good or for one day; from Focus, `orderOf` (`Today.jsx`). On the timeline, `holdDrag.js` |
 
 ## Bloom asking or telling her something
 

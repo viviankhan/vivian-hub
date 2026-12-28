@@ -47,7 +47,7 @@ import SubtaskReorder from './SubtaskReorder.jsx'
 import RepeatFields, { repeatSummary, ordinal, weekdayOf, WEEKDAY_ORDER } from './RepeatFields.jsx'
 import { useEditorNested } from '../lib/useEditorNested.js'
 import { waits } from '../lib/fromLast.js'
-import { stepInUse, stepOnDay, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
+import { stepInUse, stepOnDay, inDayOrder, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
 import { NestedStepEntry, NestedStepRows } from './NestedStepControls.jsx'
 import { addWords } from './addWords.js'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -607,7 +607,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     if (i < 0 || j < 0 || j >= prev.length) return prev
     const next = [...prev]
     ;[next[i], next[j]] = [next[j], next[i]]
-    return next
+    return next.map(({ at, ...s }) => s)   // this order now, over one dragged for a single day
   })
 
   // Optional per-task color. Empty = inherit the primary label's color.
@@ -1134,7 +1134,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         icon: effectiveIcon || null,
         description: description.trim() || '',
         // Only the steps that day has: one for other days stays with the series.
-        subtasks: subtasks.filter(s => stepOnDay({ ...s, last: rec.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate)).map(({ from, only, gone, off, ...s }) => ({ ...s, done: targetDate === occurrenceDate && stepDone(s) })),
+        subtasks: inDayOrder(subtasks, occurrenceDate).filter(s => stepOnDay({ ...s, last: rec.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate)).map(({ from, only, gone, off, at, ...s }) => ({ ...s, done: targetDate === occurrenceDate && stepDone(s) })),
         recordValues,
         done: false,
         block: block || false,
