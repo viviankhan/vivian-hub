@@ -20,6 +20,15 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'Feelings go in folders again, as plain clouds',
+    changes: [
+      'Hold a feeling and drag it onto another to make a folder, or onto a folder to put it in, the same as your conditions. Tap + for a new feeling or folder.',
+      'Every feeling is now the same cloud, the one you picked for your mood, with no face. Only its color and its effect change: rain, wind, lightning or stars.',
+      'Every feeling you added is still there, and so are any folders you had made.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Food icons can have a color',
     changes: [
       'Tapping the icon in the food log opens the same Color & icon picker your tasks have. The color shows on the timeline and under the meal’s task, and around the photo if it has one.',

@@ -35,13 +35,23 @@ for (const n of [1, 5, 17, 40]) for (const w of [260, 354]) {
   if (process.env.SHOW) console.log(n, w, h, Date.now() - t, 'ms')
 }
 
-// Feelings are pills, with no folders. Adding or removing one keeps everything else that was saved.
+// Feelings use the same folders, kept beside the list so nothing tagged changes.
+import { FEELING_KINDS, feelingDays } from '../src/lib/fxFolders.js'
 import { emotionEdits, emotionMeta, registerEmotionPrefs, selectableEmotions } from '../src/lib/wellness.js'
-let prefs = { custom: [{ id: 'emo-a', name: 'Dread', color: '#123456' }], hidden: ['disgust'], folders: { hope: 'A' } }
-const edits = () => { registerEmotionPrefs(prefs); return emotionEdits(prefs, selectableEmotions(), p => { prefs = p }) }
-edits().onAddEmotion('Panic', '#abcdef'); assert.equal(prefs.custom.length, 2)
+import { merge3 } from '../src/lib/merge3.js'
+let prefs = { custom: [{ id: 'emo-a', name: 'Dread', color: '#123456' }], hidden: ['disgust'] }
+const edits = () => { registerEmotionPrefs(prefs); return emotionEdits(prefs, selectableEmotions(), p => { prefs = p; registerEmotionPrefs(p) }) }, ids = n => selectableEmotions().filter(e => e.folder === n).map(e => e.id)
+edits(); const worry = suggestFor('Worries', selectableEmotions(), FEELING_KINDS)
+assert.deepEqual(worry.sort(), ['anxiety', 'emo-a', 'overwhelm'])
+assert.equal(nameFor(selectableEmotions().filter(e => ['hope', 'pride'].includes(e.id)), [], FEELING_KINDS), 'Good')
+edits().onEditEmotions(l => fillFolder(l, 'Worries', worry))
+assert.deepEqual(ids('Worries').sort(), worry); assert.deepEqual(prefs.hidden, ['disgust']); assert.ok(!('folder' in prefs.custom[0]))
+edits().onAddEmotion('Panic', '#abcdef', 'Worries'); assert.equal(ids('Worries').length, 4)
 edits().onAddEmotion('panic'); assert.equal(prefs.custom.length, 2, 'the same name is not added twice')
-edits().onDeleteEmotion('anxiety'); edits(); assert.ok(!selectableEmotions().some(e => e.id === 'anxiety')); assert.equal(emotionMeta('anxiety').name, 'Anxiety', 'what was tagged still reads back')
-assert.deepEqual(prefs.hidden, ['disgust', 'anxiety']); assert.deepEqual(prefs.folders, { hope: 'A' })
+edits().onDeleteEmotion('anxiety'); assert.ok(!ids('Worries').includes('anxiety')); assert.equal(emotionMeta('anxiety').name, 'Anxiety', 'what was tagged still reads back')
+edits().onEditEmotions(l => renameFolder(l, 'Worries', null)); assert.deepEqual(ids('Worries'), []); assert.equal(prefs.custom.length, 2)
 assert.deepEqual(emotionEdits(prefs, [], undefined), {})
+assert.deepEqual(merge3({ custom: [], hidden: [] }, { custom: [], hidden: [], folders: { hope: 'A' } }, { custom: [], hidden: ['x'] }), { custom: [], hidden: ['x'], folders: { hope: 'A' } }, 'another device’s change is kept')
+const fd = feelingDays([{ id: 'hope' }, { id: 'anger' }], [{ date: '2026-12-26', mood: 5, emotions: ['hope'] }, { date: '2026-12-26', mood: 4, emotions: ['hope'] }, { date: '2026-12-20', mood: 3, emotions: ['hope', 'gone'] }, { date: '2026-10-01', mood: 1, emotions: ['anger'] }], '2026-12-27')
+assert.equal(fd.get('hope').size, 2); assert.equal(fd.get('anger').size, 0)
 console.log('fxFolders: ok')
