@@ -302,5 +302,28 @@ console.log('— Sleep ends at your next task (Dec 17) —')
   eq('meds at bedtime, in Sleep’s first hour, don’t end it', S.sleepEndAt(sleep, [at(0, 30), at(7)]), null)
   eq('nothing else that day: unchanged', S.sleepEndAt(sleep, []), null)
 }
+console.log('— In the middle of it: what it runs into waits for it (Dec 28) —')
+{
+  // Rise and Shine 7:04 for 22 min, in Focus; Walk Prince 7:19; breakfast 8:00; Lab meeting 8:30 (pinned); Work 9:14 (a block).
+  const morning = () => [
+    { id: 'rise', mins: at(7, 4), dur: 22 },
+    { id: 'walk', mins: at(7, 19), dur: 30 },
+    { id: 'breakfast', mins: at(8), dur: 30 },
+    { id: 'lab', mins: at(8, 30), dur: 60, keeps: true },
+    { id: 'work', mins: at(9, 14), dur: 540, isBlock: true },
+    { id: 'early', mins: at(6, 30), dur: 10 },
+  ]
+  eq('on time at 7:19 (the routine ends 7:26): Walk Prince goes right after it, at 7:30',
+    S.runsIntoTargets(morning(), { pivotId: 'rise', start: at(7, 4), end: at(7, 26) }), { walk: at(7, 30) })
+  eq('at 7:36, still on it: Walk Prince to 7:40; breakfast, which it now runs into, would end on the lab meeting, so it goes after that',
+    S.runsIntoTargets(morning(), { pivotId: 'rise', start: at(7, 4), end: at(7, 37) }), { walk: at(7, 40), breakfast: at(9, 30) })
+  eq('the lab meeting keeps its time, and Work is a frame: neither moves', (() => {
+    const t = S.runsIntoTargets(morning(), { pivotId: 'rise', start: at(7, 4), end: at(7, 37) }); return [t.lab, t.work, t.early] })(), [undefined, undefined, undefined])
+  eq('once they are where that put them, the same reading moves nothing more',
+    S.runsIntoTargets(morning().map(x => x.id === 'walk' ? { ...x, mins: at(7, 40) } : x.id === 'breakfast' ? { ...x, mins: at(9, 30) } : x), { pivotId: 'rise', start: at(7, 4), end: at(7, 37) }), {})
+  eq('a task you already started is not moved',
+    S.runsIntoTargets(morning().map(x => x.id === 'walk' ? { ...x, started: true } : x), { pivotId: 'rise', start: at(7, 4), end: at(7, 26) }), {})
+  eq('nothing to say when it has not run past its start', S.runsIntoTargets(morning(), { pivotId: 'rise', start: at(7, 4), end: at(7, 4) }), {})
+}
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -246,6 +246,51 @@ const app = readFileSync(resolve(REPO, 'src/App.jsx'), 'utf8')
 const list = app.slice(app.indexOf('const recurringReminderItems'), app.indexOf('"Did you take your meds?"'))
 ok('App hands over the length, and follows the block it is in', /durationMins:/.test(list) && /partDays, containerDayFor\]/.test(list))
 
+// ── You're in the middle of something (Dec 28) ─────────────────
+// Rise and Shine 7:04 for 22 min, Walk Prince 7:19, Lab meeting 8:30 (pinned).
+// Focus is timing Rise and Shine. "Walk Prince in 15 min", "in 5 min",
+// "starting now" and "Rise and Shine finishing now" all went out while she was
+// on Dental hygiene with four steps to go.
+console.log('\n— in the middle of Rise and Shine —')
+reset([15, 5, 0, 'end'])
+const rise = (time = '07:04') => ({ id: `rec:r-rise@${DAY}`, leadId: 'r-rise', date: DAY, time, text: 'Rise and Shine', durationMins: 22, arrive: null, fixed: false })
+const walk = (time = '07:19') => ({ id: `rec:r-walk@${DAY}`, leadId: 'r-walk', date: DAY, time, text: 'Walk Prince', durationMins: 30, arrive: null, fixed: false })
+const lab = { id: `rec:r-lab@${DAY}`, leadId: 'r-lab', date: DAY, time: '08:30', text: 'Lab meeting', durationMins: 60, arrive: null, fixed: true }
+const coffee = { id: 'c-coffee', text: 'Coffee with Ann', date: DAY, time: '07:30', durationMins: 30, fixed: false }
+// Today says it's under way when Focus starts, and again every few minutes.
+const stillOnIt = () => N.setUnderWay({ id: 'r-rise', date: DAY, start: 7 * 60 + 4 })
+NOW = at(7, 5)
+stillOnIt()
+N.syncReminders([], [coffee], [rise(), walk(), lab])
+for (const [h, m] of [[7, 10], [7, 15], [7, 19], [7, 20], [7, 25], [7, 26]]) {
+  NOW = at(h, m)
+  if (m % 5 === 0) stillOnIt()
+  runDueTimers()
+  N.syncReminders([], [coffee], [rise(), walk(), lab])
+}
+ok('nothing about Walk Prince or the routine ending while Focus is timing it', shown.length === 0)
+const heldQueue = N.buildScheduledPushes([], [coffee], [rise(), walk(), lab])
+ok('the cloud queue has nothing for them either, nor for coffee after it', !heldQueue.some(q => /r-walk|r-rise|c-coffee/.test(q.tag)))
+ok('the lab meeting keeps its time, so its alerts still go', heldQueue.some(q => q.tag === `rec:r-lab@${DAY}:m15`))
+
+console.log('\n— the routine is done at 7:41, with Walk Prince moved to 7:45 behind it —')
+NOW = at(7, 41)
+N.setUnderWay(null)
+N.syncReminders([], [], [walk('07:45'), lab])
+ok('one word, not two: "Walk Prince in 4 min"', titles().join('|') === 'Walk Prince in 4 min')
+NOW = at(7, 45)
+runDueTimers()
+ok('and "starting now" at 7:45', titles().join('|') === 'Walk Prince in 4 min|Walk Prince starting now')
+
+console.log('\n— Bloom put away mid-routine: the hold lapses on its own —')
+reset([0])
+NOW = at(7, 5)
+N.setUnderWay({ id: 'r-rise', date: DAY, start: 7 * 60 + 4 })
+ok('held at first', N.buildScheduledPushes([], [], [walk('08:00')]).length === 0)
+NOW = at(7, 5) + N.HOLD_FOR_MS
+ok('a quarter of an hour with no word from Today: the plan speaks again', N.buildScheduledPushes([], [], [walk('08:00')]).length === 1)
+N.setUnderWay(null)
+
 unlinkSync(shimPath)
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
