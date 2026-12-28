@@ -143,6 +143,8 @@ export const reasonFor = (date, { events = [] } = {}) => inCalendar(date, events
 export const WORK_APP = /\b(outlook|teams|slack|zoom|webex|excel|word|powerpoint|onenote|sharepoint)\b/i
 const WORK_WORDS = /\b(work(?!\s*-?\s*(out|ing\s*out))|emails?|lab|meeting)\b/i
 const REMOTE = /\b(remote(ly)?|wfh|work(ing)? from home)\b/i
+// Time off whose name says it was remote work, not a day off. lib/dayInputs.js reads vacations by it too.
+export const isRemoteLabel = (label) => REMOTE.test(String(label || ''))
 // Minutes these cover, with time that overlaps counted once.
 const minsIn = (spans, from, to) => {
   let sum = 0, reach = from

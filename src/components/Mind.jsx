@@ -724,10 +724,20 @@ export function useMindWatch({
   const nightDate = nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
   // The day said back, as it stands now (lib/goodnight.js dayRecap). Time blocks
   // go in too, so one still under way keeps the day from counting as finished.
+  // For the synopsis (dayRecap): how many were ticked on each of the 28 days before, kept per day and plan so it
+  // isn't counted again each minute, and how many days in a row before this one have the finished-day coin.
+  const beforeKept = useRef({})
+  const beforeFor = (date) => {
+    const k = `${date}|${planVer}`, on = scheduledRef.current
+    if (!beforeKept.current[k]) beforeKept.current = { [k]: on ? Array.from({ length: 28 }, (_, i) => on(shiftDay(date, -1 - i)).filter(t => t && !t.block && t.done && !t.assumed).length) : [] }
+    return beforeKept.current[k]
+  }
+  const runBeforeOf = (date) => { let n = 0; for (let d = shiftDay(date, -1); n < 366 && (badges || {})[d]?.full === true; d = shiftDay(d, -1)) n++; return n }
   const recapFor = (date) => {
     const scheduledOn = scheduledRef.current
     const bedMs = askAt(date)
     return dayRecap({
+      before: beforeFor(date), runBefore: runBeforeOf(date),
       date,
       tasks: scheduledOn ? scheduledOn(date) : [],
       checkins,
@@ -987,13 +997,14 @@ export function useMindWatch({
     const next = shiftDay(nightDate, 1), rows = scheduledRef.current ? scheduledRef.current(next) : []
     // To the fire: the medal is saved and the day said back there. With sleep mode off, Bloom opens again after "Sleep tight".
     const fire = () => {
-      const medal = nightParts.includes('coin'), { badge, saysDone } = goodnightCoin(normalizeBadge(badges?.[nightDate]), recap)
-      setTold({ date: nightDate, since: Date.now(), badge, medal, lines: nightParts.includes('day') ? recap.lines : [], finished: nightParts.includes('day') && saysDone, choices: recap.choices,
+      const medal = nightParts.includes('coin'), { badge } = goodnightCoin(normalizeBadge(badges?.[nightDate]), recap)
+      setTold({ date: nightDate, since: Date.now(), badge, medal, choices: recap.choices,
         shortcut: rules.sleepShortcut, alarm: rules.alarmShortcut && upNext ? { name: rules.alarmShortcut, label: upNext.label } : null })
       if (medal) saveBadge(nightDate, badge)
       markAnswered([...(medal ? [] : [`goodnight:${nightDate}`]), ...(sleeps ? [`asleep:${nightDate}`] : [])]); closeBedtime()
     }
-    overlay = <GoodnightSheet key={nightDate} recap={recap.lift ? { ...recap, lift: fill(recap.lift, mind.you) } : recap} parts={nightParts} next={{ date: next, first: firstTomorrow(rows) }}
+    // Tomorrow, briefed the way the morning briefs today: the first thing, then the same path of beads (lib/daybreak.js).
+    overlay = <GoodnightSheet key={nightDate} recap={recap.lift ? { ...recap, lift: fill(recap.lift, mind.you) } : recap} parts={nightParts} next={{ date: next, first: firstTomorrow(rows), beads: dayBeads(rows, now), ahead: aheadFor({ rows, now, day: wxDay(next) }) }}
       prefs={wxPrefs} outfits={mind.outfits} onOutfit={saveOutfit} onSpot={() => setSpotVer(v => v + 1)} onFire={fire}
       onSkip={() => { markAnswered([`goodnight:${nightDate}`]); closeBedtime() }}
       onEdit={() => { closeBedtime(); openDaybreak?.() }} onClose={closeBedtime} />
@@ -1170,7 +1181,14 @@ export function useMindWatch({
   const opened = openKey ? asks.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
   if (!overlay && opened) overlay = <AskClose.Provider value={{ close: () => setOpenKey(null), no: () => { opened.dismiss(); setOpenKey(null) } }}>{opened.sheet}</AskClose.Provider>
   const fire = bye || (told && !overlay ? told : null) || (asleep && !overlay ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : null)
-  if (fire && (!overlay || morningOpen)) overlay = [overlay, <SleepMode key="fire" told={bye ? null : told} nick={mind.you?.nick} onPick={(c) => { const badge = { ...told.badge, ...c }; setTold({ ...told, badge }); saveBadge(told.date, badge) }} onTold={() => setTold(null)} leaving={!!bye} ask={asking && !bye} onYes={upEarly} onNo={() => setAsking(false)} now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={() => { setTold(null); wakeUp() }} />]
+  // The day's little synopsis, behind a tap on the medal hanging by the fire (CampLife.jsx). Vivian (2026-12-28): "Only by
+  // tapping on it when it's by the campfire is the little synopsis available". "Everything you planned is done" only on
+  // today's own recap, never on the saved coin's word, since something may have been unticked since.
+  const synopsisFor = (date) => {
+    const r = recapFor(date), { saysDone } = goodnightCoin(normalizeBadge(badges?.[date]), r)
+    return [...r.lines, ...(saysDone ? [r.streak >= 2 ? `Everything you planned is done, ${r.streak} days in a row.` : 'Everything you planned is done.'] : [])]
+  }
+  if (fire && (!overlay || morningOpen)) overlay = [overlay, <SleepMode key="fire" told={bye ? null : told} nick={mind.you?.nick} synopsis={nightParts.includes('day') ? synopsisFor(fire.date) : null} onPick={(c) => { const badge = { ...told.badge, ...c }; setTold({ ...told, badge }); saveBadge(told.date, badge) }} onTold={() => setTold(null)} leaving={!!bye} ask={asking && !bye} onYes={upEarly} onNo={() => setAsking(false)} now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={() => { setTold(null); wakeUp() }} />]
   else if (overlay && morningOpen) overlay = [overlay]   // kept in the same place, so the fire can go without the morning starting over
   // Every page that draws an outfit can reach your own clothes.
   if (overlay) overlay = <Closet.Provider value={closet}>{overlay}</Closet.Provider>
@@ -1256,7 +1274,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, askBody: rules.askBody, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, askBody: rules.askBody, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, songTags: mind?.songTags || {}, phases: mind?.phases || {}, nightFix: mind?.nightFix || {}, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

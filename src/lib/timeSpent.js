@@ -15,7 +15,7 @@ import { hrs, matchGoal } from './compass.js'
 import { dayKey } from './study.js'
 
 export const SPENT = { mins: 60, days: 2, monthMins: 180, months: 3, back: 6 }
-const LEAVE = /^(sleep|nap|bedtime)\b|\b(wast(e|ed|ing)|nothing|procrastinat\w*|rotting|failed)\b/i
+export const LEAVE = /^(sleep|nap|bedtime)\b|\b(wast(e|ed|ing)|nothing|procrastinat\w*|rotting|failed)\b/i   // also goodnight.js, for the synopsis at the fire
 const back = (key, n) => dayKey(new Date(key + 'T12:00:00').getTime() - n * 86400000)
 const list = (a) => new Intl.ListFormat('en-US').format(a)
 

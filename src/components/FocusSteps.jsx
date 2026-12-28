@@ -407,6 +407,22 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
   const togo = centre && centre.of != null ? centre.of - centre.ran : null
 
   const tapDone = useTwoTaps(() => onFinish(count), onMissed)
+  // The last step ticked while you watch: the ring closes and spins, then the
+  // task is finished (ticked, ending now) and Focus closes to Today, where it
+  // shines and its coin goes in the jar. Nothing left to tap (Vivian, 2026-12-27:
+  // "I just finished a focused event and all it has to give me is an exit
+  // button"). Opened on a task already all done, it only shows it. Exit, or
+  // unticking before the spin is over, leaves it as it is.
+  const wasOpen = useRef(!allDone)
+  useEffect(() => {
+    if (!allDone) { wasOpen.current = true; return }
+    if (!wasOpen.current || preview) return
+    wasOpen.current = false
+    const quick = document.hidden || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const t = setTimeout(() => { if (!alive.current) return; if (onFinish && !taskDone) onFinish(count); else onClose?.() }, quick ? 900 : 3000)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allDone])
   // One row: name, its time, then the circle.
   const row = ({ key, text, done, cur, stepDone = false, inside = null, side, note = '', dot = null, hold = {} }) => (
     <div {...hold} className="fs-row" data-testid="focus-row" data-now={cur ? '' : undefined} data-done={done ? '' : undefined}>
