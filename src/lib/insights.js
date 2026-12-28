@@ -18,6 +18,7 @@ import { isFixed } from './fixed.js'
 import { computeSkills, skillForTopic, entryText, inferSkills } from './skills.js'
 import { computeTopics } from './topics.js'
 import { applyDuring } from './during.js'
+import { breakMins, workedMins } from './focusBreaks.js'
 
 const DATE_KEY_RE = /^(\d{4}-\d{2}-\d{2})_(.+)$/
 
@@ -68,10 +69,11 @@ const startOf = (date, time) => { const at = Date.parse(`${date}T${String(time |
 // topics studied / projects done / skills used even with no hours attached.
 // `start` is when it was planned for, in ms, when that is known: what a mood after it is set beside (lib/moodLinks.js).
 //   log: [{ date, label, tag, storageKey, ts }]
-export function computeActivity({ log = [], commitments = [], recurringTasks = [] }) {
+//   focusRuns: pauses kept from Focus (lib/focusRuns.js). `mins` leaves them out; `span` is start to finish.
+export function computeActivity({ log = [], commitments = [], recurringTasks = [], focusRuns = {} }) {
   const cById = new Map((commitments || []).map(c => [c.id, c]))
   const rById = new Map((recurringTasks || []).map(t => [t.id, t]))
-  const out = []
+  const out = [], counted = new Set()
   for (const e of (log || [])) {
     // Something you removed, moved to another day or didn't get to isn't something you did.
     if (e.tag === 'deleted' || e.tag === 'rescheduled' || /^(rescheduled|skipped|deleted): /i.test(e.label || '')) continue
@@ -81,13 +83,18 @@ export function computeActivity({ log = [], commitments = [], recurringTasks = [
     // The log keeps the day you tapped. Checked off late, it still belongs to the
     // day it was on. One done ahead of its day counts when you tapped it.
     const on = key.match(DATE_KEY_RE)?.[1] || cById.get(key)?.date, date = on && on < tapped ? on : tapped
+    // Checked off twice for the same day is still one time it was done.
+    if (key) { if (counted.has(key + '|' + date)) continue; counted.add(key + '|' + date) }
     // An older one says its time at the front of its name: "8:00 AM — Lab".
-    let from = startOf(date, clock24(e.label)), mins = 0, cat = e.tag || '', title = cleanTitle(e.label || ''), desc = '', subs = '', subList = []
+    let from = startOf(date, clock24(e.label)), mins = 0, span = 0, cat = e.tag || '', title = cleanTitle(e.label || ''), desc = '', subs = '', subList = []
     const c = cById.get(key)
     if (c) {
       if (c.block) continue
       from = { once: true, set: isFixed(c), ...from, ...startOf(c.date, c.time) }
-      mins = c.durationMins || 0; cat = cat || c.cat || ''; if (!title) title = (c.text || '').trim()
+      mins = span = c.durationMins || 0
+      const run = focusRuns[`${c.date}:${c.id}`]
+      if (run && mins && Number.isFinite(from.start)) mins = workedMins(run, from.start, from.start + mins * 60000)
+      cat = cat || c.cat || ''; if (!title) title = (c.text || '').trim()
       desc = c.description || ''; subs = subtaskText(c.subtasks); subList = subtaskList(c.subtasks)
     } else {
       const m = key.match(DATE_KEY_RE)
@@ -97,12 +104,15 @@ export function computeActivity({ log = [], commitments = [], recurringTasks = [
         // A repeating one can be moved for a day, so its usual time only counts when it was checked off after it.
         const at = startOf(m[1], t.time), tap = Date.parse(e.ts)
         from = { repeats: true, ...from, ...(at.start <= tap && tap - at.start < 12 * 3600000 ? at : {}) }
-        mins = t.durationMins || 0; cat = cat || t.cat || t.tag || ''
+        // Finished from Focus, it has the length it had that day.
+        const run = focusRuns[`${m[1]}:${m[2]}`]
+        span = run?.mins || t.durationMins || 0; mins = run?.mins ? Math.max(0, span - breakMins(run, run.startedAt, run.endedAt)) : span
+        cat = cat || t.cat || t.tag || ''
         if (!title) title = (t.title || t.text || '').trim()
         desc = t.note || t.description || ''; subs = subtaskText(t.subtasks); subList = subtaskList(t.subtasks)
       }
     }
-    out.push({ date, mins, cat, title: title || 'Untitled', desc, subs, subList, kind: 'log', ...from })
+    out.push({ date, mins, cat, title: title || 'Untitled', desc, subs, subList, kind: 'log', ...(span !== mins ? { span } : {}), ...from })
   }
   return out
 }

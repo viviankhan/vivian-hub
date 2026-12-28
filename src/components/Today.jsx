@@ -64,6 +64,8 @@ import { NestedStepEntry, NestedStepMenu, SplitOffer } from './NestedStepControl
 import { putStep, takeStep, dropStep, undropStep, restoreStep, orderSteps, orderBack } from '../lib/stepList.js'
 import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, orderNested, orderNestedBack, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
+import { saveFocusRun, useFocusRuns } from '../lib/focusRuns.js'
+import { breakMins, workedMins } from '../lib/focusBreaks.js'
 import { focusSession, putFocusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
@@ -948,7 +950,7 @@ function OpenEndedTimerLine({ task, breaks = null, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null, ate = [], onOpenMeal = null }) {
+function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null, ate = [], onOpenMeal = null }) {
   // A checklist is open until its task is done, then folds up. The 2/2 opens it again.
   const [subOpen, setSubOpen] = useState(!isDone)
   useEffect(() => { setSubOpen(!isDone) }, [isDone])
@@ -983,6 +985,11 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
     timeLine = `${rangeLabel(s, s + task._dur)} ${durParen(task._dur)}`
   } else if (timeMins !== null) {
     timeLine = fmtTimeLabel(timeMins)
+  }
+  // Finished with pauses in it (Focus): how much of that was work.
+  if (isDone && focusRun && task._time && timeLine) {
+    const t = task.openEndedTimer, s = t?.endAt != null ? t.startAt : new Date(`${dateKey}T${String(task._time).slice(0, 5)}:00`).getTime(), e = t?.endAt ?? s + (task._dur || 0) * 60000
+    if (breakMins(focusRun, s, e) >= 1) timeLine += ` · ${durParen(workedMins(focusRun, s, e)).slice(1, -1)} worked`
   }
 
   // Block + pill height scale with the task's duration, so longer tasks visibly
@@ -1606,7 +1613,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
   // the old behaviour of splitting the remainder off as a rescheduled task).
   // `startedAt` is when you tapped Start now (which piece, for a task done in
   // pieces, in `slot`). It is kept apart from the planned time.
-  // Device-local: a focus session lives on one device, so no cloud sync needed.
+  // What's going on now is device-local. The pauses themselves are synced (lib/focusRuns.js).
   const [focusPauses, setFocusPauses] = useState(() => {
     try {
       const all = JSON.parse(localStorage.getItem('bloom_focus_pauses') || '{}')
@@ -1624,6 +1631,27 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     try { window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
   }
   const pauseKeyFor = (task) => `${dateKey}:${task.id}`
+  const focusRuns = useFocusRuns(), sentRuns = useRef({})
+  const keepRuns = (all) => {
+    for (const [k, r] of Object.entries(all || {})) {
+      if (!r?.pauses?.length) continue
+      const is = JSON.stringify([r.startedAt, r.pauses])
+      if (sentRuns.current[k] === is) continue
+      sentRuns.current[k] = is
+      saveFocusRun(k, r).catch(() => { delete sentRuns.current[k] })
+    }
+  }
+  // Once with whatever this device still has from before, an earlier day included.
+  useEffect(() => { try { keepRuns(JSON.parse(localStorage.getItem('bloom_focus_pauses') || '{}')) } catch {} }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { keepRuns(focusPauses) }, [focusPauses])   // eslint-disable-line react-hooks/exhaustive-deps
+  // It's over: its pauses are kept, and it stops being under way here. Gives back how to undo that.
+  const endRun = (key, mins = null) => {
+    const rec = focusPausesNow.current[key]
+    if (!rec) return null
+    saveFocusRun(key, { ...rec, endedAt: rec.pausedAt ?? Date.now(), ...(mins ? { mins } : {}) }).catch(() => {})
+    const n = { ...focusPausesNow.current }; delete n[key]; persistFocusPauses(n)
+    return () => persistFocusPauses({ ...focusPausesNow.current, [key]: rec })
+  }
   // "Not yet" was tapped; and "10 more minutes", kept so a reload doesn't lose it.
   const [notNow, setNotNow] = useState(false)
   const [askLater, setAskLater] = useState(() => { try { const x = JSON.parse(localStorage.getItem('bloom_doing_later')); return x?.at > Date.now() ? x : null } catch { return null } })
@@ -5171,6 +5199,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       : spentMinutes(task._mins, ((rec?.pausedAt ?? Date.now()) - dayStartMs) / 60000, task._dur)
     asOneUndo(() => {
       syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { ...opts, note })
+      const back = endRun(key, mins)
+      if (back) pushUndo?.(`finished “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, back)
       if (mins == null || mins === task._dur) return
       const id = task.id, own = task.isCommitment && (task._slot || !Number.isFinite(timeOverrides['len:' + id]))
       const set = own ? setRowDur(task, mins) : null
@@ -5185,7 +5215,6 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         if (Object.keys(day).length) saveFit(n)
       })
     })
-    if (rec) { const n = { ...focusPausesNow.current }; delete n[key]; persistFocusPauses(n) }
   }
   const handleEndNow = (task, elapsedMins, count = null) => {
     if (!task.isCommitment) { if (!tickedByHand(task)) finishStarted(task, finishedNote(task, count), { keepSteps: true }); closeFocus(task, { ended:true }); return }
@@ -5196,9 +5225,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         const set = setRowDur(task, Math.max(1, Math.round(elapsedMins || 0)))
         if (set) pushUndo?.(`ended “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, set.back)
       }
+      const back = endRun(pauseKeyFor(task))
+      if (back) pushUndo?.(`ended “${task.title || stripTimePrefix(task.label || '') || 'task'}”`, back)
     })
-    const key = pauseKeyFor(task)
-    if (focusPauses[key]) { const n = { ...focusPauses }; delete n[key]; persistFocusPauses(n) }
     closeFocus(task, { ended:true })
   }
 
@@ -5950,7 +5979,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     setTimerBusy(busy => ({ ...busy, [task.id]:true }))
     try {
       if (await updateCommitment(task.id, changes, opts) === false) return false
-      if (focusPausesNow.current[key]) { const next = { ...focusPausesNow.current }; delete next[key]; persistFocusPauses(next) }
+      endRun(key)
       return true
     } finally {
       setTimerBusy(busy => ({ ...busy, [task.id]:false }))
@@ -6567,7 +6596,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
                   notDone={notDoneOf(task)} held={!saidIt(task)} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null} marks={marksOf(task)}
                   elapsed={isToday && task._mins!==null && task._mins<=now}
                   dateKey={dateKey}
-                  pauseData={focusPauses[`${dateKey}:${task.id}`] || null}
+                  pauseData={focusPauses[`${dateKey}:${task.id}`] || null} focusRun={focusRuns[`${dateKey}:${task.id}`] || null}
                   offerStartNow={!!nextUpcomingRow && (task._key||task.id)===(nextUpcomingRow._key||nextUpcomingRow.id)}
                   showNow={nowTaskKey!=null && (task._key||task.id)===nowTaskKey}
                   usualMins={task.subCount>0 ? usualTotalMins(stepTimes.runs, task.id, task.subtasks) : null}

@@ -63,7 +63,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 ## Things Bloom already knows (look here before asking her)
 
 - **Where she is and was:** `visits.js` (stays), `placeStamps.js` (arrivals), `places.js` (saved places), `homeSpot.js`, `travels.js`, `ride.js`, `placeKinds.js`, `placeLog.js`, `placeNames.js`, `dayPath.js`. Names looked up: `placeLookup.js`, `placeLookupPure.js`. Against the plan: `locationCheck.js`, `placeClash.js`, `geofence.js`. From the phone: `placeHooks.js`, `owntracks.js`.
-- **What she's using or hearing:** `usage.js` (apps), `phoneSigns.js` (battery, charging; runs in `place-hook`), `web.js` and `webSync.js` (sites), `music.js`, `genres.js`, `songFeel.js`, `aiTime.js` and `duetActivity.js` (Claude and ChatGPT), `bloomUse.js`, `bloomUsePure.js`, `presence.js`, `absence.js`.
+- **What she's using or hearing:** `usage.js` (apps), `phoneSigns.js` (battery, charging; runs in `place-hook`), `web.js` and `webSync.js` (sites), `music.js`, `genres.js`, `songFeel.js`, `aiTime.js` and `duetActivity.js` (Claude and ChatGPT), pauses in Focus, how long was really worked and what was on around them `focusBreaks.js` (kept by `focusRuns.js`: `saveFocusRun`, `useFocusRuns`), `bloomUse.js`, `bloomUsePure.js`, `presence.js`, `absence.js`.
 - **Work, or off:** `timeOff.js` (at work, remote, off), `workHours.js`, `offWork.js`, `afterWork.js`, `eveningPlan.js`.
 - **Sleep and mornings:** `sleep.js`, `goodnight.js` (bedtime and waking), `morningFit.js`, `firstUp.js`.
 - **What's on any day:** `occurrences.js` (the one schedule), `dayMoves.js` and `dayMovesPure.js` (moved for one day), `occurrenceEdit.js`, `clashes.js`, `doNow.js` (the one thing to do now), `fixed.js`, `dayLayers.js` (what was going on during a task).

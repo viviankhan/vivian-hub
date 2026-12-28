@@ -11,6 +11,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-28',
+    summary: 'Bloom keeps your pauses in Focus, and knows Khan Academy is Khan Academy',
+    changes: [
+      'A finished task with pauses in it now says how much of it you worked, after its times: “8:31 – 9:34 PM (1h 3m) · 48 min worked”. Yesterday’s “shows how long it took” counted the pauses as work.',
+      'Pauses are kept for good and on all your devices. They used to be gone the next day, and since last night’s update, as soon as you finished. If this phone still has some from yesterday, they’re kept too.',
+      'Insights counts the time you worked, without the pauses. After 3 pauses, Mind → More says how many there were, about how long, and which sites or apps were on around them more than while you worked.',
+      'A task named for a site is matched to it, so Insights can say how much of Khan Academy MCAT Prep had Khan Academy on. Videos playing inside a page there count as Khan Academy, not YouTube. That’s likely, not certain, and it says so.',
+      'Something checked off twice for the same day counted twice in Insights. Now it counts once.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Feelings stay in their folders, and Bloom won’t restart while you’re in the middle of something',
     changes: [
