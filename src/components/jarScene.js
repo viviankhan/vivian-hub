@@ -8,13 +8,12 @@
 // makes them hop. What gets in (water, snow, leaves) is jarWeather.js. What the coins are
 // is lib/coinJar.js.
 import { Chain, Polygon, Vec2, World } from 'planck'
+import { COINS, OPAL } from '../lib/coinJar.js'
 import { makeInside } from './jarWeather.js'
 
 const HALF = 56, TALL = 126, NECK = 43, CORNER = 18
 const M = 30, PULL = 2300   // px to a metre of the physics, and how hard things fall, in px/s²
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
-// light, middle, dark for a coin worth 1 to 5: copper, silver, gold, rose gold, opal
-const TONES = [['#ffd9bd', '#d98d5f', '#8a4a28'], ['#ffffff', '#bcc5d2', '#6f7a8a'], ['#fff3b8', '#e8b83a', '#97690a'], ['#ffe6de', '#e59c8c', '#9b5347'], ['#ffffff', '#cfe3f5', '#8d86c4']]
 const SIZE = [12.5, 14, 15.5, 17, 18.5], THICK = .36   // how thick, against its radius
 const LOOK = .42, LS = Math.sin(LOOK), LC = Math.cos(LOOK)   // we look down into the jar this much
 const halfAt = (y) => (y < 94 ? HALF : y > 112 ? NECK : HALF + (NECK - HALF) * (y - 94) / 18)
@@ -120,7 +119,7 @@ export function makeJar() {
     x.lineTo(HALF - CORNER, 2); x.quadraticCurveTo(HALF + 2, 2, HALF + 2, -CORNER); x.lineTo(HALF + 2, -90); x.bezierCurveTo(HALF + 2, -106, NECK, -104, NECK, -114); x.lineTo(NECK, -TALL)
   }
   const coin = (x, c, picked) => {
-    const [hi, mid, low] = TONES[c.worth - 1], r = c.r, p = pose(c), up = p.edge / 2, ry = Math.max(.01, r * p.open)
+    const [hi, mid, low] = COINS[c.worth - 1].tones, r = c.r, p = pose(c), up = p.edge / 2, ry = Math.max(.01, r * p.open)
     x.save(); x.translate(p.x, -c.y); x.rotate(p.turn)
     // Its edge, milled like a real coin's.
     x.beginPath(); x.ellipse(0, up, r, ry, 0, 0, Math.PI); x.lineTo(-r, -up); x.ellipse(0, -up, r, ry, 0, Math.PI, 0); x.closePath()
@@ -129,7 +128,7 @@ export function makeJar() {
     // Its face. The light slides over it as it turns.
     x.translate(0, -up); x.scale(1, Math.max(.001, p.open))
     f = x.createLinearGradient(-r, -r, r, r); f.addColorStop(0, hi); f.addColorStop(clamp(p.lit * .9, .05, .95), mid); f.addColorStop(1, low); x.fillStyle = f; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill()
-    if (c.worth === 5) { const g = x.createConicGradient(c.spin, 0, 0);['#ffc4dc', '#ffe9b0', '#c2f5d8', '#b7dcff', '#d9c4ff', '#ffc4dc'].forEach((q, i) => g.addColorStop(i / 5, q)); x.fillStyle = g } else { f = x.createLinearGradient(r, r, -r, -r); f.addColorStop(0, hi); f.addColorStop(1, mid); x.fillStyle = f }
+    if (c.worth === 5) { const g = x.createConicGradient(c.spin, 0, 0);OPAL.forEach((q, i) => g.addColorStop(i / 5, q)); x.fillStyle = g } else { f = x.createLinearGradient(r, r, -r, -r); f.addColorStop(0, hi); f.addColorStop(1, mid); x.fillStyle = f }
     x.beginPath(); x.arc(0, 0, r * .78, 0, 7); x.fill(); x.strokeStyle = low; x.globalAlpha = .4; x.lineWidth = .8; x.stroke()
     // A small star struck into it.
     x.rotate(c.spin); x.fillStyle = low; x.globalAlpha = .5; x.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * .2 : r * .48, a = i / 10 * Math.PI * 2; x.lineTo(Math.sin(a) * q, -Math.cos(a) * q) } x.closePath(); x.fill(); x.globalAlpha = 1

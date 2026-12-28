@@ -207,7 +207,9 @@ Vivian (2026-12-27), of the grid of condition tiles in the mood sheet: "This is 
 relate to most commons vs least common", "I should be able to add them my fucking self", and "tapping outside the main blob should take it back". So she makes and fills the folders (`ConditionBubbles.jsx`,
 `src/lib/fxFolders.js`); Bloom only ticks what may fit, and nothing moves until Done. She liked those suggestions. To move one, "it should be tap and hold and move like an apple app does w folders": one press, no
 mode to turn on first. No condition is ever left off for room.
-The feelings under a mood were made the same (2026-12-27), from "The mental should be similar to the physical". Seeing them, she said (2026-12-28): "This design sucks. Revert it back to what it was." So feelings are pills again (`FeelingPart` in `DayRail.jsx`), and only conditions are bubbles in folders.
+The feelings under a mood are the same (2026-12-27): "The mental should be similar to the physical", in the "Organization of them". So both use `BubbleFolders`, and a change to one is a change to both. The first version gave each feeling its own cloud shape and face, and she
+had it taken out (2026-12-28). Then: "I want to hold and drag them into folders the same way the medical conditions work, the design from before wasn't bad, it just overwhelmed me HELLA and didn't make sense", as "the clouds had different faces and shapes. These should just be the selected
+cloud shape without faces and the appearance + color modifying effect". So every feeling is the picked mood's cloud with no face (`face={false}` on `MoodCloud`), in its color and with its rain, wind or stars.
 
 ## Things that just happen, and checking on what's going
 
@@ -305,7 +307,8 @@ do "fun things along with the current physics of it". The rules are `src/lib/coi
 discs on a real physics engine (`planck`, loaded with the jar). Then (2026-12-26): "Tonight's medal? I shouldn't see that until the end of the day", and "what happened to
 the whole precious medals purchasing power thing". So by day nothing says which medal it will be. And of a shop Claude added at goodnight: "No it's automatically
 the most expensive you can buy with the merits of the day". "Only the metal. The symbol is predetermined by the day and you can change it", "LIKE BEFORE". So nothing about prices or picking a metal goes on the goodnight page. The jar decides only what the medal is made of. Then (2026-12-27): the metals "shouldn't take away the joys of those
-colorful medals", so the metal is only the rim and the face is the day's own color; and the glowing ones (the 13th and 25th) "are for like special or productive days": everything planned done, or `isGrand`. What she says a task counts for is kept by its name (`worth` in the mind).
+colorful medals", so the metal is only the rim and the face is the day's own color; and the glowing ones (the 13th and 25th) "are for like special or productive days": everything planned done, or `isGrand`. What she says a task counts for is kept by its name (`worth` in the mind). Then (2026-12-28), of that pick: "It better be
+remembering these selections and applying them to similar events", and "it only has 3 circles but there's gold, silver, copper, and whatever that is". So what she picks goes for similar tasks too (`likeHers` in `coinJar.js`), and the pick is the five coins themselves (`COINS`).
 
 Then (2026-12-27), of finished tasks still sitting in the Anytime list at the top: "Those completed anytime tasks should go behind the jar at the bottom". So today's go under the jar's canvas (`useBehindJar` in
 `Ground.jsx`), as the same rows; they can sink into the snow, "Selecting the list of tasks Pops out", centered ("Center it smh"), and there a tap edits one. "The jar should be in front of the tasks": out or not, the list never covers the jar. Then: "the jar is higher up" with the box behind it, so the ground under the jar always comes up to `HIGH`. "Didn't get to it" ones stay in the list, and so do another day's, as the jar is today's.

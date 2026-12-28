@@ -1,5 +1,5 @@
 // The coin jar (lib/coinJar.js): what counts, how much, and what it buys.
-import { STUFFS, coinsFrom, isGrand, jarOf, pricesFor, stuffRank, usualTotal, worthOf } from '../src/lib/coinJar.js'
+import { COINS, STUFFS, likeHers, coinsFrom, isGrand, jarOf, pricesFor, stuffRank, usualTotal, worthOf } from '../src/lib/coinJar.js'
 import { dayRecap, goodnightCoin, normalizeBadge } from '../src/lib/goodnight.js'
 let pass = 0, fail = 0
 const eq = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) { pass++; console.log('  ok  ', n) } else { fail++; console.log('  FAIL', n, JSON.stringify(a), 'not', JSON.stringify(b)) } }
@@ -9,6 +9,13 @@ eq('meds, a set time and a long task count more', [worthOf(t('Meds', { dose: tru
 const goal = (x) => ['Thesis', 'Gym'].indexOf(x.title)
 eq('her goals, the first one most', [worthOf(t('Thesis'), { goal }), worthOf(t('Gym'), { goal }), worthOf(t('Dishes'), { goal })], [3, 2, 1])
 eq('what she said wins', [worthOf(t('Dishes'), { hers: { dishes: 5 } }), worthOf(t('Meds', { dose: true }), { hers: { meds: 1 } })], [5, 1])
+{ const hers = { 'khan academy mcat prep': 5, lunch: 1, 'noah’s arc movie w mom (copy)': 1 }, g = (x) => (/mcat/i.test(x.title) ? 1 : -1)
+  eq('like what she said: same words, or a word and the goal', ['MCAT prep', 'MCAT study', 'Noah’s Arc movie w mom', 'Breakfast'].map(x => likeHers(x, hers, g)), [5, 5, 1, 1])
+  eq('not like it', ['Shower', 'Bloom dev', 'Bus ride', 'Call mom', ''].map(x => likeHers(x, hers, g)), [null, null, null, null, null])
+  eq('a word in common is not enough by itself', likeHers('MCAT study', hers), null)
+  eq('her own word for it still wins', worthOf(t('MCAT prep'), { hers: { ...hers, 'mcat prep': 2 }, goal: g }), 2)
+  eq('the closest one counts', likeHers('Walk Prince again', { 'walk prince': 4, 'walk home': 1 }), 4)
+  eq('five coins', COINS.length, 5) }
 eq('never over five', worthOf(t('Thesis', { dose: true, stays: true, endMs: at(12) }), { goal }), 5)
 eq('only what was ticked, once', coinsFrom([t('A'), t('A'), t('B', { done: false }), t('C', { assumed: true }), t('D', { block: true })]).map(c => c.id), ['A'])
 eq('her usual day', [usualTotal([10, 0, 20, 0, 12, 14]), usualTotal([30]), usualTotal([])], [13, 12, 12])

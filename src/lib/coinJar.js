@@ -6,6 +6,16 @@
 // the medal's rim is made of; its symbol and its day's color stay as they are
 // (lib/goodnight.js). Pure: tests/coinJar.test.mjs.
 
+import { isPlainMeal, tokens } from './predictLabel.js'
+
+// The five coins, for a task that counts 1 to 5, each with its light, middle and dark.
+// The jar draws them (components/jarScene.js) and tapping one offers all five (Ground.jsx).
+export const COINS = [
+  { name: 'Copper', tones: ['#ffd9bd', '#d98d5f', '#8a4a28'] }, { name: 'Silver', tones: ['#ffffff', '#bcc5d2', '#6f7a8a'] }, { name: 'Gold', tones: ['#fff3b8', '#e8b83a', '#97690a'] },
+  { name: 'Rose gold', tones: ['#ffe6de', '#e59c8c', '#9b5347'] }, { name: 'Opal', tones: ['#ffffff', '#cfe3f5', '#8d86c4'] },
+]
+export const OPAL = ['#ffc4dc', '#ffe9b0', '#c2f5d8', '#b7dcff', '#d9c4ff', '#ffc4dc']   // the colors in an opal's face
+
 // What a medal can be made of, cheapest first. `at` is the share of a usual day of hers.
 export const STUFFS = [
   { id: 'copper', name: 'Copper', at: .12 }, { id: 'silver', name: 'Silver', at: .3 }, { id: 'gold', name: 'Gold', at: .5 },
@@ -21,12 +31,33 @@ export const GRAND = 'moonstone'
 export const isGrand = (id) => stuffRank(id) >= stuffRank(GRAND)
 
 export const worthKey = (title) => String(title || '').toLowerCase().replace(/\s+/g, ' ').trim()
-// How much a finished task counts, 1 to 5: what she said, if she did (tap the coin).
+// What she said about things like this one. Vivian (2026-12-28), of the coins she picks:
+// "It better be remembering these selections and applying them to similar events."
+// Most of the same words, or one plain meal and another, is alike. Failing that, a word in
+// common and the same goal ("MCAT study" and "Khan Academy MCAT Prep"). The closest
+// ones count, and when they differ, the middle of them. null when nothing is like it.
+export function likeHers(title, hers, goal = () => -1) {
+  const mine = tokens(title), meal = isPlainMeal(title)
+  let top = 0, near = [], kin = []
+  for (const [name, said] of Object.entries(hers || {})) {
+    const n = Number(said); if (!(n >= 1 && n <= 5)) continue
+    const its = tokens(name), both = its.filter(w => mine.includes(w)).length
+    const alike = both ? 2 * both / (its.length + mine.length) : meal && isPlainMeal(name) ? .6 : 0
+    if (alike > .5) { if (alike > top) { top = alike; near = [] } if (alike === top) near.push(n) }
+    else if (both) kin.push([name, n])
+  }
+  if (!near.length && kin.length) { const g = goal({ title }); if (g >= 0) near = kin.filter(([name]) => goal({ title: name }) === g).map(([, n]) => n) }
+  return near.length ? Math.round(near.reduce((a, b) => a + b, 0) / near.length) : null
+}
+// How much a finished task counts, 1 to 5: what she said, if she did (tap the coin),
+// about it or else about something like it.
 // Otherwise from what Bloom knows: meds, a set time or a person or a place, one of
 // her goals (the first one most), and how long it takes.
 export function worthOf(t, { hers = {}, goal = () => -1 } = {}) {
   const said = Number(hers?.[worthKey(t.title)])
   if (said >= 1 && said <= 5) return Math.round(said)
+  const like = likeHers(t.title, hers, goal)
+  if (like) return like
   const mins = Number.isFinite(t.startMs) && Number.isFinite(t.endMs) ? (t.endMs - t.startMs) / 60000 : 0
   const at = goal(t)   // where it comes in her own order of goals, 0 first
   return Math.min(5, 1 + (t.dose ? 2 : 0) + (t.stays ? 1 : 0) + (at === 0 ? 2 : at > 0 ? 1 : 0) + (mins >= 45 ? 1 : 0) + (mins >= 120 ? 1 : 0))
