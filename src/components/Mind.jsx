@@ -75,7 +75,7 @@ import { normalizeMind, pruneMind, missedTasks, moodLogged, isStudy, nextPrompt,
 import { patternSnoozeKey } from '../lib/patterns.js'
 import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
-import { walkName, loggedTitle } from '../lib/walkName.js'
+import { walkName, loggedTitle, plannedWalk } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
 import { asleepNow, campOpen, goodnightCoin, morningReady, wakeFor, goodnightDue, zzzFromMs, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
@@ -570,7 +570,12 @@ export function useMindWatch({
       // happened, the same as named app time, so the timeline shows the bus
       // ride and what you were doing in an app during it sits with it, not
       // alone as if you had been at your desk.
-      if (addTask) {
+      // A walk the phone saw while a walk you planned was on (Walk/Jog, ticked)
+      // is that walk, not a second "Walk" under it (plannedWalk, lib/walkName.js).
+      // Vivian (2026-12-28): "there's no way for me to make those first 2 tasks in
+      // the app". The time log below still keeps what the phone saw.
+      const planned = a.title === 'Walk' && scheduledRef.current ? plannedWalk(a, scheduledRef.current(a.date) || []) : null
+      if (addTask && !planned) {
         const d = new Date(a.start), hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
         const icon = { 'Bus ride': 'glyph:bus', 'Car ride': 'glyph:car', 'Walk': 'glyph:walk' }[a.title]
         // A walk takes the name you give your walks: "Walk Prince" (lib/walkName.js).
