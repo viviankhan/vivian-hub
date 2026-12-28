@@ -53,6 +53,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
 | Log a photo of anything | The blob's Photo (in the bubble it shares with food), `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
 | Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |
+| Say what she did in time that's gone by (Log time so far, Log what happened) | The task sheet, set to that stretch and saved as done: `fillGap` in `Today.jsx` | Never the mood sheet; how she felt is the blob's |
 | Rate a song | `FeelSheet` in `NowPlaying.jsx` | |
 | Say what she did in an app | `AppAskSheet` in `Mind.jsx` | It becomes a finished task at that time |
 | Say which days a stretch covered | `StretchCalendar.jsx` | Used by the blob's catch-up sheet |

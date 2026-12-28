@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Log time so far logs what you did',
+    changes: [
+      '“Log time so far” and “Log what happened” on a break opened the mood sheet. Now they open the normal add sheet, already set to that stretch, with Saved tasks at the top. What you save is checked off.',
+      'Tapping the length of a break does the same. Moods are still in the blob, or hold the line beside the timeline at the time you mean.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'Components: one question about which days, on Save',
     changes: [
       'The “This and future days” box under Components is gone. Save asks which days, the same as for anything else that repeats: just this event, or this and all future ones. The box also did nothing if you ticked it after adding a component.',

@@ -139,7 +139,6 @@ export default function DayRail({
   countWaiting, onReleaseDays,
   dateKey = dayKey(), isToday = true,
   media = null,
-  gapMoment = null,
   pushUndo = null, asOneUndo = (run) => run(),
   momentLogged = null,   // (was, next) says what was just saved, with Undo (App.jsx)
   onEditMoment = null,   // ({ checkinId }) opens the full form on a mood already saved
@@ -304,15 +303,6 @@ export default function DayRail({
   // the past counts: there is nothing to log about an hour that hasn't come.
   const [lineHold, setLineHold] = useState(null)   // { y, min, y2, min2 } in viewport px while held
   const [preset, setPreset] = useState(null)       // { start, end } handed to the sheet a hold opened
-  // The timeline's explicit gap action opens the same manual logger, with
-  // the elapsed start/end and no invented mood or activity.
-  useEffect(() => {
-    if (!gapMoment || gapMoment.dateKey !== dateKey) return
-    setMenu(false); setMoodDetail(null)
-    setPreset({ start: gapMoment.start, end: gapMoment.end, fromGap: true })
-    setSheet('mood')
-  }, [gapMoment]) // a new tap, not a change of the viewed day, opens it
-
   const live = useRef({})
   live.current = { nowMs, dayStartMs, isToday, timeMap, busy: !!(menu || sheet || moodDetail) }
   useEffect(() => {
@@ -966,9 +956,9 @@ export default function DayRail({
               isToday && campfire && { id: 'fire', icon: 'flame', testId: 'rail-fire', label: 'Sit by the campfire', onClick: () => { closeAll(); campfire.visit() } },
             ].filter(Boolean)} />
           )}
-          {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end + '/' + !!preset.fromGap : 'manual'} onClose={closeAll} onLog={logMoment}
+          {sheet === 'mood' && <MomentSheet key={preset ? preset.start + '/' + preset.end : 'manual'} onClose={closeAll} onLog={logMoment}
             timed={!!preset} isToday={isToday} dayName={dayLabel(dateKey)}
-            initialStart={preset?.start} initialEnd={preset?.end} fromGap={!!preset?.fromGap}
+            initialStart={preset?.start} initialEnd={preset?.end}
             emotions={emotionOptions} {...editEmotions} checkins={checkins}
             effects={effectList} episodes={episodes} byId={byId}
             onEndEffect={(id) => endStatus(id)} onRateEffect={rateStatus} onAddEffect={addEffect} onDeleteEffect={deleteEffect}
@@ -1251,14 +1241,14 @@ function WordsSheet({ ask, onSave, onClose }) {
 
 export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options = [], checkins, onAddEmotion, onDeleteEmotion, onEditEmotions,
   effects = [], episodes = [], byId, onEndEffect, onRateEffect, onAddEffect, onDeleteEffect, onEditEffects, inSheet = false,
-  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, fromGap = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
+  initialStart = '', initialEnd = '', draft: controlledDraft, onDraftChange, retrospective = false, moodOnly = false, onClose, saveLabel = '', title: asked = '', sub = '', pics = [], begin = null }) {
   const sheetRef = useRef(null)
   const aboveKeys = useAboveKeyboard(sheetRef)
   useEffect(() => { if (!inSheet) sheetRef.current?.focus({ preventScroll: true }) }, [inSheet])
   const [start, setStart] = useState(() => initialStart || nowHHMM())
   const [end, setEnd] = useState(initialEnd || '')
   const [localDraft, setLocalDraft] = useState(() => ({ ...emptyMoment, ...begin }))
-  const [noting, setNoting] = useState(!!controlledDraft?.note || fromGap)
+  const [noting, setNoting] = useState(!!controlledDraft?.note)
   const values = controlledDraft ?? localDraft
   const change = (patch) => (onDraftChange ?? setLocalDraft)(prev => ({ ...prev, ...patch }))
   const { mood, fine, health, energy, emotions, note, photos, conditions } = { ...emptyMoment, ...values }
@@ -1305,7 +1295,7 @@ export function MomentSheet({ onLog, timed, isToday, dayName, emotions: options 
           {!noting
             ? <button className="rail-addnote" data-testid="mood-why" onClick={() => setNoting(true)}>＋ Why? (optional)</button>
             : <>
-                <textarea className="rail-note" autoFocus={!fromGap && !(asked && controlledDraft)} placeholder={fromGap ? "What were you doing? (optional)" : "What's behind this feeling? (only if you want to)"} value={note} onChange={e => change({ note: e.target.value })} rows={2} />
+                <textarea className="rail-note" autoFocus={!(asked && controlledDraft)} placeholder="What's behind this feeling? (only if you want to)" value={note} onChange={e => change({ note: e.target.value })} rows={2} />
                 <PhotoPicker photos={photos} onChange={photos => change({ photos })} label="Add a photo" />
               </>}
         </>
