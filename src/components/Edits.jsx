@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'A step in Focus starts from zero when you start it',
+    changes: [
+      'Tap a step to start it and its clock starts now. The step you were on keeps nothing unless it was ticked. Before, the seconds Focus had run on Floss while you added Shower from the side tab stayed on Floss, so after the shower it “started” at 0:43.',
+      'Opening a ticked step again works the same way: the step the clock had moved on to keeps nothing.',
+      '“Not yet” to “Are you flossing right now?” now restarts that step: the nine minutes it had run are forgotten, and its clock waits at 0:00, saying “not yet”. It starts when you tap Start on that check-in, say Yes to the next one, tap the step in Focus, or open Focus again.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Bloom keeps your pauses in Focus, and knows Khan Academy is Khan Academy',
     changes: [
       'A finished task with pauses in it now says how much of it you worked, after its times: “8:31 – 9:34 PM (1h 3m) · 48 min worked”. Yesterday’s “shows how long it took” counted the pauses as work.',

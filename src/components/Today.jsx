@@ -69,7 +69,7 @@ import { breakMins, workedMins } from '../lib/focusBreaks.js'
 import { focusSession, putFocusSession } from './FocusSteps.jsx'
 import { deepForWhite } from '../lib/focusColor.js'
 import { dbGet, dbSet, getStepTimes, setStepTimes, getStudyTimes, setStudyTimes, STEP_TIMES_EVENT, currentStorageUser } from '../lib/storage.js'
-import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins } from '../lib/stepTimer.js'
+import { seriesOf, addRun, putStudyTime, usualTotalMins, timeLeft, stepTime, fmtLeft, subKey, recordedChecklistMs, stepPlans, liveLengthMins, notStarted, startOn } from '../lib/stepTimer.js'
 import TimeField from './TimeField.jsx'
 import { setItemReminders, setExtraReminders, notifyAssistantReady } from '../lib/notifications.js'
 import { driftReminders, driftWords, notYet, lateNow, laterReminder, LATER_MINS } from '../lib/drift.js'
@@ -3703,6 +3703,16 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     if (settled(t) || (sid && (!step || answered(t, sid, step))) || (cid && (!sub || answered(t, subKey(sid, cid), sub, step.done)))) return null
     return { t, sid, cid, text: sub?.text || step?.text || t.title || stripTimePrefix(t.label || '') }
   }
+  // The step's clock in Focus, from the answer (lib/stepTimer.js): "Not yet"
+  // forgets what it ran and waits at 0:00; "Yes" or Start runs it from now.
+  // Not while the task is on a break: Resume there starts it.
+  const stepClock = (t, sid, cid, answer) => {
+    if (!sid) return
+    const k = pauseKeyFor(t), sess = focusSession(k), key = cid ? subKey(sid, cid) : sid
+    if (!sess) return
+    const next = answer === 'notYet' ? notStarted(sess, key) : focusPauses[k]?.pausedAt ? sess : startOn(sess, key, Date.now())
+    if (next !== sess) putFocusSession(k, next)
+  }
   const doingSheet = (() => {
     const x = askedAbout(doing)
     if (!x) return null
@@ -3714,7 +3724,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
         late: lateNow({ now: Date.now(), bedAt: sleepPlan?.bedAt, firstStart: sleepPlan?.firstStart, night: !!campfire }) })
       const later = () => { const at = { key: doing, at: Date.now() + LATER_MINS * 60000 }; close(); setAskLater(at); try { localStorage.setItem('bloom_doing_later', JSON.stringify(at)) } catch {} }
       const missed = () => { close(); if (sid) markAt(t, cid ? subKey(sid, cid) : sid, false)?.set(text, true); else markNotDone(t, true) }
-      const begin = () => { close(); openFocus(t) }, bed = r.bed && bedtime?.start
+      const begin = () => { close(); stepClock(t, sid, cid, 'yes'); openFocus(t) }, bed = r.bed && bedtime?.start
       return <PromptSheet key="not-yet" title={r.say} sub={r.seen} testId="doing-next" onClose={close}>
         {bed ? <button type="button" className="rail-log" data-testid="next-bed" onClick={() => { close(); bedtime.start({ ask: false }) }}>Goodnight</button>
           : <button type="button" className="rail-log" data-testid="next-start" onClick={begin}>Start {text}</button>}
@@ -3733,10 +3743,10 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       else syncToggle(t.id, t.title || t.label, t.tag, t.isCommitment ? null : dateKey, true)
     }
     return <PromptSheet key="doing" title={driftWords(text)} testId="doing-sheet" onClose={close}>
-      <button type="button" className="rail-log" data-testid="doing-yes" onClick={close}>Yes</button>
+      <button type="button" className="rail-log" data-testid="doing-yes" onClick={() => { stepClock(t, sid, cid, 'yes'); close() }}>Yes</button>
       <div className="mind-links">
         <button type="button" className="mind-link" data-testid="doing-did" onClick={did}>Already did</button>
-        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => setNotNow(true)}>Not yet</button>
+        <button type="button" className="mind-link" data-testid="doing-not" onClick={() => { stepClock(t, sid, cid, 'notYet'); setNotNow(true) }}>Not yet</button>
       </div>
     </PromptSheet>
   })()

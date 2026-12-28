@@ -346,6 +346,37 @@ export function switchTo(sess, key, now, paused = false) {
   const next = { ...b, cur: key, since: key && !paused ? now : null }
   return key && !paused ? markObservedStart(next, key, now) : next
 }
+// You tapped a different step, or opened a ticked one again: it starts from
+// now. The one you were on, if it isn't ticked, keeps nothing: you weren't
+// doing it. (Adding Shower from the side tab took 43 seconds that ran on
+// Floss, the step Focus had opened on; when Shower was ticked, Floss "started"
+// at 0:43. 2026-12-28.) A step you tick keeps its time, as always.
+export function moveTo(sess, key, now, paused = false) {
+  const leaving = sess.cur && sess.cur !== key && sess.done[sess.cur] == null
+  return switchTo(leaving ? dropOpen(sess, sess.cur) : sess, key, now, paused)
+}
+// Forget what ran on an open key: its time, and that it ever started.
+function dropOpen(sess, key) {
+  const { [key]: _t, ...acc } = sess.acc || {}
+  const { [key]: _f, ...firstAt } = sess.firstAt || {}
+  return { ...sess, acc, firstAt, since: null }
+}
+// Is `key` (a step, or step/sub) the one being timed, or the step it sits in?
+const timing = (sess, key) => !!sess?.cur && (sess.cur === key || sess.cur.startsWith(key + '/'))
+// "Not yet", to a check-in about the step being timed: you hadn't started it, so
+// nothing it ran was it, and its clock waits at 0:00 until you start it (Start
+// on the check-in, "Yes" to the next one, tapping the step, or opening Focus
+// again). Vivian (2026-12-28), nine minutes into Floss: "I confessed not yet
+// ... and it DIDNT RESTART THE 9 minute flossing timer".
+export function notStarted(sess, key) {
+  if (!timing(sess, key) || sess.done[sess.cur] != null) return sess
+  return dropOpen(sess, sess.cur)
+}
+// "Yes" (or Start) to a check-in about the step being timed: its clock runs from
+// now if it was waiting. Any other step: nothing changes.
+export function startOn(sess, key, now) {
+  return timing(sess, key) ? resume(sess, now) : sess
+}
 export function pause(sess, now) { const b = bank(sess, now); return { ...b, since: null } }
 export function resume(sess, now) {
   return sess.cur && sess.since == null ? markObservedStart({ ...sess, since: now }, sess.cur, now) : sess

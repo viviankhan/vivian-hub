@@ -138,6 +138,38 @@ s = { ...s, done: { ...s.done, b: T.stepTime(s, 'b', ['x', 'y'], 590000) } }
 eq('ticking the step itself moves past all of it', T.nextKey(s, steps), 'c')
 
 
+console.log('\n— tapping another step —')
+// Focus opened on Floss. 43 seconds later Shower was added from the side tab and tapped.
+const routine = [{ id: 'shower' }, { id: 'dental', subs: [{ id: 'floss' }, { id: 'rinse' }] }]
+let m = T.switchTo(T.emptySession(), 'dental/floss', 0)
+m = T.moveTo(m, 'shower', 43 * S)
+eq('the step you were on keeps nothing: you weren\'t doing it', [T.timeOn(m, 'dental/floss', 43 * S), m.firstAt?.['dental/floss'] ?? null], [0, null])
+eq('the one you tapped starts now', [m.cur, T.timeOn(m, 'shower', 50 * S)], ['shower', 7 * S])
+m = T.bank(m, 2074 * S)
+m = { ...m, done: { ...m.done, shower: T.timeOn(m, 'shower', 2074 * S) } }
+m = T.switchTo(m, T.nextKey(m, routine), 2074 * S)
+eq('after the shower, Floss starts at 0:00, not 0:43', [m.cur, T.timeOn(m, 'dental/floss', 2074 * S)], ['dental/floss', 0])
+let k = T.switchTo(T.emptySession(), 'a', 0)
+k = { ...T.bank(k, 60 * S), done: { a: 60 * S } }
+k = T.moveTo(k, 'b', 60 * S)
+eq('a ticked step keeps its time when you move on', T.timeOn(k, 'a', 100 * S), 60 * S)
+const pm = T.moveTo(T.switchTo(T.emptySession(), 'a', 0), 'b', 10 * S, true)
+eq('on a break, the tapped step waits', [pm.cur, pm.since], ['b', null])
+eq('tapping the step already running changes nothing', T.moveTo(k, 'b', 70 * S).acc.b ?? 0, 10 * S)
+
+console.log('\n— "Not yet" to a check-in —')
+// Nine minutes ran on Floss after the shower; "Are you flossing right now?" "Not yet."
+let ny = T.switchTo(T.emptySession(), 'dental/floss', 0)
+ny = T.notStarted(ny, 'dental/floss')
+eq('Floss forgets the nine minutes and waits at 0:00', [ny.cur, ny.since, T.timeOn(ny, 'dental/floss', 9 * M)], ['dental/floss', null, 0])
+eq('asked about the step it sits in: the same', T.notStarted(T.switchTo(T.emptySession(), 'dental/floss', 0), 'dental').since, null)
+const other = T.switchTo(T.emptySession(), 'dental/floss', 0)
+eq('about another step: nothing changes', T.notStarted(other, 'shower'), other)
+ny = T.startOn(ny, 'dental/floss', 10 * M)
+eq('"Yes" (or Start) starts it from now', [ny.since, T.timeOn(ny, 'dental/floss', 12 * M)], [10 * M, 2 * M])
+eq('"Yes" about another step starts nothing', T.startOn(T.notStarted(other, 'dental'), 'shower', M).since, null)
+eq('"Yes" while it runs changes nothing', T.startOn(ny, 'dental/floss', 11 * M), ny)
+
 const t0 = Date.parse('2026-12-10T23:50:00Z')
 const first = T.switchTo(T.emptySession(), 'walk/x', t0)
 const stopped = T.pause(first, t0 + 10 * M)

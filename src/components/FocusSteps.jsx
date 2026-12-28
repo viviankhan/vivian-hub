@@ -23,7 +23,7 @@ import { StepScope, NestedStepRows } from './NestedStepControls.jsx'
 import {
   usualTime, ENOUGH_RUNS, fmtLeft, subKey, emptySession,
   startShares, stepPlans, recordedChecklistMs,
-  timeOn, stepTime, observedStepStart, nextKey, switchTo, pause, resume, bank,
+  timeOn, stepTime, observedStepStart, nextKey, switchTo, moveTo, startOn, pause, resume, bank,
 } from '../lib/stepTimer.js'
 
 const SAVE = (k) => `bloom_focus_steps_${k}`
@@ -39,10 +39,14 @@ function saveSession(k, v) {
 // The saved session for a task, for other screens to read (null if none).
 export const focusSession = (k) => loadSession(k)
 // Put a session back as it was (null: there was none), for Undo.
+// Also for a check-in answered on Today ("Not yet", "Yes"): an open Focus takes it.
 export const putFocusSession = (k, v) => {
-  if (v) { saveSession(k, v); return }
-  try { localStorage.removeItem(SAVE(k)) } catch {}
-  try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
+  if (v) saveSession(k, v)
+  else {
+    try { localStorage.removeItem(SAVE(k)) } catch {}
+    try { window.dispatchEvent(new CustomEvent('bloom-focus-steps', { detail: { key: k } })) } catch {}
+  }
+  try { window.dispatchEvent(new CustomEvent('bloom-focus-steps-put', { detail: { key: k } })) } catch {}
 }
 
 // #rrggbb → [r,g,b]; anything else falls back to Bloom's teal.
@@ -109,6 +113,13 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
   const looking = useRef(preview)
   looking.current = preview
   useEffect(() => () => { if (!looking.current) saveSession(sessionKey, pause(latest.current, Date.now())) }, [sessionKey])
+  // Today changed the saved session (a check-in's "Not yet" or "Yes", or Undo
+  // took a start back): this screen takes it as it is.
+  useEffect(() => {
+    const on = (e) => { if (e.detail?.key !== sessionKey || looking.current) return; const v = loadSession(sessionKey); if (v) setSess(v) }
+    window.addEventListener('bloom-focus-steps-put', on)
+    return () => window.removeEventListener('bloom-focus-steps-put', on)
+  }, [sessionKey])
   // Follow the pause button: bank the time at the moment it was paused.
   const wasPaused = useRef(paused)
   useEffect(() => {
@@ -326,6 +337,7 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
   // Open a ticked step (or sub-step) again: it comes off the done list, its
   // clock picks up from the time it had, and the box on the day is unticked.
   // Only that one: its step, if ticked, stays ticked and the clock stays put.
+  // The step the clock had moved on to keeps nothing (moveTo): you weren't on it.
   const reopen = (key) => {
     const at = Date.now()
     let s = bank(sess, at)
@@ -337,9 +349,19 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
     s = { ...s, done }
     if (subId && onSubUndo && (st?.subs.find(c => c.id === subId)?.done)) onSubUndo(stepId, subId)
     if (!subId && onStepUndo) onStepUndo(stepId)
-    setSess(subId && stepWasDone ? s : switchTo(s, key, at, paused))
+    setSess(subId && stepWasDone ? s : moveTo(s, key, at, paused))
   }
-  const pick = (key) => { if (!leftKeys.split(',').includes(key) && key !== sess.cur && sess.done[key] == null) setSess(s => switchTo(s, key, Date.now(), paused)) }
+  // The clock on the step is stopped at 0:00 after "Not yet" to a check-in, with
+  // no break on: it waits for you to start it.
+  const waiting = !paused && !!sess.cur && sess.since == null
+  // Tap a step's name to start it: its clock starts now, and the one you were on
+  // keeps nothing unless it was ticked (moveTo). On the step whose clock is
+  // waiting after "Not yet", the tap starts it.
+  const pick = (key) => {
+    if (leftKeys.split(',').includes(key) || sess.done[key] != null) return
+    if (key === sess.cur) { if (waiting) setSess(s => startOn(s, key, Date.now())); return }
+    setSess(s => moveTo(s, key, Date.now(), paused))
+  }
 
   const centre = (() => {
     if (allDone || !sess.cur) return null
@@ -398,7 +420,7 @@ export default function FocusSteps({ markAt = null, onMissed = null, shelf = nul
             {centre.parent && <div className="fs-parent" data-testid="focus-parent-label" title={centre.parent}>Subtask of {centre.parent}</div>}
             <div className="fs-name" data-testid="focus-current-name" title={centre.name}>{centre.name}</div>
             <div className="fs-time" data-testid="step-countdown" style={{ opacity: onBreak ? .55 : 1 }}>{fmtLeft(Math.abs(togo ?? centre.ran))}</div>
-            <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : togo == null ? 'so far' : togo < 0 ? 'over' : 'left'}</div>
+            <div className="fs-word" data-testid="step-clock-word">{onBreak ? '❚❚ paused' : waiting ? 'not yet' : togo == null ? 'so far' : togo < 0 ? 'over' : 'left'}</div>
           </> : allDone && <>
             <div className="fs-end" data-testid="focus-current-name" role="status">{!openCount ? 'All done' : repeating ? 'Routine finished' : 'Task finished'}</div>
             {openCount > 0 && <div className="fs-word" data-testid="focus-parent-label">{count.ticked} of {count.total} steps ticked</div>}
