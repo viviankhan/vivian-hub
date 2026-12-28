@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Insights stopped making Bloom stutter',
+    changes: [
+      'You said: “BLOOM IS SUPER JITTERY … ITS LAGGING SO BAD”. It was the last change. With every record now read, the search for patterns took about ten times longer, and it was being run again every time anything on the screen changed, on the same thread that draws it. Sorry.',
+      'The search now runs in the background, off the thread that draws the screen, so Insights can take its time without anything else waiting on it. The last result stays up until the new one is ready.',
+      'It is also much shorter: a pair whose difference is too small to ever be shown isn’t put through the shuffle test any more (it still counts as one more thing tried), a family of named columns (each song effect, each goal’s minutes) adds at most its six most-recorded names, and a phase you named is read as a condition of the day, not as something a day leads to.',
+      'An empty field no longer counts as a change, so the patterns aren’t worked out again for nothing.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Insights reads everything Bloom keeps',
     changes: [
       'The patterns in Insights now read every record Bloom has, not only the phone, moods, tasks and weather. New in the day table: the stars and effects you give songs (soothed, lifted, agitated…), songs you tagged manic or depressive, the days you named yourself, how far your timed steps ran over their plan, minutes worked in Focus and how many pauses, time in Bloom, calories, caffeine and added sugar from the food log, money out from Records, days off and remote days, minutes on the move and on foot, timed study, minutes on each goal, and how full the moon was.',

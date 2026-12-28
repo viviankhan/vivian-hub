@@ -28,7 +28,8 @@ import { placeAnswer } from '../lib/placeAnswer.js'
 import { buildIndex } from '../lib/searchIndex.js'
 import { gatherRecallData } from '../lib/recallData.js'
 import { getThoughts, getTimeLogs, getNotes, getTrackerEntries, getTrackerFolders, getVacations, getStudyTimes } from '../lib/storage.js'
-import { tripMode } from '../lib/ride.js'
+import { getRoutes, tripMode } from '../lib/ride.js'
+import { studyOffThread } from '../lib/studyWorker.js'
 import { listPapers, papersAvailable } from '../lib/papers.js'
 import { getSavedPlaces } from '../lib/places.js'
 import { emotionMeta } from '../lib/wellness.js'
@@ -142,13 +143,19 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
 
   // The scientist reads everything once it is all loaded. Its theories are kept
   // in the account, so each is tested on the same terms on every device.
-  const portrait = useMemo(() => {
-    if (!blob || !recall || !whole) return null
+  // The study runs off the main thread (lib/studyWorker.js), so the screen never
+  // freezes while the records are read. The last portrait stays up until the new one
+  // is ready; an answer to an older question is dropped.
+  const [portrait, setPortrait] = useState(null), job = useRef(0)
+  useEffect(() => {
+    if (!blob || !recall || !whole) { setPortrait(null); return }
     const work = (recurringTasks || []).find(t => t.block && t.location?.name)?.location?.name || ''
-    try {
-      return study({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, feelChoices, songTags, phases, nightFix, focusRuns, vacations: recall.vacations, studyTimes: recall.studyTimes, modeOf: tripMode, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders, recalled, weather }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
-    } catch (e) { console.error('The portrait could not be worked out', e); return null }
-  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, feelChoices, songTags, phases, nightFix, focusRuns, goalTime, whole, weather])
+    const routes = getRoutes(), modes = (placeStops || []).map(s => { try { return tripMode(s, routes) } catch { return null } })
+    const id = ++job.current
+    studyOffThread({ today, now: Date.now(), sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, workName: work, timeLogs: logged, thoughts: recall.thoughts, data: recall.data, songFeels, feelChoices, songTags, phases, nightFix, focusRuns, vacations: recall.vacations, studyTimes: recall.studyTimes, modes, goals: goalTime?.goals || [], remembered: recall.remembered, records: recall.records, folders: recall.folders, recalled, weather }, { ledger: blob.theories || {}, feedback: blob.feedback || {}, told: blob.told || {} })
+      .then(p => { if (job.current === id) setPortrait(p) })
+      .catch(e => { console.error('The portrait could not be worked out', e); if (job.current === id) setPortrait(null) })
+  }, [blob, recall, today, sessions, checkins, journal, episodes, effects, entries, plays, genres, placeStops, recurringTasks, logged, songFeels, feelChoices, songTags, phases, nightFix, focusRuns, goalTime, whole, weather])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (portrait?.ledgerChanged && latest.current) save({ ...latest.current, since: latest.current.since || today, theories: portrait.ledger })
   }, [portrait])   // eslint-disable-line react-hooks/exhaustive-deps

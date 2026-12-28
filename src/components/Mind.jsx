@@ -113,6 +113,9 @@ function readMusicCache(source) {
 }
 
 const unusedFaces = () => { try { return JSON.parse(localStorage.getItem('bloom_faces_unused')) || [] } catch { return [] } }
+// One empty object for every field that's empty: a new {} on each render would make
+// Insights work its patterns out again every time anything on the screen changed.
+const NONE = Object.freeze({})
 export function useMindWatch({
   ready, now, todayVisible = true,
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
@@ -1256,7 +1259,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, askBody: rules.askBody, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, songTags: mind?.songTags || {}, phases: mind?.phases || {}, nightFix: mind?.nightFix || {}, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, askBody: rules.askBody, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, songTags: mind?.songTags || NONE, phases: mind?.phases || NONE, nightFix: mind?.nightFix || NONE, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

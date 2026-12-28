@@ -376,8 +376,11 @@ export function findTheories(table, { today, skip = {} } = {}) {
     const t = { id: `t:${d.key}>${o.key}:${lag}${d.key === 'work' ? ':v2' : ''}`, driver: d.key, ...(d.name ? { driverName: d.name } : {}), outcome: o.key, lag, cut }
     const ps = pairsFor(table, t, { before: today }), g = gapOf(ps)
     if (!g || g.nWith < RULES.minSide || g.nWithout < RULES.minSide) continue
-    // Every pair looked at counts toward the bar, even one with a small gap.
-    const p = shuffleP(ps)
+    // Every pair looked at counts toward the bar, even one with a small gap. A gap
+    // too small to ever be shown (under the outcome's `min`) isn't shuffled: it goes
+    // in as one more thing tried with nothing behind it (p = 1), which keeps the bar
+    // for the others honest and saves most of the work.
+    const p = Math.abs(g.gap) < o.min ? 1 : shuffleP(ps)
     const half = Math.floor(ps.length / 2), g1 = gapOf(ps.slice(0, half)), g2 = gapOf(ps.slice(half))
     tried.push({ ...t, ...g, p, big: Math.abs(g.gap) >= o.min, steady: !!g1 && !!g2 && Math.sign(g1.gap) === Math.sign(g.gap) && Math.sign(g2.gap) === Math.sign(g.gap) })
   }
