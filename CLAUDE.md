@@ -212,6 +212,9 @@ The feelings under a mood are the same (2026-12-27): "The mental should be simil
 had it taken out (2026-12-28). Then: "I want to hold and drag them into folders the same way the medical conditions work, the design from before wasn't bad, it just overwhelmed me HELLA and didn't make sense", as "the clouds had different faces and shapes. These should just be the selected
 cloud shape without faces and the appearance + color modifying effect". So every feeling is the picked mood's cloud with no face (`face={false}` on `MoodCloud`), in its color and with its rain, wind or stars.
 
+Then (2026-12-27): "I started grouping stuff together, blood reloaded, and I LOST EVERYTHING". The folders were saved, but opening Bloom left them out, and the next change saved over them. So a saved value is loaded whole, never
+rebuilt field by field in `App.jsx`; a new part of it is tried with a real restart and one more change before it goes live; and an update never restarts Bloom while a sheet is open (`sheetOpen` in `swipeClose.js`).
+
 ## Things that just happen, and checking on what's going
 
 Vivian (2026-12-27): "if I had the ability to add photos and notes about random stuff. Food, outfits, bowel movements ... similar to the way clouds and mood are transient and not statuses", then "'status' should be

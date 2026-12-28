@@ -31,6 +31,8 @@ const WIDE = 48         // px across the picture
 
 const TEXT = 'input, textarea, select, [contenteditable="true"]'
 const SHEETS = '.mind-sheet, .rail-sheet:not(.in-sheet), .rail-detail, .wd-card, .face-sheet, .papers-sheet, .papers-modal, .food-card, .task-sheet, .search-panel, .photo-lightbox, .db-screen:not(.slp)'
+// Whether something is open that a restart would throw away (lib/notifications.js).
+export const sheetOpen = () => !!document.querySelector(SHEETS)
 const BEHIND = '.mind-scrim, .rail-overlay, .wd-over, .face-scrim, .papers-sheet-scrim, .task-scrim, .search-overlay'
 const EXIT = '.rail-sheet-close, .sheet-x, .sleep-sheet-close, .photo-lightbox-x, .search-esc'
 

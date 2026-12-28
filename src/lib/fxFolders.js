@@ -92,3 +92,18 @@ export function layOut(items, w) {
   }
   return { placed: [], h: 0 }
 }
+
+// Folders feelings were in before they were lost, for those in none now. `past` is
+// earlier saved copies, newest first. What she has since grouped always wins, and an
+// old folder she has remade under another name goes into that one.
+export function foldersBack(now, past) {
+  const cur = now?.folders || {}, was = {}
+  for (const p of past || []) for (const [id, f] of Object.entries(p?.folders || {})) if (f && !was[id]) was[id] = f
+  const goesTo = (f) => {
+    const n = {}
+    for (const id of Object.keys(was)) if (was[id] === f && cur[id]) n[cur[id]] = (n[cur[id]] || 0) + 1
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || f
+  }
+  const off = new Set(now?.hidden || [])
+  return Object.fromEntries(Object.keys(was).filter(id => !cur[id] && !off.has(id)).map(id => [id, goesTo(was[id])]))
+}

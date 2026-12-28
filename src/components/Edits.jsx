@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-27',
+    summary: 'Feelings stay in their folders, and Bloom won’t restart while you’re in the middle of something',
+    changes: [
+      'Folders you made for feelings were saved, but Bloom left them out when it opened again. The next one you moved then saved over them. That was a mistake in the new folders, and it’s fixed.',
+      'Bloom restarts itself when there’s a new version. It did that while you were grouping. Now it waits until whatever you have open is closed.',
+      'The first time it opens, Bloom looks in this phone’s version history for the folders you lost, and puts back any feeling that isn’t in a folder now. What you’ve grouped since stays as it is. Undo takes them out again.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'A finished task stays finished, and shows how long it took',
     changes: [
       'Finishing something in the first seconds after opening Bloom could make it look not done again. Bloom was still loading your day, and drew the older version over your check mark. The check mark had been saved. Now it stays, and so does anything else you change while it loads.',

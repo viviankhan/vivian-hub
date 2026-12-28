@@ -300,11 +300,12 @@ let reloadingForUpdate = false
 // notifications panel. Memoized so the second caller joins the first rather
 // than stacking a duplicate set of update listeners and heartbeats.
 let registerPromise = null
-export function registerServiceWorker() {
-  if (!registerPromise) registerPromise = doRegisterServiceWorker()
+// `midway` says whether something is open on screen that a reload would lose.
+export function registerServiceWorker(midway = () => false) {
+  if (!registerPromise) registerPromise = doRegisterServiceWorker(midway)
   return registerPromise
 }
-async function doRegisterServiceWorker() {
+async function doRegisterServiceWorker(midway) {
   if (!('serviceWorker' in navigator)) return null
   try {
     // Whether this page was already controlled by a worker when it loaded. On a
@@ -321,6 +322,8 @@ async function doRegisterServiceWorker() {
     // is in a text box (a half-written thought was lost exactly this way), so
     // while a field has the cursor the update waits: it lands the moment the
     // field is left, the app is put down, or nothing has been typed for a while.
+    // With a sheet open (a mood being logged, folders being made) it waits until
+    // the sheet is closed, however long that is.
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloadingForUpdate || !hadController) return
       reloadingForUpdate = true
@@ -329,12 +332,12 @@ async function doRegisterServiceWorker() {
         return !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || (el.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit)$/i.test(el.type || '')) || el.isContentEditable)
       }
       const go = () => window.location.reload()
-      if (!typing()) { go(); return }
+      if (!typing() && !midway()) { go(); return }
       let lastKey = Date.now()
       const onKey = () => { lastKey = Date.now() }
       document.addEventListener('input', onKey, true)
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') go() })
-      const t = setInterval(() => { if (!typing() || Date.now() - lastKey > 120000) { clearInterval(t); go() } }, 3000)
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !midway()) go() })
+      const t = setInterval(() => { if (!midway() && (!typing() || Date.now() - lastKey > 120000)) { clearInterval(t); go() } }, 3000)
     })
 
     // A freshly-found worker sits in "waiting" until it takes control. It's set

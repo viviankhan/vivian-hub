@@ -1,6 +1,6 @@
 // Folders for conditions: filled by hand, what was logged untouched, and no bubble ever left out.
 import assert from 'node:assert/strict'
-import { bubblesOf, fillFolder, foldersOf, layOut, loggedDays, nameFor, putIn, renameFolder, suggestFor } from '../src/lib/fxFolders.js'
+import { bubblesOf, fillFolder, foldersBack, foldersOf, layOut, loggedDays, nameFor, putIn, renameFolder, suggestFor } from '../src/lib/fxFolders.js'
 import { makeEffect } from '../src/lib/wellness.js'
 
 // Made-up conditions, none of them anyone's.
@@ -55,3 +55,9 @@ assert.deepEqual(merge3({ custom: [], hidden: [] }, { custom: [], hidden: [], fo
 const fd = feelingDays([{ id: 'hope' }, { id: 'anger' }], [{ date: '2026-12-26', mood: 5, emotions: ['hope'] }, { date: '2026-12-26', mood: 4, emotions: ['hope'] }, { date: '2026-12-20', mood: 3, emotions: ['hope', 'gone'] }, { date: '2026-10-01', mood: 1, emotions: ['anger'] }], '2026-12-27')
 assert.equal(fd.get('hope').size, 2); assert.equal(fd.get('anger').size, 0)
 console.log('fxFolders: ok')
+
+// Feelings' folders that were lost come back from earlier copies, and what was grouped since wins.
+const lost = [{ folders: {} }, { folders: { a: 'Low', b: 'Low', c: 'Low', d: 'Worry', gone: 'Low' } }, { folders: { a: 'Old', e: 'Bright' } }, null]
+assert.deepEqual(foldersBack({ folders: {}, hidden: ['gone'] }, lost), { a: 'Low', b: 'Low', c: 'Low', d: 'Worry', e: 'Bright' })
+assert.deepEqual(foldersBack({ folders: { a: 'Gloomy', b: 'Gloomy' }, hidden: ['gone'] }, lost), { c: 'Gloomy', d: 'Worry', e: 'Bright' }, 'a folder remade under a new name')
+assert.deepEqual(foldersBack({ folders: { a: 'x' } }, []), {})

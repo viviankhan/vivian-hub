@@ -92,6 +92,7 @@ import { refreshCalendar, loadCachedCalendar, clearCachedCalendar, eventsToSpans
 import { importedKey, importedOn, assumedDuration } from './lib/importedTasks.js'
 import { applyCalendarChange, rememberRemoved, forgetRemoved, pruneRemoved, canPutBack, asSubscription } from './lib/calendarList.js'
 import { pastValues } from './lib/versions.js'
+import { foldersBack } from './lib/fxFolders.js'
 import { eventsFor, useFollowUp } from './components/FollowUp.jsx'
 import { computeEntries } from './lib/insights.js'
 import { tagPeople } from './lib/people.js'
@@ -939,9 +940,9 @@ export default function App() {
       setWlGame_(wlg && typeof wlg === 'object' ? wlg : null)
       // Emotion palette: mirror the synced prefs into the module registers up
       // front so custom/hidden emotions resolve on the very first render.
-      const emPrefs = { custom: (wlem && Array.isArray(wlem.custom)) ? wlem.custom : [], hidden: (wlem && Array.isArray(wlem.hidden)) ? wlem.hidden : [] }
-      registerEmotionPrefs(emPrefs)
-      setWlEmotions_(emPrefs)
+      // Taken whole, as getWellnessEmotions gives it: a part left out here is erased by the next change to it.
+      registerEmotionPrefs(wlem)
+      setWlEmotions_(wlem)
       setWlTreasures_(Array.isArray(wltr) ? wltr : [])
       setWlRules_(normalizeRule(wlrules))
       // Seed the custom-art override store from the synced blob so any uploaded
@@ -3276,6 +3277,25 @@ export default function App() {
   const persistWlEpisodes = useCallback(next => { setWlEpisodes_(next); setWellnessEpisodes(next).catch(reportSaveError) }, [])
   const persistWlGame     = useCallback(next => { setWlGame_(next);     setWellnessGame(next).catch(reportSaveError) }, [])
   const persistWlEmotions = useCallback(next => { registerEmotionPrefs(next); setWlEmotions_(next); setWellnessEmotions(next).catch(reportSaveError) }, [])
+  // Feelings grouped on this phone before Bloom kept their folders through a restart
+  // are put back from its version history, once (foldersBack in lib/fxFolders.js).
+  const wlEmotionsRef = useRef(wlEmotions); wlEmotionsRef.current = wlEmotions
+  useEffect(() => {
+    if (loading) return
+    const DONE = 'bloom-feeling-folders-back'
+    try { if (localStorage.getItem(DONE)) return } catch { return }
+    pastValues('wellness_emotions').then(past => {
+      try { localStorage.setItem(DONE, '1') } catch { return }
+      const now = wlEmotionsRef.current, back = foldersBack(now, past), ids = Object.keys(back)
+      if (!ids.length) return
+      persistWlEmotions({ ...now, folders: { ...now.folders, ...back } })
+      pushUndo('Your feelings are back in their folders.', () => {
+        const cur = wlEmotionsRef.current, folders = { ...cur.folders }
+        for (const id of ids) if (folders[id] === back[id]) delete folders[id]
+        persistWlEmotions({ ...cur, folders })
+      }, { sentence: true })
+    }).catch(e => console.warn('[Bloom] feeling folders not looked for:', e))
+  }, [loading, persistWlEmotions, pushUndo])
   const persistWlTreasures = useCallback(next => { setWlTreasures_(next); setWellnessTreasures(next).catch(reportSaveError) }, [])
   const persistWlRules     = useCallback(next => {
     const clean = normalizeRule(next)
