@@ -48,6 +48,14 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-27',
+    summary: 'Focus Now works on a task with no end time',
+    changes: [
+      'A task that’s running with no end time, like Khan Academy MCAT Prep, has Focus Now on Today and in its sheet. Focus counts up from when the task started, the same time Today shows.',
+      'If you pause it there, Today says Paused and the time holds still. Mark done and End now both end it at that moment.',
+    ],
+  },
+  {
+    date: '2026-12-27',
     summary: 'The end of the day is never hidden behind the coin jar',
     changes: [
       'The box of finished tasks behind the jar was sitting on top of the last thing on Today. A folded block is only one row, so Night routine, with Wind down and Take meds inside it, was completely covered and looked deleted. Now the page always leaves room for the whole box.',
