@@ -9,7 +9,7 @@
 //   stepPets(pets, dt, env)   moves them on
 //   poseOf(pet, t)            → { x, y, sx, sy, rot, lift } to draw it
 // Places are in pixels from the foot of the fire: x to the right, y down.
-//   env: { climate, wet, sleepy 0–1, deep (how far forward the grass goes), naps: [{ x, y }], medal, rnd }
+//   env: { climate, wet, sleepy 0–1, deep (how far forward the grass goes), naps: [{ x, y }], medal, rnd, over (the story's told: all to bed) }
 // Pure: tests/pets.test.mjs.
 import { moodScene } from './scene.js'
 
@@ -51,8 +51,10 @@ export function climateOf({ temp = null, camp = {} } = {}) {
   if (temp == null) return camp.season === 'winter' ? 'cold' : camp.season === 'summer' ? 'warm' : 'mild'
   return temp <= 9 || (camp.rain && temp < 15) ? 'cold' : temp >= 20 && !camp.rain ? 'warm' : 'mild'
 }
+// A check-in after midnight, before 4, is still that evening's.
+export const nightOf = (c) => { const at = new Date(c?.ts || NaN); if (!Number.isFinite(at.getTime()) || at.getHours() >= 4) return c?.date; at.setHours(-12); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}` }
 export function cast(checkins, date) {
-  const mine = (checkins || []).filter(c => c?.date === date), s = moodScene(mine, date), size = (n, most) => 50 + 14 * Math.min(1, n / most)
+  const mine = (checkins || []).filter(c => c && nightOf(c) === date).map(c => ({ ...c, date })), s = moodScene(mine, date), size = (n, most) => 50 + 14 * Math.min(1, n / most)
   const most = Math.max(1, ...s.moods.map(m => m.n)), moods = s.moods.slice(0, 3), left = 6 - moods.length
   return [...moods.map(m => ({ id: m.id, kind: 'mood', v: m.v, emotions: [], size: size(m.n, most) })), ...s.feelings.slice(0, left).map(f => ({ id: f.id, kind: 'feeling', v: f.v, emotions: [f.id], name: f.name, size: 46 + Math.min(8, f.n * 2) }))]
 }
@@ -76,6 +78,8 @@ function begin(pet, pets, env) {
   const naps = env.naps.map((s, i) => i).filter(i => !used('nap').includes(i))
   if (!down) delete all.comfort; if (!naps.length) delete all.nap
   let left = env.rnd() * Object.values(all).reduce((a, b) => a + b, 0), act = 'stroll'; for (const [a, w] of Object.entries(all)) { left -= w; if (left <= 0) { act = a; break } }
+  // The story's over: everyone lies down where they can, and stays.
+  if (env.over && !QUIET.includes(act)) act = env.climate === 'warm' && !env.wet ? 'splay' : 'cuddle'
   const slot = act === 'cuddle' ? Math.max(0, PILE.findIndex((_, i) => !used('cuddle').includes(i))) : act === 'nap' ? naps[Math.floor(env.rnd() * naps.length)] : act === 'apart' ? Math.floor(env.rnd() * 2) : 0
   const side = down && (down.x > 60 ? -1 : down.x < -120 ? 1 : pet.x < down.x ? -1 : 1)
   const to = act === 'cuddle' ? { x: PILE[slot][0], y: PILE[slot][1] } : act === 'nap' ? { ...env.naps[slot], up: true } : act === 'comfort' ? { x: down.x + side * (pet.size + down.size) * .36, y: Math.max(34, down.y + 2) }
@@ -90,7 +94,7 @@ export function makePets(list, env) {
 }
 export function stepPets(pets, dt, env) {
   for (const p of pets) {
-    p.left -= dt
+    p.left -= dt; if (env.over && !QUIET.includes(p.act)) p.left = Math.min(p.left, p.p % 6)
     if (p.left <= 0) begin(p, pets, env)
     if (p.there && ['play', 'pace', 'stroll'].includes(p.act) && p.left > 1) {   // on to the next bit of it
       const mate = p.act === 'play' && pets.find(q => q !== p && q.act === 'play'); p.there = false

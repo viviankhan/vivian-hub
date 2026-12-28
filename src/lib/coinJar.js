@@ -22,6 +22,13 @@ export const STUFFS = [
   { id: 'rosegold', name: 'Rose gold', at: .68 }, { id: 'platinum', name: 'Platinum', at: .85 }, { id: 'opal', name: 'Opal', at: 1 },
   { id: 'moonstone', name: 'Moonstone', at: 1.2 }, { id: 'meteorite', name: 'Meteorite', at: 1.45 }, { id: 'aurora', name: 'Aurora', at: 1.75 }, { id: 'stardust', name: 'Stardust', at: 2.1 },
 ]
+// Vivian (2026-12-28): "the medals should have some currency attributed to them so the
+// user can tell which medals are worth more". A usual day of hers is 100, whatever the
+// month, so two medals can always be compared. What it's called is only said here:
+// "Life, something to describe that. Soul, perhaps." (2026-12-28)
+export const CURRENCY = 'soul'
+export const valueOf = (id) => Math.round((STUFFS.find(s => s.id === id)?.at || 0) * 100)
+export const saysWorth = (n) => `${n.toLocaleString('en-US')} ${CURRENCY}`
 export const stuffRank = (id) => STUFFS.findIndex(s => s.id === id)
 export const stuffName = (id) => STUFFS[stuffRank(id)]?.name || ''
 

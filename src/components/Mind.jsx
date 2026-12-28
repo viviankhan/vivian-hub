@@ -968,10 +968,10 @@ export function useMindWatch({
   }
   let overlay = null
   if (naming && mind) overlay = (
-    <div className="mind-scrim" data-stay=""><div className="mind-sheet" role="dialog" aria-label="Your name" data-testid="name-ask">
+    <div key="naming" className="mind-scrim" data-stay="" style={{ zIndex: 8995 }}><div className="mind-sheet" role="dialog" aria-label="Your name" data-testid="name-ask">
       <button type="button" className="rail-sheet-close meds-close" aria-label="Close" onClick={() => setNaming(false)}>×</button>
       <CallYou you={mind.you} onYou={(you) => saveMind(m => ({ ...m, you }))} />
-      <button type="button" className="rail-log" data-testid="name-done" onClick={() => { markAnswered(['name:off']); setNaming(false) }}>{mind.you?.nick || mind.you?.pronouns ? 'Done' : 'Skip'}</button>
+      <button type="button" className="rail-log" data-testid="name-done" onClick={() => { markAnswered(['name:off']); setNaming(false) }}>{mind.you?.nick || mind.you?.pronouns || mind.you?.birth ? 'Done' : 'Skip'}</button>
     </div></div>)
   else if (felt) overlay = <AskClose.Provider value={{ close: () => setFelt(null) }}><HowItFelt key={felt.key} item={felt} checkInProps={checkInProps}
     onSave={(moment, how) => { saveCheckIn([{ ...moment, aboutAt: felt.startMs }], { kind: 'event', key: `event:${felt.key}`, about: felt.title, eventKey: felt.key }, how); setFelt(null) }} /></AskClose.Provider>
@@ -1169,8 +1169,12 @@ export function useMindWatch({
   useEffect(() => { if (tappedKey) { setOpenKey(tappedKey); setAskedCare(false) } }, [tappedKey])
   const opened = openKey ? asks.find(o => o.key === openKey || 'kind:' + o.kind === openKey) : null
   if (!overlay && opened) overlay = <AskClose.Provider value={{ close: () => setOpenKey(null), no: () => { opened.dismiss(); setOpenKey(null) } }}>{opened.sheet}</AskClose.Provider>
-  const fire = bye || (told && !overlay ? told : null) || (asleep && !overlay ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : null)
-  if (fire && (!overlay || morningOpen)) overlay = [overlay, <SleepMode key="fire" told={bye ? null : told} nick={mind.you?.nick} onPick={(c) => { const badge = { ...told.badge, ...c }; setTold({ ...told, badge }); saveBadge(told.date, badge) }} onTold={() => setTold(null)} leaving={!!bye} ask={asking && !bye} onYes={upEarly} onNo={() => setAsking(false)} now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={() => { setTold(null); wakeUp() }} />]
+  // What was going on through a day, for the clouds at the campfire (lib/cloudSays.js).
+  const wasThen = (date) => ({ tasks: scheduledRef.current ? scheduledRef.current(date) : [], sessions: sessions.map(x => ({ app: x.app, startMs: x.s, endMs: x.e })),
+    places: dayPath(placeStops, { from: atHour(date, 0), to: atHour(date, 28), now, nameOf: spotName, kindOf: kindOfStop, modeOf: tripMode }).filter(r => r.kind === 'stay' && (r.named || r.auto)).map(r => ({ name: r.label, startMs: r.start, endMs: r.end })) })
+  const fire = bye || (told && !overlay ? told : null) || (asleep && (!overlay || naming) ? { date: asleep.date, since: mind.answered[`asleep:${asleep.date}`] } : null)
+  // Your birthday, asked for from the puddle, opens over the fire, and the puddle is still there after.
+  if (fire && (!overlay || morningOpen || naming)) overlay = [!naming && overlay, <SleepMode key="fire" was={wasThen} birth={mind.you?.birth} onBirthday={() => setNaming(true)} told={bye ? null : told} nick={mind.you?.nick} onPick={(c) => { const badge = { ...told.badge, ...c }; setTold({ ...told, badge }); saveBadge(told.date, badge) }} onTold={() => setTold(null)} leaving={!!bye} ask={asking && !bye} onYes={upEarly} onNo={() => setAsking(false)} now={now} date={fire.date} since={fire.since} outfit={mind.outfits?.[fire.date]} wardrobe={mind.wardrobe} badges={badges} checkins={checkins} onWake={() => { setTold(null); wakeUp() }} />, naming && overlay]
   else if (overlay && morningOpen) overlay = [overlay]   // kept in the same place, so the fire can go without the morning starting over
   // Every page that draws an outfit can reach your own clothes.
   if (overlay) overlay = <Closet.Provider value={closet}>{overlay}</Closet.Provider>

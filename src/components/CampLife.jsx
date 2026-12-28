@@ -3,13 +3,14 @@
 // moving with the weather, "a board of medals off to the left" for the days before,
 // and the day's moods as clouds that are "cute pets", whose "behaviors reflect what
 // they are". Only what was logged is there: no clothes, no medal, no clouds without it.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
 import { asleepPet, cast, climateOf, makePets, poseOf, stepPets } from '../lib/pets.js'
 import { normalizeBadge } from '../lib/goodnight.js'
 import { piecesOf } from '../lib/wardrobe.js'
 import { Garment, TINT } from './Clothes.jsx'
 import DayCoin from './DayCoin.jsx'
+import { saysWorth, stuffName, valueOf } from '../lib/coinJar.js'
 
 // Where each log lies: its foot, length, thickness and lean. SEAT is how high its top is.
 const LOG_L = { x: -122, y: 30, w: 100, r: 14, tilt: 7 }, LOG_R = { x: 101, y: 38, w: 92, r: 13.5, tilt: -3 }, SEAT = 26, MEDAL = { x: 150, y: 44 }
@@ -77,29 +78,52 @@ function monthOf(badges, date) {
   const has = Object.keys(badges || {}).filter(d => d < date && badges[d]?.glyph).sort(), month = has.some(d => d.slice(0, 7) === date.slice(0, 7)) || !has.length ? date.slice(0, 7) : has.at(-1).slice(0, 7), [y, m] = month.split('-').map(Number)
   return { n: has.filter(d => d.startsWith(month)).length, name: new Date(y, m - 1, 15).toLocaleDateString('en-US', { month: 'long' }), blank: new Date(y, m - 1, 1).getDay(), days: Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`) }
 }
-const Medals = ({ badges, month, date, size }) => <span className="cl-grid">
+const Medals = ({ badges, month, date, size, onPick, picked }) => <span className="cl-grid">
   <b>{month.name}</b>{Array.from({ length: month.blank }, (_, i) => <i key={'b' + i} className="none" />)}
-  {month.days.map(d => { const b = d < date && normalizeBadge(badges?.[d]); return b ? <DayCoin key={d} glyph={b.glyph} metal={b.metal} stuff={b.stuff} date={d} full={b.full === true} size={size} /> : <i key={d} className={d === date ? 'now' : ''}>{size > 20 ? +d.slice(8) : ''}</i> })}
+  {month.days.map(d => { const b = d < date && normalizeBadge(badges?.[d]); const coin = b && <DayCoin key={d} glyph={b.glyph} metal={b.metal} stuff={b.stuff} date={d} full={b.full === true} size={size} />
+    return b ? (onPick ? <button key={d} type="button" aria-label={`${+d.slice(8)}, ${b.why}${b.stuff ? `, ${stuffName(b.stuff)}, ${saysWorth(valueOf(b.stuff))}` : ''}`} aria-pressed={picked === d} onClick={e => { e.stopPropagation(); onPick(picked === d ? '' : d) }}>{coin}</button> : coin) : <i key={d} className={d === date ? 'now' : ''}>{size > 20 ? +d.slice(8) : ''}</i> })}
 </span>
 
-const quiet = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-function Pets({ list, camp, climate, late, naps, deep }) {
-  const els = useRef({}), [shut, setShut] = useState(''), want = useRef(null)
-  want.current = { climate, wet: camp.rain > 0, deep, naps, medal: { x: MEDAL.x - 30, y: MEDAL.y + 10 }, rnd: Math.random }
-  useEffect(() => {
-    let raf = 0, last = 0, age = late ? 400 : 0, t = Math.random() * 50, was = ''
-    const env = () => ({ ...want.current, sleepy: Math.max(0, Math.min(1, (age - 60) / 300)) }), pets = makePets(list, env())
-    const draw = () => { for (const p of pets) { const el = els.current[p.id]; if (!el) continue; const q = poseOf(p, t), foot = p.size * .73, near = 1 + Math.max(0, q.y - 50) * .004; el.style.transform = `translate(${(q.x - p.size / 2).toFixed(2)}px, ${(q.y - foot - q.lift).toFixed(2)}px) rotate(${q.rot.toFixed(2)}deg) scale(${(q.sx * near).toFixed(3)}, ${(q.sy * near).toFixed(3)})`; el.style.zIndex = Math.round(100 + (p.up > .5 ? 40 : q.y)); el.dataset.act = p.act }
-      const now = pets.filter(asleepPet).map(p => p.id).join(); if (now !== was) setShut(was = now) }
-    if (quiet()) { t = 0; draw(); return }
-    const loop = (ms) => { raf = requestAnimationFrame(loop); if (ms - last < 32) return; const dt = Math.min(.08, (ms - last) / 1000 || .03); last = ms; t += dt; age += dt; stepPets(pets, dt, env()); draw() }
-    draw(); raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf)
-  }, [list, climate])   // eslint-disable-line react-hooks/exhaustive-deps
-  const closed = shut.split(',')
-  return list.map(p => <span key={p.id} ref={el => { els.current[p.id] = el }} className="cl-pet" data-testid="camp-pet" data-id={p.id} data-asleep={closed.includes(p.id) ? '1' : undefined} style={{ width: p.size, height: p.size }}><MoodCloud v={p.v} size={p.size} emotions={p.emotions} nap={closed.includes(p.id)} /></span>)
+// The board, taken down to look at. Under it, what the month's medals come to, or the one you tapped.
+function BigBoard({ badges, month, date, onClose }) {
+  const [d, setD] = useState(''), b = d && normalizeBadge(badges?.[d]), sum = month.days.reduce((n, x) => n + (x < date ? valueOf(badges?.[x]?.stuff) : 0), 0)
+  return <div className="cl-big" data-testid="camp-board-big" role="dialog" aria-label={`${month.name}’s medals`} onClick={e => { e.stopPropagation(); onClose() }}>
+    <Medals badges={badges} month={month} date={date} size={36} onPick={setD} picked={d} />
+    {(b || sum > 0) && <p key={d} data-testid="board-worth">{b ? (b.stuff ? <>{stuffName(b.stuff)}<i>{saysWorth(valueOf(b.stuff))}</i></> : b.why) : <b>{saysWorth(sum)}</b>}</p>}
+  </div>
 }
 
-export default function CampLife({ camp, temp = null, date, outfit, wardrobe, badges, checkins, late = false }) {
+const quiet = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// They tell each other a story (lib/bedtimeStory.js): `talk` is the line being said, over whoever's saying it.
+function Pets({ list, camp, climate, since, talk, over, naps, deep, onPet }) {
+  const els = useRef({}), [shut, setShut] = useState(''), want = useRef(null), said = useRef(null), who = useRef({ n: -1, id: '' }), redraw = useRef(null)
+  want.current = { climate, wet: camp.rain > 0, deep, naps, medal: { x: MEDAL.x - 30, y: MEDAL.y + 10 }, rnd: Math.random, over, talk }
+  useEffect(() => {
+    let raf = 0, last = 0, age = Math.min(400, Math.max(0, (Date.now() - since) / 1000 || 0)), t = Math.random() * 50, was = ''
+    const env = () => ({ ...want.current, sleepy: Math.max(0, Math.min(1, (age - 60) / 300)) }), pets = makePets(list, env())
+    const draw = () => { for (const p of pets) { const el = els.current[p.id]; if (!el) continue; const q = poseOf(p, t), foot = p.size * .73, near = 1 + Math.max(0, q.y - 50) * .004; el.style.transform = `translate(${(q.x - p.size / 2).toFixed(2)}px, ${(q.y - foot - q.lift).toFixed(2)}px) rotate(${q.rot.toFixed(2)}deg) scale(${(q.sx * near).toFixed(3)}, ${(q.sy * near).toFixed(3)})`; el.style.zIndex = Math.round(100 + (p.up > .5 ? 40 : q.y)); el.dataset.act = p.act }
+      const line = want.current.talk, el = said.current
+      if (line && el) {
+        // Whoever is still up says the next one, and never the one who just spoke.
+        if (who.current.n !== line.n) { const but = pets.filter(p => p.id !== who.current.id), up = but.filter(p => !asleepPet(p)), from = up.length ? up : but.length ? but : pets; who.current = { n: line.n, id: from[line.n % from.length].id } }
+        const p = pets.find(q => q.id === who.current.id), x = Math.max(-104, Math.min(104, p.x)); el.style.transform = `translate(${x.toFixed(1)}px, ${(p.y - p.size * .8 - (p.up > .5 ? 6 : 0)).toFixed(1)}px)`
+      }
+      const now = pets.filter(p => asleepPet(p) || (want.current.over && p.there && ['nap', 'cuddle', 'splay'].includes(p.act))).map(p => p.id).join(); if (now !== was) setShut(was = now) }
+    if (quiet()) { t = 0; redraw.current = draw; draw(); return }
+    const loop = (ms) => { raf = requestAnimationFrame(loop); if (ms - last < 32) return; const dt = Math.min(.08, (ms - last) / 1000 || .03); last = ms; t += dt; age += dt; stepPets(pets, dt, env()); draw() }
+    redraw.current = draw; draw(); raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf)
+  }, [list, climate])   // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { redraw.current?.() }, [talk])
+  const closed = shut.split(',')
+  // In a pile they overlap, so it's the one whose middle is nearest your finger, not whichever is on top.
+  const nearest = (e) => { if (!e.clientX && !e.clientY) return null; let best = null, d = Infinity
+    for (const p of list) { const r = els.current[p.id]?.getBoundingClientRect(), n = r ? Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY) : Infinity; if (n < d) { d = n; best = p } }
+    return best }
+  return <>{list.map(p => <button key={p.id} type="button" aria-label={`What was happening: ${p.name || 'mood'}`} disabled={!onPet} onClick={e => { e.stopPropagation(); onPet(nearest(e) || p) }} ref={el => { els.current[p.id] = el }} className="cl-pet" data-testid="camp-pet" data-id={p.id} data-asleep={closed.includes(p.id) ? '1' : undefined} style={{ width: p.size, height: p.size }}><MoodCloud v={p.v} size={p.size} emotions={p.emotions} nap={closed.includes(p.id)} /></button>)}
+    {talk && list.length > 0 && <p key={talk.n} ref={said} className="cl-tale" data-testid="camp-tale"><span>{talk.line}</span></p>}</>
+}
+
+export default function CampLife({ camp, temp = null, date, outfit, wardrobe, badges, checkins, since, talk = null, over = false, onPet, onPool, onMedal }) {
   const root = useRef(null), [k, setK] = useState(1), [deep, setDeep] = useState(0), [open, setOpen] = useState(false)
   useEffect(() => { const see = () => { const w = Math.min(1.25, Math.max(.84, window.innerWidth / 390)); setK(w)
     // The clouds have the ground down to just above the buttons.
@@ -110,15 +134,20 @@ export default function CampLife({ camp, temp = null, date, outfit, wardrobe, ba
   const naps = [...(top ? [{ x: LOG_R.x - 6, y: LOG_R.y - SEAT + 2 - top }] : [{ x: LOG_R.x - 8, y: LOG_R.y - SEAT + 3 }]), { x: LOG_L.x + 22, y: LOG_L.y - SEAT + 6 }, { x: LOG_L.x - 24, y: LOG_L.y - SEAT + 1 }]
   return <>
     <div ref={root} className={`cl${camp.light > .5 ? ' day' : ''}`} data-testid="camp-life" data-climate={climate} style={{ scale: k, '--fire': camp.fire }}>
-      {month.n > 0 && <button type="button" className="cl-board" data-testid="camp-board" aria-label={`${month.n} medal${month.n === 1 ? '' : 's'} in ${month.name}`} aria-expanded={open} onClick={() => setOpen(!open)}><s /><s /><Medals badges={badges} month={month} date={date} size={11.5} />{camp.snow > 0 && <em />}</button>}
+      {month.n > 0 && <button type="button" className="cl-board" disabled={!onPet} data-testid="camp-board" aria-label={`${month.n} medal${month.n === 1 ? '' : 's'} in ${month.name}`} aria-expanded={open} onClick={() => setOpen(!open)}><s /><s /><Medals badges={badges} month={month} date={date} size={11.5} />{camp.snow > 0 && <em />}</button>}
       <Log at={LOG_L} seed={41} snow={camp.snow > 0} moss={green} /><Log at={LOG_R} seed={97} snow={camp.snow > 0 && !pile.length} moss={green} />
       {pieces.length > 0 && <Clothes pieces={pieces} pile={pile} top={top} />}
+      {!camp.out && deep > 0 && <button type="button" className="cl-pool" disabled={!onPool} data-testid="camp-pool" aria-label="Look in the puddle" style={{ left: 40, top: deep + 4 }} onClick={e => { e.stopPropagation(); onPool() }}><svg viewBox="0 0 128 46" width="128" height="46" aria-hidden="true">
+        <defs><radialGradient id="cl-pw" cx=".4" cy=".35" r=".8"><stop offset="0" stopColor="#8fa0e8" /><stop offset=".4" stopColor="#4a55a8" /><stop offset="1" stopColor="#1d2358" /></radialGradient><clipPath id="cl-pc"><path d="M9 24C8 13 27 11 42 10C58 5 86 5 101 11C119 13 125 21 117 29C109 39 82 37 66 41C46 44 12 39 9 24Z" /></clipPath></defs>
+        <path d="M5 25C3 11 26 8 42 7C58 1 88 2 103 8C124 11 131 22 121 32C111 42 84 41 67 44C44 47 8 42 5 25Z" fill="#170f22" opacity=".45" /><g clipPath="url(#cl-pc)"><rect width="128" height="46" fill="url(#cl-pw)" /><ellipse className="glow" cx="24" cy="17" rx="26" ry="9" /><path className="moon" d="M78 15q8 -2 15 0M75 19q11 -2 21 0M79 23q7 -1.500 14 0" />
+          {[[34, 26], [52, 17], [62, 32], [104, 27], [46, 34]].map(([x, y], i) => <circle key={i} className="star" cx={x} cy={y} r={i % 2 ? .9 : 1.3} style={{ '--i': i }} />)}<ellipse className="wave" cx="62" cy="24" rx="30" ry="9" /><ellipse className="wave b" cx="62" cy="24" rx="30" ry="9" /></g></svg></button>}
       {medal && <div className={`cl-medal ${camp.wind >= .8 ? 'fly' : camp.snowing ? 'twist' : camp.rain ? 'rain' : ''}`} data-testid="camp-medal" style={{ left: MEDAL.x, top: MEDAL.y }}>
         <svg viewBox="-34 -112 50 114" width="50" height="114" aria-hidden="true"><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#3a2a30" strokeWidth="5.4" strokeLinecap="round" /><path d="M4 0C3 -40 6 -70 3 -96Q0 -110 -14 -107Q-19 -105 -18 -99" fill="none" stroke="#8d6652" strokeWidth="3" strokeLinecap="round" /></svg>
         <span className="cl-swing"><i /><DayCoin glyph={medal.glyph} metal={medal.metal} stuff={medal.stuff} date={date} full={medal.full === true} size={40} live /></span>
+        {onMedal && medal.stuff && <button type="button" className="cl-hold" data-testid="camp-medal-tap" aria-label="What tonight’s medal is worth" onClick={e => { e.stopPropagation(); onMedal({ big: stuffName(medal.stuff), small: saysWorth(valueOf(medal.stuff)) }) }} />}
       </div>}
-      {deep > 0 && <Pets list={list} camp={camp} climate={climate} late={late} naps={naps} deep={deep} />}
+      {deep > 0 && <Pets list={list} camp={camp} climate={climate} since={since} talk={talk} over={over} naps={naps} deep={deep} onPet={onPet} />}
     </div>
-    {open && <button type="button" className="cl-big" data-testid="camp-board-big" aria-label="Put the board back" onClick={() => setOpen(false)}><Medals badges={badges} month={month} date={date} size={36} /></button>}
+    {open && <BigBoard badges={badges} month={month} date={date} onClose={() => setOpen(false)} />}
   </>
 }

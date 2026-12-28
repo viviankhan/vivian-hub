@@ -26,7 +26,7 @@ export function SkyLines({ real, on, names }) {
   const { map, w, h, ground } = real, top = `slp-lines${on ? ' on' : ''}`, box = { viewBox: `0 0 ${w} ${h}`, 'aria-hidden': true }
   if (!names) return <svg {...box} className={top} data-testid="sky-lines" data-face={Math.round(map.face)} data-stars={map.stars.length}>
     <clipPath id="slp-over"><rect width={w} height={ground + 8} /></clipPath>
-    <g clipPath="url(#slp-over)">{map.lines.map((l, i) => <path key={i} d={l.d} className={l.name ? 'zod' : ''} />)}</g>
+    <g clipPath="url(#slp-over)">{map.lines.map((l, i) => <path key={i} d={l.d} pathLength="1" className={l.name ? 'zod' : ''} style={{ '--i': i % 9 }} />)}{map.lines.filter(l => l.name).map((l, i) => <path key={'g' + l.name} d={l.d} pathLength="1" className="run" style={{ '--i': i }} />)}</g>
   </svg>
   const put = [], place = (name, x, y, r) => {
     const px = Math.min(w - 48, Math.max(48, x)), free = (v) => v > 50 && v < ground - 14 && put.every(q => Math.abs(q.x - px) > 84 || Math.abs(q.y - v) > 19) && !(map.moon && Math.abs(map.moon[0] - px) < 78 && Math.abs(map.moon[1] - v) < 42)
@@ -34,5 +34,5 @@ export function SkyLines({ real, on, names }) {
   }
   for (const p of map.planets) if (p.at[1] < ground - 45) place(p.name, p.at[0], p.at[1] + 20, true)
   for (const l of map.lines) if (l.at) place(l.name, l.at[0], l.at[1] + 5, false)
-  return <svg {...box} className={top} data-testid="sky-names">{put.map(q => <text key={q.name} className={q.planet ? 'planet' : ''} x={q.x} y={q.y}>{q.name}</text>)}</svg>
+  return <svg {...box} className={top} data-testid="sky-names">{put.map((q, i) => <text style={{ '--i': i }} key={q.name} className={q.planet ? 'planet' : ''} x={q.x} y={q.y}>{q.name}</text>)}</svg>
 }

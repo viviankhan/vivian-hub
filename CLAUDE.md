@@ -353,6 +353,16 @@ there comes from what really fell and the time of year (`src/lib/ground.js`), an
 Then (2026-12-27), of the plain gray rise Claude had drawn under the jar: "The water?", as it looked like water and splashed. And of it drawn as grass: "Ofc that needs to change with the season and the day", then "weather
 is what i meant by day". So it is always real ground, by season and weather (`turfNow` in `src/lib/camp.js`, the campfire's own season colors), never see-through or gray, and only water or snow splashes.
 
+Then (2026-12-28): "the medals should have some currency attributed to them so the user can tell which medals are worth more. What should bloom's currency be? Life?" So each material has a fixed worth (`valueOf` in `coinJar.js`, 100 is a usual day
+of hers), said on tonight's medal at the fire, when a medal there is tapped, under the board of medals and on the calendar's; never on Today, where which medal it will be stays unsaid. Of petals, Claude's first name for it: "Are we sure? Life, something to describe that. Soul, perhaps." So it's soul ("Gold, 50 soul"), in one line, `CURRENCY`.
+
+## Things at the campfire answer
+
+Vivian (2026-12-28): "Open Bloom" was "obtrusive and doesn't have the softness the yes no good morning does"; the constellations' "fonts ... don't match the theme" and "feel stagnant". So the words there are Cormorant, soft and slow, and the sky's lines draw themselves.
+"Tapping the clouds should let me reflect on what was happening at that time with a short few words and Typography that represents the cloud's characterization. The moon should be tappable. If the user logs their birthday, place and time of birth, and name, their daily horoscope should be viewable via tapping a puddle on the ground."
+So a cloud says what was recorded then, in lettering that acts like the feeling (`.say-…` in `daybreak.css`), never her own words from then. The puddle's planets are where they really are (`astro.js`); what they mean is astrology's own tradition, so it never gives an order or uses her records. Her birth details are never sent to the Assistant.
+Then: "I should also only be able to tap things for 5 minutes after good night starts by the campfire. The timer should slowly and gently be in the fire". Of a fire that sank as the timer: "No, no I want the fire to stay the size it is now. Maybe the moon is a timer instead or the clouds tell a bed time story to one another and when it's over nothing can be tapped anymore." So the clouds tell one (`bedtimeStory.js`), a line at a time over whoever is speaking, made up and never about her day. After it they sleep, and only Open Bloom and the sound answer.
+
 ## Her name and pronouns
 
 Vivian (2026-12-26): "bloom should have a nickname for the user", which can change "at any time", and pronouns, "so bloom can talk to

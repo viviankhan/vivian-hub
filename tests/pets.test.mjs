@@ -27,5 +27,6 @@ const e = env('mild', { rnd: roll(5) }), two = makePets([{ id: 'loneliness', kin
 for (let i = 0; i < 12000; i++) { stepPets(two, .05, e); if (two[1].act === 'comfort' && two[1].by === 'loneliness' && Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y) < 40) met++ }
 ok('a grateful one goes and sits with a lonely one', met > 500, met)
 const late = time('mild', { sleepy: 1 }), early = time('mild'); ok('late in the night, most of them are resting', late.all('nap') + late.all('cuddle') + late.all('splay') > .7 && late.all('play') < early.all('play'))
+{ const e = env('mild', { over: true, sleepy: 1 }), pets = makePets(who, env('mild')); for (let i = 0; i < 1200; i++) stepPets(pets, .05, e); ok('when the story is over they all lie down', pets.every(p => ['cuddle', 'nap', 'splay'].includes(p.act)), pets.map(p => p.act).join()) }
 ok('asleep only once it’s lying down', asleepPet({ ...who[0], act: 'nap', there: true }) && !asleepPet({ ...who[0], act: 'nap', there: false }))
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

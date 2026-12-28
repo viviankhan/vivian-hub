@@ -21,6 +21,7 @@ import { iconColorOn } from '../lib/glyphs.jsx'
 import RecurringFilter from './RecurringFilter.jsx'
 import { getRecurringFilter, RECURRING_FILTER_EVENT, visibleRecurring } from '../lib/viewFilter.js'
 import CalendarLegend from './CalendarLegend.jsx'
+import { saysWorth, stuffName, valueOf } from '../lib/coinJar.js'
 import DayCoin from './DayCoin.jsx'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import { importedKey, assumedDuration, isTimed, courseOf, spreadGroupKey, planSpread } from '../lib/importedTasks.js'
@@ -573,7 +574,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
                 onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelected(isSel ? null : dateStr) } }}
                 onClick={() => setSelected(isSel ? null : dateStr)}>
                 <div className="cal-day-num" style={{ color: isTdy ? 'var(--teal)' : undefined, fontWeight: isTdy ? 700 : undefined }}>{day}</div>
-                {coin && <span className="cal-coin" data-testid={`cal-coin-${dateStr}`} title={`${coin.why || 'Coin'}${coin.full === true && doneDays[dateStr] === true ? ' · everything planned was done' : ''}`}><DayCoin stuff={coin.stuff} glyph={coin.glyph} metal={coin.metal} date={dateStr} full={coin.full === true} size={30} /></span>}
+                {coin && <span className="cal-coin" data-testid={`cal-coin-${dateStr}`} title={`${coin.why || 'Coin'}${coin.stuff ? ` · ${stuffName(coin.stuff)}, ${saysWorth(valueOf(coin.stuff))}` : ''}${coin.full === true && doneDays[dateStr] === true ? ' · everything planned was done' : ''}`}><DayCoin stuff={coin.stuff} glyph={coin.glyph} metal={coin.metal} date={dateStr} full={coin.full === true} size={30} /></span>}
                 <div className="cal-info">
                 {/* Multi-day event bands — label shows on the event's start day or a week's first column */}
                 {spans.slice(0,2).map((ev, j) => {

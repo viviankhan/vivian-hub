@@ -12,6 +12,20 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'The campfire answers when you tap things, and medals are worth soul',
+    changes: [
+      'Tap a cloud: a few words say what was going on when you logged it (what you were doing, where you were, or the app), with the feeling and the time. The letters act like the cloud: excitement hops, sadness sinks, anxiety shivers, anger stamps, loneliness spreads out. Tap it again for an earlier time. What you wrote then isn’t brought up.',
+      'Tap the moon for its phase and when the next full or new one is.',
+      'There’s a puddle by the fire. Tap it for tomorrow’s horoscope and a chart of where the sun, moon and planets really will be. Tap a planet for its line. With your birthday it’s read against your own birth chart; the time and city add your moon and rising sign. They go in Settings → Your name, or from the puddle. Only the city’s name is sent out, to look up where it is.',
+      'The places in the chart are real astronomy. What they mean is astrology’s tradition, not something Bloom knows about you.',
+      'Every medal is worth some soul: copper 12, silver 30, gold 50, rose gold 68, platinum 85, opal 100, moonstone 120, meteorite 145, aurora 175, stardust 210. A usual day of yours is 100. It shows with tonight’s medal, when you tap a medal, and as a total under the board. Medals from before there were metals have none.',
+      'After goodnight the clouds tell each other a bedtime story, a line now and then, for five minutes. There are seven, one a night. While they’re telling it you can tap things. When it’s over they go to sleep, and a touch brings up only Open Bloom and the sound. The fire stays the size it was.',
+      '“Open Bloom” is a small soft glow now, like Yes and No. The constellations draw themselves star to star, and their names are in Bloom’s own lettering and drift.',
+      'A mood logged after midnight stays at that night’s fire, not the next one’s.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The last step in Focus finishes the task, and a task you’re still on isn’t ticked by the clock',
     changes: [
       'Tick the last step in Focus and that’s it: the ring closes and spins, the task is ticked and ends now, and Focus closes to Today, where the task shines and its coin goes in the jar. No Mark done to tap after. Exit during the spin leaves it open.',
