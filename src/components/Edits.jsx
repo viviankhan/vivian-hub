@@ -11,6 +11,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-28',
+    summary: 'Things from the side tab in Focus remember their place',
+    changes: [
+      'Drag Shower, or anything else you added from the tab on the left, to where it goes. The next time you add it, it goes there by itself.',
+      'Bloom doesn’t ask which days that’s for any more, as it’s only in your steps on the days you add it.',
+    ],
+  },
+  {
     date: '2026-12-27',
     summary: 'Feelings stay in their folders, and Bloom won’t restart while you’re in the middle of something',
     changes: [
