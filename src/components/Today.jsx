@@ -1216,7 +1216,7 @@ function TimelineBlock({ underLayer = false, stepMins = null, plannedMins = {}, 
           {/* What you had, from the food log (foodOnTasks in lib/meals.js). A tap opens it there. */}
           {ate.map(f => { const drawn = <Icon value={f.icon || foodGlyph(f.food)} size={16} color="currentColor" />; return (
             <button key={f.id} type="button" className="task-ate" data-testid="task-ate" aria-label={`${f.food}. Open in the food log`} onClick={e => { e.stopPropagation(); onOpenMeal?.(f.id) }}>
-              {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={28} fallback={drawn} /> : f.color ? <i className="ate-disc" style={{ ...foodLook(f), boxShadow: 'none' }}>{drawn}</i> : drawn}<span>{f.food}</span>
+              {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={28} fallback={drawn} /> : <i className="ate-disc" style={{ ...foodLook(f), boxShadow: 'none' }}>{drawn}</i>}<span>{f.food}</span>
             </button>) })}
           {/* Above the steps, so a long checklist never pushes them down. */}
           <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>

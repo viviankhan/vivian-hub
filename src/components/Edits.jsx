@@ -32,6 +32,7 @@ const EDIT_LOG = [
     summary: 'Food icons can have a color',
     changes: [
       'Tapping the icon in the food log opens the same Color & icon picker your tasks have. The color shows on the timeline and under the meal’s task, and around the photo if it has one.',
+      'Until you pick one, a food has its own color: steak is red-brown, broccoli green, tomato soup red. It works for everything you’ve already logged. One Bloom doesn’t know has your theme’s color.',
       'The next time you log that food, it starts with the same color and icon.',
       'Conditions use that picker too, so their color and icon are picked together.',
     ],
