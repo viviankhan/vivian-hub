@@ -18,7 +18,7 @@ const EDIT_LOG = [
       'What you drag it onto says what it was for, so clothes have no label to pick, and “Got dressed” is gone. Clothes on no task just show their time.',
       'Once it’s on a task, it sits on the line at that task’s time, and moves if the task moves. Everything else stays where it was logged. On an Anytime task, which has no time, it stays at its own.',
       'Drag it to another task to move it, or off every task to take it off, and it goes back to its own time. Each has Undo.',
-      'Clothes put on a step about setting out tomorrow’s clothes become tomorrow’s outfit, not today’s.',
+      'Clothes put on a step about setting out tomorrow’s clothes become tomorrow’s outfit, not today’s, so goodnight’s clothes page opens with them already in it.',
       'Looked at in a test copy at phone width. Not tried on your iPhone.',
     ],
   },

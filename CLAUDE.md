@@ -258,7 +258,7 @@ hours or longer, it should be smart about those check ins". When it asks is `src
 
 Vivian (2026-12-28), of "Got dressed" over clothes laid out for the next day: "it's not got dressed", then "if I drag it from the time line, I can assign it to a task or subtask or sub subtask", the way food shows, and food can be dragged too; "Clothes don't need to be labeled by hand, or
 labeled at all really. Dragging it into a task should assign it the context". So no photo is given a guess at what it was for, nothing asks, and there is no camera on a step: what it's dragged onto says it (`OnTask.jsx`, `src/lib/putOn.js`). Then: "The associated task time point should dictate where the task shows up on the line if it's
-been dragged from the line into a task. Otherwise, it just shows up on the line per usual." So it sits at the task's start on the line, and moves with it; its own time is kept, and it goes back there when it's taken off. Clothes put on a step about setting out tomorrow's are tomorrow's outfit.
+been dragged from the line into a task. Otherwise, it just shows up on the line per usual." So it sits at the task's start on the line, and moves with it; its own time is kept, and it goes back there when it's taken off. Clothes put on a step about setting out tomorrow's are tomorrow's outfit. "Laying out clothes for tomorrow is linked to the goodnight spiel", so goodnight's clothes page shows them, from that same outfit.
 
 ## Components in a block
 
