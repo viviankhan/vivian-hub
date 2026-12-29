@@ -178,6 +178,12 @@ export function checkinStops(events, places, { now = Date.now() } = {}) {
         continue
       }
     }
+    // The leg that brought a trip to a place you've named is part of the trip. A
+    // short drive home can be its only fast one, and without it read as a walk.
+    if (last?.trip && place) {
+      last.moved = (last.moved || 0) + distanceMeters({ lat: last.aLat, lng: last.aLng }, p)
+      if (legSpeed > (last.speed || 0)) last.speed = legSpeed
+    }
     if (last) last.end = p.at
     const st = place
       ? { key, name: place.name || '', kind: place.kind || '', lat: place.lat, lng: place.lng, start: p.at, end: null }

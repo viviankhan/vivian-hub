@@ -167,6 +167,11 @@ console.log('\n— riding —')
   // Arriving at work ends it.
   const arrive = seenAs([...riding, ping('2026-12-07T10:05', DESK)])
   eq('reaching a named place ends the ride there', [arrive[1].end, arrive[2].name], [ms('2026-12-07T10:05'), 'Harborview desk'])
+  // A short drive home after a wait at the lot: its only fast leg is the one that ends at the door.
+  const short = seenAs([road('2026-12-09T14:12', HOME.lat + 0.018, HOME.lng - 0.012), road('2026-12-09T14:29', HOME.lat + 0.014, HOME.lng - 0.006), road('2026-12-09T14:34', HOME.lat + 0.0152, HOME.lng - 0.006),
+    road('2026-12-09T14:39', HOME.lat + 0.011, HOME.lng - 0.002), road('2026-12-09T14:41', HOME.lat, HOME.lng)])
+  const last = short.findLast(x => x.trip)
+  eq('a short drive home counts the leg that ends at the door', [R.speedMode(last), short.at(-1).key != null], ['car', true])
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

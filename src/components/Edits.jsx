@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-29',
+    summary: 'A short drive home is no longer logged as a walk',
+    changes: [
+      'When your phone only caught you moving fast on the last stretch to a place you’ve named, Bloom left that stretch out and could call the drive a walk. It counts now.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     summary: 'You can ask Insights who or what affects you',
     changes: [
       '“Who affects me badly”, “what helps my mood” or “does Sam bring me down” now get an answer from your days. Before, Insights looked for those exact words and found nothing.',
