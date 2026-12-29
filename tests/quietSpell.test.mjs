@@ -51,4 +51,6 @@ assert.equal(quiet.head, 'You logged much less than usual from Jun 3 to Jun 10.'
 assert.equal(quiet.sub, 'Spring poster presentation was 2 days before it. The last mood before it was great.')
 assert.deepEqual(quiet.data.two.map(x => x[1]), ['About 1 thing a week', 'About 4 things a day'])
 assert.equal(f.find(x => x.id === 'late-mood').head, 'You rate your mood lower after 10 PM.')
+// Drawn as the moods they're about, so the blob has that mood's color like the rest of Insights.
+assert.deepEqual([quiet.pic, f.find(x => x.id === 'late-mood').pic], [{ kind: 'mood', v: 5, ghost: true }, { kind: 'mood', v: 2 }])
 console.log('quietSpell: ok')

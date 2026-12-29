@@ -67,6 +67,7 @@ export function Living({ d, w, h, spots = [], className = '', style, stretch = f
 const MANY = ['#7CCBB2', '#8FC1EE', '#EBC97A', '#D9A5E0', '#F2A58E']
 export const colorOf = (it, i = 0) => it.kind === 'mood' ? moodMeta(it.v).color : it.kind === 'feeling' ? emotionMeta(it.id)?.color || '#C9B8E8' : it.kind === 'energy' ? '#F4C26B' : it.kind === 'health' ? '#F29C93' : it.kind === 'goal' ? MANY[i % MANY.length] : it.kind === 'symptom' ? `color-mix(in srgb, ${it.color} 55%, #ffd9cf)` : it.color || '#B7A6E6'
 export function Pic({ it, size, animate = false }) {
+  if (it.ghost) return <span className="ghost"><MoodCloud v={it.v} size={size} emotions={[]} /></span>
   if (it.kind === 'mood') return <MoodCloud v={it.v} size={size} emotions={[]} animate={animate} />
   if (it.kind === 'feeling') return <MoodCloud v={faceOf(it)} size={size} emotions={[it.id]} />
   if (it.kind === 'energy') return <Battery v={it.v} usual={it.usual} size={size} />
@@ -317,6 +318,7 @@ export function Data({ d }) {
 
 // The picture for one thing on a page.
 export function factPic(x, scene) {
+  if (x.pic) return x.pic
   const id = x.id, fx = id.startsWith('fx:') && scene.body.symptoms.find(s => 'fx:' + s.id === id)
   if (fx) return fx
   if (/^(avg|change):mood$/.test(id)) return scene.mind.moods[0] || { icon: 'cloud' }
@@ -324,7 +326,7 @@ export function factPic(x, scene) {
   if (id === 'avg:body') return scene.body.health || { icon: 'heart' }
   if (id === 'felt') return scene.mind.feelings[0] || { icon: 'heart' }
   if (/^(goal|kept):/.test(id)) return scene.goals.find(g => g.id === id) || { kind: 'goal', name: x.glance?.name || '', icon: x.icon || null }
-  const icon = id.startsWith('meal:') ? 'utensils' : id.startsWith('said:') || id === 'gap' ? 'pencil' : id.startsWith('change:') ? iconOf(id.slice(7)) : { sleep: 'moon', quiet: 'cloud', 'late-mood': 'moon', spent: 'clock', moved: 'run', dose: 'capsule', app: 'phone', song: 'headphones', work: 'briefcase', places: 'pin' }[id] || (id.startsWith('fx:') ? 'pulse' : 'sparkle')
+  const icon = id.startsWith('meal:') ? 'utensils' : id.startsWith('said:') || id === 'gap' ? 'pencil' : id.startsWith('change:') ? iconOf(id.slice(7)) : { sleep: 'moon', spent: 'clock', moved: 'run', dose: 'capsule', app: 'phone', song: 'headphones', work: 'briefcase', places: 'pin' }[id] || (id.startsWith('fx:') ? 'pulse' : 'sparkle')
   return { icon }
 }
 export { GUESSES }

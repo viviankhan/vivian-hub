@@ -16,6 +16,7 @@
 //     data    what it says when it's opened: this week beside your usual, the
 //             days a symptom came. The sentence is the headline, this is the rest
 //     part    the view that has all of it            t/c   the pattern or change it is
+//     pic     the picture it has, when it isn't one the page already draws (a mood, faded with `ghost` for days with little logged)
 //     mark    the id to keep "This is wrong" under
 //     aside   only under More, never a blob's own line: true of Goals for
 //             anything that isn't progress on a goal (lib/goalProgress.js)
@@ -218,11 +219,11 @@ export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], 
   if (q) {
     const a = (v) => (v < .75 ? `About ${plural(Math.max(1, Math.round(v * 7)), 'thing')} a week` : `About ${plural(Math.round(v), 'thing')} a day`), when = q.going ? `since ${say(q.from)}` : `from ${span(q.from, q.to)}`
     const after = q.event ? `${q.event.title} was ${q.event.gap ? plural(q.event.gap, 'day') + ' before it' : 'the day it began'}.` : '', last = q.last ? `The last mood before it was ${rated(q.last.mood)}.` : ''
-    add('mind', { id: 'quiet', mark: 'quiet:' + q.from, head: `You logged much less than usual ${when}.`, sub: [after, last].filter(Boolean).join(' ') || `${a(q.now)}, compared with ${a(q.before).toLowerCase()} in the 4 weeks before.`, also: [after, last].filter(Boolean).join(' ') || undefined,
+    add('mind', { id: 'quiet', pic: { kind: 'mood', v: Math.round(q.last?.mood || 3), ghost: true }, mark: 'quiet:' + q.from, head: `You logged much less than usual ${when}.`, sub: [after, last].filter(Boolean).join(' ') || `${a(q.now)}, compared with ${a(q.before).toLowerCase()} in the 4 weeks before.`, also: [after, last].filter(Boolean).join(' ') || undefined,
       data: { kind: 'two', two: [[q.going ? `Since ${say(q.from)}` : span(q.from, q.to), a(q.now)], ['The 4 weeks before', a(q.before), q.base]] }, rank: q.going ? 92 : 84, part: 'study', glance: { text: `Logged much less ${when}`, short: `Quiet ${when}` } })
   }
   const late = lateRatings(checkins, { today })
-  if (late) add('mind', { id: 'late-mood', head: `You rate your mood ${late.night < late.day ? 'lower' : 'higher'} after 10 PM.`, sub: `${cap(rated(late.night))} on average across ${plural(late.nights, 'night')}, and ${beside(late.day, late.night)} by day across ${plural(late.days, 'day')}.`,
+  if (late) add('mind', { id: 'late-mood', pic: { kind: 'mood', v: Math.round(late.night) }, head: `You rate your mood ${late.night < late.day ? 'lower' : 'higher'} after 10 PM.`, sub: `${cap(rated(late.night))} on average across ${plural(late.nights, 'night')}, and ${beside(late.day, late.night)} by day across ${plural(late.days, 'day')}.`,
     data: { kind: 'two', key: 'mood', two: [['After 10 PM', cap(rated(late.night)), null, late.night], ['By day', cap(rated(late.day)), null, late.day]] }, also: `From ${plural(late.nights, 'night')} and ${plural(late.days, 'day')}. Sleep is only compared with the ones from the day.`, rank: 74, part: 'recent', glance: { text: `Moods rated ${late.night < late.day ? 'lower' : 'higher'} after 10 PM`, short: `${late.night < late.day ? 'Lower' : 'Higher'} after 10 PM` } })
 
   // ── Pauses in Focus, and the site a task was named for (lib/focusBreaks.js) ──

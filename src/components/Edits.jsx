@@ -18,6 +18,7 @@ const EDIT_LOG = [
       'By itself a gap has to be unusual for you to be shown. One that starts within 3 days of something big, like a presentation or an exam, is always shown. It says you logged less, never that you felt bad.',
       'If you rate your mood differently after 10 PM than by day, Mind says so, with both side by side.',
       'Bedtime, waking and sleep are now only compared with moods you rated during the day. A rating made while you’re up late can be about being up late, so it was making late nights look worse than they may be. The ratings themselves are all still there.',
+      'Both are drawn like the rest of Insights: as the mood they’re about, in its color. The quiet one is your last mood’s cloud, faded.',
     ],
   },
   {
