@@ -45,7 +45,7 @@
 // ─────────────────────────────────────────────────────────────
 import { rated, beside, under } from './ratingWords.js'
 import { energyOf } from './energy.js'
-import { dayRecords, dayKey, clock, dur } from './study.js'
+import { dayRecords, dayKey, clock, dur, ratedLate } from './study.js'
 import { moodPoints } from './moodLinks.js'
 import { isGoodState, emotionMeta } from './wellness.js'
 import { healthProfile } from './healthProfile.js'
@@ -151,6 +151,9 @@ export function dayTable(input) {
     // logged that day, but not this". 0 never means it didn't happen.
     const yes = (test) => (es.length ? (es.some(test) ? 1 : 0) : null)
     row.moved = yes(e => MOVE.test(e.title))
+    // The day's mood without what was rated late at night or about being late: the one sleep is compared with.
+    const byDay = ms.filter(c => !ratedLate(c)).map(c => Number(c.moodFine ?? c.mood)).filter(v => v > 0)
+    row.moodDay = byDay.length ? mean(byDay) : ms.length ? null : row.mood
     row.people = things.social[date] ?? null
     for (const t of THEMES) row['did:' + t.id] = yes(e => t.re.test(`${e.title} ${e.desc || ''}`) || (t.id === 'people' && (e.people || []).length > 0))
     row.wrote = date >= wroteFrom && (r || es.length) ? (wrote.has(date) ? 1 : 0) : null
@@ -307,8 +310,13 @@ const outcomesOf = (table) => [
 // A shuffle that gives the same answer every time for the same days.
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 
+// When you slept and woke is compared with moods rated by day. One rated while up late can be about being up late,
+// and then lateness would be compared with itself.
+const SLEEP = ['bed', 'wake', 'quiet']
+export const columnOf = (key, other, table) => (key === 'mood' && SLEEP.includes(other) && table[0]?.moodDay !== undefined ? 'moodDay' : key)
 // The two sides of one comparison: [{ x: 0|1, y, date, g }].
-export function pairsFor(table, { driver, outcome, lag, cut }, { after = '', before = '9999' } = {}) {
+export function pairsFor(table, { driver: from, outcome: to, lag, cut }, { after = '', before = '9999' } = {}) {
+  const driver = columnOf(from, to, table), outcome = columnOf(to, from, table)
   const rows = new Map(table.map(r => [r.date, r])), out = []
   for (const r of table) {
     if (r.date <= after || r.date >= before) continue

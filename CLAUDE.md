@@ -232,6 +232,8 @@ interpretation of data", and "keep the general design and appearance". So the lo
 - "good is as informative as bad" (2026-12-27), after Claude left good conditions out. So Insights never drops the good side of anything: good conditions and physical symptoms are both read, separately (`conditionDays`). Say "physical symptom", not "hard condition" (she asked what that meant).
 - "think about it like a scientist", "it's important that every data point is tested that's available" (2026-12-27). So everything with 5 days is tried, as a cause and as a result (`driversOf`, `outcomesOf`), by its real amounts and with the day before taken out (`shuffleP`). Records alone can't prove a cause, so never word one as if they did.
 - How much she logs changes a lot from month to month. More logged isn't more of it.
+- "Blooms informatics should be catching that" (2026-12-29), of going quiet, after Claude started on a question from the blob: so it's Insights' job, not another check-in. That is `quietSpell` (`src/lib/quietSpell.js`): much less logged than her usual, with the good mood before it said and not taken as an answer. Silence is said as less logged, never as a low mood.
+- A mood rating can be how someone thinks they should feel, not how they feel (raised 2026-12-29). The record can't tell which ones, so none is changed or dropped, but sleep is only compared with moods rated by day (`moodDay`). Don't count late-night ratings as proof that late nights feel bad.
 
 Then: "the blob is hungry for more information to add to the data set to flesh out who I am". That is `src/lib/whoAsk.js`: only what can't be worked out, from what Bloom has seen.
 

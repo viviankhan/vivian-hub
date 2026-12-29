@@ -38,6 +38,10 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); if (!s.length) r
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null)
 const quart = (a, q) => { const s = [...a].sort((x, y) => x - y); if (!s.length) return null; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo) }
 const has = (v) => v != null && Number.isFinite(v)
+// A mood rated between 10 PM and 6 AM, or in answer to being late or a late night, can be about the hour
+// itself. A day filled in afterwards is stamped at its midnight and isn't one of these.
+export const atNight = (ms) => { const h = new Date(ms).getHours(); return h >= 22 || h < 6 }
+export const ratedLate = (c) => c?.via === 'late' || c?.via === 'night' || (c?.via !== 'absence' && !c?.retrospective && atNight(Date.parse(c?.ts)))
 export const clock = (mins) => { const m = ((Math.round(mins) % 1440) + 1440) % 1440, h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 export const dur = (mins) => { const m = Math.round(mins); return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h` }
 

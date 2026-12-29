@@ -34,6 +34,7 @@ import { rated, beside, usual, longRun } from './ratingWords.js'
 import { nameOf } from './around.js'
 import { timeSpent } from './timeSpent.js'
 import { focusFacts } from './focusBreaks.js'
+import { lateRatings, quietSpell } from './quietSpell.js'
 
 const has = (v) => v != null && Number.isFinite(v)
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
@@ -103,7 +104,7 @@ export function symptomDays(r, { episodes = [], table = [], effects = [], today 
   return { kind: 'times', times, shared: shared.sort((a, b) => b.by - a.by).slice(0, 3).map(x => x.name), every: gaps.length >= 2 ? Math.round(median(gaps)) : null }
 }
 
-export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], sessions = [], nights = [], plays = [], effects = [], episodes = [], stops = [], links = [], goalTime = null, focusRuns = {}, webRows = [], feedback = {} }) {
+export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], sessions = [], nights = [], plays = [], effects = [], episodes = [], stops = [], links = [], goalTime = null, focusRuns = {}, webRows = [], checkins = [], events = [], feedback = {} }) {
   const out = { body: [], mind: [], goals: [], links: [], before: { body: [], mind: [], goals: [], links: [] } }
   if (!s) return out
   const off = (id) => putAway(feedback, id), add = (area, item) => { if (!off(item.mark || item.id)) out[area].push({ glance: null, ...item }) }
@@ -211,6 +212,18 @@ export function areaFacts({ portrait: s, today, now = Date.now(), entries = [], 
   // ── Where your time went, from everything you checked off (lib/timeSpent.js) ──
   const spent = timeSpent({ entries, goals: goalTime?.goals || [], today })
   if (spent) add('mind', { id: 'spent', ...spent, rank: 78, part: 'study' })
+
+  // ── What a record leaves out (lib/quietSpell.js): a stretch with little logged, and moods rated late at night ──
+  const q = quietSpell(s.table, { today, events })
+  if (q) {
+    const a = (v) => (v < .75 ? `About ${plural(Math.max(1, Math.round(v * 7)), 'thing')} a week` : `About ${plural(Math.round(v), 'thing')} a day`), when = q.going ? `since ${say(q.from)}` : `from ${span(q.from, q.to)}`
+    const after = q.event ? `${q.event.title} was ${q.event.gap ? plural(q.event.gap, 'day') + ' before it' : 'the day it began'}.` : '', last = q.last ? `The last mood before it was ${rated(q.last.mood)}.` : ''
+    add('mind', { id: 'quiet', mark: 'quiet:' + q.from, head: `You logged much less than usual ${when}.`, sub: [after, last].filter(Boolean).join(' ') || `${a(q.now)}, compared with ${a(q.before).toLowerCase()} in the 4 weeks before.`, also: [after, last].filter(Boolean).join(' ') || undefined,
+      data: { kind: 'two', two: [[q.going ? `Since ${say(q.from)}` : span(q.from, q.to), a(q.now)], ['The 4 weeks before', a(q.before), q.base]] }, rank: q.going ? 92 : 84, part: 'study', glance: { text: `Logged much less ${when}`, short: `Quiet ${when}` } })
+  }
+  const late = lateRatings(checkins, { today })
+  if (late) add('mind', { id: 'late-mood', head: `You rate your mood ${late.night < late.day ? 'lower' : 'higher'} after 10 PM.`, sub: `${cap(rated(late.night))} on average across ${plural(late.nights, 'night')}, and ${beside(late.day, late.night)} by day across ${plural(late.days, 'day')}.`,
+    data: { kind: 'two', key: 'mood', two: [['After 10 PM', cap(rated(late.night)), null, late.night], ['By day', cap(rated(late.day)), null, late.day]] }, also: `From ${plural(late.nights, 'night')} and ${plural(late.days, 'day')}. Sleep is only compared with the ones from the day.`, rank: 74, part: 'recent', glance: { text: `Moods rated ${late.night < late.day ? 'lower' : 'higher'} after 10 PM`, short: `${late.night < late.day ? 'Lower' : 'Higher'} after 10 PM` } })
 
   // ── Pauses in Focus, and the site a task was named for (lib/focusBreaks.js) ──
   const focus = focusFacts({ runs: focusRuns, entries, webRows, sessions, now })

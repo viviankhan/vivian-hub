@@ -1,6 +1,7 @@
 // What was recorded for Body, Mind and Goals on each of the last 28 days, and
 // which two of them a pattern joins. The pictures are lib/scene.js.
 // Pure: tests/organism.test.mjs.
+import { columnOf } from './scientist.js'
 import { inputOf } from './dayInputs.js'
 
 export const SPAN = 28
@@ -106,7 +107,7 @@ export function cellsOf(table, key, days = 35) {
 // Both sides of a finding, day by day, on one scale, for one set of days (`d`):
 // the ones it was noticed on, or the later ones. Null when it is only yes or no.
 export function sidesOf(t, table, d = t.evidence) {
-  const by = new Map(table.map(r => [r.date, r[t.outcome]])), read = (ks) => (ks || []).map(k => ({ date: k, v: by.get(k) })).filter(x => has(x.v))
+  const by = new Map(table.map(r => [r.date, r[columnOf(t.outcome, t.driver, table)]])), read = (ks) => (ks || []).map(k => ({ date: k, v: by.get(k) })).filter(x => has(x.v))
   const odd = new Set([...(d?.against || []), ...(d?.againstWithout || [])]), a = read(d?.withDates), b = read(d?.withoutDates), all = [...a, ...b].map(x => x.v)
   if (!a.length || !b.length || all.every(v => v === 0 || v === 1)) return null
   const rated = ['mood', 'energy', 'body'].includes(t.outcome), lo = rated ? 1 : Math.min(...all), hi = rated ? 5 : Math.max(...all)

@@ -162,7 +162,9 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
 
   const feed = blob?.feedback || null
   const org = useMemo(() => (portrait ? organism({ table: portrait.table, symptomDays: portrait.strata.rows.flatMap(r => r.dates), stops: mapStops, genres, theories: portrait.theories, hidden: id => putAway(feed || {}, id) }) : null), [portrait, mapStops, genres, feed])
-  const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, focusRuns, webRows, feedback: feed || {} }), [portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, focusRuns, webRows, feed])
+  // What was on the calendar, to say what a quiet stretch came after.
+  const events = useMemo(() => (recall?.data?.commitments || []).filter(c => c.date && c.text).map(c => ({ title: c.text, date: c.date, off: !!(c.canceled || c.cancelled) })), [recall])
+  const facts = useMemo(() => areaFacts({ portrait, today, sessions, nights, plays, entries, effects, episodes, stops: mapStops, links, goalTime, focusRuns, webRows, checkins, events, feedback: feed || {} }), [checkins, events, portrait, today, sessions, nights, plays, entries, effects, episodes, mapStops, links, goalTime, focusRuns, webRows, feed])
   // The pictures, and a row of days for Mind and Body. Nothing is drawn from a history still loading, or cut off.
   const scene = useMemo(() => (!portrait ? { mind: moodScene([], today), body: bodyScene({ today }), goals: [] } : { mind: moodScene(checkins, today), body: bodyScene({ checkins, episodeDays: portrait?.strata.rows || [], effects, today }), goals: goalScene(goalTime?.progress) }), [checkins, portrait, effects, goalTime, today])
   // Days you didn't log, worked out from the rest, and what was recorded on a day.

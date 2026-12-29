@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-29',
+    summary: 'Insights notices when you go quiet, and stops trusting late-night moods about sleep',
+    changes: [
+      'A stretch where you logged much less than your own usual now shows under Mind in Insights, with its dates, what was on your calendar just before it, and your last mood before it. A good mood right before doesn’t hide it.',
+      'By itself a gap has to be unusual for you to be shown. One that starts within 3 days of something big, like a presentation or an exam, is always shown. It says you logged less, never that you felt bad.',
+      'If you rate your mood differently after 10 PM than by day, Mind says so, with both side by side.',
+      'Bedtime, waking and sleep are now only compared with moods you rated during the day. A rating made while you’re up late can be about being up late, so it was making late nights look worse than they may be. The ratings themselves are all still there.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     summary: 'A “no idea” answer is no longer a task’s name',
     changes: [
       'When Bloom asks what you were using an app for and your answer names nothing, like “no idea” or “not sure”, the time goes on your day under the app’s name. It used to become a finished task called that.',

@@ -303,6 +303,9 @@ export function Data({ d }) {
       <span className="data-with">{t.mood != null && <span><MoodCloud v={step(t.mood)} size={24} />{rated(t.mood)}</span>}{t.energy != null && <span><Battery v={t.energy} size={20} />{rated(t.energy, 'energy')}</span>}{t.also.map(n => <span key={n}>{n}</span>)}</span>
       {t.note && <span className="day-quote">“{t.note}”</span>}</div>)}
   </div>
+  if (d.kind === 'two') return <div className="data" data-testid="data-two">
+    <div className="data-two">{d.two.map(([name, words, dates, v]) => <div key={name}><small>{name}</small>{dates && <small className="data-dates">{shortDay(dates[0])} to {shortDay(dates[1])}</small>}{v != null && art(v, 54)}<b>{words}</b></div>)}</div>
+  </div>
   const count = d.kind === 'count', times = (n) => (n === 0 ? 'None' : `${n} day${n === 1 ? '' : 's'}`)
   return <div className="data" data-testid="data-usual">
     <div className="data-two">{[['Last 7 days', d.now, [d.days[0].date, d.days.at(-1).date]], ['Usual week', d.before, d.base]].map(([name, v, dates]) => <div key={name}><small>{name}</small>{dates && <small className="data-dates">{shortDay(dates[0])} to {shortDay(dates[1])}</small>}{v != null && art(v, 54)}<b>{v == null ? 'Not enough earlier days yet' : count ? (name === 'Usual week' ? `About ${times(Math.round(v))}` : times(v)) : said1(d, v)}</b></div>)}</div>
@@ -321,7 +324,7 @@ export function factPic(x, scene) {
   if (id === 'avg:body') return scene.body.health || { icon: 'heart' }
   if (id === 'felt') return scene.mind.feelings[0] || { icon: 'heart' }
   if (/^(goal|kept):/.test(id)) return scene.goals.find(g => g.id === id) || { kind: 'goal', name: x.glance?.name || '', icon: x.icon || null }
-  const icon = id.startsWith('meal:') ? 'utensils' : id.startsWith('said:') || id === 'gap' ? 'pencil' : id.startsWith('change:') ? iconOf(id.slice(7)) : { sleep: 'moon', spent: 'clock', moved: 'run', dose: 'capsule', app: 'phone', song: 'headphones', work: 'briefcase', places: 'pin' }[id] || (id.startsWith('fx:') ? 'pulse' : 'sparkle')
+  const icon = id.startsWith('meal:') ? 'utensils' : id.startsWith('said:') || id === 'gap' ? 'pencil' : id.startsWith('change:') ? iconOf(id.slice(7)) : { sleep: 'moon', quiet: 'cloud', 'late-mood': 'moon', spent: 'clock', moved: 'run', dose: 'capsule', app: 'phone', song: 'headphones', work: 'briefcase', places: 'pin' }[id] || (id.startsWith('fx:') ? 'pulse' : 'sparkle')
   return { icon }
 }
 export { GUESSES }
