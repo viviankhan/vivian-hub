@@ -49,6 +49,7 @@ import ColorIconPicker from './ColorIconPicker.jsx'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { snapMins } from '../lib/holdDrag.js'
+import { DragMark, foodItem } from './OnTask.jsx'
 import { fmt12, minsToHHMM } from '../lib/importedTasks.js'
 import { PhotoFace } from './PhotoFace.jsx'
 import { photoIcon } from '../lib/photoFace.js'
@@ -149,6 +150,8 @@ export default function DayRail({
   bedtime = null,   // { due, start } while tonight's goodnight is waiting to be started (components/Mind.jsx)
   foods = null, onOpenMeal = null, // the food log, and (id) opens one meal from it
   onLogFood = null, // (day) opens Log food, set to that day when it isn't today
+  lineAt = () => null, // (on): when the task one was dragged onto is, which is where it shows (lib/putOn.js)
+  onPut = null, // (item, on, name): one of these or a meal dragged onto a task (OnTask.jsx)
   pics = [], onOpenPic = null, // what you wore and other photos, at their time: [{ id, at, pic, icon, say }] (PhotoLog.jsx)
   onPhoto = null,   // (day) picks photos and works out what they are
 }) {
@@ -507,8 +510,8 @@ export default function DayRail({
       // the day's own beginning rather than wherever yesterday's time lands.
       ...todayEpisodes.map(e => ({ type: 'fx', key: e.id, frac: fracInDay(e.carried ? dayStartMs : Date.parse(e.start), dayStartMs), data: e })),
       // What you ate, at the time you had it.
-      ...Object.values(foods || {}).filter(f => f.eatenAt >= dayStartMs && f.eatenAt < dayEndMs).map(f => ({ type: 'food', key: f.id, frac: fracInDay(f.eatenAt, dayStartMs), data: f })),
-      ...pics.filter(p => p.at >= dayStartMs && p.at < dayEndMs).map(p => ({ type: 'pic', key: p.id, frac: fracInDay(p.at, dayStartMs), data: p })),
+      ...Object.values(foods || {}).filter(f => f.eatenAt >= dayStartMs && f.eatenAt < dayEndMs).map(f => ({ type: 'food', key: f.id, on: lineAt(f.on), frac: fracInDay(lineAt(f.on) ?? f.eatenAt, dayStartMs), data: f })),
+      ...pics.filter(p => p.at >= dayStartMs && p.at < dayEndMs).map(p => ({ type: 'pic', key: p.id, on: lineAt(p.on), frac: fracInDay(lineAt(p.on) ?? p.at, dayStartMs), data: p })),
     ].sort((a, b) => a.frac - b.frac)
     let cluster = -1, prev = -Infinity
     return list.map(m => {
@@ -516,12 +519,12 @@ export default function DayRail({
       prev = m.frac
       return { ...m, cluster }
     })
-  }, [todayMoments, todayEpisodes, foods, pics, dayStartMs, dayEndMs])
+  }, [todayMoments, todayEpisodes, foods, pics, lineAt, dayStartMs, dayEndMs])
 
   // Everything the blob is currently holding — moods and status icons alike —
   // so each gets its own angle on the crown.
-  const markerAt = (m) => m.type === 'food' ? m.data.eatenAt : m.type === 'pic' ? m.data.at : (m.type === 'fx' && m.data.carried ? dayStartMs : Date.parse(m.type === 'mood' ? m.data.ts : m.data.start))
-  const heldMarks = markers.filter(m => heldAloft(markerAt(m))).map(m => m.key)
+  const markerAt = (m) => m.on != null ? m.on : m.type === 'food' ? m.data.eatenAt : m.type === 'pic' ? m.data.at : (m.type === 'fx' && m.data.carried ? dayStartMs : Date.parse(m.type === 'mood' ? m.data.ts : m.data.start))
+  const heldMarks = markers.filter(m => heldAloft(markerAt(m)) && !(m.on != null && railFrac(m.on) > blobFrac + BLOB_R / railH))   // one on a task still to come waits there, not on the blob
 
   // ── Actions ──────────────────────────────────────────────
   // `times` is { start, end } in "HH:MM" on the viewed day, and only arrives
@@ -853,19 +856,19 @@ export default function DayRail({
           const f = m.data, say = `${f.food} · ${clockTime(f.eatenAt)}`
           const drawn = <Icon value={f.icon || foodGlyph(f.food)} size={19} color="currentColor" />
           return (
-            <button key={m.key} type="button" className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-food" style={{ ...(held ? heldStyle : restStyle), ...foodLook(f) }}
-              title={say} aria-label={say} onClick={() => onOpenMeal?.(f.id)}>
+            <DragMark key={m.key} item={foodItem(f)} onPut={onPut} onTap={() => onOpenMeal?.(f.id)} className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-food" style={{ ...(held ? heldStyle : restStyle), ...foodLook(f) }}
+              title={say} aria-label={say}>
               {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={34} fallback={drawn} /> : drawn}
-            </button>
+            </DragMark>
           )
         }
         if (m.type === 'pic') {
           const p = m.data, drawn = <Icon value={p.icon} size={19} color="currentColor" />
           return (
-            <button key={m.key} type="button" className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-pic" style={held ? heldStyle : restStyle}
-              title={p.say} aria-label={p.say} onClick={() => onOpenPic?.(p)}>
+            <DragMark key={m.key} item={p} onPut={onPut} onTap={() => onOpenPic?.(p)} className={`rail-mark rail-food ${held ? 'held' : ''}`} data-testid="rail-pic" style={held ? heldStyle : restStyle}
+              title={p.say} aria-label={p.say}>
               {p.pic ? <PhotoFace value={photoIcon(p.pic)} size={34} fallback={drawn} /> : drawn}
-            </button>
+            </DragMark>
           )
         }
         const e = m.data

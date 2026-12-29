@@ -5,9 +5,9 @@
 //
 //   useHoldDrag(ref, { onTap, onMove, onDrop, holdMs })
 //     onTap()                       a tap: pressed and let go without holding
-//     onMove({ dy })                while dragging, how far it has moved (px,
-//                                   page scroll included)
-//     onDrop({ dy } | null)         let go (null when the drag was called off)
+//     onMove({ dy, x, y })          while dragging, how far it has moved (px,
+//                                   page scroll included), and where the finger is
+//     onDrop({ dy, x, y } | null)         let go (null when the drag was called off)
 //
 // Moving more than a few pixels before the hold counts is a scroll, and is
 // left to the browser. Once the hold counts, the page stops scrolling under
@@ -36,32 +36,32 @@ export function useHoldDrag(ref, { onTap, onMove, onDrop, holdMs = 350, enabled 
       if (!st || !st.active) return
       const h = window.innerHeight
       const step = st.lastY < EDGE ? -EDGE_STEP : st.lastY > h - EDGE ? EDGE_STEP : 0
-      if (step) { window.scrollBy(0, step); cb.current.onMove && cb.current.onMove({ dy: pageDy() }) }
+      if (step) { window.scrollBy(0, step); cb.current.onMove && cb.current.onMove({ dy: pageDy(), x: st.lastX, y: st.lastY }) }
       st.raf = requestAnimationFrame(auto)
     }
     const clear = () => { if (st) { clearTimeout(st.timer); stopAuto() } st = null }
     const down = (e) => {
       if (e.button != null && e.button !== 0) return
       clear()
-      st = { id: e.pointerId, x: e.clientX, y: e.clientY, sy: window.scrollY, lastY: e.clientY, active: false, raf: null }
+      st = { id: e.pointerId, x: e.clientX, y: e.clientY, sy: window.scrollY, lastX: e.clientX, lastY: e.clientY, active: false, raf: null }
       st.timer = setTimeout(() => {
         if (!st) return
         st.active = true
         try { el.setPointerCapture(st.id) } catch {}
         try { navigator.vibrate && navigator.vibrate(12) } catch {}
-        cb.current.onMove && cb.current.onMove({ dy: 0 })
+        cb.current.onMove && cb.current.onMove({ dy: 0, x: st.lastX, y: st.lastY })
         st.raf = requestAnimationFrame(auto)
       }, holdMs)
     }
     const move = (e) => {
       if (!st || e.pointerId !== st.id) return
-      st.lastY = e.clientY
+      st.lastX = e.clientX; st.lastY = e.clientY
       if (!st.active) {
         if (Math.hypot(e.clientX - st.x, e.clientY - st.y) > SLOP) clear()   // a scroll, not a hold
         return
       }
       e.preventDefault()
-      cb.current.onMove && cb.current.onMove({ dy: pageDy() })
+      cb.current.onMove && cb.current.onMove({ dy: pageDy(), x: st.lastX, y: st.lastY })
     }
     const up = (e) => {
       if (!st || e.pointerId !== st.id) return
@@ -69,7 +69,7 @@ export function useHoldDrag(ref, { onTap, onMove, onDrop, holdMs = 350, enabled 
       st.lastY = e.clientY
       const dy = pageDy()
       clear()
-      if (was) cb.current.onDrop && cb.current.onDrop({ dy })
+      if (was) cb.current.onDrop && cb.current.onDrop({ dy, x: e.clientX, y: e.clientY })
       else cb.current.onTap && cb.current.onTap()
     }
     const cancel = (e) => {

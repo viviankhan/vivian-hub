@@ -9,7 +9,7 @@
 // All of them are on the timeline, and tapping one there opens it.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clothesAiOn, foodAiReady, openFoodPhoto, setClothesAi, setFoodAi, sortPhoto } from '../lib/foodPhoto.js'
-import { addLook, byTime, changeLook, removeLook, sameClothes, shotAt } from '../lib/looks.js'
+import { addLook, byTime, changeLook, putLook, removeLook, sameClothes, shotAt } from '../lib/looks.js'
 import { piecesOf, takeIn } from '../lib/wardrobe.js'
 import { addJournalEntry, changeJournalEntry, deleteJournalEntry, loadLifelog, snapshot } from '../lib/lifelog.js'
 import { deletePhotos, loadPhotos, savePhoto } from '../lib/photos.js'
@@ -27,6 +27,10 @@ import './photoLog.css'
 
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 const noteOf = (group) => group.shots.find(s => s.note)?.note || ''   // what was written about it before it was filed as something else
+const tagOf = (group) => { const s = group.shots.find(s => s.name || s.on != null); return s ? { ...(s.name ? { name: s.name } : {}), ...(s.on != null ? { on: s.on } : {}) } : {} }   // its name, and the task it's on
+// The task it's on is what it was for. Clothes on none are only when they were: Vivian (2026-12-28), of "Got dressed" over
+// ones laid out for the next day: they "don't need to be labeled by hand, or labeled at all really".
+const nameOf = (x) => x?.name || (x?.kind === 'look' && x.at ? whenWords(x.at) : 'Photo')
 const newId = () => `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 const WHAT = [['clothes', 'Clothes', 'dress'], ['food', 'Food', 'utensils'], ['other', 'Other', 'camera']]
@@ -53,7 +57,7 @@ export function usePhotoLog({ mind, saveMind, closet, today, food, feels }) {
   const wear = (group) => {
     const { mind } = now_.current, date = dayKeyOf(group.at), was = mind.outfits?.[date], pics = group.shots.map(s => savePhoto(s.image))
     const { add, wear: items } = takeIn(sameClothes(group.shots.map(s => s.clothes || [])), mind.wardrobe)
-    const { outfit, id } = addLook(was, { id: newId(), at: group.at, items, pics, note: noteOf(group) })
+    const { outfit, id } = addLook(was, { id: newId(), at: group.at, items, pics, note: noteOf(group), ...tagOf(group) })
     const next = { ...feels(date), ...outfit, at: Date.now() }
     now_.current = { ...now_.current, mind: { ...mind, outfits: { ...mind.outfits, [date]: next }, wardrobe: { ...mind.wardrobe, ...add } } }
     saveMind(m => ({ ...m, outfits: { ...(m.outfits || {}), [date]: next }, wardrobe: { ...(m.wardrobe || {}), ...add } }))
@@ -68,6 +72,7 @@ export function usePhotoLog({ mind, saveMind, closet, today, food, feels }) {
   }
   const keep = async (group) => {
     const pics = group.shots.map(s => savePhoto(s.image)), entry = await addJournalEntry({ text: noteOf(group), photos: pics, at: group.at, via: 'photo' })
+    if (Object.keys(tagOf(group)).length) await changeJournalEntry(entry.id, tagOf(group))
     came.current.set(entry.id, { shots: group.shots, pieces: [] })
     return { kind: 'photo', id: entry.id, image: group.shots[0].image, undo: () => { deleteJournalEntry(entry.id).catch(() => {}); deletePhotos(pics) } }
   }
@@ -104,13 +109,18 @@ export function usePhotoLog({ mind, saveMind, closet, today, food, feels }) {
 
   // Where each one is on the timeline.
   const looks = useMemo(() => Object.entries(mind?.outfits || {}).flatMap(([date, o]) => (o.looks || []).map(l => ({ ...l, date, kind: 'look' }))), [mind?.outfits])
-  const photos = useMemo(() => snapshot().journal.filter(j => j.via === 'photo' && j.photos?.length).map(j => ({ id: j.id, at: Date.parse(j.at), pics: j.photos, note: j.text || '', kind: 'photo' })), [v])   // eslint-disable-line react-hooks/exhaustive-deps
+  const photos = useMemo(() => snapshot().journal.filter(j => j.via === 'photo' && j.photos?.length).map(j => ({ id: j.id, at: Date.parse(j.at), pics: j.photos, note: j.text || '', name: j.name || '', on: j.on, kind: 'photo' })), [v])   // eslint-disable-line react-hooks/exhaustive-deps
   const all = useMemo(() => [...looks, ...photos], [looks, photos])
-  const pics = useMemo(() => all.map(x => ({ id: x.id, kind: x.kind, at: x.at, pic: x.pics[0] || '', icon: x.kind === 'look' ? 'glyph:dress' : 'glyph:camera', say: `${x.kind === 'look' ? 'Got dressed' : 'Photo'} · ${whenWords(x.at)}` })), [all])
+  const pics = useMemo(() => all.map(x => ({ id: x.id, kind: x.kind, at: x.at, pic: x.pics[0] || '', note: x.note || '', icon: x.kind === 'look' ? 'glyph:dress' : 'glyph:camera', name: nameOf(x), on: x.on, wear: x.kind === 'look' ? piecesOf(x.items, mind?.wardrobe || {}) : [], say: [x.name || (x.kind === 'look' ? 'Clothes' : 'Photo'), whenWords(x.at)].join(' · ') })), [all, mind?.wardrobe])   // eslint-disable-line react-hooks/exhaustive-deps
   const find = (x) => x && all.find(y => y.id === x.id)
 
   const setLook = (x, fn) => saveMind(m => ({ ...m, outfits: { ...(m.outfits || {}), [x.date]: { ...fn(m.outfits?.[x.date]), at: Date.now() } } }))
   const patchPic = (x, { at, note }) => (x.kind === 'look' ? setLook(x, o => changeLook(o, x.id, { at, note })) : changeJournalEntry(x.id, { at: new Date(at).toISOString(), text: note }).catch(() => {}))
+  // Dragged onto a task or a step (OnTask.jsx). on: undefined puts it back to never having been.
+  const put = async ({ id, kind }, on, name) => {
+    if (kind !== 'look') return changeJournalEntry(id, { on, name: on ? name : '' })
+    saveMind(m => { const date = Object.keys(m.outfits || {}).find(d => m.outfits[d].looks?.some(l => l.id === id)); return date ? { ...m, outfits: putLook(m.outfits, date, id, on, name) } : m })
+  }
   // Its photos go with it, and any clothes only this one brought into the wardrobe.
   const drop = (x) => {
     const brought = came.current.get(x.id)?.pieces || []
@@ -131,7 +141,7 @@ export function usePhotoLog({ mind, saveMind, closet, today, food, feels }) {
     shut()
     if (what === now) { if (at !== x.at || note !== (x.note || '')) patchPic(x, { at, note }); return }
     const was = came.current.get(x.id)?.shots, day = dayKeyOf(at)
-    const shots = was && at === x.at ? was.map(s => ({ ...s, day, note })) : await Promise.all(images.map(async image => ({ image, day, note, file: new File([await (await fetch(image)).blob()], 'photo.jpg', { type: 'image/jpeg' }) })))
+    const shots = was && at === x.at ? was.map(s => ({ ...s, day, note, name: x.name, on: x.on })) : await Promise.all(images.map(async image => ({ image, day, note, name: x.name, on: x.on, file: new File([await (await fetch(image)).blob()], 'photo.jpg', { type: 'image/jpeg' }) })))
     if (!shots.length) return
     // Food may still wait for Save in Log food: until it's in the log, the photo stays where it is.
     if (what === 'food') settle(shots.map(s => ({ ...s, at, what, moved: true, onKept: () => drop(x) })))
@@ -147,7 +157,7 @@ export function usePhotoLog({ mind, saveMind, closet, today, food, feels }) {
     const first = view.done?.[0]
     ui = <PicCard view={view} x={find(first)} wardrobe={mind?.wardrobe || {}} onClose={close} onEdit={() => { close(); setShown({ id: first.id }) }} />
   }
-  return { ui: ui && <Closet.Provider value={closet}>{ui}</Closet.Provider>, pick: (day) => pickPhotos(files => start(files, day)), pics, open: setShown }
+  return { ui: ui && <Closet.Provider value={closet}>{ui}</Closet.Provider>, pick: (day) => pickPhotos(files => start(files, day)), pics, open: setShown, put }
 }
 
 function Sheet({ label, title, testId, onClose, children }) {
@@ -184,9 +194,9 @@ function Which({ shots, onPick, onClose }) {
 function PicCard({ view, x, wardrobe, onEdit, onClose }) {
   const busy = view.step === 'reading', bad = view.step === 'problem', look = view.done?.[0].kind === 'look'
   const worn = look && x ? piecesOf(x.items, wardrobe) : []
-  return <PhotoCard image={view.image || view.done?.[0].image || ''} title={busy ? (view.n > 1 ? 'Looking at your photos…' : 'Looking at your photo…') : bad ? 'That photo couldn’t be saved' : look ? 'Got dressed' : 'Photo'}
+  return <PhotoCard image={view.image || view.done?.[0].image || ''} title={busy ? (view.n > 1 ? 'Looking at your photos…' : 'Looking at your photo…') : bad ? 'That photo couldn’t be saved' : nameOf(x || view.done?.[0])}
     goes={!busy} onEdit={busy || bad ? null : onEdit} onClose={onClose} aria-label="Photo" data-testid="photo-card" data-state={view.step}>
-    {!busy && !bad && x && <span>{whenWords(x.at)}</span>}
+    {!busy && !bad && x && nameOf(x) !== whenWords(x.at) && <span>{whenWords(x.at)}</span>}
     {worn.length > 0 && <span className="food-card-clothes">{worn.slice(0, 3).map(p => <span key={p.id} role="img" aria-label={p.name}><Garment id={p.kind} piece={p.color ? p : null} size={48} /></span>)}</span>}
     {busy && view.image && <small>{FOOD_AI_LINE}</small>}
   </PhotoCard>
@@ -198,7 +208,7 @@ function PicSheet({ x, wardrobe, onSave, onRemove, onClose }) {
   const [time, setTime] = useState(hhmm(x.at)), [what, setWhat] = useState(x.kind === 'look' ? 'clothes' : 'other'), [note, setNote] = useState(x.note || '')
   useEffect(() => { let on = true; loadPhotos(ids ? ids.split(',') : []).then(m => { if (on) setSrc(m) }); return () => { on = false } }, [ids])
   const pieces = x.kind === 'look' ? piecesOf(x.items, wardrobe) : []
-  return <Sheet title={x.kind === 'look' ? 'Got dressed' : 'Photo'} testId="pic-sheet" onClose={onClose}>
+  return <Sheet title={nameOf(x)} testId="pic-sheet" onClose={onClose}>
     <div className={pieces.length ? 'pl-look' : undefined}><div className="pl-pics">{x.pics.map(id => src.get(id) && <button key={id} type="button" aria-label="See the whole photo" onClick={() => setZoom(src.get(id))}><img src={src.get(id)} alt="" /></button>)}</div>
     {pieces.length > 0 && <div className="pl-pieces">{pieces.map(p => <button key={p.id} type="button" aria-label={`Edit ${p.name}`} title={p.name} disabled={!wardrobe[p.id]} onClick={() => setEdit(p.id)}><Garment id={p.kind} piece={p.color ? p : null} size={62} /></button>)}</div>}</div>
     <textarea className="rail-note" rows={2} aria-label="Note" placeholder="Note" data-testid="pic-note" value={note} onChange={e => setNote(e.target.value)} />

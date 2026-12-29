@@ -20,8 +20,8 @@ import { Icon, InlineIcon } from './IconPicker.jsx'
 import SavedTasks from './SavedTasks.jsx'
 import { publishInsightExclusions } from '../lib/insightSchedule.js'
 import { useInboxTasks, inboxActions, publishTakenOff } from '../lib/inboxTasks.js'
-import { foodGlyph, foodLook, iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
-import { isPhotoIcon, photoIcon, photoOfDay } from '../lib/photoFace.js'
+import { iconColorOn, shownIconFor } from '../lib/glyphs.jsx'
+import { isPhotoIcon, photoOfDay } from '../lib/photoFace.js'
 import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import AddItemModal from './AddItemModal.jsx'
 import PlacesDay from './PlacesDay.jsx'
@@ -49,7 +49,8 @@ import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.j
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { isVideoApp } from '../lib/usage.js'
 import { foodOnTasks } from '../lib/meals.js'
-import { PhotoFace } from './PhotoFace.jsx'
+import { isPut, lineMins, putOn, spotOf } from '../lib/putOn.js'
+import OnTask, { foodItem } from './OnTask.jsx'
 import { findSameEvent, findReplaced, sameOutings } from '../lib/sameEvent.js'
 import { atPlace } from '../lib/locationCheck.js'
 import { homeSpot, isHomeStop } from '../lib/homeSpot.js'
@@ -426,7 +427,7 @@ function BandMore({ name, menu }) {
 function BandChevron({ collapsed, onClick }) {
   const title = collapsed ? 'Expand time block' : 'Collapse time block'
   return (
-    <button type="button" onClick={e=>{ e.stopPropagation(); onClick && onClick() }} title={title} aria-label={title}
+    <button type="button" data-unfold={collapsed ? '' : undefined} onClick={e=>{ e.stopPropagation(); onClick && onClick() }} title={title} aria-label={title}
       style={{ ...hitBox(34), cursor:'pointer' }}>
       <span style={dot(34)}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#39434F" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"
@@ -770,7 +771,7 @@ function RoutineCollapseRow({ onEdit, routine, count, expanded, onToggle, menu =
         </button>
       </div>
       <div style={{ flex:1, minWidth:0, display:'flex', alignItems:'center', gap:8, padding:'10px 10px' }}>
-        <button onClick={onEdit || onToggle}
+        <button data-unfold={!onEdit && !expanded ? '' : undefined} onClick={onEdit || onToggle}
           style={{ flex:1, minWidth:0, textAlign:'left', border:'none', background:'transparent', cursor:'pointer', padding:0, display:'flex', alignItems:'center', gap:8, fontFamily:'DM Sans,sans-serif' }}>
           <span style={{ fontSize:14.5, fontWeight:700, color:'var(--text)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{collapseLabelFor(routine)}</span>
           <span style={{ fontSize:12, color:'var(--muted)', flexShrink:0 }}>{count} done</span>
@@ -871,7 +872,7 @@ function TaskName({ style, children }) {
 // standalone list rather than on the timeline spine, since they have no place
 // on the clock. Sits at the top of the day on mobile and beside it on desktop.
 // `behind`: the finished ones, just the rows, behind the coin jar at the bottom.
-function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, isMissed = null, onMissed = null, onToggle, onOpen, onTomorrow = null, spotlight = null, behind = false }) {
+function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null, tasks, categories, isDoneOf, isMissed = null, onMissed = null, onToggle, onOpen, onTomorrow = null, spotlight = null, behind = false, onTaskRow = null }) {
   if (!tasks.length) return null
   return (
     <div data-testid={behind ? 'anytime-behind' : 'anytime-card'} style={behind ? undefined : { background:'linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.72))', border:'1px solid var(--border)', borderRadius:14, padding:'12px 14px', marginBottom:16 }}>
@@ -891,8 +892,8 @@ function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null,
           const choose = componentTargets?.has(task.id)
           return (
             <div key={task.id} onClick={()=>onOpen&&onOpen(task)}
-              data-task-row={task.id} className={choose ? 'component-target' : spotlight===task.id ? 'task-spotlight' : undefined}
-              style={{ display:'flex', alignItems:'center', gap:10, minHeight:44, cursor:onOpen?'pointer':'default', opacity:isDone?.5:1, transition:'opacity .3s' }}>
+              data-task-row={task.id} data-name={title} className={choose ? 'component-target' : spotlight===task.id ? 'task-spotlight' : undefined}
+              style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:10, minHeight:44, cursor:onOpen?'pointer':'default', opacity:isDone?.5:1, transition:'opacity .3s' }}>
               <div className={choose ? 'pick-ico' : undefined} style={{ '--ico':color, width:34, height:34, borderRadius:'50%', flexShrink:0, background:color, display:'flex', alignItems:'center', justifyContent:'center' }}>
                 {shownIcon
                   ? <Icon value={shownIcon} size={isPhotoIcon(shownIcon) ? 30 : 17} color={iconColorOn(color)} />
@@ -907,6 +908,7 @@ function AnytimeCard({ dateKey, componentTargets = null, chooseComponent = null,
               )}
               <TaskCheck testId="anytime-check" name={title} done={isDone} missed={isMissed?.(task)} color={color} size={22}
                 onDone={next=>onToggle(task, next)} onMissed={onMissed ? on=>onMissed(task, on) : null} />
+              {onTaskRow?.(task)}
             </div>
           )
         })}
@@ -949,7 +951,7 @@ function OpenEndedTimerLine({ task, breaks = null, onEnd, busy }) {
   )
 }
 
-function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onRenameStep = null, onRenameNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null, ate = [], onOpenMeal = null }) {
+function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, plannedMins = {}, onPlanMinutes = null, doneStepMs = {}, focusChecklist = [], nowStep = null, subStepsMap = {}, onSubStep = null, asksDays = false, splitOffer = null, onSplit = null, onKeepTogether = null, onAddNested = null, onRemoveNested = null, onRemoveStep = null, onOwnStep = null, onRenameStep = null, onRenameNested = null, onDragTo = null, shownMins = null, sameTimeAs = null, clash = null, look = null, layers = null, companions = [], onCompanion = null, onOpenCompanion = null, onToggleCompanion = null, companionMissed = null, companionHeld = null, onMissedCompanion = null, onMissed = null, marks = null, companionDone = null, task, categories, status, now, held = false, prevColor, nextColor, routineTint, tintOpacity = 0.5, outerTints = null, filmTop = true, filmBottom = true, bandLabel = null, bandWindow = null, onBandLabel = null, onBandCollapse = null, bandMenu = [], isDone, elapsed, dateKey, pauseData = null, offerStartNow = false, showNow = false, usualMins = null, onUseDuration = null, onToggle, onShiftToNow, onOpen, onFocus, onToggleSub, onEndOpenTimer, openTimerBusy, notDone = null, on = null }) {
   // A checklist is open until its task is done, then folds up. The 2/2 opens it again.
   const [subOpen, setSubOpen] = useState(!isDone)
   // A step being renamed from its ⋯ (NestedStepControls.jsx): its id, or 'step/inside'.
@@ -1214,7 +1216,7 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
           {(catLabel || task.subCount>0) && <div style={{ display:'flex', gap:6, marginTop:7, flexWrap:'wrap', alignItems:'center' }}>
             {catLabel && <span style={{ display:'inline-flex', alignItems:'center', gap:3, fontSize:9, padding:'2px 7px', borderRadius:6, background:`${color}1c`, color, fontWeight:700, letterSpacing:.6, textTransform:'uppercase' }}>{catIcon && <Icon value={catIcon} size={11} />}{catLabel}</span>}
             {task.subCount>0 && (
-              <button onClick={e=>{ e.stopPropagation(); onToggleSub ? setSubOpen(o=>!o) : null }}
+              <button data-unfold={onToggleSub && !subOpen ? '' : undefined} onClick={e=>{ e.stopPropagation(); onToggleSub ? setSubOpen(o=>!o) : null }}
                 style={{ display:'inline-flex', alignItems:'center', gap:4, fontSize:10, fontWeight:700, padding:'2px 8px', borderRadius:12, border:'none', background:'#EEECF0', color:'var(--muted)', cursor:onToggleSub?'pointer':'default', fontFamily:'DM Sans,sans-serif' }}>
                 <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8.4 12.3l2.4 2.4 4.6-5"/></svg>
                 {task.subDone}/{task.subCount}
@@ -1222,11 +1224,8 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
               </button>
             )}
           </div>}
-          {/* What you had, from the food log (foodOnTasks in lib/meals.js). A tap opens it there. */}
-          {ate.map(f => { const drawn = <Icon value={f.icon || foodGlyph(f.food)} size={16} color="currentColor" />; return (
-            <button key={f.id} type="button" className="task-ate" data-testid="task-ate" aria-label={`${f.food}. Open in the food log`} onClick={e => { e.stopPropagation(); onOpenMeal?.(f.id) }}>
-              {f.face && !f.icon ? <PhotoFace value={photoIcon(f.face)} size={28} fallback={drawn} /> : <i className="ate-disc" style={{ ...foodLook(f), boxShadow: 'none' }}>{drawn}</i>}<span>{f.food}</span>
-            </button>) })}
+          {/* What you had, from the food log (foodOnTasks in lib/meals.js), and what you put on it (lib/putOn.js). */}
+          {on?.()}
           {/* Above the steps, so a long checklist never pushes them down. */}
           <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
             {(isCurrent || (!openTimerPending && (isOverdue || (offerStartNow && task.subCount>0 && !isDone)))) && timeMins!==null && onFocus && (
@@ -1254,7 +1253,7 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
                 const nested = (subStepsMap[nestedId] || []).filter(x => !x.own)
                 return (
                   <Fragment key={c._key || c.id}>
-                  <div data-task-row={c.id} data-testid="companion" data-during={c._during ? 'filled' : undefined} onClick={() => onOpenCompanion && onOpenCompanion(c)}
+                  <div data-task-row={c.id} data-name={cTitle} data-testid="companion" data-during={c._during ? 'filled' : undefined} onClick={() => onOpenCompanion && onOpenCompanion(c)}
                     style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
                       background:'rgba(255,255,255,.62)', border:`1px solid ${c.color || color}55`, opacity: done ? .55 : 1 }}>
                     <span style={{ width:8, height:8, borderRadius:'50%', background:c.color || color, flexShrink:0 }} />
@@ -1270,13 +1269,15 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
                     {onToggleCompanion && <TaskCheck testId="companion-check" name={cTitle} done={done} missed={companionMissed?.(c)} held={companionHeld?.(c)} color={c.color || color} size={20}
                       onDone={next => onToggleCompanion(c, next)} onMissed={onMissedCompanion ? on => onMissedCompanion(c, on) : null} />}
                     {onAddNested && !task.subCount && <NestedStepEntry label={cTitle} ask={asksDays} onAdd={(text, scope)=>onAddNested(nestedId, text, scope)} />}
+                    {onCompanion?.(c)}
                   </div>
-                  {nested.map(x => <div key={x.id} className="step-tap"
+                  {nested.map(x => <div key={x.id} data-step={subKey(nestedId, x.id)} data-name={x.text} className="step-tap"
                     data-testid="checklist-substep" onClick={tapBox}
-                    style={{ cursor:'pointer', display:'flex', alignItems:'center', gap:8, textAlign:'left', minHeight:44, padding:'6px 10px', marginLeft:26, borderRadius:12,
+                    style={{ cursor:'pointer', display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, textAlign:'left', minHeight:44, padding:'6px 10px', marginLeft:26, borderRadius:12,
                       border:`1px solid ${color}40`, background:'rgba(255,255,255,.62)', color:'var(--text)', fontSize:12.5, opacity:x.done ? .55 : 1 }}>
                     <StepBox {...stepTaps(x, subKey(nestedId, x.id), { above: !done && !!companionMissed?.(c) })} color={c.color || color} size={16} radius={5} mark={9} onDone={next=>onSubStep && onSubStep(nestedId, x.id, next)} /> <span style={{ flex:1, textDecoration:x.done?'line-through':'none' }}>{x.text}</span>
                     {x.done && doneStepMs[subKey(nestedId, x.id)] > 0 && <span data-testid="checklist-elapsed" title="Time recorded in Focus">{fmtLeft(doneStepMs[subKey(nestedId, x.id)])}</span>}
+                    {on?.(subKey(nestedId, x.id))}
                   </div>)}
                   </Fragment>
                 )
@@ -1294,7 +1295,7 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
                 const mins = stepMins ? stepMins[s.id] : null
                 return (
                   <Fragment key={s.id}>
-                  <div data-testid="checklist-step" className="step-tap" data-now={isNow ? '1' : undefined} onClick={tapBox}
+                  <div data-testid="checklist-step" data-step={s.id} data-name={s.text} className="step-tap" data-now={isNow ? '1' : undefined} onClick={tapBox}
                     style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:9, padding:'8px 10px', borderRadius:14, cursor:'pointer',
                       background:'rgba(255,255,255,.62)', border:`${isNow ? 2 : 1}px solid ${isNow ? color : color + '55'}`, opacity: s.done ? .55 : 1 }}>
                     <StepBox {...stepTaps(s, s.id)} color={color} onDone={()=>onToggleSub(s.id)} />
@@ -1305,12 +1306,13 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
                     {onAddNested && (onRemoveStep
                       ? <NestedStepMenu own label={s.text} items={subStepsMap[s.id] || []} ask={asksDays} askRemove={asksDays} onRename={onRenameStep ? ()=>setNaming(s.id) : null} onAdd={(text, scope)=>onAddNested(s.id, text, scope)} onRemove={scope=>onRemoveStep(s.id, scope)} />
                       : <NestedStepEntry label={s.text} ask={asksDays} onAdd={(text, scope)=>onAddNested(s.id, text, scope)} />)}
+                    {on?.(s.id)}
                   </div>
                   {(subStepsMap[s.id] || []).map(c => {
                     const subNow = here && nowStep.subId === c.id
                     return (
                       <Fragment key={c.id}>
-                      <div data-testid="checklist-substep" className="step-tap" data-now={subNow ? '1' : undefined} onClick={tapBox}
+                      <div data-testid="checklist-substep" data-step={subKey(s.id, c.id)} data-name={c.text} className="step-tap" data-now={subNow ? '1' : undefined} onClick={tapBox}
                         style={{ display:'flex', flexWrap:'wrap', alignItems:'center', gap:8, marginLeft:26, padding:'6px 10px', borderRadius:12, cursor:'pointer',
                           background:'rgba(255,255,255,.62)', border:`${subNow ? 2 : 1}px solid ${subNow ? color : color + '40'}`, opacity: c.done ? .55 : 1 }}>
                         <StepBox {...stepTaps(c, subKey(s.id, c.id), { stepDone: !!s.done })} color={color} size={16} radius={5} mark={9} onDone={next=>onSubStep && onSubStep(s.id, c.id, next)} />
@@ -1320,6 +1322,7 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
                         {!c.done && onPlanMinutes && (c.own || !onRemoveNested || plannedMins[subKey(s.id,c.id)] > 0) && <StepMinutes label={c.text} minutes={plannedMins[subKey(s.id,c.id)]} explicit={plannedMins[subKey(s.id,c.id)]} active={subNow} onSave={v=>onPlanMinutes(subKey(s.id,c.id),v)} />}
                         {onRemoveNested && !c.own && <NestedStepMenu label={c.text} parent={s.text} ask={c.ask} onRename={onRenameNested ? ()=>setNaming(subKey(s.id, c.id)) : null} onRemove={()=>onRemoveNested(s.id, c.id)} onOwnStep={onOwnStep ? scope=>onOwnStep(s.id, c.id, scope) : null}
                           time={!c.done && onPlanMinutes ? { minutes: plannedMins[subKey(s.id,c.id)], onSave: v=>onPlanMinutes(subKey(s.id,c.id),v) } : null} />}
+                        {on?.(subKey(s.id, c.id))}
                       </div>
                       {splitOffer && splitOffer.sid === s.id && splitOffer.c.id === c.id && <SplitOffer words={listedSteps(c.text)} onSplit={onSplit} onKeep={onKeepTogether} />}
                       </Fragment>
@@ -1531,7 +1534,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ changeFx = null, rateFx = null, endFx = null, campfire = null, nameAsk = null, blobAsk = null, medAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, editInventory = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, onPhoto = null, pics = [], onOpenPic = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ putOnTask = null, changeFx = null, rateFx = null, endFx = null, campfire = null, nameAsk = null, blobAsk = null, medAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, editInventory = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, onPhoto = null, pics = [], onOpenPic = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -2803,7 +2806,8 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     .map(t=>({...t,_mins:taskMins(t)}))
     .filter(t=>t._mins!==null)
     .sort((a,b)=>a._mins-b._mins)
-  const ateOn = foodOnTasks(timedSorted.map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label), start: t._mins, end: t._mins + (t._dur || 0) })), foods, dayStartMs, new Date(addDays(dateKey, 1) + 'T00:00:00').getTime())
+  const isPutFood = f => isPut(f.on, allTasks)
+  const ateOn = foodOnTasks(timedSorted.map(t => ({ id: t.id, title: t.title || stripTimePrefix(t.label), start: t._mins, end: t._mins + (t._dur || 0) })), Object.fromEntries(Object.entries(foods || {}).filter(([, f]) => f && !isPutFood(f))), dayStartMs, new Date(addDays(dateKey, 1) + 'T00:00:00').getTime())
 
   // "I didn't get to it" (lib/notDone.js). The mark lives in the day's note
   // for the task; it temporarily suppresses clock-based completion.
@@ -3650,6 +3654,19 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
     const out = (task.subtasks || []).length ? {} : insideSubs(task)
     for (const [sid, list] of Object.entries(addedSubs(task))) out[sid] = [...(out[sid] || []), ...list]
     return out
+  }
+  // What you put on each task and step of this day (lib/putOn.js), then a meal's own food, as rows under it.
+  const stepNames = (task) => Object.fromEntries([...(task.subtasks || []).map(s => [s.id, s.text]), ...Object.entries(subStepsOf(task)).flatMap(([sid, list]) => list.map(c => [subKey(sid, c.id), c.text]))])
+  const inDay = at => at >= dayStartMs && at < new Date(addDays(dateKey, 1) + 'T00:00:00').getTime()
+  const putHere = putOn([...Object.values(foods || {}).filter(f => f?.on && inDay(f.eatenAt)).map(foodItem), ...pics.filter(p => p.on && inDay(p.at))], allTasks, t => Object.keys(stepNames(t)))
+  // One dragged onto a task shows on the line where that task is.
+  const shownAt = (on) => { const m = lineMins(on, timedSorted.filter(t => !deleted.includes(t.id))); return m == null ? null : new Date(dayStartMs).setHours(0, m, 0, 0) }
+  const spotName = (at) => { const [id, step] = String(at || '').split('~'), t = id && allTasks.find(x => spotOf(x.id) === id); return t ? (step && stepNames(t)[step]) || t.title || stripTimePrefix(t.label) : '' }
+  const onPut = putOnTask ? (item, to, name) => putOnTask(item, to, name)
+    .then(() => pushUndo?.(to ? `Put on ${name}` : `Taken off ${spotName(item.on) || 'the task'}`, () => putOnTask(item, item.on, spotName(item.on)).catch(() => {}))).catch(() => {}) : null
+  const onSpot = (id, step = '') => {
+    const items = [...(step ? [] : (ateOn.get(id) || []).map(foodItem)), ...(putHere.get(spotOf(id, step)) || [])]
+    return items.length ? <OnTask items={items} onPut={onPut} onOpen={x => (x.kind === 'food' ? onOpenMeal?.(x.id) : onOpenPic?.(x))} /> : null
   }
   // Is this really inside the task (not just going on at the same time)?
   const heldIn = (task, c) => !!c._during || [outingHost, duringHost, riderHost].some(m => m.get(c.id) === task.id)
@@ -6379,7 +6396,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
       onToggle={(t, next)=>syncToggle(t.id,t.label,t.tag,t.isCommitment?null:dateKey, next)}
       isMissed={markedNotDone} onMissed={markNotDone}
       onOpen={openTask} spotlight={spotlight}
-      onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} />
+      onTomorrow={isToday && updateCommitment ? moveToTomorrow : null} onTaskRow={t => onSpot(t.id)} />
   )
   return (
     <div ref={timelineRoot} className={showRail ? 'today-root has-rail' : 'today-root'}>
@@ -6397,7 +6414,7 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
           rules={wlRules} absence={wlAbsence} onResolveAbsence={onResolveAbsence} openCatchUp={catchUp}
           countWaiting={(keys) => unfinishedOn(keys).length} onReleaseDays={releaseDays}
           media={{ sessions: appUse, plays, stops: placeStops, feels: songFeels, onRate: rateSong, nights }} bedtime={bedtime} campfire={campfire} nameAsk={nameAsk} blobAsk={timing ? null : blobAsk} medAsk={medAsk}
-          dateKey={viewDate} isToday={isToday} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} onPhoto={componentMode ? null : onPhoto} pics={pics} onOpenPic={onOpenPic} />
+          dateKey={viewDate} isToday={isToday} pushUndo={pushUndo} asOneUndo={asOneUndo} momentLogged={momentLogged} onEditMoment={onEditMoment} onLogFood={componentMode ? null : onLogFood} foods={foods} onOpenMeal={onOpenMeal} onPhoto={componentMode ? null : onPhoto} pics={pics} onOpenPic={onOpenPic} onPut={onPut} lineAt={shownAt} />
       )}
       {/* Structured-style header: big date + week strip + progress bar */}
       <WeekStrip
@@ -6672,9 +6689,9 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
               advance(tEnd, r?.tint || null, 'rt-'+task.routine)
               const historyBand = blockAt(task._mins)
               return [...before, rtGap, (
-                <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
+                <div key={task._key||task.id} data-task-row={task.id} data-name={task.title || stripTimePrefix(task.label)} data-start-mins={task._mins ?? ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                   {header}
-                  <TimelineBlock ate={ateOn.get(task.id)} onOpenMeal={onOpenMeal}
+                  <TimelineBlock on={step => onSpot(task.id, step)}
                     task={task} categories={categories} status={task._status} now={now}
                     stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onRemoveNested={(sid, cid)=>removeNestedStep(task,sid,cid)} onRenameStep={(sid, text)=>renameStep(task,sid,text)} onRenameNested={(sid, cid, text)=>renameNestedStep(task,sid,cid,text)} onRemoveStep={canRemoveStep(task) ? (sid, scope)=>removeStep(task,sid,scope) : null} onOwnStep={(sid, cid, scope)=>makeOwnStep(task,sid,cid,scope)} onAddNested={(sid, text, scope) => addNestedStep(task, sid, text, scope)} asksDays={repeats(task)} splitOffer={toSplit?.task.id === task.id ? toSplit : null} onSplit={splitStep} onKeepTogether={keepStepWhole}
                     routineTint={historyBand?.color || r?.tint || null} filmTop filmBottom
@@ -6765,14 +6782,14 @@ export default function Today({ changeFx = null, rateFx = null, endFx = null, ca
               onUnkeep: () => keepClash(rowKey(task), false),
             } : null
             return [...before, (
-              <div key={task._key||task.id} data-task-row={task.id} data-start-mins={task._mins ?? ''} data-in-block={inBlockId || ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
+              <div key={task._key||task.id} data-task-row={task.id} data-name={task.title || stripTimePrefix(task.label)} data-start-mins={task._mins ?? ''} data-in-block={inBlockId || ''} className={spotlight===task.id ? 'task-spotlight' : undefined}>
                 {emitNow&&<NowMarker now={now} bandTint={(myBand && (joinHead || prevSameRoutine)) ? myTint : null} bandOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}/>}
                 {gapEl}
                 {routineHead}
                 <div className={componentTargets?.has(task.id) ? 'component-target' : undefined}>
                 {componentTargets?.has(task.id) && <button type="button" className="component-hit component-pulse" aria-label={`Add ${task.title || stripTimePrefix(task.label)}`} onClick={()=>chooseComponent(task.id)} />}
-                <TimelineBlock ate={ateOn.get(task.id)} onOpenMeal={onOpenMeal}
-                  companions={companionsOf.get(task.id) || []}
+                <TimelineBlock on={step => onSpot(task.id, step)}
+                  companions={companionsOf.get(task.id) || []} onCompanion={c => onSpot(c.id)}
                   onOpenCompanion={(c, openTime) => openTask(c, openTime)}
                   onToggleCompanion={(c, next) => syncToggle(c.id, c.label, c.tag, c.isCommitment ? null : dateKey, next)}
                   companionMissed={(c) => markedNotDone(c) || heldMissed(task, c)} companionHeld={(c) => !saidIt(c)} onMissedCompanion={markNotDone}

@@ -1,0 +1,10 @@
+/* Food and photos on a task, and dragging one there (OnTask.jsx). The rows themselves are .task-ate (foodPhoto.css). */
+.task-ate, .rail-food { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.task-ate img, .rail-food img { pointer-events: none; }
+.step-tap > .task-ate { flex-basis: 100%; margin: -4px 0 -4px 29px; max-width: calc(100% - 29px); }
+[data-dragging] { opacity: .35; }
+.drag-pic { position: fixed; z-index: 1500; pointer-events: none; transform: translate(-50%, -72%); filter: drop-shadow(0 8px 16px color-mix(in srgb, var(--forest) 34%, transparent)); }
+/* Where it will go if you let go now. */
+[data-drop-over] { border-radius: 14px; box-shadow: 0 0 0 2px var(--teal), 0 0 0 7px color-mix(in srgb, var(--teal) 22%, transparent); }
+/* Under an anytime task, in line with its name. */
+:is([data-testid="anytime-card"], [data-testid="anytime-behind"]) .task-ate { flex: 0 0 100%; box-sizing: border-box; margin: -6px 0 0; padding-left: 44px; }

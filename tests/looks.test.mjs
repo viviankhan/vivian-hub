@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addLook, byTime, changeLook, normalizeLooks, removeLook, sameClothes, shotAt } from '../src/lib/looks.js'
+import { addLook, byTime, changeLook, nightOf, normalizeLooks, putLook, setsOutClothes, removeLook, sameClothes, shotAt } from '../src/lib/looks.js'
 import { normalizeOutfits } from '../src/lib/daybreak.js'
 const eq = assert.deepEqual, T = Date.parse('2026-12-26T13:15:00'), M = 60000
 // Four photos of one outfit are one look, at the time of the first.
@@ -23,4 +23,20 @@ const kept = normalizeOutfits(many); eq(kept['2026-01-01'].looks.length, 2); eq(
 eq(normalizeOutfits({ '2026-12-26': { items: ['tee'] } })['2026-12-26'].looks, undefined)
 eq(shotAt(T, '2026-12-26', '2026-12-26', T + M), T); eq(shotAt(null, '2026-12-26', '2026-12-26', T), T); eq(shotAt(T + 1e9, null, '2026-12-26', T), T)
 eq(new Date(shotAt(null, '2026-12-20', '2026-12-26', T)).toDateString(), new Date('2026-12-20T12:00:00').toDateString())
+// Set out for tomorrow. Which steps are about it:
+for (const t of ["Set out tomorrow's clothes", 'Set out clothes', 'Lay out outfit', 'Pick tomorrow’s outfit', 'Clothes for tomorrow', 'Put clothes out for tomorrow']) eq(setsOutClothes(t), true, t)
+for (const t of ['Wash clothes', 'Hang clothes to dry', 'Change into work clothes', 'Put clothes away', 'Get clothes out of dryer', 'Pack clothes for tomorrow', 'Set out vitamins', '']) eq(setsOutClothes(t), false, t)
+const PM = Date.parse('2026-12-26T22:30:00'), AM = Date.parse('2026-12-27T01:10:00'), N = '2026-12-26', X = '2026-12-27', step = 'r-1~s', what = "Set out tomorrow's clothes"
+eq([nightOf(PM), nightOf(AM)], [N, N])
+// Put on that step: it's tomorrow's clothes, and the day it was taken keeps its other look. Undo puts it back.
+const days = { [N]: addLook(addLook({}, { id: 'a', at: T, items: ['w1'], pics: ['p1'] }).outfit, { id: 'b', at: PM, items: ['w2'], pics: ['p2'], note: 'n', name: '' }).outfit }
+const put = putLook(days, N, 'b', step, what); eq(put[N].items, ['w1']); eq(put[N].looks.length, 1)
+eq(put[X].looks, [{ id: 'b', at: PM, items: ['w2'], pics: ['p2'], note: 'n', name: what, on: step, laid: true }]); eq(put[X].items, ['w2'])
+eq(normalizeOutfits(put)[X].looks, put[X].looks)   // kept whole through a save
+const back = putLook(put, X, 'b', undefined); eq(normalizeOutfits(back)[N].looks, normalizeOutfits(days)[N].looks); eq(back[N].items, ['w2']); eq(back[X].looks, []) 
+// Any other task: it stays what you had on, with its clothes.
+const other = putLook(days, N, 'b', 'r-2', 'Dinner out'); eq([other[N].looks[1].on, other[N].looks[1].name], ['r-2', 'Dinner out']); eq(other[X], undefined); eq(other[N].items, ['w2'])
+// It's the plan until a photo of getting dressed, even one soon after it. A coat picked at goodnight stays when it's renamed.
+const on = addLook(put[X], { id: 'c', at: PM + 10 * M, items: ['w5'], pics: [] }); eq(on.outfit.looks.length, 2); eq(on.outfit.items, ['w5'])
+eq(changeLook({ ...put[X], items: ['w2', 'coat'] }, 'b', { name: 'x' }).items, ['w2', 'coat'])
 console.log('looks: all passed')

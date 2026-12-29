@@ -254,6 +254,12 @@ toggleable", and "There should still be a 1-10". So it's a condition with Status
 Then: "Bloom should check in on a physical condition that's a status effect every couple of hours ... via the blob having a thought bubble with the icon of the condition. You tap on it and the scale appears. Slide it to zero and the condition stops", and "Couple of
 hours or longer, it should be smart about those check ins". When it asks is `src/lib/conditionCheck.js`, from how long that one usually lasts and what she's answered. Of an icon a little too high in its circle: "it's driving me nuts". So look that things are centered.
 
+## Photos and food on a task
+
+Vivian (2026-12-28), of "Got dressed" over clothes laid out for the next day: "it's not got dressed", then "if I drag it from the time line, I can assign it to a task or subtask or sub subtask", the way food shows, and food can be dragged too; "Clothes don't need to be labeled by hand, or
+labeled at all really. Dragging it into a task should assign it the context". So no photo is given a guess at what it was for, nothing asks, and there is no camera on a step: what it's dragged onto says it (`OnTask.jsx`, `src/lib/putOn.js`). Then: "The associated task time point should dictate where the task shows up on the line if it's
+been dragged from the line into a task. Otherwise, it just shows up on the line per usual." So it sits at the task's start on the line, and moves with it; its own time is kept, and it goes back there when it's taken off. Clothes put on a step about setting out tomorrow's are tomorrow's outfit.
+
 ## Components in a block
 
 Vivian's ask is in her bug doc ("Routine title opens the normal task editor"): Components to the right of Subtasks; Add a component offers a new one or an existing

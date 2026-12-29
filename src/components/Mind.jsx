@@ -1278,6 +1278,13 @@ export function useMindWatch({
     const got = await foodPhoto.take(file, { typed: !!dayAt, wait: true, at, onKept, note, onLocal: photo => setFoodOpen({ photo, onKept }) })
     if (got?.same) { onKept?.(); setFoodOpen({ editId: got.same.id }) } else if (got) setFoodOpen({ photo: got, dayAt, onKept })
   } : null
+  // A meal or a photo dragged onto a task or a step (OnTask.jsx, lib/putOn.js).
+  const putOnTask = async (item, on, name) => {
+    if (item.kind !== 'food') return photoLog.put(item, on, name)
+    const now = foodsNow.current?.[item.id]; if (!now) return
+    const { on: _, ...rest } = now
+    if (!await saveFoodChange(item.id, { ...rest, ...(on == null ? {} : { on }), updatedAt: Math.max(Date.now(), (now.updatedAt || 0) + 1) }, now.updatedAt)) throw new Error('Not saved')
+  }
   // The weather beside a date on Today, for today and the days there's a forecast for.
   const weatherChip = (date) => {
     if (!mind || !wx.fc || date < today) return null
@@ -1294,7 +1301,7 @@ export function useMindWatch({
     where: wxSpot?.from === 'here' ? 'It’s for where you last were.' : wxSpot?.from === 'home' ? 'It’s for home.' : wxSpot ? 'It’s for the spot you gave.' : 'Bloom doesn’t know where you are yet. Good morning has a button for it.',
     show: (when) => { closeSettings?.(); when === 'morning' ? setMorningOpen(true) : setNightForced(true) },
   } : null
-  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, askBody: rules.askBody, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, songTags: mind?.songTags || NONE, phases: mind?.phases || NONE, nightFix: mind?.nightFix || NONE, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
+  return { jar, asleep: mind && ready ? !!asleep : null, campfire: camp && !asleep ? { visit: () => markAnswered([`asleep:${camp.date}`]) } : null, nameAsk, askMissed: rules.askMissed, askBody: rules.askBody, weatherChip, daybreak, foods, openMeal, openPhoto: mind ? photoLog.pick : null, pics: photoLog.pics, openPic: photoLog.open, putOnTask: mind && foods ? putOnTask : null, card, overlay: foodPhoto.ui ? <>{foodPhoto.ui}{overlay}</> : foodOverlay || (photoLog.ui ? <>{photoLog.ui}{overlay}</> : overlay), offers, asks, openFood, patternAnswers: mind?.answered, songTags: mind?.songTags || NONE, phases: mind?.phases || NONE, nightFix: mind?.nightFix || NONE, checkInProps, saveCheckIn, read, lastNight, nights, sleepNeedHours: rules.sleepNeedHours, plays, genres, badges: badges || {}, doneDays, bedtime, sleepPlan: plan, connect, webRows, nowSong, songFeels, rateSong, songPrefs, musicOn: !!lbUser }
 }
 
 // Open the card's own settings at one group ('ask' | 'night' | 'morning' |

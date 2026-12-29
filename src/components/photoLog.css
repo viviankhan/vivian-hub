@@ -1,5 +1,5 @@
 /* The blob's photo button (PhotoLog.jsx). The card and rows are the food log's (foodPhoto.css). */
-.food-body.pl-body { display: grid; gap: 10px; align-content: start; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.food-body.pl-body { display: grid; grid-auto-rows: max-content; gap: 10px; align-content: start; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .pl-body > * { min-width: 0; }
 .pl-body p { margin: 0; font: 400 15px/1.5 'DM Sans', sans-serif; color: var(--text); }
 .pl-body a { color: var(--forest); }

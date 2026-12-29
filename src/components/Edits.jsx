@@ -12,6 +12,18 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Drag a photo or food from the line onto a task or a step',
+    changes: [
+      'Press and hold a photo or a food on the line, then drag it onto a task, a step, or a step inside a step. The one it will go on lights up. It shows there the way food does, and food can be dragged the same way.',
+      'What you drag it onto says what it was for, so clothes have no label to pick, and “Got dressed” is gone. Clothes on no task just show their time.',
+      'Once it’s on a task, it sits on the line at that task’s time, and moves if the task moves. Everything else stays where it was logged. On an Anytime task, which has no time, it stays at its own.',
+      'Drag it to another task to move it, or off every task to take it off, and it goes back to its own time. Each has Undo.',
+      'Clothes put on a step about setting out tomorrow’s clothes become tomorrow’s outfit, not today’s.',
+      'Looked at in a test copy at phone width. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'The two white up arrows, and more on splitting around an appointment',
     changes: [
       'You asked what the two white circles with up arrows were. Both folded the same block: one sat on its header, and the other was a second copy at the bottom of it. The bottom one is gone, on every block. The one on the header still folds it, and unfolds it.',

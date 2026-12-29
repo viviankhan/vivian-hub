@@ -71,6 +71,7 @@ const extras = d => ({
   ...(/^glyph:\w+$/.test(d?.icon || '') ? { icon: d.icon } : {}),
   ...(/^#[0-9a-f]{6}$/i.test(d?.color || '') ? { color: d.color } : {}),
   ...(d?.face ? { face: String(d.face) } : {}), ...(d?.crop ? { crop: d.crop } : {}),
+  ...(typeof d?.on === 'string' ? { on: d.on } : {}),   // the task or step you put it on (lib/putOn.js)
   ...(FOOD_AMOUNTS.some(([id]) => id === d?.amount) ? { amount: d.amount } : {}),
   ...(nutritionOf(d?.nutrition) ? { nutrition: nutritionOf(d.nutrition) } : {}),
 })
