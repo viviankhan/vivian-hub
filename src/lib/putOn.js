@@ -38,5 +38,15 @@ export function lineMins(on, tasks) {
   const m = (tasks || []).find(t => base(t.id) === split(on)[0] && Number.isFinite(t._mins))?._mins
   return m == null ? null : Math.max(0, Math.min(1439, m))
 }
+// With its steps open, it shows beside the step it's on instead. Vivian (2026-12-28): "Expanding should have it
+// appearing next to its assigned" subtask "on the line". seen: Map(spot → place) of the steps on the page.
+// One inside a folded step is beside that step. null: none of them is on the page.
+export function seenAt(on, seen) {
+  const [id, step] = split(on || '')
+  if (!step || !seen?.size) return null
+  if (seen.has(on)) return seen.get(on)
+  const last = step.split('/').at(-1), moved = [...seen].find(([k]) => { const [i, s] = split(k); return i === id && s.split('/').at(-1) === last })
+  return moved ? moved[1] : seen.get(spotOf(id, step.split('/')[0])) ?? null
+}
 // Is it on one of the day's tasks, or taken off? Then it isn't guessed where it goes.
 export const isPut = (on, tasks) => on === '' || (typeof on === 'string' && (tasks || []).some(t => base(t.id) === split(on)[0]))

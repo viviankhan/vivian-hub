@@ -9,7 +9,19 @@
 // because it is the newer edit.
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
-const same = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b)
+// The same whatever order its fields are in: the account gives them back in an order of its own. Compared as text,
+// what was saved looked like another device's change, so something taken out here came back (a photo dragged to
+// another day was on both, 2026-12-28). A field with nothing in it is the same as no field.
+const fields = v => Object.keys(v).filter(k => v[k] !== undefined).sort()
+const plain = v => (Array.isArray(v) ? v.map(x => (x === undefined ? null : plain(x))) : isObj(v) ? Object.fromEntries(fields(v).map(k => [k, plain(v[k])])) : v)
+const text = v => JSON.stringify(plain(v))
+function same(a, b) {
+  if (a === b) return true
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => same(x, b[i]))
+  if (!isObj(a) || !isObj(b)) return JSON.stringify(a) === JSON.stringify(b)
+  const ka = fields(a), kb = fields(b)
+  return ka.length === kb.length && ka.every((k, i) => k === kb[i] && same(a[k], b[k]))
+}
 const hasId = v => isObj(v) && (typeof v.id === 'string' || typeof v.id === 'number')
 
 export function merge3(before, after, cloud) {
@@ -51,12 +63,11 @@ function mergeById(before, after, cloud) {
 
 // Other lists (meals, song feelings): whole entries added or taken out.
 function mergeEntries(before, after, cloud) {
-  const key = x => JSON.stringify(x)
-  const was = new Set(before.map(key))
-  const now = new Set(after.map(key))
+  const was = new Set(before.map(text))
+  const now = new Set(after.map(text))
   const removed = new Set([...was].filter(k => !now.has(k)))
-  const out = cloud.filter(x => !removed.has(key(x)))
-  const have = new Set(out.map(key))
-  for (const x of after) if (!was.has(key(x)) && !have.has(key(x))) { out.push(x); have.add(key(x)) }
+  const out = cloud.filter(x => !removed.has(text(x)))
+  const have = new Set(out.map(text))
+  for (const x of after) if (!was.has(text(x)) && !have.has(text(x))) { out.push(x); have.add(text(x)) }
   return out
 }

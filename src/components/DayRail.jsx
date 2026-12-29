@@ -50,6 +50,7 @@ import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
 import TimeField from './TimeField.jsx'
 import { snapMins } from '../lib/holdDrag.js'
 import { DragMark, foodItem } from './OnTask.jsx'
+import { seenAt, spotOf } from '../lib/putOn.js'
 import { fmt12, minsToHHMM } from '../lib/importedTasks.js'
 import { PhotoFace } from './PhotoFace.jsx'
 import { photoIcon } from '../lib/photoFace.js'
@@ -183,6 +184,7 @@ export default function DayRail({
   const [nodFrac, setNodFrac] = useState(null)   // the now dot's height on the rail, when it is drawn
   // Rail height in px, so the blob's body size can be expressed as a fraction.
   const [railH, setRailH] = useState(0)
+  const [steps, setSteps] = useState(() => new Map())   // where each step on the page is, down the line: for what's on one
   const [hostW, setHostW] = useState(0)   // the timeline's width, for the layers on its right
   const [hostEdge, setHostEdge] = useState(0)   // gap between the timeline's right edge and the screen's
   const dayLayers = useDayLayers()
@@ -246,6 +248,7 @@ export default function DayRail({
       setHostW(rail.parentElement ? rail.parentElement.clientWidth : 0)
       setHostEdge(rail.parentElement ? Math.max(0, Math.round(document.documentElement.clientWidth - rail.parentElement.getBoundingClientRect().right)) : 0)
       setTimeMap(clean)
+      setSteps(new Map([...(rail.parentElement?.querySelectorAll('[data-task-row] [data-step]') || [])].map(el => { const b = el.getBoundingClientRect(); return [spotOf(el.closest('[data-task-row]').dataset.taskRow, el.dataset.step), at(b.top + b.height / 2)] })))
     }
     measure()
     measureRef.current = measure
@@ -445,7 +448,7 @@ export default function DayRail({
   // blob has drifted past the time they were logged at, i.e. once its whole
   // body clears that point.
   const BLOB_R = 30                       // half the blob's 54px body, plus a hair
-  const heldAloft = (ms) => isToday && railH > 0 && (blobFrac - BLOB_R / railH) <= railFrac(ms)
+  const heldAloft = (frac) => isToday && railH > 0 && (blobFrac - BLOB_R / railH) <= frac
   // The emotions offered in the picker (built-ins + custom, minus hidden). The
   // module registry is kept in sync by App on load and on every save, so this
   // recomputes whenever the prefs blob changes.
@@ -524,7 +527,12 @@ export default function DayRail({
   // Everything the blob is currently holding — moods and status icons alike —
   // so each gets its own angle on the crown.
   const markerAt = (m) => m.on != null ? m.on : m.type === 'food' ? m.data.eatenAt : m.type === 'pic' ? m.data.at : (m.type === 'fx' && m.data.carried ? dayStartMs : Date.parse(m.type === 'mood' ? m.data.ts : m.data.start))
-  const heldMarks = markers.filter(m => heldAloft(markerAt(m)) && !(m.on != null && railFrac(m.on) > blobFrac + BLOB_R / railH))   // one on a task still to come waits there, not on the blob
+  // Beside the step it's on while that's open, fanned from whatever is already there; else at its time.
+  const stepOf = (m) => (m.on != null ? seenAt(m.data.on, steps) : null)
+  const placeOf = (m) => stepOf(m) ?? railFrac(markerAt(m))
+  const crowd = (m, i) => (stepOf(m) == null ? m.cluster : markers.filter((x, j) => x !== m && (stepOf(x) == null || j < i) && Math.abs(placeOf(x) - placeOf(m)) * railH < 30).length)
+  // One on a task still to come waits there, not on the blob.
+  const heldMarks = markers.filter(m => heldAloft(placeOf(m)) && !(m.on != null && placeOf(m) > blobFrac + BLOB_R / railH)).map(m => m.key)
 
   // ── Actions ──────────────────────────────────────────────
   // `times` is { start, end } in "HH:MM" on the viewed day, and only arrives
@@ -821,11 +829,11 @@ export default function DayRail({
       <LayerBar layers={dayLayers} edge={hostEdge} />
 
       {/* Markers — mood clouds + status icons, fanned when they crowd. */}
-      {markers.map(m => {
-        const dx = m.cluster * 13, scale = m.cluster ? 0.72 : 1
+      {markers.map((m, i) => {
+        const near = crowd(m, i), dx = near * 13, scale = near ? 0.72 : 1
         // Position through the timeline map (clustering only needs to know
         // which marks share a moment, so it stays on the clock scale).
-        const top = railFrac(markerAt(m))
+        const top = placeOf(m)
         // Fan whatever the blob is holding over its crown: a lone marker sits
         // straight up and each extra one steps out to alternating sides, so
         // they stay gathered on top instead of sliding down the flanks. The

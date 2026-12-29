@@ -29,6 +29,13 @@ assert.deepEqual(merge3(tb, ta, tc).map(t => t.name), ['Climb', 'Read', 'Laundry
 // A template deleted here goes, even with another device's additions.
 assert.deepEqual(merge3(tb, [tb[1]], tc).map(t => t.id), ['t2', 't3'])
 
+// The account gives fields back in its own order: that isn't another device's change, so a removal sticks.
+const one = { id: 'l1', at: 5, items: ['a'], note: undefined }, back = { at: 5, id: 'l1', items: ['a'] }
+assert.deepEqual(merge3({ looks: [one] }, {}, { looks: [back] }), {})
+assert.deepEqual(merge3({ d1: { items: ['a'], looks: [one] } }, { d1: { items: [] }, d2: { items: ['a'], looks: [one] } }, { d1: { looks: [back], items: ['a'] } }), { d1: { items: [] }, d2: { items: ['a'], looks: [one] } })
+assert.deepEqual(merge3({ looks: [one] }, {}, { looks: [{ ...back, at: 6 }] }), { looks: [{ ...back, at: 6 }] })
+assert.deepEqual(merge3({ m: [{ b: 1, a: 2 }] }, { m: [] }, { m: [{ a: 2, b: 1 }, { a: 3 }] }), { m: [{ a: 3 }] })
+
 // Mind blob: a meal answered on the phone and a song feeling added on the laptop both stay.
 const mb = { meals: [{ at: 1, slot: 'lunch' }], songArt: {}, rules: { askBody: true } }
 const ma = { meals: [{ at: 1, slot: 'lunch' }, { at: 5, slot: 'dinner' }], songArt: {}, rules: { askBody: true } }

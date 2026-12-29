@@ -1,6 +1,7 @@
 // src/lib/storage.js
 import { createClient } from '@supabase/supabase-js'
 import { merge3 } from './merge3.js'
+import { onOneDay } from './looks.js'
 import { readTable, joinCopy } from './paging.js'
 import { setCoverage, coverageOf, clearCoverage, coverageOnDevice } from './coverage.js'
 import {
@@ -710,9 +711,9 @@ async function saveKv(key, value) {
 // what this screen showed before the change and `next` what it shows after;
 // only that change is laid onto what is saved now (lib/merge3.js). Saves for
 // one key run one after another, so a quick second edit builds on the first.
-// Without `prev` it is an ordinary whole save.
+// Without `prev` it is an ordinary whole save. `tidy` mends what is saved first.
 const mergeQueues = new Map()
-export function dbMergeSet(key, next, prev) {
+export function dbMergeSet(key, next, prev, tidy = v => v) {
   if (prev === undefined || !USE_SUPABASE) return dbSet(key, next)
   const run = asSave('kv_store', key, () => (mergeQueues.get(key) || Promise.resolve()).then(async () => {
     await offlineReady()
@@ -729,7 +730,7 @@ export function dbMergeSet(key, next, prev) {
     } else {
       saved = await cacheRead(kvMirrorKey(key))
     }
-    return dbSet(key, saved == null ? next : merge3(prev, next, saved))
+    return dbSet(key, saved == null ? next : merge3(prev, next, tidy(saved)))
   }))
   mergeQueues.set(key, run.catch(() => {}))
   return run
@@ -1298,7 +1299,7 @@ export const setWellnessPresence = v  => dbSet('wellness_presence', v)
 // What Bloom asks about and what you answered: late nights, missed things,
 // your own word for a day, the morning session (see lib/mind.js).
 export const getWellnessMind = () => dbGet('wellness_mind').then(v => (v && typeof v === 'object') ? v : null)
-export const setWellnessMind = (v, prev) => dbMergeSet('wellness_mind', v, prev)
+export const setWellnessMind = (v, prev) => dbMergeSet('wellness_mind', v, prev, m => (m?.outfits ? { ...m, outfits: onOneDay(m.outfits) } : m))
 // The Voyage meta-game state (unlocked planets, collected specimens, ship). One
 // synced kv_store blob; see src/lib/space.js. `null` → seed a fresh voyage.
 export const getWellnessSpace = () => dbGet('wellness_space').then(v => (v && typeof v === 'object') ? v : null)

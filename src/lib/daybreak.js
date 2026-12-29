@@ -12,7 +12,7 @@
 //
 // Pure: tests/daybreak.test.mjs.
 // ─────────────────────────────────────────────────────────────
-import { normalizeLooks } from './looks.js'
+import { normalizeLooks, onOneDay } from './looks.js'
 import { clock, wetAt, KIND_WORD } from './weather.js'
 
 export const PARTS = {
@@ -107,7 +107,7 @@ export function dayBeads(rows = [], now = 0) {
 // was suggested, `whole` that the items are everything you want on. `looks` is
 // what you had on, from photos (lib/looks.js); a day with one is kept for good.
 export function normalizeOutfits(v) {
-  return Object.fromEntries(Object.entries(obj(v)).filter(([d, o]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && o && typeof o === 'object').sort().filter(([, o], i, all) => i >= all.length - 120 || o.looks?.length).map(([d, o]) => [d, {
+  return Object.fromEntries(Object.entries(onOneDay(obj(v))).filter(([d, o]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && o && typeof o === 'object').sort().filter(([, o], i, all) => i >= all.length - 120 || o.looks?.length).map(([d, o]) => [d, {
     items: (Array.isArray(o.items) ? o.items : []).map(String).slice(0, 14), note: String(o.note || '').slice(0, 140), shown: (Array.isArray(o.shown) ? o.shown : []).map(String).slice(0, 10),
     ...(o.whole ? { whole: true } : {}), ...(Number.isFinite(o.lo) && Number.isFinite(o.hi) ? { lo: o.lo, hi: o.hi } : {}), ...(o.looks?.length ? { looks: normalizeLooks(o.looks) } : {}), at: Number(o.at) || 0,
   }]))

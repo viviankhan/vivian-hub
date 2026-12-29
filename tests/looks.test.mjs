@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { addLook, byTime, changeLook, nightOf, normalizeLooks, putLook, setsOutClothes, removeLook, sameClothes, shotAt } from '../src/lib/looks.js'
+import { addLook, byTime, changeLook, nightOf, normalizeLooks, onOneDay, putLook, setsOutClothes, removeLook, sameClothes, shotAt } from '../src/lib/looks.js'
 import { normalizeOutfits } from '../src/lib/daybreak.js'
 const eq = assert.deepEqual, T = Date.parse('2026-12-26T13:15:00'), M = 60000
 // Four photos of one outfit are one look, at the time of the first.
@@ -39,4 +39,7 @@ const other = putLook(days, N, 'b', 'r-2', 'Dinner out'); eq([other[N].looks[1].
 // It's the plan until a photo of getting dressed, even one soon after it. A coat picked at goodnight stays when it's renamed.
 const on = addLook(put[X], { id: 'c', at: PM + 10 * M, items: ['w5'], pics: [] }); eq(on.outfit.looks.length, 2); eq(on.outfit.items, ['w5'])
 eq(changeLook({ ...put[X], items: ['w2', 'coat'] }, 'b', { name: 'x' }).items, ['w2', 'coat'])
+// Left on both days, it's on the one it was set out for; days with nothing twice are left as they are.
+const L = (id, more = {}) => ({ id, at: PM, items: ['w1'], pics: [], ...more }), both = { [N]: { items: [], looks: [L('b'), L('z')] }, [X]: { items: ['w1'], looks: [L('b', { on: 'r-1~s', laid: true })] } }
+eq(Object.values(onOneDay(both)).map(o => o.looks.map(l => l.id)), [['z'], ['b']]); eq(normalizeOutfits(both)[N].looks.map(l => l.id), ['z']); eq(onOneDay(put), put)
 console.log('looks: all passed')

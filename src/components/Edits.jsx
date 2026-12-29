@@ -12,11 +12,22 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'A dragged photo sits by its own step, and isn’t doubled',
+    changes: [
+      'With a task’s steps open, a photo or food you put on one of them now sits on the line right beside that step. Folded, it’s at the task’s start, as before.',
+      'The set-out clothes were on the line twice. Dragging the photo to the step moved it to tomorrow, but the save put the first one back, because your account keeps the same details in a different order and that looked like a change from another device. The save no longer goes by order, so anything taken out stays out, and the second photo is gone.',
+      'What you’ve just logged hovers over the blob again. The dragging update earlier tonight had stopped that.',
+      'Looked at in a test copy at phone width. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Your clothes are drawn as what they are',
     changes: [
       'A turtleneck was drawn as a plain long-sleeve top and dress pants as plain pants, because those were the only shapes Bloom had. Now there are also turtlenecks, dress pants, jeans, leggings, tank tops, hoodies, cardigans, button-up shirts and blazers.',
       'A new photo is read for those, and named that way.',
       'Clothes you already had whose name says it, like leggings or jeans, are redrawn too. For any other, tap it and pick its shape.',
+      'All of them are drawn laid flat, with no one in them.',
       'They look the same everywhere your clothes are drawn: on a task, goodnight, good morning and your wardrobe.',
       'Looked at in a test copy at phone width. Not tried on your iPhone.',
     ],

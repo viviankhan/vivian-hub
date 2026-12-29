@@ -51,6 +51,15 @@ export function shotAt(takenAt, day, today, now = Date.now()) {
   return d.getTime()
 }
 
+// A look is on one day. One moved to another could be left on both (lib/merge3.js, 2026-12-28): the one that was
+// put on something stays, the one set out for the next day before any other.
+export function onOneDay(outfits) {
+  const best = new Map(), rank = (l) => (l.laid ? 2 : typeof l.on === 'string' ? 1 : 0)
+  let twice = false
+  for (const [d, o] of Object.entries(outfits || {})) for (const l of list(o?.looks)) { const b = l && best.get(l.id); if (b) twice = true; if (l && (!b || rank(l) > b.rank)) best.set(l.id, { d, rank: rank(l) }) }
+  return twice ? Object.fromEntries(Object.entries(outfits).map(([d, o]) => [d, o?.looks ? { ...o, looks: list(o.looks).filter(l => !l || best.get(l.id).d === d) } : o])) : outfits
+}
+
 // ── Set out for tomorrow ──────────────────────────────────────
 // Vivian (2026-12-28), of clothes on the floor at 10:32 PM: "it's not got dressed", and it belongs with "the
 // subtask about setting clothes out for tomorrow". So one she puts on that step isn't what she had on that day.
