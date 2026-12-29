@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dbGet, dbMergeSet, dbSet } from '../lib/storage.js'
 import { dayRecords, findings, locked, predict, score, dayKey, questions, howItWent, madeLate } from '../lib/study.js'
 import { workOffSkips } from '../lib/timeOff.js'
-import { answer } from '../lib/ask.js'
+import { affectAnswer, answer } from '../lib/ask.js'
 import { LittleGlobe } from './TravelMap.jsx'
 import { placeAnswer } from '../lib/placeAnswer.js'
 import { buildIndex } from '../lib/searchIndex.js'
@@ -171,7 +171,7 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
   const fill = useMemo(() => (portrait ? filler({ table: portrait.table, texts: portrait.texts, today }) : null), [portrait, today])
   const storyOf = (date) => dayStory(date, { table: portrait?.table, texts: portrait?.texts, entries, episodes, effects })
   // What tends to come with a picture you tap. Worked out only when you do.
-  const aroundIt = useCallback((what) => around(what, { table: portrait?.table || [], checkins, episodes, effects, theories: portrait?.theories || [], feedback: feed || {}, today }), [portrait, checkins, episodes, effects, feed, today])
+  const aroundIt = useCallback((what, only) => around(what, { only, table: portrait?.table || [], checkins, episodes, effects, theories: portrait?.theories || [], feedback: feed || {}, today }), [portrait, checkins, episodes, effects, feed, today])
   // Where you are: the front, then each page opened from it. Back goes to the
   // one before, at the place you left it. A blob's page is 'area-' and its id,
   // since Goals is also the name of a view.
@@ -199,6 +199,8 @@ export default function StudyView({ sessions = [], checkins: checked = [], place
     setOpenRow(null)
     const where = travelIn && placeAnswer(q, travelIn)
     if (where) { time?.clear(); setReply({ q: q.trim(), ...where }); return }
+    const does = affectAnswer(q, (what, only) => aroundIt(what, only))
+    if (does) { time?.clear(); setReply({ q: q.trim(), ...(portrait ? does : { text: 'Your records are still loading. Ask again in a moment.', rows: [] }) }); return }
     if (time?.ask(q.trim())) { setReply(null); return }
     time?.clear()
     setReply({ q: q.trim(), ...answer(q, { rows: index, records, findings: F, now: Date.now() }) })

@@ -50,13 +50,14 @@ export function daysWith(table, { feeling = null, checkins = [], episodes = [] }
     ...Object.fromEntries([...sym].map(([id, on]) => ['sym:' + id, on.has(r.date) ? 1 : has(r.mood) || has(r.done) || has(r.energy) || [...sym.values()].some(s => s.has(r.date)) ? 0 : null])) }))
 }
 
-export function around(what, { table = [], checkins = [], episodes = [], effects = [], theories = [], feedback = {}, today }) {
+//   only  (driver key) → whether to look at it, for a question about people or one thing (lib/ask.js affectAnswer)
+export function around(what, { table = [], checkins = [], episodes = [], effects = [], theories = [], feedback = {}, today, only = null }) {
   const feeling = what.startsWith('feel:') ? what.slice(5) : null, called = (id) => (effects || []).find(f => f.id === id)?.name || 'that'
   // A neutral one is looked at by what it was rated, not by whether it was logged.
   const neutral = new Set((effects || []).filter(isNeutral).map(f => f.id)), level = what.startsWith('sym:') && neutral.has(what.slice(4)) ? what.slice(4) : null, rows = daysWith(table, { feeling, checkins, episodes })
   if (level) { const own = called(level).trim().toLowerCase(), l = levelDays({ episodes, effects }), id = Object.keys(l.each).find(k => l.names[k].toLowerCase() === own) || level; what = 'level:' + id; for (const r of rows) r[what] = l.each[id]?.[r.date] ?? null }
   const days = rows.filter(r => r.date < today && has(r[what])).length
-  const drivers = [...driversOf(table).filter(d => !d.key.startsWith('sym:')), ...new Set((episodes || []).map(e => e?.effectId).filter(id => !neutral.has(id) && (effects || []).some(f => f.id === id)))].map(d => (typeof d === 'string' ? { ...symptomDriver('sym:' + d, called(d)), name: called(d) } : d)).filter(d => d.key !== what && !LEFT_OUT.includes(d.key))
+  const drivers = [...driversOf(table).filter(d => !d.key.startsWith('sym:')), ...new Set((episodes || []).map(e => e?.effectId).filter(id => !neutral.has(id) && (effects || []).some(f => f.id === id)))].map(d => (typeof d === 'string' ? { ...symptomDriver('sym:' + d, called(d)), name: called(d) } : d)).filter(d => d.key !== what && !LEFT_OUT.includes(d.key) && (!only || only(d.key, nameOf(d))))
   const outcomeName = feeling ? emotionMeta(feeling)?.name : level ? called(level).trim() : what.startsWith('sym:') ? called(what.slice(4)) : null, found = []
   let compared = 0
   for (const d of drivers) {
@@ -78,7 +79,7 @@ export function around(what, { table = [], checkins = [], episodes = [], effects
       const m = ps.reduce((n, x) => n + x.y, 0) / ps.length, sd = Math.sqrt(ps.reduce((n, x) => n + (x.y - m) ** 2, 0) / ps.length)
       const size = Math.sqrt(Math.min(1, -Math.log10(p) / 2.7) * Math.min(1, Math.abs(g.gap) / sd / 1.2))
       const full = { ...t, ...g }, stage = known ? (known.verdict === 'held' ? 'held' : 'checking') : p <= RULES.hunchP ? 'seen' : 'loose'
-      if (!best || size > best.size) best = { id, driver: d.key, name: nameOf(d), lag, size, stage, gap: g.gap, nWith: g.nWith, nWithout: g.nWithout, t: full, head: theoryHead(full), text: theoryText(full) }
+      if (!best || size > best.size) best = { id, driver: d.key, name: nameOf(d), lag, size, stage, p, gap: g.gap, nWith: g.nWith, nWithout: g.nWithout, t: full, head: theoryHead(full), text: theoryText(full) }
     }
     if (best) found.push(best)
   }

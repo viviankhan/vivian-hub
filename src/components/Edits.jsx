@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-29',
+    summary: 'You can ask Insights who or what affects you',
+    changes: [
+      '“Who affects me badly”, “what helps my mood” or “does Sam bring me down” now get an answer from your days. Before, Insights looked for those exact words and found nothing.',
+      'It names someone only when the difference is more than chance would give. Weaker ones are listed as “Could be chance”, and tapping one shows the days behind it. It says what goes together, not why.',
+      'It only knows the people you’ve logged or written about, on days you also rated.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     summary: 'Insights notices when you go quiet, and stops trusting late-night moods about sleep',
     changes: [
       'A stretch where you logged much less than your own usual now shows under Mind in Insights, with its dates, what was on your calendar just before it, and your last mood before it. A good mood right before doesn’t hide it.',

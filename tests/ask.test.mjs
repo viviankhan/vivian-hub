@@ -32,4 +32,18 @@ eq('a day', ask('What did I do yesterday?').text, 'Yesterday: first on your phon
 eq('a pattern comes from the findings', ask('When do I usually wake up?').text, 'You are first on your phone around 7:40 AM. That’s from 6 days.')
 eq('it shows what the answer rests on', ask('felix').rows.map(r => r.title), ['Felix Lane Orientation', 'Felix: continue the stain'])
 eq('nothing found says so; nothing asked explains itself', [ask('unicorns').text, /Ask about something you recorded/.test(ask('how many?').text)], ['Nothing recorded matches “unicorns”.', true])
+console.log('— who and what affects you —')
+{ const { around } = await import('../src/lib/around.js'), day = (i) => { const d = new Date(2026, 11, 7 - i, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  let seed = 5; const r = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 }
+  const make = (hit) => Object.assign(Array.from({ length: 80 }, (_, k) => { const robin = r() < .4 ? 1 : 0, sam = r() < .4 ? 1 : 0, gym = r() < .4 ? 1 : 0; return { date: day(79 - k), weekend: false, mood: 3 + (hit ? gym - robin * 1.2 : 0) + r() * .6, 'with:Robin': robin, 'with:Sam': sam, moved: gym } }), { things: ['with:Robin', 'with:Sam'], names: {} })
+  const asks = (q, table = clear) => A.affectAnswer(q, (what, only) => around(what, { table, only, today: '2026-12-08' })), clear = make(true), flat = make(false)
+  const bad = asks('Who affects me badly'); console.log('   ', bad.text)
+  eq('who it goes with, and that it isn’t why', [bad.rows[0].title, bad.rows[0].kind, /Robin/.test(bad.text), /That doesn’t show why\.$/.test(bad.text), bad.rows.some(x => x.title === 'Exercise')], ['Robin', 'Early pattern', true, true, false])
+  eq('said other ways', ['who brings me down?', 'Who makes me feel worse', 'who is bad for my mood', 'Which people drain me', 'who hurts me'].map(q => asks(q)?.rows !== undefined), [true, true, true, true, true])
+  eq('what lifts it is asked of everything', asks('what helps my mood?').rows[0].title, 'Exercise')
+  eq('one person by name', [/Robin/.test(asks('Does Robin affect my mood?').text), /hasn’t come up on enough/.test(asks('does Alex bring me down').text)], [true, true])
+  console.log('   ', asks('Who affects me badly', flat).text)
+  eq('no one is named when nothing is there', /^No one clearly goes with lower moods/.test(asks('Who affects me badly', flat).text), true)
+  eq('too few days', asks('Who affects me badly', Object.assign(clear.slice(-6), { things: clear.things, names: {} })).text, 'No one has come up on enough rated days to say. Bloom only knows who and what you log or write about.')
+  eq('other questions are left to the rest', ['who helps me with chemistry', 'what did I make', 'what do I do to feel good', 'what made me sad yesterday', 'Who is Felix', 'when did I get bad sleep', 'how was my mood'].map(q => asks(q)), Array(7).fill(null)) }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

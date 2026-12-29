@@ -42,6 +42,39 @@ export function timeWindow(q, now = Date.now()) {
 const STOP = new Set(('a an the i me my mine did do does was were is are am be been have has had it its to of in on at for with and or but not no so that this these those there here what when where which who whom whose why how many much long often times time last first ever any about tell show give list find all every each day days week weeks did i you your yours bloom please can could would should will just really total spent spend take took get got go went mention mentioned said say wrote write noted note logged log recorded record appear appears come came up had having').split(' '))
 export function keywords(text) { return String(text || '').toLowerCase().replace(/[^a-z0-9γβα' -]+/g, ' ').split(/\s+/).map(w => w.replace(/^'+|'+$/g, '')).filter(w => w.length > 1 && !STOP.has(w)) }
 
+// ── Who, or what, affects you ─────────────────────────────────
+// "Who affects me badly", "what helps my mood", "does Sam bring me down". It's the same look at
+// your days that tapping a mood on Insights gives (lib/around.js), with only the people, or only the
+// one named, when that's what is asked. It says what goes together, never that someone caused it, and
+// one that shuffled days would give about as often is said to be that.
+//   around(what, only) → lib/around.js around()   → the answer, or null when it's another question
+const ACTS = /\b(affect(?:s|ed|ing)?|impact(?:s|ed|ing)?|influenc(?:e|es|ed|ing)|mak(?:e|es|ing)|made|bring(?:s|ing)?|brought|get(?:s|ting)?|put(?:s|ting)?|drain(?:s|ed|ing)?|upset(?:s|ting)?|hurt(?:s|ing)?|stress(?:es|ed|ing)?|help(?:s|ed|ing)?|cheer(?:s|ed|ing)?|lift(?:s|ed|ing)?|lower(?:s|ed|ing)?|rais(?:e|es|ed|ing)|improv(?:e|es|ed|ing)|worsen(?:s|ed|ing)?|ruin(?:s|ed|ing)?|calm(?:s|ed|ing)?|good|bad|go(?:es)? with)\b/
+const DOWNS = /\b(bad|badly|worse|worst|negative(?:ly)?|down|sad(?:der)?|low(?:er|ers|ered|ering|est)?|unhappy|upset(?:s|ting)?|anxious|angry|mad|miserable|awful|terrible|horrible|like shit|drain(?:s|ed|ing)?|tired|hurt(?:s|ing)?|stress(?:es|ed|ing)?|worsen(?:s|ed|ing)?|ruin(?:s|ed|ing)?)\b/
+const UPS = /\b(good|well|better|best|positive(?:ly)?|up|happy|happier|happiest|high(?:er|est)?|great|calm(?:s|er|ed|ing)?|help(?:s|ed|ing)?|cheer(?:s|ed|ing)?|lift(?:s|ed|ing)?|rais(?:e|es|ed|ing)|improv(?:e|es|ed|ing))\b/
+const AFFECT_WORDS = /^(people|person|anyone|anybody|someone|somebody|everyone|thing|things|stuff|does|most|more|less|really|usually|actually|tend|tends|like|shit|moods?|energy|body|physically|mentally|emotionally|feel|feeling|life|day|days|days'|way|around|being|hanging|out|spend|spending)$/
+export function affectAnswer(question, around) {
+  const low = ' ' + String(question || '').toLowerCase().replace(/[’]/g, "'").replace(/[?!.,]/g, ' ') + ' '
+  if (!ACTS.test(low) || !/\b(me|my)\b/.test(low) || !/^\s*(who|whom|what|which|does|do|is|are)\b/.test(low) || /\bwhat (?:did|do|have|should|can|could) i\b/.test(low) || timeWindow(low).from) return null
+  const left = keywords(low.replace(new RegExp(ACTS, 'g'), ' ').replace(new RegExp(DOWNS, 'g'), ' ').replace(new RegExp(UPS, 'g'), ' ')).filter(w => !AFFECT_WORDS.test(w))
+  const who = /^\s*(who|whom)\b/.test(low) || /\b(which|what) (people|person)\b/.test(low), open = /^\s*(who|whom|what|which)\b/.test(low)
+  // Words left over in "who helps me with chemistry" make it a question about something else. In "does Sam bring me down" they're who.
+  if (open ? left.length : !left.length) return null
+  const what = /\b(energy|tired|drain\w*)\b/.test(low) ? 'energy' : /\b(body|physically)\b/.test(low) ? 'body' : 'mood', word = { mood: 'moods', energy: 'energy', body: 'days your body felt' }[what]
+  let looked = 0
+  const about = (key, name) => { const n = String(name || key).toLowerCase(), yes = open ? !who || key.startsWith('with:') : left.every(w => n.includes(w)); if (yes) looked++; return yes }
+  const found = around(what, about)
+  if (!found?.days) return { text: `There aren’t any rated days to go by yet.`, rows: [] }
+  const down = DOWNS.test(low), up = !down && UPS.test(low), all = [...found.more, ...found.less].sort((a, b) => b.size - a.size), side = !open || (!down && !up) ? all : down ? found.less : found.more
+  // Found by an earlier check, or rare even after counting everyone looked at. The rest could be chance.
+  const sure = side.filter(f => f.stage === 'held' || f.stage === 'checking' || f.p * Math.max(1, found.compared) <= .1), loose = side.filter(f => !sure.includes(f))
+  const rows = [...sure, ...loose].slice(0, 5).map(f => ({ title: f.name, date: '', kind: sure.includes(f) ? (f.stage === 'held' ? 'Keeps showing up' : 'Early pattern') : 'Could be chance', body: `${f.text} From ${f.nWith} days with it and ${f.nWithout} without.` }))
+  const level = open && (down || up) ? `${down ? 'lower' : 'better'} ` : '', known = ' Bloom only knows who and what you log or write about.'
+  if (sure.length) return { text: `${sure.slice(0, 2).map(f => f.text).join(' ')} They go together in your records. That doesn’t show why.`, rows }
+  if (!open) return { text: !looked || !found.compared ? `“${left.join(' ')}” hasn’t come up on enough rated days to say.${known}` : loose.length ? `Nothing clear. ${loose[0].text} That could still be chance.` : `No clear difference in your ${what === 'body' ? 'body ratings' : what} either way.`, rows }
+  if (!found.compared) return { text: `No ${who ? 'one has' : 'thing has'} come up on enough rated days to say.${known}`, rows: [] }
+  return { text: `${who ? 'No one' : 'Nothing'} clearly goes with ${level}${word} in your records.${rows.length ? ' These lean that way, but could still be chance.' : ''}${known}`, rows }
+}
+
 export function answer(question, { rows = [], records = [], findings = [], now = Date.now() } = {}) {
   const q = String(question || '').trim()
   if (!q) return { text: '', rows: [] }
