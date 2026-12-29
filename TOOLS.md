@@ -99,7 +99,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 - **What was just logged from a photo:** `PhotoCard` in `FoodPhoto.jsx` (Edit and ×), for food and for `PhotoLog.jsx`.
 - **Sheets:** swiping down to close, and the small picture that brings it back, are automatic for every one (`swipeSheets` in `swipeClose.js`, by class name; a sheet that a tap outside must not close has `data-stay`); staying above the keyboard `useVisibleViewport.js` (a box on a page, not in a sheet: `aboveKeys.js`); focus and Escape `useSheet` (`Daybreak.jsx`); a sheet with a title `PromptSheet` (`PromptCheckIn.jsx`).
 - **Finishing something:** `bloom.js` (the flower, and `shineOnce` for a task finished in Focus), `InboxCheer.jsx` with `inboxWait.js`, `coinJar.js`, `sounds.js`.
-- **Clothes:** by category and sorted, for picking or looking through: `Rack` in `Wardrobe.jsx`. Drawn: `Clothes.jsx`, `wardrobe.js`, `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
+- **Clothes:** by category and sorted, for picking or looking through: `Rack` in `Wardrobe.jsx`. Drawn: `Clothes.jsx`, `wardrobe.js` (its cut, like a turtleneck or jeans: `CUTS`), `looks.js`. **Weather beside the date:** `WeatherPics.jsx`.
 
 ## Pages, and what's on them
 

@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom'
 import { Garment } from './Clothes.jsx'
 import { Icon } from './IconPicker.jsx'
 import { PIECES } from '../lib/weather.js'
-import { PATTERNS, RACKS, SORTS, newPieceId, normalizePiece, onRack, pieceOf, takeIn } from '../lib/wardrobe.js'
+import { CUTS, PATTERNS, RACKS, cutNamed, cutOf, SORTS, newPieceId, normalizePiece, onRack, pieceOf, takeIn } from '../lib/wardrobe.js'
 import { clothesAiOn, setClothesAi, clothesAiReady, readClothesPhoto, openFoodPhoto } from '../lib/foodPhoto.js'
 import { currentStorageUser } from '../lib/storage.js'
 import '../styles/daybreak.css'
@@ -33,6 +33,8 @@ function Over({ label, title = label, testId, onClose, children }) {
   </div>, document.body)
 }
 
+// Every shape there is: each kind, then its cuts.
+const SHAPES = Object.keys(PIECES).filter(k => k !== 'sunscreen').flatMap(k => [[k, 'plain'], ...Object.keys(CUTS).filter(c => CUTS[c].in[0] === k).map(c => [k, c])])
 export function PieceEditor({ id = null, piece = null, onClose }) {
   const { onPieces } = useCloset(), [p, setP] = useState(piece || { kind: 'sweater', color: '#7fb0b8', color2: '', pattern: 'plain', name: '' })
   const put = (patch) => setP(x => ({ ...x, ...patch }))
@@ -44,8 +46,9 @@ export function PieceEditor({ id = null, piece = null, onClose }) {
       {p.pattern !== 'plain' && <label className="wd-color" style={{ background: p.color2 || '#ffffff' }}><input type="color" value={p.color2 || '#ffffff'} aria-label="Second color" data-testid="wd-color2" onChange={e => put({ color2: e.target.value })} /></label>}
       {PATTERNS.map(k => <button key={k} type="button" className="wd-chip" aria-label={k} aria-pressed={p.pattern === k} data-testid={`wd-${k}`} onClick={() => put({ pattern: k })}><Garment id="tee" piece={{ ...p, pattern: k }} size={34} /></button>)}
     </div>
-    <div className="wd-row wd-kinds" role="group" aria-label="What it is">{Object.keys(PIECES).filter(k => k !== 'sunscreen').map(k => <button key={k} type="button" className="wd-chip" data-kind={k} aria-label={PIECES[k]} aria-pressed={p.kind === k} onClick={() => put({ kind: k })}><Garment id={k} piece={{ ...p, kind: k }} size={48} /></button>)}</div>
-    <input className="rail-emo-input" value={p.name} maxLength={40} placeholder={PIECES[p.kind]} aria-label="Name" data-testid="wd-name" onChange={e => put({ name: e.target.value })} />
+    <div className="wd-row wd-kinds" role="group" aria-label="What it is">{SHAPES.map(([k, cut]) => { const on = cut === 'plain' ? p.kind === k && !cutOf(p) : cutOf(p) === cut, kind = CUTS[cut]?.in.includes(p.kind) ? p.kind : k
+      return <button key={k + cut} type="button" className="wd-chip" data-kind={k} data-cut={cut} aria-label={CUTS[cut]?.name || PIECES[k]} aria-pressed={on} onClick={() => put({ kind, cut })}><Garment id={kind} piece={{ ...p, kind, cut }} size={48} /></button> })}</div>
+    <input className="rail-emo-input" value={p.name} maxLength={40} placeholder={CUTS[cutOf(p)]?.name || PIECES[p.kind]} aria-label="Name" data-testid="wd-name" onChange={e => { const name = e.target.value, said = cutNamed(name, p.kind); put({ name, ...(said ? { cut: said } : {}) }) }} />
     <button type="button" className="rail-log" data-testid="wd-save" onClick={save}>Save</button>
     {id && <div className="mind-links"><button type="button" className="mind-link" data-testid="wd-remove" onClick={() => { onPieces({ [id]: null }); onClose(null) }}>Delete</button></div>}
   </Over>

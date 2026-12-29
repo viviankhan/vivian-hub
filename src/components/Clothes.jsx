@@ -3,7 +3,7 @@
 //   Outfit   the whole look, laid out corner to corner and overlapping, the way
 //            you'd put clothes on the bed the night before
 import { useId } from 'react'
-import { piecesOf } from '../lib/wardrobe.js'
+import { cutOf, piecesOf } from '../lib/wardrobe.js'
 
 const mix = (a, n, b) => `color-mix(in srgb, ${a} ${n}%, ${b})`
 // Each piece's own colour, so an outfit goes together and nothing is one flat shade.
@@ -66,6 +66,61 @@ const ART = {
     <path {...b} d="M62 24H138C144 70 150 126 152 182Q136 188 116 184L102 84L98 84L84 184Q64 188 48 182C50 126 56 70 62 24Z" /><path {...s} d="M98 84L84 184Q76 186 70 186C78 150 84 110 84 70ZM138 60C142 104 146 146 146 184L152 182C150 126 146 90 142 52Z" /><path {...l} d="M66 44C61 90 58 130 56 170L64 170C67 130 70 90 74 44Z" />
     <path {...e} d="M62 22H138L139 36H61Z" /><path {...line} d="M100 36V74M66 42Q70 56 60 62M134 42Q130 56 140 62" /><g {...dot}><circle cx="100" cy="29" r="3" /></g>
   </>,
+  // The cuts (lib/wardrobe.js CUTS).
+  turtleneck: ({ b, b2, s, l, e, line }) => <>
+    {two(<><path {...b2} d="M62 50C46 56 39 84 31 126L26 164Q35 171 46 167L64 104Z" /><path {...s} d="M54 84C52 112 46 142 42 168L46 167L64 104Z" /><path {...line} d="M28 156Q38 162 48 159" /></>)}
+    <path {...b} d="M78 42C66 45 59 48 56 54L60 104L56 166Q100 174 144 166L140 104L144 54C141 48 134 45 122 42Q100 56 78 42Z" />
+    <path {...s} d="M60 104L56 166Q68 169 80 170C70 146 65 124 63 100ZM112 104C116 128 118 150 118 171Q134 169 144 166L140 104Z" /><path {...l} d="M68 54C65 72 66 90 68 102L77 102C74 84 74 68 79 54Z" />
+    <path {...line} d="M58 160Q100 168 142 160" />
+    <path {...b} d="M80 20Q100 13 120 20L124 48Q100 62 76 48Z" /><path {...s} d="M104 16Q114 17 120 20L124 48Q115 53 106 55Z" /><path {...e} d="M79 24Q100 34 121 24L123 40Q100 52 77 40Z" /><path {...line} d="M77 41Q100 53 123 41M88 29V44M100 31V47M112 29V44" />
+  </>,
+  buttonup: ({ b, b2, s, l, e, line, dot }) => <>
+    {two(<><path {...b2} d="M60 46C44 52 37 82 31 122L27 154Q37 161 49 157L64 100Z" /><path {...e} d="M29 140Q40 146 52 143L49 157Q37 161 27 154Z" /></>)}
+    <path {...b} d="M78 36C64 40 57 44 54 50L58 104L54 162Q76 174 100 168Q124 174 146 162L142 104L146 50C143 44 136 40 122 36L100 52Z" />
+    <path {...s} d="M58 104L54 162Q68 170 80 170C70 146 64 122 62 100ZM112 104C116 126 118 146 118 170Q134 169 146 162L142 104Z" /><path {...l} d="M64 52C61 70 62 88 64 100L74 100C71 82 71 66 76 50Z" />
+    <path {...line} d="M94 54V168M106 54V168M114 82H134V100Q124 106 114 100Z" /><g {...dot}>{[70, 92, 114, 136, 156].map(y => <circle key={y} cx="100" cy={y} r="2.4" />)}</g>
+    <path {...e} d="M80 30Q100 38 120 30L130 46L112 62L100 48L88 62L70 46Z" /><path {...line} d="M100 48L88 62L70 46M100 48L112 62L130 46" />
+  </>,
+  hoodie: ({ b, b2, s, l, e, line }) => <>
+    {two(<><path {...b2} d="M58 52C40 58 33 86 26 126L22 152Q34 161 49 156L64 106Z" /><path {...e} d="M23 142Q36 150 52 145L48 160Q34 164 21 156Z" /></>)}
+    <path {...b2} d="M100 12C74 12 62 32 66 54Q100 78 134 54C138 32 126 12 100 12Z" /><path {...e} d="M100 24C84 24 78 38 80 52Q100 68 120 52C122 38 116 24 100 24Z" />
+    <path {...b} d="M72 44C60 47 53 50 50 56L54 106L51 162Q100 171 149 162L146 106L150 56C147 50 140 47 128 44Q118 58 100 62Q82 58 72 44Z" />
+    <path {...s} d="M54 106L51 162Q66 165 80 166C68 144 62 124 59 102ZM112 104C116 128 118 146 118 167Q136 165 149 162L146 104Z" /><path {...l} d="M62 56C59 74 61 92 63 104L73 104C70 86 70 70 75 54Z" />
+    <path {...e} d="M52 152Q100 161 148 152L149 165Q100 174 51 165Z" /><path {...line} d="M74 116H126L138 146Q100 154 62 146ZM90 70V96M110 70V92" />
+  </>,
+  cardigan: ({ b, b2, s, l, e, knit, line, dot }) => <>
+    {two(<><path {...b2} d="M58 50C42 56 34 84 27 124L23 152Q35 160 49 155L64 104Z" /><path {...knit} d="M58 50C42 56 34 84 27 124L23 152Q35 160 49 155L64 104Z" /><path {...e} d="M24 140Q36 148 52 143L48 158Q34 162 21 154Z" /></>)}
+    <path {...e} d="M76 38Q100 48 124 38L100 104Z" />
+    <path {...b} d="M76 38C62 42 54 46 51 54L55 104L52 166Q78 172 104 170V106ZM124 38C138 42 146 46 149 54L145 104L148 166Q126 171 104 170L98 106Z" /><path {...knit} d="M76 38C62 42 54 46 51 54L55 104L52 166Q78 172 104 170V106ZM124 38C138 42 146 46 149 54L145 104L148 166Q126 171 104 170L98 106Z" />
+    <path {...s} d="M55 104L52 166Q66 169 80 170C68 146 62 124 60 100ZM116 104C120 128 122 146 122 169Q138 168 148 166L145 100Z" /><path {...l} d="M63 52C60 70 62 88 64 100L74 100C71 82 71 66 76 50Z" />
+    <path {...line} strokeWidth="6" d="M77 40L101 106V168M123 40L101 106" /><g {...dot}>{[114, 134, 154].map(y => <circle key={y} cx="101" cy={y} r="3.4" />)}</g><path {...line} d="M64 132H88M116 132H138" />
+  </>,
+  tank: ({ b, s, l, line }) => <>
+    <path {...b} d="M70 28H82Q84 66 100 68Q116 66 118 28H130Q130 62 146 78L144 164Q100 173 56 164L54 78Q70 62 70 28Z" />
+    <path {...s} d="M56 118V164Q68 167 82 168C70 148 62 130 58 104ZM114 84C118 112 120 142 118 169Q134 167 144 164L146 78Q138 72 134 62Z" /><path {...l} d="M72 68C66 82 65 98 67 114L77 114C74 98 76 84 80 70Z" />
+    <path {...line} d="M79 31Q81 72 100 74Q119 72 121 31M58 157Q100 166 142 157" />
+  </>,
+  slacks: ({ b, s, l, e, line, dot }) => <>
+    <path {...b} d="M66 18H134C139 44 150 118 160 183Q135 190 109 186L101 82H99L91 186Q65 190 40 183C50 118 61 44 66 18Z" />
+    <path {...s} d="M99 82L91 186Q80 188 70 188C80 150 87 112 88 72ZM136 40C142 92 150 140 152 185L160 183C152 122 144 72 139 40ZM101 82L109 186L120 187C113 150 108 112 108 78Z" /><path {...l} d="M68 42C61 88 54 134 48 178L58 179C64 134 70 90 76 42Z" />
+    <path {...e} d="M66 16H134L136 30H64Z" /><path {...line} d="M100 30V66Q100 72 94 74M74 34L67 56M126 34L133 56M82 32V44M118 32V44M80 50C76 96 70 142 66 184M120 50C124 96 130 142 134 184" /><path {...l} d="M81 50C77 96 71 142 67 184L71 185C75 142 80 96 84 50ZM121 50C125 96 131 142 135 184L139 184C134 142 128 96 124 50Z" /><g {...dot}><circle cx="104" cy="23" r="2.8" /></g>
+  </>,
+  jeans: ({ b, s, l, e, line, dot }) => <>
+    <path {...b} d="M62 22H138C144 70 148 126 148 183Q134 187 116 185L102 84H98L84 185Q66 187 52 183C52 126 56 70 62 22Z" /><path {...s} d="M98 84L84 185Q76 187 70 186C78 150 84 110 84 70ZM138 60C142 104 143 146 142 185L148 183C148 126 146 90 142 52Z" /><path {...l} d="M66 60C61 98 59 134 59 166L69 166C71 130 73 96 77 60Z" />
+    <path {...e} d="M61 20H139L140 34H60ZM52 172Q68 178 86 174L84 185Q66 187 52 183ZM148 172Q132 178 114 174L116 185Q134 187 148 183Z" /><path {...line} d="M72 23V34M88 23V34M112 23V34M128 23V34" />
+    <path {...line} strokeDasharray="4 3.5" d="M66 40Q68 56 84 55Q89 48 89 38M134 40Q132 56 116 55Q111 48 111 38M100 36V80M108 38Q110 66 101 72M63 74C60 106 59 140 58 166M137 74C140 106 141 140 142 166" /><g {...dot}><circle cx="100" cy="27" r="3.2" /></g>
+  </>,
+  leggings: ({ b, s, l, e, line }) => <>
+    <path {...b} d="M66 18H134C142 60 142 104 132 140L126 186Q116 190 107 186L102 88H98L93 186Q84 190 74 186L68 140C58 104 58 60 66 18Z" /><path {...s} d="M98 88L93 186Q88 188 84 188C88 150 88 116 86 76ZM134 40C138 82 134 118 126 146L120 188L126 186L132 140C140 106 141 66 136 32Z" /><path {...l} d="M68 48C64 80 67 112 74 140L81 140C75 112 74 80 78 48Z" />
+    <path {...e} d="M66 16H134L138 42Q100 50 62 42Z" /><path {...line} d="M62 43Q100 51 138 43M100 48V84M75 179Q84 183 93 179M107 179Q116 183 125 179" />
+  </>,
+  blazer: ({ b, b2, s, l, e, line, dot }) => <>
+    {two(<><path {...b2} d="M58 46C42 52 35 82 28 126L23 160Q35 168 48 163L62 104Z" /><path {...s} d="M52 80C50 108 44 138 42 165L48 163L62 104Z" /></>)}
+    <path {...e} d="M78 34Q100 44 122 34L118 80L106 172L96 172L82 80Z" />
+    <path {...b} d="M78 32C62 37 54 41 51 50L56 104L46 172Q74 186 108 174L98 108ZM122 32C138 37 146 41 149 50L144 104L154 172Q132 184 112 176L98 108Z" />
+    <path {...s} d="M56 104L46 172Q60 179 76 180C68 152 62 130 60 100ZM118 104C124 130 128 152 128 180Q142 179 154 172L144 100Z" /><path {...l} d="M62 48C59 68 61 88 63 100L72 100C69 82 68 66 72 48Z" />
+    <path {...b2} d="M78 30L64 52L74 60L66 66L98 110L86 62ZM122 30L136 52L126 60L134 66L98 110L114 62Z" /><path {...line} d="M78 30L64 52L74 60L66 66L98 110L108 172M122 30L136 52L126 60L134 66L98 110M58 138L84 141M118 141L144 138" /><g {...dot}><circle cx="103" cy="116" r="3.4" /></g>
+  </>,
   shorts: ({ b, s, l, e, line, dot }) => <>
     <path {...b} d="M58 50H142L160 142Q134 152 108 146L101 98H99L92 146Q66 152 40 142Z" /><path {...s} d="M99 98L92 146Q84 148 76 148C84 124 88 106 88 84ZM140 80L152 145L160 142L146 72Z" /><path {...l} d="M62 68L50 132L60 134L72 68Z" /><path {...e} d="M57 48H143L145 62H55Z" /><path {...line} d="M100 62V92M60 68Q68 80 54 86M140 68Q132 80 146 86" /><g {...dot}><circle cx="100" cy="55" r="3" /></g>
   </>,
@@ -91,9 +146,9 @@ const PRINT = {
   dots: (c) => [18, <g key="a" fill={c}><circle cx="5" cy="5" r="3" /><circle cx="14" cy="14" r="3" /></g>],
   floral: (c) => [34, <g key="a" fill={c}>{[[9, 10], [26, 26]].map(([x, y]) => <g key={x}>{[0, 72, 144, 216, 288].map(r => <ellipse key={r} cx={x} cy={y - 4.4} rx="2.6" ry="4" transform={`rotate(${r} ${x} ${y})`} />)}<circle cx={x} cy={y} r="1.9" fill="#f2c25b" /></g>)}</g>],
 }
-// piece: one of your own (lib/wardrobe.js), in its own colour and pattern.
+// piece: one of your own (lib/wardrobe.js), in its own cut, colour and pattern.
 export function Garment({ id, piece = null, size = 64, className = '' }) {
-  const u = 'g' + useId().replace(/:/g, ''), draw = ART[id]
+  const u = 'g' + useId().replace(/:/g, ''), cut = piece?.kind === id ? cutOf(piece) : '', draw = ART[cut] || ART[id]
   if (!draw) return null
   const lite = mix('var(--gt)', 80, '#fff'), dark = mix('var(--gt)', 74, '#2c2f58')
   const p = {
@@ -104,7 +159,7 @@ export function Garment({ id, piece = null, size = 64, className = '' }) {
   // The pattern is laid over the cloth alone: the same shapes again, everything else left out.
   const print = piece && PRINT[piece.pattern]?.(piece.color2 || '#ffffff'), none = { display: 'none' }
   const only = { b: { fill: `url(#${u}p)` }, b2: { fill: `url(#${u}p)` }, e: none, s: none, l: none, knit: none, line: none, dot: none, white: none }
-  return <svg className={`gm ${className}`} data-piece={id} viewBox="0 0 200 200" width={size} height={size} aria-hidden="true" style={{ '--gt': piece?.color || TINT[id] }}>
+  return <svg className={`gm ${className}`} data-piece={id} data-cut={cut || undefined} viewBox="0 0 200 200" width={size} height={size} aria-hidden="true" style={{ '--gt': piece?.color || TINT[id] }}>
     <defs>
       <linearGradient id={`${u}b`} x1=".1" y1="0" x2=".7" y2="1"><stop offset="0" stopColor={lite} /><stop offset=".55" stopColor="var(--gt)" /><stop offset="1" stopColor={mix('var(--gt)', 86, '#2c2f58')} /></linearGradient>
       <linearGradient id={`${u}d`} x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stopColor={mix('var(--gt)', 92, '#fff')} /><stop offset="1" stopColor={dark} /></linearGradient>

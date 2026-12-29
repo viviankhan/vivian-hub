@@ -12,6 +12,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Your clothes are drawn as what they are',
+    changes: [
+      'A turtleneck was drawn as a plain long-sleeve top and dress pants as plain pants, because those were the only shapes Bloom had. Now there are also turtlenecks, dress pants, jeans, leggings, tank tops, hoodies, cardigans, button-up shirts and blazers.',
+      'A new photo is read for those, and named that way.',
+      'Clothes you already had whose name says it, like leggings or jeans, are redrawn too. For any other, tap it and pick its shape.',
+      'They look the same everywhere your clothes are drawn: on a task, goodnight, good morning and your wardrobe.',
+      'Looked at in a test copy at phone width. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Drag a photo or food from the line onto a task or a step',
     changes: [
       'Press and hold a photo or a food on the line, then drag it onto a task, a step, or a step inside a step. The one it will go on lights up. It shows there the way food does, and food can be dragged the same way.',

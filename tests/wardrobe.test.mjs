@@ -19,4 +19,11 @@ eq(W.putOn(['coat', 'w1', 'w4', 'boots'], 'w2', closet), ['coat', 'w2', 'w4', 'b
 eq(W.RACKS.flatMap(r => r.kinds).length, 21); eq(W.rackOf('dress'), 'dresses')
 eq(W.onRack('tops', closet, { by: 'color' }), ['w1', 'w2', 'w3', 'longsleeve']); eq(W.onRack('tops', closet, { by: 'worn', outfits: { '2026-12-01': { items: ['w2'] }, '2026-12-05': { items: ['w1'] } }, own: true }), ['w1', 'w2', 'w3']); eq(W.onRack('tops', closet, { suits: ['tee', 'coat'], own: true }), ['w3', 'w2', 'w1']); eq(W.onRack('extras', closet, { suits: ['gloves'] })[0], 'gloves')
 eq(W.onRack('', closet, { own: true }).length, 5)
+// The cut: said by the photo, or read from the name of one saved before.
+const cut = (kind, name, c) => W.cutOf(W.normalizePiece({ kind, name, cut: c, color: '#223344' }))
+eq([cut('trousers', 'Black leggings'), cut('trousers', 'Blue jeans'), cut('tee', 'Red tank top'), cut('trousers', 'Navy dress pants'), cut('longsleeve', 'Green turtleneck'), cut('sweater', 'Green turtleneck')], ['leggings', 'jeans', 'tank', 'slacks', 'turtleneck', 'turtleneck'])
+eq([cut('trousers', 'Blue pants'), cut('trousers', 'Blue pants', 'slacks'), cut('trousers', 'Blue jeans', 'plain'), cut('tee', 'x', 'slacks'), cut('scarf', 'Turtleneck scarf')], ['', 'slacks', '', '', ''])
+const pants = (name, cut) => ({ kind: 'trousers', color: '#111111', pattern: 'plain', name, cut }), have = { w1: { ...pants('Black leggings'), at: 1 } }
+eq(W.sameAs(pants('Black jeans'), have), null); eq(W.sameAs(pants('Black pants', 'leggings'), have), 'w1'); eq(W.sameAs(pants('Black pants'), have), 'w1')
+eq(W.pieceOf('w1', { w1: { kind: 'trousers', cut: 'slacks', name: '' } }).name, 'Dress pants')
 console.log('wardrobe: all passed')
