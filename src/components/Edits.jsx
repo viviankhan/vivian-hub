@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-29',
+    summary: 'When to leave, from how long it really takes you',
+    changes: [
+      'Bloom now works out how long you normally take between places from your phone’s check-ins, door to door, with the parking lot, the bus and the walk in it. It’s the middle one of your trips over the last two months, and it needs at least three.',
+      'Before something with a set time, you get a notification like “You have Lab Meeting at 9 AM. It normally takes you 23 min after leaving your apartment to get there.” It comes 15 minutes before you’d need to leave.',
+      'It’s only sent if your phone’s last check-in was still at the place you’d be leaving. A meeting inside Work counts as being at work, except on a remote day or when its name says Zoom, call or chat.',
+      'Your other alerts are the same as before. The first one of these hasn’t arrived on your phone yet, so that part isn’t confirmed.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     summary: 'Attractiveness is neutral, and both physical and mental',
     changes: [
       'A condition could only be Negative or Positive, and Physical or Mental. Now there’s Neutral between the first two, and Both beside the others.',

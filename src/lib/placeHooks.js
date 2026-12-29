@@ -104,4 +104,15 @@ export async function fetchPlaceEvents(days = 14, until = 0) {
   return r
 }
 
+// Only where the phone was, two months back: enough trips to know how long one
+// normally takes (lib/leaveTimes.js), without the app signals, which are most of the rows.
+export async function fetchCheckins(days = 60) {
+  if (!supabase) return { rows: [], status: 'complete' }
+  const r = await readKept(supabase, 'place_events', { name: 'place_events:pings', columns: 'id, task_id, kind, lat, lng, at', order: ['at', 'id'], key: ['id'], at: 'at',
+    since: new Date(Date.now() - days * 86400000).toISOString(), only: (q) => q.eq('kind', 'ping'),
+    newer: (q, rows) => q.gt('id', rows.reduce((m, x) => Math.max(m, x.id), 0) - 50) })
+  if (r.error && !r.notSetUp) console.warn('[Bloom] check-ins:', r.error.message)
+  return r
+}
+
 export { placeStamps, checkinStops, locatedStamps } from './placeStamps.js'

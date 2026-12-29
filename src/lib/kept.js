@@ -15,12 +15,13 @@ const held = new Map()   // key → { rows, whole }; the same list object while 
 //   name          what the copy is called
 //   key           columns, unique all together
 //   at, since     the time column, and how far back the list goes (ISO). `to` ends it.
+//   only(q)          leaves out rows that aren't wanted at all
 //   newer(q, rows)   narrows the question to what `rows` might not have
 // → { rows, status, total, error, requests }, like readTable. Cut short, the rows
 // are still everything this device has.
-export async function readKept(supabase, table, { name = table, columns, order, key, at, since, to = null, newer }) {
+export async function readKept(supabase, table, { name = table, columns, order, key, at, since, to = null, newer, only = (q) => q }) {
   const user = currentStorageUser(), copyKey = `${user || ''}:kept:${name}`
-  const range = (q) => (to ? q.gte(at, since).lt(at, to) : q.gte(at, since))
+  const range = (q) => only(to ? q.gte(at, since).lt(at, to) : q.gte(at, since))
   const idOf = (r) => JSON.stringify(key.map(k => r[k]))
   const from = Date.parse(since), until = to ? Date.parse(to) : Infinity
   const inRange = (r) => { const t = Date.parse(r[at]); return t >= from && t < until }

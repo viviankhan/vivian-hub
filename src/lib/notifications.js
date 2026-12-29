@@ -388,7 +388,8 @@ function saveFired(map) {
 //   [{ id, name, body, at (ms), url }]
 // They ride along with the rest: fired while Bloom is open, handed to the OS
 // or the cloud queue when it can be closed. With no start to count down to,
-// one that is missed is not caught up later.
+// one that is missed is not caught up later. With `trigger` only the cloud sends
+// it, and with a `place` too, only if your last check-in is there.
 export const EXTRA_REMINDERS_EVENT = 'bloom-extra-reminders'
 const extraReminders = new Map()
 export function setExtraReminders(source, list) {
@@ -526,7 +527,7 @@ function buildReminders(events = [], commitments = [], recurring = []) {
     }
   }
 
-  for (const list of extraReminders.values()) for (const r of list) out.push({ id: r.id, name: r.name, body: r.body || '', at: r.at, kind: r.trigger ? 'time' : 'moment', url: r.url || BASE, ...(r.trigger ? { trigger: true, place: null, grp: null } : {}) })
+  for (const list of extraReminders.values()) for (const r of list) out.push({ id: r.id, name: r.name, body: r.body || '', at: r.at, kind: r.trigger ? 'time' : 'moment', url: r.url || BASE, ...(r.trigger ? { trigger: true, place: r.place || null, grp: null } : {}) })
 
   return out
 }

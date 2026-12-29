@@ -112,7 +112,8 @@ import { isOnline, pendingCount } from './lib/offline.js'
 import { ensureBackgroundPush, syncScheduledPushesDebounced } from './lib/push.js'
 import { buildLabelModel, historyFromData } from './lib/predictLabel.js'
 import { geolocationSupported, watchArrivals, distanceMeters } from './lib/geofence.js'
-import { placeHooksAvailable, fetchPlaceEvents, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
+import { usualTrips, leaveReminders } from './lib/leaveTimes.js'
+import { placeHooksAvailable, fetchPlaceEvents, fetchCheckins, placeStamps, checkinStops, locatedStamps } from './lib/placeHooks.js'
 import { TRIP_FRESH_MS } from './lib/placeStamps.js'
 import { tripMode, modeMeta, RIDE_EVENT } from './lib/ride.js'
 import { appSessions, firstUseOn } from './lib/usage.js'
@@ -1630,11 +1631,13 @@ export default function App() {
     const layout = []
     const describe = (row, source, dur, timer = null) => {
       const clock = new Date(row.startMs)
+      row.fixed = isFixed(source)
+      row.where = placeOf({ ...source, title:row.title })
       const start = partHosts[row.id]?.start ?? (Number.isFinite(shifts[row.id]) ? shifts[row.id] : clock.getHours() * 60 + clock.getMinutes())
       layout.push({ id:row.id, start, dur:dur || 0, title:row.title, block:row.block,
         removed:row.removed, cut:row.cut, deferred:row.deferred, openTimer:row.openTimer, timer:!!timer, partsHost:!!partHosts[row.id],
         inRoutine:!!source.routine && routineIdSet.has(source.routine), during:source.during, ownSteps:hasOwnSteps(row.id, source.subtasks, row.kind === 'recurring'),
-        place:row.block ? null : placeOf({ ...source, title:row.title })?.key || null })
+        place:row.block ? null : row.where?.key || null })
     }
     for (const c of commitments) {
       if (c.date !== date) continue
@@ -1699,6 +1702,29 @@ export default function App() {
     }
     return out
   }, [containerDayFor, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, categories, routineIdSet, placeStops, placeByOcc, dayEditsVer, lifelogVer])   // eslint-disable-line react-hooks/exhaustive-deps
+  // How long you normally take to get somewhere, said a little before it's time to
+  // leave for something with a set time (lib/leaveTimes.js).
+  const [tripPings, setTripPings] = useState([])
+  useEffect(() => {
+    if (!placeEventsRead) return
+    let alive = true
+    fetchCheckins().then(({ rows }) => { if (alive) setTripPings(rows) }).catch(() => {})
+    return () => { alive = false }
+  }, [placeEventsRead])
+  const trips = useMemo(() => {
+    const last = tripPings.length ? Date.parse(tripPings.at(-1).at) : -Infinity
+    return usualTrips(checkinStops([...tripPings, ...placeEvents.filter(e => Date.parse(e.at) > last)], stopPlaces))
+  }, [tripPings, placeEvents, stopPlaces])
+  useEffect(() => {
+    if (loading || !placeEventsRead) return
+    const now = Date.now(), days = []
+    for (let d = 0; d < 8; d++) {
+      const day = new Date(now); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + d)
+      const date = dayKey(day.getTime()), off = workDaysOff.days[date]
+      days.push({ date, rows: scheduledOn(date), remote: off?.mode === 'remote' && !off.putBack })
+    }
+    setExtraReminders('leave', leaveReminders({ days, trips, now, url: import.meta.env.BASE_URL || '/' }))
+  }, [loading, placeEventsRead, trips, scheduledOn, workDaysOff])
   // What is on around a day, for "Start after last" and "End before next" in every task's
   // sheet (lib/nextTo.js): the day itself, what ran over from the night before, and what
   // starts just after midnight. Every piece of a task done in pieces counts, and so do

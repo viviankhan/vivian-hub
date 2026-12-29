@@ -42,7 +42,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Settle something about the day (it moved, are you off) | One line above the timeline, `QuietOffers.jsx` | Which one goes first: `oneLine.js`. The day-off lines: `WorkOff.jsx`. An easier version or time: `MomentNote.jsx` |
 | Say something just happened | The Undo message, `pushUndo` | |
 | Say something in the morning or at night | A page in `Daybreak.jsx` | What's in each: `daybreak.js`, and Settings → Morning & night (`DaybreakSettings.jsx`). What a day holds, today or tomorrow: `DayPath` there, from `aheadFor` and `dayBeads`. The day's synopsis at the fire: a tap on the medal in `CampLife.jsx`, its lines from Insights (`daySays.js`: what was news about that day), or `dayRecap` (`goodnight.js`) when there are none |
-| Remind her when Bloom is closed | `notifications.js`, `push.js`, and the `send-reminders` function | At night: `goodnight.js`. On your phone when it's time for a shower: `drift.js`, with `drifting` (`usage.js`); what it says to "Not yet" is `notYet` there. While Focus is timing a task, nothing is said about it or about what comes after it that day (`setUnderWay`, from Today) |
+| Remind her when Bloom is closed | `notifications.js`, `push.js`, and the `send-reminders` function | When to leave for something with a set time, from how long her trips there really take: `leaveTimes.js` (`usualTrips`, from the check-ins; sent only if her phone is still at the place she'd leave). At night: `goodnight.js`. On your phone when it's time for a shower: `drift.js`, with `drifting` (`usage.js`); what it says to "Not yet" is `notYet` there. While Focus is timing a task, nothing is said about it or about what comes after it that day (`setUnderWay`, from Today) |
 
 ## Logging something
 
@@ -65,7 +65,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 
 ## Things Bloom already knows (look here before asking her)
 
-- **Where she is and was:** `visits.js` (stays), `placeStamps.js` (arrivals), `places.js` (saved places), `homeSpot.js`, `travels.js`, `ride.js`, `placeKinds.js`, `placeLog.js`, `placeNames.js`, `dayPath.js`. Names looked up: `placeLookup.js`, `placeLookupPure.js`. Against the plan: `locationCheck.js`, `placeClash.js`, `geofence.js`. From the phone: `placeHooks.js`, `owntracks.js`.
+- **Where she is and was:** `visits.js` (stays), `placeStamps.js` (arrivals), `places.js` (saved places), `homeSpot.js`, `travels.js`, `ride.js`, `placeKinds.js`, `placeLog.js`, `placeNames.js`, `dayPath.js`. How long she normally takes between two places: `usualTrips` (`leaveTimes.js`). Names looked up: `placeLookup.js`, `placeLookupPure.js`. Against the plan: `locationCheck.js`, `placeClash.js`, `geofence.js`. From the phone: `placeHooks.js`, `owntracks.js`.
 - **What she's using or hearing:** `usage.js` (apps), `phoneSigns.js` (battery, charging; runs in `place-hook`), `web.js` and `webSync.js` (sites), `music.js`, `genres.js`, `songFeel.js`, `aiTime.js` and `duetActivity.js` (Claude and ChatGPT), pauses in Focus, how long was really worked and what was on around them `focusBreaks.js` (kept by `focusRuns.js`: `saveFocusRun`, `useFocusRuns`), `bloomUse.js`, `bloomUsePure.js`, `presence.js`, `absence.js`.
 - **Work, or off:** `timeOff.js` (at work, remote, off), `workHours.js`, `offWork.js`, `afterWork.js`, `eveningPlan.js`.
 - **Sleep and mornings:** `sleep.js`, `goodnight.js` (bedtime and waking), `morningFit.js`, `firstUp.js`.

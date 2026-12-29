@@ -311,6 +311,11 @@ shrinks ti accommodate the extra or less time it took", and "The full completed 
 Vivian (2026-12-27): "focus now is supposed to shift that task to the time the focus now starts". So tapping Focus Now starts the task and moves it to now, meds and components
 of a block included (`openFocus` and `startInBlock` in `Today.jsx`), and asks nothing.
 
+## When to leave
+
+Vivian (2026-12-29): Bloom "should be extrapolating how long my transition times are so that it can do a reminder like 'you have [a meeting] at 9. It normally takes you x mins after leaving your apartment to get there.'" So the
+time is measured, door to door, from her own check-ins (`src/lib/leaveTimes.js`), never guessed from distance, and the reminder is her sentence: what's on, when, and how long it normally takes. It doesn't tell her to leave.
+
 ## Weather and the sky
 
 Vivian (2026-12-26): "why is weather drifting across the page…?", of a version that moved clouds and rain over Today; pages of
