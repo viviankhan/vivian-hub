@@ -71,7 +71,7 @@ import {
   buildMarks, findNight, recentNights, isLateNight, usualBedOffset, fixedNight, withNightFixes,
   justWoke, dayKeyOf, shiftDay, atHour, fmtClock, fmtOffset, srcWord, clockOffsetMins,
 } from '../lib/sleep.js'
-import { normalizeMind, pruneMind, missedTasks, moodLogged, isStudy, nextPrompt, promptAbout, appAskLabels } from '../lib/mind.js'
+import { normalizeMind, pruneMind, missedTasks, moodLogged, isStudy, nextPrompt, promptAbout, appAskLabels, appAnswerName } from '../lib/mind.js'
 import { patternSnoozeKey } from '../lib/patterns.js'
 import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
@@ -1075,7 +1075,8 @@ export function useMindWatch({
     ask({ key: appAsk.key, kind: 'app', text: `I recorded ${appAsk.estimated ? 'about ' : ''}${spoken(appAsk.mins)} in ${appAsk.app}. What were you using it for?`, dismiss: () => markAnswered(appAsk.keys),
       sheet: <AppAskSheet key={appAsk.key} ask={appAsk} before={before}
       onForget={(what) => saveMind(m => ({ ...m, appLabelsOff: { ...(m.appLabelsOff || {}), [appAsk.app]: [...new Set([...((m.appLabelsOff || {})[appAsk.app] || []), what])] } }))}
-      onSave={(what) => {
+      onSave={(answer) => {
+        const what = appAnswerName(answer, appAsk.app), named = what === answer
         // It goes on the day as a finished task at the time it happened, so it
         // sits on the timeline inside whatever it was part of (a sub-task of
         // Work, or beside the task it overlapped), not off in a separate log.
@@ -1083,7 +1084,7 @@ export function useMindWatch({
         const appId = Math.floor(appAsk.s / 60000).toString(36) + '-' + encodeURIComponent(appAsk.app)
         if (addTask) addTask({ id: 'c-app-' + appId, text: what, date: dayKeyOf(appAsk.s), time: hhmm, durationMins: appAsk.mins, cat: '', done: true, description: `In ${appAsk.app}, ${appAsk.estimated ? 'about ' : ''}${hm(appAsk.mins)} of app use`, createdAt: new Date().toISOString() })
         else addTimeLog({ id: 'app-' + appId, date: dayKeyOf(appAsk.s), mins: appAsk.mins, cat: '', title: `${what} · ${appAsk.app}`, what, app: appAsk.app, via: 'app', startMs: appAsk.s, endMs: appAsk.e })
-        saveMind(m => ({ ...m, appLabels: { ...(m.appLabels || {}), [appAsk.app]: { ...((m.appLabels || {})[appAsk.app] || {}), [what]: (((m.appLabels || {})[appAsk.app] || {})[what] || 0) + 1 } }, answered: { ...m.answered, ...Object.fromEntries(appAsk.keys.map(k => [k, Date.now()])) } }))
+        saveMind(m => ({ ...m, ...(named ? { appLabels: { ...(m.appLabels || {}), [appAsk.app]: { ...((m.appLabels || {})[appAsk.app] || {}), [what]: (((m.appLabels || {})[appAsk.app] || {})[what] || 0) + 1 } } } : {}), answered: { ...m.answered, ...Object.fromEntries(appAsk.keys.map(k => [k, Date.now()])) } }))
       }}
       onLater={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
       onNever={() => markAnswered([...appAsk.keys, `app:${today}:off`])} /> })

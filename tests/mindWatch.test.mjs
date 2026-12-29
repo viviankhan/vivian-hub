@@ -127,6 +127,9 @@ console.log('\n— what Bloom asks —')
   ]
   eq('one marked as not done isn’t asked about again', M.missedTasks(tasks.map(t => ({ ...t, notDone: true })), { now, graceMins: 30, studyWords: ['mcat'] }).length, 0)
   eq('one-tap app names: short, used twice, not taken off', M.appAskLabels({ 'Bloom dev': 7, 'Long and tiring talk with a stranger': 2, 'work': 2, 'Omar Chat': 1, 'Scrolling': 2 }, ['Scrolling']), ['Bloom dev', 'work'])
+  eq('an answer that names nothing keeps the app’s name', ['I can’t recall', "I don't know, really", 'idk', 'No idea.', 'Not sure'].map(a => M.appAnswerName(a, 'Messages')), Array(5).fill('Messages'))
+  eq('an answer that names something stays as typed', ['Idk, a recipe maybe?', 'Bloom dev', 'Remember the milk list', 'Forgot password reset'].map(a => M.appAnswerName(a, 'Messages')), ['Idk, a recipe maybe?', 'Bloom dev', 'Remember the milk list', 'Forgot password reset'])
+  eq('and it is never offered as a name', M.appAskLabels({ 'No idea': 3, 'work': 2 }), ['work'])
   const misses = M.missedTasks(tasks, { now, graceMins: 30, studyWords: ['mcat'] })
   eq('over, not done, not a block', misses.map(m => [m.title, m.study]), [['MCAT practice', true], ['Gym', false]])
 

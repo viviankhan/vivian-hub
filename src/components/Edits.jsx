@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-29',
+    summary: 'A “no idea” answer is no longer a task’s name',
+    changes: [
+      'When Bloom asks what you were using an app for and your answer names nothing, like “no idea” or “not sure”, the time goes on your day under the app’s name. It used to become a finished task called that.',
+      'It’s also never offered back to you as an answer. Anything that names something stays exactly as you typed it.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     summary: 'Start now, End now, Start after last and End before next are always there',
     changes: [
       'Start after last and End before next were missing whenever you added a task. All four are now under or beside Start and End on every task, new or not. One fades when there’s nothing for it to use, like no task before this one.',

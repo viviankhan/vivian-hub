@@ -272,10 +272,14 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
 // once, most used first. A sentence you wrote about one time is an answer, not
 // a name for the next one, so it is never shown back to you (Vivian: some of
 // these "are mentally harmful to look at"). `hidden` are ones you took off.
+// "No idea" answers the question without naming anything, so it's
+// never a task's name or an offered one: the stretch keeps the app's name.
+const NO_IDEA = /^(?:sorry,?\s+)?(?:honestly,?\s+)?(?:i\s+)?(?:(?:really\s+|honestly\s+)?(?:do\s?n[’']?t|do not|can[’']?t|cannot|can not)\s+(?:really\s+|even\s+)?(?:remember|recall|know)|idk|dunno|no idea|not sure|forgot)(?:,?\s+(?:honestly|really|tbh|anymore|sorry))?[\s.!?…]*$/i
+export const appAnswerName = (what, app) => (NO_IDEA.test(String(what || '').trim()) ? app : what)
 export function appAskLabels(labels = {}, hidden = []) {
   const off = new Set(hidden || [])
   return Object.entries(labels || {})
-    .filter(([what, n]) => n >= 2 && !off.has(what) && what.length <= 24 && what.trim().split(/\s+/).length <= 3)
+    .filter(([what, n]) => n >= 2 && !off.has(what) && !NO_IDEA.test(what.trim()) && what.length <= 24 && what.trim().split(/\s+/).length <= 3)
     .sort((a, b) => b[1] - a[1]).map(([what]) => what).slice(0, 6)
 }
 // Watching and scrolling are what those apps are for. And three answers that
