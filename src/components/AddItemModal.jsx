@@ -885,7 +885,9 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     setManualDur(durationMins); setTime(start.time); setEndTime(clock); setLengthPicked(true)
     if (start.dayBefore) setDate(dayBefore(date || localTodayStr()))
   }
-  const canEndNow = nowInScope && canEndAt(nowHHMM()) && (lengthFirst || sameDayMinutes(time, nowHHMM()) !== null)
+  // With no start and no length yet, an end is filled in alone.
+  const endAlone = !time && !lengthFirst
+  const canEndNow = nowInScope && (endAlone || (canEndAt(nowHHMM()) && (lengthFirst || sameDayMinutes(time, nowHHMM()) !== null)))
   const endNow = () => endAt(nowHHMM())
   // "Start after last" and "End before next" do what Start now and End now do, with
   // the time the thing before this one ends, or the thing after it starts (lib/nextTo.js).
@@ -894,11 +896,12 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const besideDay = isRecEdit && !occurrenceDate ? '' : date
   const besideRows = useMemo(() => expanded === 'time' ? dayRows(besideDay) : [], [expanded, besideDay])
   const clockMins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
-  const besideFrom = clockMins(time || endTime || (besideDay === localTodayStr() ? nowHHMM() : '23:59'))
+  // With only an end, look from just before it, so what it was lined up with is still "next".
+  const besideFrom = !time && endTime ? clockMins(endTime) - 1 : clockMins(time || (besideDay === localTodayStr() ? nowHHMM() : '23:59'))
   const beside = besideTask(besideRows, { id: existing?.id ?? rec?.id ?? null, at: besideFrom, until: time && durationMins ? besideFrom + durationMins : null })
   const besideClock = mins => addMinutes('00:00', mins)
   // Ending when something past midnight starts, with the length kept, could begin on either day.
-  const canEndBefore = !!beside.next && canEndAt(besideClock(beside.next.start)) && !(lengthFirst && beside.next.start >= 1440)
+  const canEndBefore = !!beside.next && (endAlone || canEndAt(besideClock(beside.next.start))) && !(lengthFirst && beside.next.start >= 1440)
   // A dated, flexible one-off task with an empty End is already open-ended.
   // Keep fixed appointments, medications, and old records as point events.
   const timerEnabled = !!onSave && !repeatOn && !isRecEdit && !block && !isMed && !existing?.done
@@ -1568,11 +1571,12 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         open={expanded==='time'} onClick={() => toggleRow('time')}>
         {!componentOnly && !editingTemplate && <TaskTimeFields start={time} end={endTime} onStart={onStartChange} onEnd={onEndChange}
           endInvalid={endInvalid} endOptional={!!onSave && !repeatOn && !isRecEdit && !block && !isMed && !isFixed({ fixed, tag: effectiveCats[0] })} input={inp}
-          startAction={canStartNow && <button type="button" className="task-clock-action" onClick={startNow}>Start now</button>}
-          endAction={canEndNow && <button type="button" className="task-clock-action" onClick={endNow}>End now</button>}
-          startBelow={beside.last && <button type="button" className="task-clock-action" aria-label={`Start after ${beside.last.title}, ${fmt12(besideClock(beside.last.end))}`}
+          // All four are always there; one with nothing to go by is only faded.
+          startAction={<button type="button" className="task-clock-action" disabled={!canStartNow} onClick={startNow}>Start now</button>}
+          endAction={<button type="button" className="task-clock-action" disabled={!canEndNow} onClick={endNow}>End now</button>}
+          startBelow={<button type="button" className="task-clock-action" disabled={!beside.last} aria-label={beside.last ? `Start after ${beside.last.title}, ${fmt12(besideClock(beside.last.end))}` : 'Start after last'}
             onClick={() => onStartChange(besideClock(beside.last.end))}>Start after last</button>}
-          endBelow={canEndBefore && <button type="button" className="task-clock-action" aria-label={`End before ${beside.next.title}, ${fmt12(besideClock(beside.next.start))}`}
+          endBelow={<button type="button" className="task-clock-action" disabled={!canEndBefore} aria-label={canEndBefore ? `End before ${beside.next.title}, ${fmt12(besideClock(beside.next.start))}` : 'End before next'}
             onClick={() => endAt(besideClock(beside.next.start))}>End before next</button>} />}
         {/* More time frames — the same task, done again later in the day. */}
         {slotsAllowed && extraSlots.map((sl, i) => (

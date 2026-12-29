@@ -19,6 +19,10 @@ eq('a task it sits inside is not before it', pick([...day, { id: 'trip', start: 
 eq('nor a block it starts in', pick([...day, { id: 'work', start: 540, end: 860, block: true }], movie), [780, 960])
 eq('a block that is over is', pick([{ id: 'work', start: 540, end: 800, block: true }], movie), [800, null])
 eq('its own components are not beside it', pick([{ id: 'p', start: 820, end: 840, host: 'movie' }], movie), [null, null])
+// As App.jsx gives them: `host` is null on everything outside a block, and a new task's id is null.
+const real = day.map(r => ({ ...r, host: null }))
+eq('a new task, not saved yet, has both', pick(real, { id: null, at: 920 }), [903, 960])
+eq('one being edited has both too', pick(real, movie), [780, 960])
 eq('last night’s sleep, until 7', pick([{ id: 'sleep', start: -60, end: 420, block: true }], { at: 480 }), [420, null])
 eq('over before midnight: not this day', pick([{ id: 'x', start: -120, end: -30 }], { at: 30 }), [null, null])
 eq('bed after midnight counts, tomorrow morning doesn’t', [pick([{ id: 'bed', start: 1470, end: 1900 }], { at: 1380 }), pick([{ id: 'gym', start: 1860, end: 1900 }], { at: 1380 })], [[null, 1470], [null, null]])

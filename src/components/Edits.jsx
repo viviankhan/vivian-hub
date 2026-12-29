@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-29',
+    summary: 'Start now, End now, Start after last and End before next are always there',
+    changes: [
+      'Start after last and End before next were missing whenever you added a task. All four are now under or beside Start and End on every task, new or not. One fades when there’s nothing for it to use, like no task before this one.',
+      'End now and End before next work before you’ve picked a start or a length. Tap End before next and Start after last, and the task fills the gap between the two.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     summary: '“Nothing recorded for songs” is gone',
     changes: [
       'With the layers open, a label sat over your day to say a layer had nothing in it. It’s gone for songs, apps and places. An empty layer just isn’t drawn.',

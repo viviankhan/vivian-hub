@@ -21,11 +21,13 @@ export function minsOn(date, ms) {
   return days * DAY + at.getHours() * 60 + at.getMinutes()
 }
 
-// id: the task being edited. at: its start, or where to look from when it has none.
+// id: the task being edited, or null for a new one. at: its start, or where to look from when it has none.
 // until: its end, when it has one.
 export function besideTask(rows, { id = null, at, until = null }) {
   if (!Number.isFinite(at)) return { last: null, next: null }
-  const others = (rows || []).filter(r => r && r.id !== id && r.host !== id && Number.isFinite(r.start))
+  // A new task has no id, and a task outside any block has no host: those two blanks aren't a match.
+  const own = r => id != null && (r.id === id || r.host === id)
+  const others = (rows || []).filter(r => r && !own(r) && Number.isFinite(r.start))
   let last = null, next = null
   for (const r of others) {
     if (r.start < at) {
