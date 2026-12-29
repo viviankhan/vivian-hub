@@ -4,7 +4,7 @@ import { stepMarks } from '../lib/stepMarks.js'
 import { stepTicks } from '../lib/stepList.js'
 import { isMedSync } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
-import { placedPartClock, ownTime } from '../lib/containerParts.js'
+import { placedPartClock } from '../lib/containerParts.js'
 import ShiftChooser from './ShiftChooser.jsx'
 import { occurrenceOnlyMovedTime } from '../lib/occurrenceEdit.js'
 import { manualScheduleShift } from '../lib/slideDay.js'
@@ -368,13 +368,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
     const windows = (id, time, dur) => {
       const h = layout.hosts[id]
       if (!h) return { start:hhmm(time), end:hhmm(time) + dur }
-      const ends = h.parts.map(p => {
-        const o = occs.find(x => x.id === p.id)
-        const source = (commitments || []).find(c => c.id === p.id && c.date === dateStr) || (o && { ...o, time:ownTime(o.id, o._time, savedMoves(dateStr)), durationMins:o._dur })
-        const projected = placedPartClock(source,p)
-        return projected ? hhmm(projected) + p.dur : null
-      }).filter(x => x != null)
-      return ends.length ? { start:h.start, end:Math.max(h.until ?? 0, ...ends) } : {start:hhmm(time),end:hhmm(time)+dur}
+      return { start:h.start, end:Math.max(h.until ?? 0, h.end) }   // around all it holds, as on Today
     }
     // One that ran over isn't a block around what came next (Today, plannedLen).
     const ran = savedMoves(dateStr) || {}, planned = (id, dur) => Math.min(dur, ran['ran:' + id] ?? Infinity)

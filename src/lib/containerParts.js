@@ -185,40 +185,69 @@ const clockMins = time => {
   return validMinute(n) ? n : null
 }
 
-// One reading serves Today, Calendar and reminders. If a one-off component was
-// changed elsewhere, or the block's scheduled start was, the saved order steps
-// aside and the tasks show at their own times.
+// How far a component's own time can be from its block and still be in it.
+const NEAR = 30
+
+// One reading serves Today, Calendar and reminders. A block always holds its
+// components (Vivian, 2026-12-28, of Night routine drawn empty under its own
+// tasks, 4 minutes after the day had slid: "How come night routine ... isn't
+// encompassing those tasks"). So when the block's start changes they come along;
+// one that was moved, or really happened, at another time is held at that time,
+// and the block reaches to it; one made longer moves what it would run into. Only
+// one that's now well away from the block (NEAR) or off the day is out of it, and
+// never takes the others with it.
 export function resolveContainerDay(layouts, date, { rows = [], moves = {}, removed = [] } = {}) {
   const saved = partsForDay(layouts, date)
   const hidden = new Set(removed)
   const byId = new Map(rows.filter(r => !hidden.has(r.id)).map(r => [r.id, r.recurring ? { ...r, time:ownTime(r.id, r.time, moves) } : r]))
-  const startOf = r => clockMins(r.time)
-  // A repeating task you moved or resized since is at its own time that day. The
-  // others keep their order.
-  const wentOwnWay = r => !!r?.recurring && !r.block
   const hostStarts = Object.create(null)
-  for (const r of byId.values()) {
-    hostStarts[r.id] = startOf(r)   // any task can hold components, not only a time block
-  }
+  for (const r of byId.values()) hostStarts[r.id] = clockMins(r.time)   // any task can hold components, not only a time block
   const where = Object.create(null), hosts = Object.create(null), inactive = Object.create(null)
   // One that is itself a component is placed after what holds it, and goes where that puts it.
   const outer = (id, seen = []) => { const up = saved.where[id]?.host; return !up || seen.includes(up) ? seen.length : outer(up, [...seen, up]) }
-  for (const [id, kept] of Object.entries(saved.hosts).sort((a, b) => outer(a[0]) - outer(b[0]))) {
-    let plan = kept
-    if (where[id]) {
-      hostStarts[id] = where[id].start
-      const by = where[id].start - (plan.base ?? plan.start)
-      if (by) plan = { ...plan, start:plan.start + by, end:plan.end + by, parts:plan.parts.map(p => ({ ...p, start:p.start + by })),
-        ...(plan.base != null ? { base:plan.base + by } : {}), ...(plan.until != null ? { until:plan.until + by } : {}) }
+  for (const [id, plan] of Object.entries(saved.hosts).sort((a, b) => outer(a[0]) - outer(b[0]))) {
+    if (where[id]) hostStarts[id] = where[id].start
+    const scheduled = hostStarts[id]
+    if (scheduled == null) {
+      inactive[id] = 'This has no time on this day, so its tasks are at their own times.'
+      continue
     }
-    if (hostStarts[id] !== (plan.base ?? plan.start)) {
-      inactive[id] = 'Its scheduled start changed. Its tasks stay at their individual times until you save a new order.'
-    } else if (plan.parts.some(p => !placedPartClock(byId.get(p.id),p) && !recordedPart(byId.get(p.id)) && !wentOwnWay(byId.get(p.id)))) {
-      inactive[id] = 'One of these tasks was changed or recorded elsewhere. Their individual times take priority.'
-    } else {
-      hosts[id] = plan
-      for (const p of plan.parts) if (placedPartClock(byId.get(p.id),p)) where[p.id] = { ...saved.where[p.id], start:p.start }
+    const by = scheduled - (plan.base ?? plan.start)
+    let start = plan.start + by
+    if (!validMinute(start)) start = scheduled
+    // Never past midnight: they come along as far as there's room.
+    const ride = Math.min(by, 1440 - plan.end)
+    let end = Math.min(1440, Math.max(plan.until != null ? plan.until + by : 0, start + (Math.round(Number(byId.get(id)?.durationMins)) || 0)))
+    const near = (a, b) => a <= end + NEAR && b >= start - NEAR
+    const inside = [], away = []
+    let grew = false
+    for (const p of plan.parts) {
+      const r = byId.get(p.id)
+      if (!r) continue                                   // off the day
+      const dur = partLen(r), own = clockMins(r.time)
+      const now = { ...p, dur, baseTime:partSourceClock(r) }
+      const happened = !r.recurring && recordedPart(r)   // a one-off's time is when it really was
+      if (own != null && (r.block || happened || ('baseTime' in p && p.baseTime !== now.baseTime))) { away.push({ ...now, start:own }); continue }
+      if (dur > p.dur) grew = true
+      // One already done, or with a fixed time, isn't moved by the block moving.
+      const stays = (r.recorded || r.done || r.fixed === true) && near(p.start, p.start + dur)
+      inside.push({ ...now, start:Math.max(0, Math.min(stays ? p.start : p.start + ride, 1440 - dur)), stays })
     }
+    inside.sort((a, b) => a.start - b.start)
+    if (grew) inside.forEach((p, i) => {
+      const before = inside[i - 1]
+      if (before && !p.stays && p.start < before.start + before.dur) p.start = Math.min(before.start + before.dur, 1440 - p.dur)
+    })
+    const parts = []
+    const hold = ({ stays, ...p }) => { parts.push(p); start = Math.min(start, p.start); end = Math.max(end, p.start + p.dur) }
+    inside.forEach(hold)
+    // Each one held can bring the next within reach.
+    for (let next; (next = away.findIndex(p => near(p.start, p.start + p.dur))) >= 0;) hold(away.splice(next, 1)[0])
+    if (!parts.length) continue
+    parts.sort((a, b) => a.start - b.start)
+    hosts[id] = { start, parts, end:Math.max(...parts.map(p => p.start + p.dur)),
+      ...(start !== scheduled ? { base:scheduled } : {}), ...(plan.until != null ? { until:Math.min(1440, plan.until + by) } : {}), ...(plan.auto ? { auto:true } : {}) }
+    for (const p of parts) where[p.id] = { ...p, host:id }
   }
   // A repeating task can be a component too, as itself (Vivian, 2026-12-26). Its
   // time that day is its place in the block, read like any other move for the day.
