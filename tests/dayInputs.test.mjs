@@ -93,3 +93,29 @@ assert.equal(inputLabel('tune:lifted', 'Lifted my mood', false), '“Lifted my m
 assert.equal(inputLabel('kcal', null, true), 'More food logged')
 assert.equal(inputLabel('phase:luteal', 'luteal', true), null, 'a phase is not a result')
 assert.equal(inputLabel('mood', null, true), null, 'not for the columns the scientist had already')
+
+// ── Neutral conditions: how much, not whether it was logged ───
+import { levelDays } from '../src/lib/dayInputs.js'
+import { conditionIntensityLabel, goodOf, isGoodState, makeEffect } from '../src/lib/wellness.js'
+import { around, titleOf } from '../src/lib/around.js'
+import { fillFolder } from '../src/lib/fxFolders.js'
+const look = makeEffect({ name: 'Curliness', kind: 'both', good: 'neutral', once: true })
+assert.deepEqual([look.kind, look.good, isGoodState(look), goodOf(look)], ['both', 'neutral', false, 'neutral'], 'neutral and both are kept')
+assert.equal(isGoodState({ name: 'Healthy', good: 'neutral' }), false, 'neutral wins over the name')
+assert.deepEqual([1, 3, 5, 8, 10].map(n => conditionIntensityLabel(n, look)), ['Barely there', 'A little', 'Some', 'A lot', 'Most it gets'], 'never good or bad')
+assert.deepEqual(fillFolder([look], 'Hair', [look.id])[0].good, 'neutral')
+const once = (d, h, n, id = look.id) => ({ effectId: id, start: iso(d, h), end: iso(d, h), intensity: n })
+const lvFx = [look, { ...look, id: 'old', name: 'curliness ' }, ...effects], lvEp = [once(1, 9, 4), once(1, 20, 8), once(2, 9, null), once(3, 9, 2, 'old'), { effectId: 'a', start: iso(3, 9), end: iso(3, 10), intensity: 9 }]
+const lv = levelDays({ effects: lvFx, episodes: lvEp })
+assert.deepEqual(lv.each, { [look.id]: { [D(1)]: 6, [D(3)]: 2 } }, 'the day’s average, two of one name together, unrated unknown, others left out')
+const lvCd = conditionDays({ effects: lvFx, episodes: lvEp, now: at(9, 12) })
+assert.deepEqual([Object.keys(lvCd.each), lvCd.sore[D(1)], lvCd.well[D(1)]], [['a'], 0, 0], 'neutral is neither a hard day nor a good one')
+const ups = '01101001110010110001', many = Array.from({ length: 20 }, (_, i) => once(i + 1, 9, +(ups[i - 1] || 0) ? 8 : 3)), col = inputColumns({ effects: lvFx, episodes: many })
+assert.ok(col.keys.includes('level:' + look.id) && col.names['level:' + look.id] === 'Curliness' && col.looks['level:' + look.id])
+assert.equal(inputDriver('level:x', 'Curliness').did, 'you rated curliness above {t}')
+assert.equal(inputLabel('level:x', 'Curliness', false), 'Lower curliness')
+assert.deepEqual(titleOf('level:x', 'Curliness'), { over: 'Higher', name: 'Curliness' })
+const tbl = Array.from({ length: 20 }, (_, i) => ({ date: D(i + 1), mood: +ups[i] ? 5 : 2 }))
+const near = around('sym:' + look.id, { table: tbl, effects: lvFx, episodes: many, today: D(28) })
+assert.equal(near.days, 20); assert.ok(near.more.some(f => f.driver === 'mood') && /curliness higher/i.test(near.more[0].head + near.more[0].text), 'tapped, it goes by the rating')
+console.log('Neutral conditions: all passed')

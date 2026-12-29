@@ -69,7 +69,7 @@ import {
   DEFAULT_EFFECTS, makeEffect, EFFECT_COLORS, isActive, activeEpisode, startEpisode, endEpisode, setEpisodeNote,
   setEpisodePhotos, patchEpisode, patchCheckin, addEpisode, setEpisodeIntensity,
   atTimeOn, timeOf, spanOk, spanMinutes,
-  INTENSITY_MAX, intensityColor, conditionIntensityColor, conditionIntensityLabel, isGoodState, strengthLabel, strengthColor,
+  INTENSITY_MAX, intensityColor, conditionIntensityColor, conditionIntensityLabel, goodOf, FX_KINDS, strengthLabel, strengthColor,
   episodeMinutes, happensOnce, isOnce, fmtDuration, applyCheckIn, awardPetals,
   cloudScale,
 } from '../lib/wellness.js'
@@ -1054,7 +1054,7 @@ const hhmmMins = (t) => { const [h, m] = String(t || '').split(':').map(Number);
 // `onZero` is for one that's still going: all the way left means it's gone. It
 // answers when you let go, so sliding past zero ends nothing. `start` is where
 // the thumb waits when there's no number yet.
-function IntensityScale({ value, onChange, label = 'How strong is it?', good = false, onZero = null, start = 0 }) {
+function IntensityScale({ value, onChange, good = false, label = good === 'neutral' ? 'How much?' : 'How strong is it?', onZero = null, start = 0 }) {
   const box = useRef(null), did = useRef(null), [live, setLive] = useState(null)
   did.current = (n) => { setLive(null); if (n > 0) onChange(n); else onZero() }
   useEffect(() => {
@@ -1077,7 +1077,7 @@ function IntensityScale({ value, onChange, label = 'How strong is it?', good = f
           aria-label={label} aria-valuetext={v ? `${v} out of ${INTENSITY_MAX}, ${strengthLabel(v, good)}` : live === 0 ? 'Gone' : 'Not set'}
           onPointerUp={() => { if (unset && start) onChange(start) }}
           onChange={e => { const n = Number(e.target.value); if (onZero) setLive(n); else onChange(n > 0 ? n : null) }} />
-        <span aria-hidden="true">{onZero ? 'gone' : 'barely there'}</span><span aria-hidden="true">{good ? 'pretty good' : 'pretty bad'}</span><span aria-hidden="true">{good ? 'best it gets' : 'worst it gets'}</span>
+        <span aria-hidden="true">{onZero ? 'gone' : 'barely there'}</span><span aria-hidden="true">{strengthLabel(5, good).toLowerCase()}</span><span aria-hidden="true">{strengthLabel(10, good).toLowerCase()}</span>
       </div>
     </div>
   )
@@ -1085,7 +1085,7 @@ function IntensityScale({ value, onChange, label = 'How strong is it?', good = f
 
 // The same slider, headed by the condition's own name, so it reads right whatever it's called.
 function ConditionScale({ fx, value, onChange, onZero }) {
-  return <IntensityScale value={value} onChange={onChange} onZero={onZero} good={isGoodState(fx)} label={fx?.name || ''} />
+  return <IntensityScale value={value} onChange={onChange} onZero={onZero} good={goodOf(fx)} label={fx?.name || ''} />
 }
 
 // Status: on, it keeps going until it's ended. Off, it happened at that time and that's all.
@@ -1103,18 +1103,18 @@ function ConditionCheck({ ep, fx, since, onSave, onEnd, onClose, onNo }) {
   const [n, setN] = useState(ep.intensity || null)
   return (
     <AskFrame title={fx.name} sub={`Since ${since}`} testId="fx-check" onClose={onClose} onNo={onNo}>
-      <IntensityScale value={n} start={5} onChange={setN} onZero={onEnd} good={isGoodState(fx)} />
+      <IntensityScale value={n} start={5} onChange={setN} onZero={onEnd} good={goodOf(fx)} />
       <div className="rail-save"><button type="button" className="rail-log" data-testid="fx-check-save" onClick={() => onSave(n)}>Save</button></div>
     </AskFrame>
   )
 }
 
-// Whether a condition is a good thing to have. Bloom goes by its name until you say.
+// Whether a condition is a good thing to have, a bad one, or neither. Bloom goes by its name until you say.
 export function GoodOrBad({ draft, onChange, look = 'rail-fx-seg' }) {
-  const good = isGoodState(draft)
+  const good = goodOf(draft)
   return (
     <div className={look} data-testid="fx-good-seg">
-      {[[false, 'Negative'], [true, 'Positive']].map(([g, word]) => (
+      {[[false, 'Negative'], ['neutral', 'Neutral'], [true, 'Positive']].map(([g, word]) => (
         <button type="button" key={word} className={`${look}-btn ${good === g ? 'on' : ''}`} aria-pressed={good === g} onClick={() => onChange({ ...draft, good: g })}>{word}</button>
       ))}
     </div>
@@ -1656,8 +1656,8 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
           <StatusRow on={!(draft.once ?? happensOnce(draft.name))} onChange={on => setDraft({ ...draft, once: !on })} />
           <GoodOrBad draft={draft} onChange={setDraft} />
           <div className="rail-fx-seg">
-            {['physical', 'mental'].map(k => (
-              <button key={k} type="button" className={`rail-fx-seg-btn ${draft.kind === k ? 'on' : ''}`} aria-pressed={draft.kind === k} onClick={() => setDraft({ ...draft, kind: k })}>{k === 'physical' ? 'Physical' : 'Mental'}</button>
+            {FX_KINDS.map(([k, word]) => (
+              <button key={k} type="button" className={`rail-fx-seg-btn ${draft.kind === k ? 'on' : ''}`} aria-pressed={draft.kind === k} onClick={() => setDraft({ ...draft, kind: k })}>{word}</button>
             ))}
           </div>
         </div>
@@ -1668,7 +1668,7 @@ function ConditionPart({ effects, episodes, byId, timed, isToday, retrospective,
           <div key={c.effectId} data-stay data-testid={`fx-own-${c.effectId}`}>
             <div className="fx-own-name">{f?.name}</div>
             {!retrospective && !ended && <StatusRow on={!c.once} onChange={on => setStatus(c.effectId, on)} />}
-            <IntensityScale value={c.intensity} good={isGoodState(f)} onChange={intensity => patch(c.effectId, { intensity })} />
+            <IntensityScale value={c.intensity} good={goodOf(f)} onChange={intensity => patch(c.effectId, { intensity })} />
             <textarea className="rail-note" aria-label={`About ${name}`} placeholder={`Anything about it? As much or as little as you like`} value={c.note} onChange={e => patch(c.effectId, { note: e.target.value })} rows={2} />
             <PhotoPicker photos={c.photos} onChange={photos => patch(c.effectId, { photos })} label="Add a photo" />
             {clash && !c.once && isActive(episodes, c.effectId) && <div className="rail-when-warn">{f?.name} is already running. Give this stretch an end time, or end the running one first.</div>}
@@ -1842,7 +1842,7 @@ function DetailPopover({ item, dateKey, isToday, onClose, onRemovePhoto, onSaveT
         ? (rating
           ? (
             <div className="rail-span-edit-box rail-int-read">
-              <IntensityScale value={v || null} onChange={(n) => onSaveIntensity?.(n)} onZero={onEndNow} label={onEndNow ? undefined : 'How strong was it?'} good={isGoodState(item.fx)} />
+              <IntensityScale value={v || null} onChange={(n) => onSaveIntensity?.(n)} onZero={onEndNow} label={onEndNow || goodOf(item.fx) === 'neutral' ? undefined : 'How strong was it?'} good={goodOf(item.fx)} />
               <button type="button" className="rail-log" onClick={() => setRating(false)}>Done</button>
             </div>
           )

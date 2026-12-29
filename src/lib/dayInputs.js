@@ -8,6 +8,7 @@
 //
 //   conditionDays({ episodes, effects, checkins })      { sore, well, each, names, looks }: 1 a day with a hard one / a good one, 0 a day you logged without.
 //                                                       "good is as informative as bad" (Vivian, 2026-12-27)
+//   levelDays({ episodes, effects })                    { each, names, looks }: the day's average 1–10 of a neutral one, only on days it was rated
 //   awayMinutes(stops, home)                            minutes away from home, 8 AM to 10 PM
 //   bookedMinutes(commitments)                          minutes booked at a set time, besides what repeats
 //   playCounts(plays)                                   songs a day; a day with none isn't known, not quiet
@@ -29,7 +30,7 @@
 //
 // A day that can't be told is left out, never counted as 0. Numbers here say what was
 // RECORDED: "you recorded more caffeine" never means you had more. Pure: tests/dayInputs.test.mjs.
-import { isGoodState } from './wellness.js'
+import { isGoodState, isNeutral, strengthsOf } from './wellness.js'
 import { isHomeStop } from './homeSpot.js'
 import { feelMeta } from './songFeel.js'
 import { trackKey, musicByDay, songSigns, SONG_STATES } from './music.js'
@@ -51,6 +52,7 @@ export function conditionDays({ episodes = [], effects = [], checkins = [], now 
   for (const e of episodes || []) {
     const f = fx.get(e?.effectId), s = Date.parse(e?.start)
     if (!f || !Number.isFinite(s)) continue
+    if (isNeutral(f)) { known(keyOf(s)); continue }   // how much of it there was is levelDays
     const kind = isGoodState(f) ? 'well' : f.kind !== 'mental' ? 'sore' : null
     // Past 16 hours it was most likely left on, as in strata (lib/scientist.js).
     const end = Math.max(s, Math.min(e.end ? Date.parse(e.end) || s : now, s + 16 * HOUR))
@@ -61,6 +63,22 @@ export function conditionDays({ episodes = [], effects = [], checkins = [], now 
       ;(out.each[id] ??= {})[k] = 1; out.names[id] = f.name; out.looks[id] = { kind: 'symptom', icon: f.icon || 'pulse', color: f.color || '#B5838D' }
     }
   }
+  return out
+}
+
+// A neutral condition, like attractiveness: that it was logged says nothing, what it
+// was rated does. Two with the same name are one. A day it wasn't rated is unknown.
+export function levelDays({ episodes = [], effects = [] } = {}) {
+  const fx = new Map((effects || []).filter(isNeutral).map(f => [f.id, f])), ids = new Map(), all = {}, out = { each: {}, names: {}, looks: {} }
+  for (const e of episodes || []) {
+    const f = fx.get(e?.effectId); if (!f) continue
+    const name = String(f.name || '').trim().toLowerCase(), id = ids.get(name) || ids.set(name, f.id).get(name)
+    for (const r of e.ratings?.length ? e.ratings : strengthsOf(e).map(n => ({ at: e.start, n }))) {
+      const t = Date.parse(r.at), n = Number(r.n); if (!Number.isFinite(t) || !(n > 0)) continue
+      ;((all[id] ??= {})[keyOf(t)] ??= []).push(n); out.names[id] = String(f.name).trim(); out.looks[id] = { kind: 'symptom', icon: f.icon || 'pulse', color: f.color || '#B5838D' }
+    }
+  }
+  for (const [id, days] of Object.entries(all)) out.each[id] = Object.fromEntries(Object.entries(days).map(([k, l]) => [k, l.reduce((a, b) => a + b, 0) / l.length]))
   return out
 }
 
@@ -324,6 +342,8 @@ export const INPUTS = [
     out: { min: 20, up: 'you tend to log more timed study', down: 'you tend to log less timed study', say: a => `you logged ${dur(a)} of timed study on average`, vs: dur }, twice: ['focus', 'done'] },
   { key: 'on:', area: 'goals', cut: true, lags: [0, 1], fmt: dur, did: n => `you spent more than {t} on ${n}`, do: n => `you spend more than {t} on ${n}`, other: 'days with less',
     out: { min: 20, up: n => `you tend to spend more time on ${n}`, down: n => `you tend to spend less time on ${n}`, say: (a, n) => `you spent ${dur(a)} on ${n} on average`, vs: dur }, twice: ['goal:', 'since:', 'task:', 'done', 'on:', 'focus', 'studied'] },
+  { key: 'level:', area: 'mind', cut: true, lags: [0, 1], fmt: short, did: n => `you rated ${n.toLowerCase()} above {t}`, do: n => `you rate ${n.toLowerCase()} above {t}`, other: 'days you rated it {t} or lower',
+    out: { min: 1, up: n => `you tend to rate ${n.toLowerCase()} higher`, down: n => `you tend to rate ${n.toLowerCase()} lower`, say: (a, n) => `you rated ${n.toLowerCase()} ${short(a)} out of 10 on average`, vs: short } },
   { key: 'moon', area: 'mind', cut: true, lags: [0], fmt: v => `${Math.round(v)}% full`, did: 'the moon was more than {t}', do: 'the moon is more than {t}', other: 'darker nights' },
 ]
 const match = (i, key) => (i.key.endsWith(':') ? String(key).startsWith(i.key) : i.key === key)
@@ -333,7 +353,7 @@ export const inputOf = (key) => INPUTS.find(i => match(i, key)) || null
 const SHORT = { stars: ['Rated music higher', 'Rated music lower'], 'tune:': n => [`“${n}” more often`, `“${n}” less often`], 'tag:': n => [`More ${n} songs`, `Fewer ${n} songs`],
   over: ['Steps ran longer', 'Steps ran shorter'], focus: ['More Focus time', 'Less Focus time'], pauses: ['More Focus pauses', 'Fewer Focus pauses'], bloom: ['More time in Bloom', 'Less time in Bloom'],
   kcal: ['More food logged', 'Less food logged'], caffeine: ['More caffeine', 'Less caffeine'], sugar: ['More added sugar', 'Less added sugar'], spent: ['More spending', 'Less spending'],
-  onway: ['More time on the move', 'Less time on the move'], walk: ['More walking', 'Less walking'], studied: ['More timed study', 'Less timed study'], 'on:': n => [`More time on ${n}`, `Less time on ${n}`] }
+  onway: ['More time on the move', 'Less time on the move'], walk: ['More walking', 'Less walking'], studied: ['More timed study', 'Less timed study'], 'on:': n => [`More time on ${n}`, `Less time on ${n}`], 'level:': n => [`Higher ${n.toLowerCase()}`, `Lower ${n.toLowerCase()}`] }
 export function inputLabel(key, name, up) {
   const i = inputOf(key), s = i?.out ? SHORT[i.key] : null; if (!s) return null
   const pair = typeof s === 'function' ? s(name || String(key).slice(i.key.length)) : s
@@ -360,7 +380,7 @@ export const isMusicInput = (key) => !!inputOf(key)?.music
 // Every column at once: { keys, cols: { key: { date: value } }, names }. A yes-or-no
 // column is kept with `minSide` days on each side, a number with `minSide` days above 0
 // and twice that known, so the bar for a fluke doesn't rise for nothing. `keep` stays.
-export const MOST = { 'tune:': 6, 'tag:': 4, 'phase:': 4, 'on:': 6 }
+export const MOST = { 'tune:': 6, 'tag:': 4, 'phase:': 4, 'on:': 6, 'level:': 4 }
 export function inputColumns(input = {}, { minSide = 5 } = {}) {
   const { today, days = 365, keep = [], now = Date.now() } = input, from = today ? keyOf(midnight(today) - (days - 1) * 86400000) : null
   const cols = {}, names = {}
@@ -380,6 +400,7 @@ export function inputColumns(input = {}, { minSide = 5 } = {}) {
   const move = moveDays(input.placeStops, { modeOf, now }); put('onway', move.onway); put('walk', move.walk)
   put('studied', studyMinutes(input.studyTimes))
   const g = goalMinutes({ entries: input.entries, goals: input.goals }); for (const [id, m] of Object.entries(g.each)) put('on:' + g.names[id], m, g.names[id])
+  const lv = levelDays(input); for (const [id, m] of Object.entries(lv.each)) put('level:' + id, m, lv.names[id])
   put('moon', from ? moonDays(from, today) : null)
   const enough = (key) => {
     if (keep.includes(key)) return true
@@ -392,5 +413,5 @@ export function inputColumns(input = {}, { minSide = 5 } = {}) {
   // long list of names doesn't multiply what has to be tried. `keep` is never dropped.
   const known = (k) => { const yes = !inputOf(k)?.cut; return Object.values(cols[k]).filter(v => (yes ? v === 1 : v > 0)).length }
   for (const [fam, n] of Object.entries(MOST)) { const own = keys.filter(k => k.startsWith(fam) && !keep.includes(k)).sort((a, b) => known(b) - known(a)); for (const k of own.slice(n)) keys.splice(keys.indexOf(k), 1) }
-  return { keys, cols: Object.fromEntries(keys.map(k => [k, cols[k]])), names: Object.fromEntries(keys.filter(k => names[k]).map(k => [k, names[k]])) }
+  return { keys, cols: Object.fromEntries(keys.map(k => [k, cols[k]])), names: Object.fromEntries(keys.filter(k => names[k]).map(k => [k, names[k]])), looks: Object.fromEntries(keys.filter(k => k.startsWith('level:')).map(k => [k, lv.looks[k.slice(6)]])) }
 }

@@ -79,14 +79,14 @@ export default function HealthProfile({ from, to, phrase, meds = null }) {
   const all = useMemo(() => (data ? healthProfile(data, { from, to, now: Date.now() }) : null), [data, from, to])
   if (!all) return null
   const whole = loaded === 'no', bare = (l) => l.map(c => ({ ...c, with: [] }))
-  const p = whole ? all : { ...all, physical: bare(all.physical), mental: bare(all.mental), meds: [], meals: [] }
+  const p = whole ? all : { ...all, physical: bare(all.physical), mental: bare(all.mental), both: bare(all.both), meds: [], meals: [] }
 
   return (
     <section className="hp" data-testid="health-profile">
       {p.empty ? (
         <p className="hp-empty">Nothing logged {phrase}.</p>
       ) : (<>
-        {[['Body', 'hp-body', p.physical], ['Mind', 'hp-mind', p.mental]].map(([name, id, list]) => list.length > 0 && <div key={id} className="hp-sec" data-testid={id}><h3 className="serif">{name}</h3>{list.map(c => <Condition key={c.id} c={c} />)}</div>)}
+        {[['Body', 'hp-body', p.physical], ['Mind', 'hp-mind', p.mental], ['Body and mind', 'hp-both', p.both]].map(([name, id, list]) => list.length > 0 && <div key={id} className="hp-sec" data-testid={id}><h3 className="serif">{name}</h3>{list.map(c => <Condition key={c.id} c={c} />)}</div>)}
         <Fold title="Medications" testid="hp-meds">
           {meds}
           {p.newMeds.length > 0 && (<>

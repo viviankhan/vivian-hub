@@ -15,7 +15,7 @@
 // and persists through the callbacks App.jsx hands it.
 // ─────────────────────────────────────────────────────────────
 import SheetHead from './SheetHead.jsx'
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { Fragment, useState, useMemo, useRef, useEffect } from 'react'
 import { usePagePlace } from './PagePlace.jsx'
 import { Glyph, iconColorOn } from '../lib/glyphs.jsx'
 import { Companion, MoodCloud, DayCloud, AlienSky } from '../lib/critters.jsx'
@@ -36,7 +36,7 @@ import {
   dayKey, keyToDate, moodMeta,
   selectableEmotions, emotionMeta, emotionEdits, checkinsForDay, daySegments, emotionWeights, effectOnDay,
   stageForLevel, nextStage, levelFromXp, liveStreak, checkInRecords, awardPetals, REWARDS,
-  DEFAULT_EFFECTS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
+  DEFAULT_EFFECTS, FX_KINDS, POSITIVE_EFFECTS, makeEffect, EFFECT_COLORS,
   activeEpisode, isActive, startEpisode, patchEpisode, episodeMinutes, happensOnce, fmtDuration,
   INTENSITY_MAX, intensityColor, conditionIntensityColor,
   calendarWeeks, shareText,
@@ -151,9 +151,9 @@ function EffectEditor({ fresh = false, draft, onChange, onSave, onDelete, onClos
 
         <label className="wl-field-label">Kind</label>
         <div className="wl-seg">
-          {['physical', 'mental'].map(k => (
+          {FX_KINDS.map(([k, word]) => (
             <button key={k} className={`wl-seg-btn ${draft.kind === k ? 'on' : ''}`}
-              onClick={() => onChange({ ...draft, kind: k })}>{k === 'physical' ? 'Physical' : 'Mental'}</button>
+              onClick={() => onChange({ ...draft, kind: k })}>{word}</button>
           ))}
         </div>
 
@@ -582,8 +582,7 @@ export default function BloomWellness({
 
   const activeNow = effectList.filter(fx => isActive(episodes, fx.id))
     .map(fx => ({ fx, ep: activeEpisode(episodes, fx.id), since: episodeMinutes(activeEpisode(episodes, fx.id)) }))
-  const physical = effectList.filter(f => f.kind !== 'mental' && !f.hidden)
-  const mental = effectList.filter(f => f.kind === 'mental' && !f.hidden)
+  const fxGroups = FX_KINDS.map(([k, word]) => [k, word, effectList.filter(f => !f.hidden && (f.kind || 'physical') === k)]).filter(([k, , own]) => k !== 'both' || own.length)
 
   // ── Game/companion derived ───────────────────────────────────
   const lv = levelFromXp(game?.xp || 0)
@@ -785,23 +784,18 @@ export default function BloomWellness({
             </div>
             <p className="wl-card-sub">Tap one when it starts, and ✕ end when it lifts. Bloom records how long it lasts. Tap one that’s on to say how strong it is. The pencil on a tile edits it.</p>
 
-            <div className="wl-fx-group-label"><Glyph id="pulse" size={14} /> Physical</div>
-            <div className="wl-fx-grid">
-              {physical.map(fx => (
-                <EffectChip key={fx.id} effect={fx} active={isActive(episodes, fx.id)}
-                  since={isActive(episodes, fx.id) ? episodeMinutes(activeEpisode(episodes, fx.id)) : 0}
-                  onToggle={() => tapEffect(fx.id)} onEdit={() => openEdit(fx)} />
-              ))}
-            </div>
-
-            <div className="wl-fx-group-label"><Glyph id="brain" size={14} /> Mental</div>
-            <div className="wl-fx-grid">
-              {mental.map(fx => (
-                <EffectChip key={fx.id} effect={fx} active={isActive(episodes, fx.id)}
-                  since={isActive(episodes, fx.id) ? episodeMinutes(activeEpisode(episodes, fx.id)) : 0}
-                  onToggle={() => tapEffect(fx.id)} onEdit={() => openEdit(fx)} />
-              ))}
-            </div>
+            {fxGroups.map(([kind, word, own]) => (
+              <Fragment key={kind}>
+                <div className="wl-fx-group-label"><Glyph id={kind === 'physical' ? 'pulse' : kind === 'mental' ? 'brain' : 'heart'} size={14} /> {word}</div>
+                <div className="wl-fx-grid">
+                  {own.map(fx => (
+                    <EffectChip key={fx.id} effect={fx} active={isActive(episodes, fx.id)}
+                      since={isActive(episodes, fx.id) ? episodeMinutes(activeEpisode(episodes, fx.id)) : 0}
+                      onToggle={() => tapEffect(fx.id)} onEdit={() => openEdit(fx)} />
+                  ))}
+                </div>
+              </Fragment>
+            ))}
           </section>
         </>
       )}

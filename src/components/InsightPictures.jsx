@@ -14,7 +14,7 @@
 // What to draw and how big comes from lib/scene.js.
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { MoodCloud } from '../lib/critters.jsx'
-import { moodMeta, ENERGY, emotionMeta, weatherOf } from '../lib/wellness.js'
+import { moodMeta, ENERGY, emotionMeta, isNeutral, weatherOf } from '../lib/wellness.js'
 import { rated } from '../lib/ratingWords.js'
 import { shownIconFor } from '../lib/glyphs.jsx'
 import { cellPath, hugPath } from '../lib/blob.js'
@@ -179,7 +179,7 @@ export function Guesses({ rows }) {
 // ── A pattern ─────────────────────────────────────────────────
 const DRIVE = { bed: 'moon', quiet: 'bed', wake: 'alarm', phone: 'phone', video: 'tv', ai: 'robot', sore: 'thermometer', well: 'heart', away: 'pin', planned: 'calendar', songs: 'headphones', slip: 'swap', sliprow: 'calendar', sun: 'sun', warm: 'thermometer', wet: 'umbrella', work: 'briefcase', done: 'check', moved: 'run', people: 'chat', wrote: 'pencil', dose: 'capsule', 'did:learning': 'book', 'did:making': 'palette', 'did:achieve': 'trophy', 'did:helping': 'heart' }
 // The columns in lib/dayInputs.js, by family: music, meals, Focus, moving, study.
-const INPUT_ICON = { stars: 'headphones', 'tune:': 'headphones', 'tag:': 'headphones', 'phase:': 'calendar', over: 'check', focus: 'check', pauses: 'check', bloom: 'sparkle', kcal: 'utensils', caffeine: 'utensils', sugar: 'utensils', spent: 'sparkle', off: 'briefcase', remote: 'briefcase', onway: 'run', walk: 'run', studied: 'book', moon: 'moon' }
+const INPUT_ICON = { stars: 'headphones', 'tune:': 'headphones', 'tag:': 'headphones', 'phase:': 'calendar', over: 'check', focus: 'check', pauses: 'check', bloom: 'sparkle', kcal: 'utensils', caffeine: 'utensils', sugar: 'utensils', spent: 'sparkle', off: 'briefcase', remote: 'briefcase', onway: 'run', walk: 'run', studied: 'book', moon: 'moon', 'level:': 'sparkle' }
 const iconOf = (k) => DRIVE[k] || INPUT_ICON[inputOf(k)?.key] || (String(k).startsWith('meal:') ? 'utensils' : String(k).startsWith('genre:') ? 'headphones' : String(k).startsWith('task:') ? 'check' : String(k).startsWith('said:') ? 'pencil' : String(k).startsWith('med:') ? 'capsule' : 'sparkle')
 // What a pattern starts from, as a picture: a task has the icon it has everywhere.
 const causeOf = (k, look) => look ? look : k === 'mood' ? { kind: 'mood', v: 4 } : k === 'energy' ? { kind: 'energy', v: 4.5 } : /^(task|goal|since|before|wait|after|on):/.test(k) ? { kind: 'goal', name: k.replace(/^\w+:/, '') } : k.startsWith('with:') || k === 'people' ? { icon: 'chat', color: '#6a5fa0' } : k.startsWith('at:') ? { icon: 'map-pin', color: '#6a5fa0' } : { icon: iconOf(k), color: '#6a5fa0' }
@@ -262,12 +262,13 @@ export function Patterns({ list, open, onOpen, body, table, today }) {
 const SIDES = { mood: ['Better mood with', 'Lower mood with'], energy: ['More energy with', 'Less energy with'], body: ['Felt physically better with', 'Felt physically worse with'] }
 export const aroundOf = (it) => (it.kind === 'mood' ? 'mood' : it.kind === 'energy' ? 'energy' : it.kind === 'health' ? 'body' : it.kind === 'feeling' ? 'feel:' + it.id : it.kind === 'symptom' ? 'sym:' + it.id : null)
 const STAGE = { held: 'This held up on later days.', checking: 'Bloom is checking this on new days.', seen: 'Bloom hasn’t checked this on new days yet.', loose: 'This could still be chance.' }
+const levelLook = (e) => e && { kind: 'symptom', icon: e.icon || 'pulse', color: e.color || '#B5838D' }
 export function Around({ it, found, w, effects, today, texts, onClose, foot, times = null }) {
-  const [open, setOpen] = useState(null), box = useRef(null), names = SIDES[aroundOf(it)] || ['More often with', 'Less often with']
+  const [open, setOpen] = useState(null), box = useRef(null), names = SIDES[aroundOf(it)] || (it.kind === 'symptom' && isNeutral(effects.find(e => e.id === it.id)) ? ['Higher with', 'Lower with'] : null) || ['More often with', 'Less often with']
   useEffect(() => { box.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: 'nearest' }) }, [])
   const sides = [[names[0], found.more, 'more'], [names[1], found.less, 'less']]
   if (it.kind === 'mood' && it.v <= 2) sides.reverse()      // a low mood: what comes with low ones first
-  const art = (f) => { const s = f.driver.startsWith('sym:') && effects.find(e => e.id === f.driver.slice(4)); return s ? { kind: 'symptom', icon: s.icon || 'pulse', color: s.color || '#B5838D' } : causeOf(f.driver) }
+  const art = (f) => { const s = f.driver.startsWith('sym:') && effects.find(e => e.id === f.driver.slice(4)); return s ? { kind: 'symptom', icon: s.icon || 'pulse', color: s.color || '#B5838D' } : causeOf(f.driver, f.driver.startsWith('level:') && levelLook(effects.find(e => e.id === f.driver.slice(6)))) }
   const side = ([title, list, id]) => { if (!list.length) return null
     const tall = list.some(f => twoLines(f.name).includes('\n')), h = list.length > 3 ? (tall ? 250 : 200) : tall ? (list.length > 2 ? 220 : 164) : list.length > 1 ? 136 : 124, top = Math.max(...list.map(f => f.size)), placed = pack(list.map(f => ({ ...f, size: Math.sqrt(f.size), label: twoLines(f.name), sub: f.lag ? 'previous day' : 'same day', tall: f.driver === 'energy' ? 1 : .84 })), w, h, { most: 104 * Math.sqrt(top), least: 36, gap: 8, tap: 44 })
     return <div key={id} className={`around-side ${id}`} data-testid={`around-${id}`}><h3>{title}</h3>

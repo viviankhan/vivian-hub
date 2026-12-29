@@ -26,8 +26,8 @@ const SETTING = 'a setting, not a record of your day'
 export const RECORDS = [
   // ── What you log about how you are ──
   kv('wellness_checkins', 'Mood check-ins: mood, feelings, energy, how your body felt, a note, photos, the time', { read: '`mood`, `energy`, `body`, `feel:` columns; every mood anywhere is `allMoods`; the note is in your words (`writings`); `waves`' }),
-  kv('wellness_episodes', 'Each spell of a condition: which, from when to when, its 1–10, a note, photos', { read: '`sore`, `well` and one `sym:` column a condition (`conditionDays`); `strata`; the health profile' }),
-  kv('wellness_effects', 'Your conditions themselves: name, icon, color, physical or mental, status or once', { read: 'the names and looks of the `sym:` columns, and which are good (`isGoodState`)' }),
+  kv('wellness_episodes', 'Each spell of a condition: which, from when to when, its 1–10, a note, photos', { read: '`sore`, `well` and one `sym:` column a condition (`conditionDays`), or its 1–10 as `level:` when it’s neutral (`levelDays`); `strata`; the health profile' }),
+  kv('wellness_effects', 'Your conditions themselves: name, icon, color, physical, mental or both, good, bad or neutral, status or once', { read: 'the names and looks of the `sym:` columns, and which are good (`isGoodState`)' }),
   kv('wellness_emotions', 'Your feelings, your own ones, and the folders you put them in', { read: 'the names of the `feel:` columns (`emotionMeta`)' }),
   kv('wellness_food_intake', 'The food log: what you ate, when, how much of it, the estimate for a portion, a photo', { read: '`kcal`, `caffeine`, `sugar` (`foodDays`); a meal eaten is a `meal:` day (`mealEvidenceFromFood`)' }),
   kv('wellness_day_recall_', 'A past day as you remembered it later: its mood and energy', { read: 'the day’s `mood` and `energy` when nothing was logged that day (`recalled`)' }),

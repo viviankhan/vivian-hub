@@ -11,6 +11,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-29',
+    summary: 'Attractiveness is neutral, and both physical and mental',
+    changes: [
+      'A condition could only be Negative or Positive, and Physical or Mental. Now there’s Neutral between the first two, and Both beside the others.',
+      'Attractiveness is set to Neutral and Both. Its 1 to 10 reads Barely there, A little, Some, A lot, Most it gets, in your theme’s colors.',
+      'Any other condition can be changed too: Wellness → Conditions, then the pencil on it.',
+      'For a neutral one, Insights goes by the number you gave it, beside your mood, energy and the rest. It isn’t counted as a good or a bad condition. It takes at least 10 days with a rating before it can say anything.',
+    ],
+  },
+  {
     date: '2026-12-28',
     summary: 'Tomorrow’s path shows what’s inside your blocks',
     changes: [

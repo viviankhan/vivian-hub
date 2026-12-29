@@ -254,6 +254,9 @@ toggleable", and "There should still be a 1-10". So it's a condition with Status
 Then: "Bloom should check in on a physical condition that's a status effect every couple of hours ... via the blob having a thought bubble with the icon of the condition. You tap on it and the scale appears. Slide it to zero and the condition stops", and "Couple of
 hours or longer, it should be smart about those check ins". When it asks is `src/lib/conditionCheck.js`, from how long that one usually lasts and what she's answered. Of an icon a little too high in its circle: "it's driving me nuts". So look that things are centered.
 
+Vivian (2026-12-29): "Attractiveness should be a neutral thing I can slide 1-10 on. Kind of split on where it's physical or mental". So a condition can be Neutral, between Negative and Positive (`good: 'neutral'`), and Both, beside Physical and Mental. A neutral one never
+reads as good or bad (`goodOf` in `wellness.js`), and Insights goes by its number (`levelDays` in `dayInputs.js`), never by whether it was logged.
+
 ## Photos and food on a task
 
 Vivian (2026-12-28), of "Got dressed" over clothes laid out for the next day: "it's not got dressed", then "if I drag it from the time line, I can assign it to a task or subtask or sub subtask", the way food shows, and food can be dragged too; "Clothes don't need to be labeled by hand, or

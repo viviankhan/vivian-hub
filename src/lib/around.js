@@ -24,7 +24,8 @@
 // Pure: tests/around.test.mjs.
 import { RULES, cutOf, driversOf, gapOf, isPast, pairsFor, putAway, shuffleP, symptomDriver, theoryHead, theoryText } from './scientist.js'
 import { dayKey } from './study.js'
-import { emotionMeta } from './wellness.js'
+import { emotionMeta, isNeutral } from './wellness.js'
+import { levelDays } from './dayInputs.js'
 
 export const AROUND = { shuffles: 600, maxP: .2, each: 5 }
 // How much was logged or ticked off in all is many unrelated things added up, so
@@ -36,7 +37,7 @@ export const NAMES = { bed: 'Late phone use', quiet: 'Longer overnight phone ina
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 // A thing you did, wrote about or were at, and the small words over its name.
 const KIND = { said: 'You wrote about', task: 'You did', at: 'You were at', goal: 'Progress on', since: '3+ days with no record of', med: 'You took', before: 'The week before', wait: 'Waiting to hear about', after: 'The week after finding out' }
-export const titleOf = (key, given = '') => { if (given && String(key).startsWith('sym:')) return { over: 'You logged', name: given }; const [, k, n] = /^(\w+):(.*)$/.exec(key) || []; return KIND[k] ? { over: KIND[k], name: k === 'said' ? cap(n) : n } : { over: '', name: nameOf({ key }) } }
+export const titleOf = (key, given = '') => { if (given && String(key).startsWith('sym:')) return { over: 'You logged', name: given }; if (given && String(key).startsWith('level:')) return { over: 'Higher', name: given }; const [, k, n] = /^(\w+):(.*)$/.exec(key) || []; return KIND[k] ? { over: KIND[k], name: k === 'said' ? cap(n) : n } : { over: '', name: nameOf({ key }) } }
 export const nameOf = (d) => d.name || NAMES[d.key] || (d.key.startsWith('said:') ? `Wrote about ${d.key.slice(5)}` : d.key.startsWith('since:') ? `3+ days with no record of ${d.key.slice(6)}` : d.key.startsWith('goal:') ? `Progress on ${d.key.slice(5)}` : d.key.startsWith('at:') ? `At ${d.key.slice(3)}` : null) || (/^(before|wait|after):/.test(d.key) ? `${KIND[d.key.split(':')[0]]} ${d.key.replace(/^\w+:/, '')}` : null) || cap(d.key.replace(/^(genre|meal|did|task|med|with|at|goal|since):/, ''))
 
 // The days again, with the feeling tapped and each symptom as columns. A symptom
@@ -51,9 +52,12 @@ export function daysWith(table, { feeling = null, checkins = [], episodes = [] }
 
 export function around(what, { table = [], checkins = [], episodes = [], effects = [], theories = [], feedback = {}, today }) {
   const feeling = what.startsWith('feel:') ? what.slice(5) : null, called = (id) => (effects || []).find(f => f.id === id)?.name || 'that'
-  const rows = daysWith(table, { feeling, checkins, episodes }), days = rows.filter(r => r.date < today && has(r[what])).length
-  const drivers = [...driversOf(table).filter(d => !d.key.startsWith('sym:')), ...new Set((episodes || []).map(e => e?.effectId).filter(id => (effects || []).some(f => f.id === id)))].map(d => (typeof d === 'string' ? { ...symptomDriver('sym:' + d, called(d)), name: called(d) } : d)).filter(d => d.key !== what && !LEFT_OUT.includes(d.key))
-  const outcomeName = feeling ? emotionMeta(feeling)?.name : what.startsWith('sym:') ? called(what.slice(4)) : null, found = []
+  // A neutral one is looked at by what it was rated, not by whether it was logged.
+  const neutral = new Set((effects || []).filter(isNeutral).map(f => f.id)), level = what.startsWith('sym:') && neutral.has(what.slice(4)) ? what.slice(4) : null, rows = daysWith(table, { feeling, checkins, episodes })
+  if (level) { const own = called(level).trim().toLowerCase(), l = levelDays({ episodes, effects }), id = Object.keys(l.each).find(k => l.names[k].toLowerCase() === own) || level; what = 'level:' + id; for (const r of rows) r[what] = l.each[id]?.[r.date] ?? null }
+  const days = rows.filter(r => r.date < today && has(r[what])).length
+  const drivers = [...driversOf(table).filter(d => !d.key.startsWith('sym:')), ...new Set((episodes || []).map(e => e?.effectId).filter(id => !neutral.has(id) && (effects || []).some(f => f.id === id)))].map(d => (typeof d === 'string' ? { ...symptomDriver('sym:' + d, called(d)), name: called(d) } : d)).filter(d => d.key !== what && !LEFT_OUT.includes(d.key))
+  const outcomeName = feeling ? emotionMeta(feeling)?.name : level ? called(level).trim() : what.startsWith('sym:') ? called(what.slice(4)) : null, found = []
   let compared = 0
   for (const d of drivers) {
     let best = null

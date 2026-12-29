@@ -22,7 +22,7 @@
 import { drugLike, NOT_DRUG } from './medName.js'
 import { recurringOccurrencesForDate, splitTimePrefix } from './occurrences.js'
 import { medTasks, medAdherence } from './recall.js'
-import { isGoodState, DEFAULT_EFFECTS, emotionMeta, strengthsOf } from './wellness.js'
+import { goodOf, DEFAULT_EFFECTS, emotionMeta, strengthsOf } from './wellness.js'
 import { mealRecord, SLOTS } from './meals.js'
 import { mealTexts } from './care.js'
 import { calorieEstimate, mealEvidenceFromFood, nutritionWords } from './foodIntake.js'
@@ -211,7 +211,7 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
     if (counts(dose.n)) with_.push({ kind: 'dose', n: dose.n, of: n, line: `You didn’t get to a dose that day or the day before on ${dose.n} of the ${n} times.` })
     if (counts(low.n)) with_.push({ kind: 'low', n: low.n, of: n, line: `A low mood was logged the same day on ${low.n} of the ${n} times.` })
     conditions.push({
-      id, name: fx.name, kind: fx.kind === 'mental' ? 'mental' : 'physical', good: isGoodState(fx), color: fx.color, icon: fx.icon,
+      id, name: fx.name, kind: fx.kind === 'mental' || fx.kind === 'both' ? fx.kind : 'physical', good: goodOf(fx), color: fx.color, icon: fx.icon,
       times: n, days: new Set(eps.map(e => keyOf(e.s))).size,
       // One that ran 16 hours or more was most likely left on: its length isn't counted.
       mins: Math.round(eps.filter(e => e.end - e.s < LEFT_ON).reduce((s, e) => s + Math.max(0, Math.min(e.end, b) - Math.max(e.s, a)), 0) / 60000),
@@ -229,6 +229,7 @@ export function healthProfile(data, { from, to, now = Date.now() }) {
     from, to,
     physical: conditions.filter(c => c.kind === 'physical'),
     mental: conditions.filter(c => c.kind === 'mental'),
+    both: conditions.filter(c => c.kind === 'both'),
     mood, meds, hasMeds: medTasks(data).length > 0, medNotes, newMeds, meals, food,
     empty: !conditions.length && !moods.length && !meds.length && !medNotes.length && !newMeds.length && !meals.length && !food.length,
   }

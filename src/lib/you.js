@@ -169,7 +169,7 @@ function goesFor({ genres, plays, sessions, entries, stops, from, now }) {
 function bodyLines({ table, health }) {
   const out = [], q = table.map(r => r.quiet).filter(has)
   if (q.length >= 7) out.push(line('quiet', `Your phone tends to go quiet for about ${dur(quant(q, 0.5))} overnight.`, `${plural(q.length, 'night')}. Half fell between ${dur(quant(q, 0.25))} and ${dur(quant(q, 0.75))}. This is phone activity, not a measure of how long you slept.`, { big: dur(quant(q, 0.5)), label: 'phone quiet overnight' }))
-  for (const c of (health?.physical || []).filter(x => x.days >= 2).slice(0, 4))
+  for (const c of [...(health?.physical || []), ...(health?.both || [])].filter(x => x.days >= 2).slice(0, 4))
     out.push(line('fx-' + slug(c.id), `${c.name}: logged on ${plural(c.days, 'day')}${c.usual ? `, mostly ${inPart(c.usual)}` : ''}.`, [c.intensity ? `Rated ${c.intensity.avg} on average, ${c.intensity.peak} at most.` : '', ...c.with.map(w => w.line)].filter(Boolean).join(' ') || 'From the conditions you logged. Other days are unknown.', { big: c.name, label: `logged on ${plural(c.days, 'day')}` }))
   const moved = table.filter(r => has(r.moved)), on = moved.filter(r => r.moved === 1).length
   if (moved.length >= 14 && on >= 2) out.push(line('moved', `Exercise was logged on ${on} of ${plural(moved.length, 'day')}, about ${one(on / moved.length * 7)} a week.`, 'Days with nothing logged at all are left out.', { big: `${on} of ${moved.length}`, label: 'recorded days with exercise' }))

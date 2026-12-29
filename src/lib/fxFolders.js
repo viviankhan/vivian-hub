@@ -57,7 +57,7 @@ export const FEELING_KINDS = [
 ]
 export function suggestFor(name, list, kinds = KINDS) {
   const free = list.filter(f => !f.folder), kind = kinds.find(([called]) => called.test(name)); if (!kind) return []
-  const fits = free.filter(f => (kind[1] ? kind[1].test(f.name) : f.kind === 'mental'))
+  const fits = free.filter(f => (kind[1] ? kind[1].test(f.name) : f.kind === 'mental' || f.kind === 'both'))
   // The color most of them were given is a clue to the rest, unless it's the one a new
   // condition starts with, or the name already fits another kind. A feeling's color is often picked by chance.
   const elsewhere = f => kinds.some(k => k !== kind && k[1]?.test(f.name))

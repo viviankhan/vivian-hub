@@ -400,9 +400,17 @@ const WITHOUT_BAD = /\b(pain|ache|nausea|migraine|headache|symptom|cramp)s?[- ]?
 const TURNED = /\b(not|never|no|less|poorly|barely|hardly|isn[’']?t|don[’']?t|can[’']?t|trouble|hard to)\b/i
 // Good only as the whole name: "Strong" is, "Strong headache" isn't.
 const GOOD_ALONE = /^(feeling |feel |well[- ])?(strong|fit|hydrated|flexible|recovered|alert|awake|comfortable|limber|loose)$/i
+// Neither good nor bad to have, only more or less of it (attractiveness): `good` is
+// 'neutral'. Vivian (2026-12-29): "a neutral thing I can slide 1-10 on".
+export const isNeutral = (fx) => fx?.good === 'neutral'
+// Which way its 1 to 10 reads: true, false or 'neutral'.
+export const goodOf = (fx) => (isNeutral(fx) ? 'neutral' : isGoodState(fx))
+// Physical, mental, or 'both' when it's some of each.
+export const FX_KINDS = [['physical', 'Physical'], ['mental', 'Mental'], ['both', 'Both']]
 export function isGoodState(fx) {
   if (!fx) return false
   if (typeof fx.good === 'boolean') return fx.good          // you said so when you made it
+  if (isNeutral(fx)) return false
   if (POSITIVE_EFFECTS.has(fx.id)) return true
   const name = String(fx.name || '').trim()
   if (WITHOUT_BAD.test(name)) return true
@@ -431,14 +439,14 @@ export function makeEffect({ name, icon, color, kind, good, folder, once }) {
   return {
     ...(typeof once === 'boolean' ? { once } : happensOnce(name) ? { once: true } : {}),
     ...(folder ? { folder } : {}),   // the bubble it's kept in (lib/fxFolders.js)
-    // Whether it is a good thing to have (Healthy, Calm) or a bad one (Migraine):
+    // Whether it is a good thing to have (Healthy, Calm), a bad one (Migraine) or neither:
     // you say so when you make it. Decides how its 1–10 reads.
-    ...(typeof good === 'boolean' ? { good } : {}),
+    ...(typeof good === 'boolean' || good === 'neutral' ? { good } : {}),
     id: 'fx-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     name: (name || 'New condition').trim(),
     icon: icon || 'sparkle',
     color: color || '#89B0AE',
-    kind: kind === 'mental' ? 'mental' : 'physical',
+    kind: kind === 'mental' || kind === 'both' ? kind : 'physical',
   }
 }
 
@@ -455,6 +463,7 @@ export function strengthLabel(n, good = false) {
   if (v <= 0) return ''
   if (v <= 2) return 'Barely there'
   if (v <= 4) return 'A little'
+  if (good === 'neutral') return v <= 6 ? 'Some' : v <= 9 ? 'A lot' : 'Most it gets'
   if (v <= 6) return good ? 'Pretty good' : 'Pretty bad'
   if (v <= 9) return good ? 'Really good' : 'Really bad'
   return good ? 'Best it gets' : 'Worst it gets'
@@ -462,14 +471,15 @@ export function strengthLabel(n, good = false) {
 export function strengthColor(n, good = false) {
   if (!good) return intensityColor(n)
   const t = Math.max(0, Math.min(1, ((n || 1) - 1) / 9))
+  if (good === 'neutral') return `color-mix(in srgb, var(--forest) ${Math.round(t * 100)}%, var(--teal))`   // the theme's, as no end of it is the bad one
   const mix = (a, b) => Math.round(a + (b - a) * t)
   return `rgb(${mix(170, 62)}, ${mix(200, 150)}, ${mix(180, 110)})`
 }
 // The colour and words for a condition's 1–10, by whether it is a good thing to
 // have. A strong migraine reads hot (orange, red); a strong Healthy or Calm
 // reads green, because more of it is better.
-export function conditionIntensityColor(n, fx) { return strengthColor(n, isGoodState(fx)) }
-export function conditionIntensityLabel(n, fx) { return strengthLabel(n, isGoodState(fx)) }
+export function conditionIntensityColor(n, fx) { return strengthColor(n, goodOf(fx)) }
+export function conditionIntensityLabel(n, fx) { return strengthLabel(n, goodOf(fx)) }
 // The scale runs cool → hot, so the row of dots reads as a ramp at a glance and
 // a severe day is visibly a severe day in the journal.
 export function intensityColor(n) {
