@@ -51,12 +51,15 @@ export const togglePart = (saved, when, id, on) => normalizeParts({ ...obj(saved
 const MIN = 60000
 const BIG = /\b(exam|midterm|final|quiz|interview|presentation|present(?:ing)?|defen[cs]e|talk|speech|audition|deadline|due|surgery|procedure|appointment|doctor|dentist|therapy|flight|court|wedding|funeral|review with|1:1|one[- ]on[- ]one)\b/i
 const live = (t) => t && Number.isFinite(t.startMs) && !t.removed && !t.cut && !t.canceled && !t.deferred && !t.notDone && !t.dose
+// Yours to have done: a tick you gave. What Bloom ticks for you by the clock (anything inside a time
+// block, `assumed`) is marked from the start, days ahead too, so it says nothing about what's to come.
+const did = (t) => t.done && !t.assumed
 const SLEEP = /\b(sleep|bed ?time|wake|rise and shine|wind down)\b/i
 const endOf = (t) => (Number.isFinite(t.endMs) ? t.endMs : t.startMs + 30 * MIN)
 // → [{ at, kind, text, title?, icon? }] in the order of the day, five at most.
 export function aheadFor({ rows = [], now = 0, day = null } = {}) {
   const all = rows.filter(live).filter(t => !SLEEP.test(t.title)).sort((a, b) => a.startMs - b.startMs)
-  const left = all.filter(t => !t.done && endOf(t) > now), out = []
+  const left = all.filter(t => !did(t) && endOf(t) > now), out = []
   if (!left.length) return []
   const things = left.filter(t => !t.block), pic = (t) => ({ title: t.title, icon: t.icon || '' })
   // The first that has a set time, a person or a place; else the first at all.
@@ -95,10 +98,11 @@ export function firstTomorrow(rows = []) {
   return t ? { title: t.title, icon: t.icon || '', text: `${t.title} is first, at ${clock(t.startMs)}.` } : null
 }
 
-// The day as beads on a path: what's left, seven at most, the big ones kept.
+// The day as beads on a path: what's left, seven at most. The big ones are kept first, then what has a set
+// time, a person or a place, then the blocks, then the rest.
 export function dayBeads(rows = [], now = 0) {
-  const left = rows.filter(live).filter(t => !SLEEP.test(t.title) && !t.done && t.startMs > now).sort((a, b) => a.startMs - b.startMs)
-  const big = (t) => BIG.test(t.title), keep = new Set([...left.filter(big), ...left.filter(t => t.stays && !big(t)), ...left].slice(0, 7))
+  const left = rows.filter(live).filter(t => !SLEEP.test(t.title) && !did(t) && t.startMs > now).sort((a, b) => a.startMs - b.startMs)
+  const big = (t) => BIG.test(t.title), keep = new Set([...new Set([...left.filter(big), ...left.filter(t => t.stays && !t.block), ...left.filter(t => t.stays || t.block), ...left])].slice(0, 7))
   return left.filter(t => keep.has(t)).map(t => ({ id: t.key || t.id, title: t.title, icon: t.icon || '', at: t.startMs, big: big(t), text: `${t.title}, ${clock(t.startMs)}` }))
 }
 

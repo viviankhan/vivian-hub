@@ -23,6 +23,12 @@ ok('nothing done, removed or about sleep is named', !/Old|Gone|Wake/.test(text.j
 ok('an empty day has nothing', D.aheadFor({ rows: [], now: 0 }).length === 0)
 ok('tomorrow’s first thing', D.firstTomorrow(rows).text === 'Clinic is first, at 9 AM.' && D.firstTomorrow([]) === null)
 
+// A meeting inside a work block is ticked by the clock from the start. It's still ahead.
+const inWork = [row('Morning routine', 7, 60, { block: true }), row('Clinic', 8.5, 540, { block: true, stays: true, done: true, assumed: true }), ...[7.1, 7.2, 7.3, 8.5, 8.6, 8.7].map((h, i) => row('Small ' + i, h, 5, { done: true, assumed: true })),
+  row('Group meeting', 9, 120, { stays: true, done: true, assumed: true }), row('Ticked', 10, 30, { stays: true, done: true }), row('Evening', 18, 200, { block: true }), row('Night routine', 21.5, 90, { block: true })]
+const path = D.dayBeads(inWork, T(26, 23)).map(b => b.title)
+ok('a meeting inside a block is on the path, with every block, and what you ticked isn’t', path.length === 7 && ['Morning routine', 'Clinic', 'Group meeting', 'Evening', 'Night routine'].every(t => path.includes(t)) && !path.includes('Ticked'), path)
+ok('and it counts in what’s said of the day', !D.aheadFor({ rows: inWork, now: T(26, 23) }).some(x => /Ticked/.test(x.text)) && D.aheadFor({ rows: [inWork[8]], now: T(26, 23) })[0].text === 'Group meeting is first, at 9 AM.')
 
 const warm = { feelsLo: 8, feelsHi: 12, wet: [] }, cold = { feelsLo: -4, feelsHi: 1, wet: [] }, party = row('Holiday party', 18)
 const nights = (n, o) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`2026-12-${String(10 + i)}`, { items: [], note: '', ...o }]))

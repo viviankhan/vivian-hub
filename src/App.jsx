@@ -3955,7 +3955,7 @@ export default function App() {
     if (mindWatch.askBody === false || !wlEpisodes.some(e => !e.end)) return null
     const day = dayKey(Date.now()), t = Date.now()
     const wokeAt = (mindWatch.nights || []).map(n => n.wakeMs).filter(ms => ms <= t && dayKey(ms) === day).at(-1) || null
-    const busyUntil = Math.max(0, ...scheduledOn(day).filter(x => x.stays && !x.block && !x.done && !x.notDone && x.startMs <= t && x.endMs > t && x.endMs - x.startMs <= 3 * 3600000).map(x => x.endMs))
+    const busyUntil = Math.max(0, ...scheduledOn(day).filter(x => x.stays && !x.block && (!x.done || x.assumed) && !x.notDone && x.startMs <= t && x.endMs > t && x.endMs - x.startMs <= 3 * 3600000).map(x => x.endMs))
     const due = dueCheck({ episodes: wlEpisodes, effects: wlEffects?.length ? wlEffects : DEFAULT_EFFECTS, now: t, wokeAt, busyUntil })
     return due && { key: `fx:${due.ep.id}:${due.ep.checkedAt || ''}`, check: due.ep.id, icon: due.fx.icon, about: [], say: `Bloom is asking about ${due.fx.name}.`,
       onSave: n => changeFx(due.ep.id, list => rateEpisode(list, due.ep.id, n), n ? `${due.fx.name}, ${n}/10` : `${due.fx.name}, still going`),

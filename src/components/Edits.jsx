@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-28',
+    summary: 'Tomorrow’s path shows what’s inside your blocks',
+    changes: [
+      'You asked where a meeting was on goodnight’s page of tomorrow. Bloom ticks what’s inside a time block for you, and it was doing that for days that hadn’t happened yet, so this page took a meeting inside Work as already done and left it out. Only the blocks were showing.',
+      'Now it’s there, at its time. Good morning’s What’s ahead had the same mistake and has the same fix.',
+      'It’s still seven circles at most: exams and appointments first, then anything with a set time, a person or a place, then your blocks, then the rest.',
+      'Checking on a condition also waits until a meeting inside Work is over. It was missing those for the same reason.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'A dragged photo sits by its own step, and isn’t doubled',
     changes: [
       'With a task’s steps open, a photo or food you put on one of them now sits on the line right beside that step. Folded, it’s at the task’s start, as before.',

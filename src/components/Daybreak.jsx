@@ -191,7 +191,7 @@ function WearPage({ wx, date, now, prefs, outfits, ahead = false, plain = false,
 function DayPath({ beads, said, none = 'Nothing planned.' }) {
   const [at, setAt] = useState(() => beads.find(b => b.big)?.id ?? beads[0]?.id), on = beads.find(b => b.id === at) || beads[0]
   if (!on) return <p className="db-line" data-testid="ahead">{none}</p>
-  const n = beads.length, t0 = beads[0].at, span = Math.max(1, beads[n - 1].at - t0), GAP = n > 1 ? Math.min(.17, .9 / (n - 1)) : 0
+  const n = beads.length, t0 = beads[0].at, span = Math.max(1, beads[n - 1].at - t0), GAP = n > 1 ? Math.min(.17, 1 / (n - 1)) : 0
   const xs = beads.map(b => (n === 1 ? .5 : (b.at - t0) / span))
   for (let i = 1; i < n; i++) xs[i] = Math.max(xs[i], xs[i - 1] + GAP)
   for (let i = n - 1, cap = Math.max(1, 0); i >= 0; i--) { xs[i] = Math.min(xs[i], cap); cap = xs[i] - GAP }
