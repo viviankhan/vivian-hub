@@ -274,9 +274,8 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
   if (!layers.open || !width) return null
   // Lanes stack inward from the right, clear of the tick circles; a layer
   // with nothing in it takes no room.
-  // A layer with nothing recorded draws nothing; one quiet line says so.
+  // A layer with nothing recorded draws nothing, and nothing says so (Vivian, 2026-12-29: "pointless").
   const has = { apps: apps.length, places: places.length, songs: songs.length }
-  const bare = active.filter(l => !has[l.id]).map(l => l.label.toLowerCase())
   const empty = () => null
   const shown = active.filter(l => has[l.id])
   // The buttons take the panel's right-hand strip (BTN_STRIP wide); the lanes
@@ -353,7 +352,6 @@ export function LayerLanes({ layers, frac, width, dayStartMs, nowMs, isToday, se
       {on.apps && (apps.length ? <Lane id="apps" marks={apps} frac={frac} right={rightOf('apps')} onOpen={setAppSheet} /> : empty('apps'))}
       {on.places && (places.length ? <Lane id="places" marks={places} frac={frac} right={rightOf('places')} onOpen={openSpot} openAt={spot?.mark.s} /> : empty('places'))}
       {on.songs && (songs.length ? <Lane id="songs" marks={songs} frac={frac} right={rightOf('songs')} onOpen={setSongSheet} /> : empty('songs'))}
-      {bare.length > 0 && <span className="layer-none" data-testid="layer-none" style={{ top: `${frac(isToday ? nowMs : from + 12 * 3600000) * 100}%`, right: panelW + 6 }}>nothing recorded for {bare.join(', ')}</span>}
       {/* Over the whole app, not inside the lane's own layer. */}
       {appSheet && createPortal(<AppSheet mark={appSheet} onClose={() => setAppSheet(null)} />, document.body)}
       {songSheet && createPortal(<SongSheet mark={songSheet} feels={feels} onRate={onRate} onClose={() => setSongSheet(null)} />, document.body)}

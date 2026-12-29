@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-29',
+    summary: '“Nothing recorded for songs” is gone',
+    changes: [
+      'With the layers open, a label sat over your day to say a layer had nothing in it. It’s gone for songs, apps and places. An empty layer just isn’t drawn.',
+    ],
+  },
+  {
+    date: '2026-12-29',
     summary: 'When to leave, from how long it really takes you',
     changes: [
       'Bloom now works out how long you normally take between places from your phone’s check-ins, door to door, with the parking lot, the bus and the walk in it. It’s the middle one of your trips over the last two months, and it needs at least three.',

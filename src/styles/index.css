@@ -2194,7 +2194,6 @@ button.fx-new-pic { cursor: pointer; } div.fx-new-pic { width: 90px; height: 90p
 /* On the right, over the buttons' column, where no lane's icon can sit on it. */
 /* Below where the night fades in, so the moon is never faded with it. */
 .layer-night-moon { position: absolute; margin-top: calc(var(--in, 0px) * .8); }
-.layer-none { position: absolute; transform: translateY(-160%); white-space: nowrap; font: 600 10px/1 'DM Sans', sans-serif; color: var(--side-ink); background: var(--side-box); border-radius: 999px; padding: 4px 8px; }
 /* Insights → Places: the globe, the street map it opens into, and the list. */
 /* The little globe at the top right of Insights, under its title. */
 .lv-globe { position: absolute; z-index: 2; top: 0; right: -4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; opacity: .7; border: none; border-radius: 50%; background: none; cursor: pointer; }
