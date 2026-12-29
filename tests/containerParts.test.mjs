@@ -65,8 +65,9 @@ const both = proposeDayLayout(outerDay,'inner',null,{ start:480, parts:[{ id:'de
 assert.equal(both.status,'ready')
 assert.equal(both.value.blocks.outer.layout.parts[0].id,'inner')
 const changedHost = { ...projectedRows[0], time:'08:05' }
-assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[changedHost,source] }).where.actual,undefined)
-assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows, moves:{host:485} }).where.actual,undefined)
+// The block's start changed: what's in it comes along (Vivian, 2026-12-28).
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:[changedHost,source] }).where.actual.start,485)
+assert.equal(resolveContainerDay(projectedLayout,'2026-12-14',{ rows:projectedRows, moves:{host:485} }).where.actual.start,485)
 // A block already under way: what happened stays put, the rest follow from now.
 const going = packRunning(480, [{ ...A, at:485, baseTime:'08:05' }, B, { id:'c', dur:10 }], [{ id:'x', start:560, end:570, hard:true }], { min:541, until:600 })
 assert.deepEqual(going.layout.parts.map(p => [p.id, p.start]), [['a',485],['b',570],['c',605]])
@@ -111,4 +112,30 @@ console.log('container parts: 47 checks passed')
   assert.deepEqual(startPart(plan, 570, 'm', 580, new Set(), 650).parts.map(p => [p.id, p.start]), [['m', 580], ['w', 585], ['z', 630]])
   assert.deepEqual(startPart(plan, 570, 'm', 580, new Set(['w']), 650).parts.map(p => [p.id, p.start]), [['w', 575], ['m', 580], ['z', 630]])
   assert.deepEqual(movedLayout(plan, 570, 556).parts.map(p => p.start), [556, 561, 616])
+}
+// The evening slid 4 minutes, the block and both tasks each on their own: it still holds them, at their times.
+{
+  const D = '2026-12-14', night = { [D]:{ n:{ start:1290, until:1370, auto:true, parts:[{ id:'m', start:1290, dur:5, baseTime:'21:20' }, { id:'w', start:1295, dur:130, baseTime:'22:00' }] } } }
+  const rows = [{ id:'n', block:true, time:'21:30', durationMins:80, recurring:true }, { id:'m', time:'21:20', durationMins:5, recurring:true }, { id:'w', time:'22:00', durationMins:130, recurring:true }]
+  const see = (moves = {}, over = rows, removed = []) => resolveContainerDay(night, D, { rows:over, moves, removed })
+  const slid = see({ n:1294, m:1284, w:1289 })
+  assert.deepEqual({ ...slid.partMoves }, { m:1284, w:1289 })
+  assert.deepEqual([slid.hosts.n.start, slid.hosts.n.end, slid.hosts.n.base, slid.where.w.host], [1284, 1419, 1294, 'n'])
+  assert.deepEqual({ ...slid.inactive }, {})
+  // Only the block moved: they follow it, as far as midnight.
+  assert.deepEqual({ ...see({ n:1300 }).partMoves }, { m:1300, w:1305 })
+  assert.equal(see({ n:1400 }).where.w.start + 130, 1440)
+  // One taken off the day, or moved well away, doesn't undo the block for the other.
+  assert.deepEqual({ ...see({}, rows, ['m']).partMoves }, { w:1295 })
+  assert.deepEqual({ ...see({ m:600 }).partMoves }, { w:1295 })
+  // One made longer moves the next; one done stays where it was done.
+  assert.equal(see({}, rows.map(r => r.id === 'm' ? { ...r, durationMins:20 } : r)).where.w.start, 1310)
+  assert.equal(see({ n:1294 }, rows.map(r => r.id === 'm' ? { ...r, recorded:true } : r)).where.m.start, 1290)
+  // What it reads can be saved again and reads the same.
+  const { base, ...h } = slid.hosts.n
+  assert.deepEqual({ ...resolveContainerDay({ [D]:{ n:{ ...h, base } } }, D, { rows, moves:{ n:1294, m:1284, w:1289 } }).partMoves }, { m:1284, w:1289 })
+  // A one-off changed somewhere else is still in it.
+  const one = { [D]:{ h:{ start:480, parts:[{ id:'x', start:480, dur:20, baseTime:null }, { id:'y', start:500, dur:10, baseTime:null }] } } }
+  const moved = resolveContainerDay(one, D, { rows:[{ id:'h', time:'08:00', durationMins:60 }, { id:'x', time:'08:35', durationMins:20 }, { id:'y', durationMins:10 }] })
+  assert.deepEqual([moved.where.x.start, moved.where.y.start], [515, 500])
 }

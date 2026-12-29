@@ -23,6 +23,17 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-28',
+    summary: 'A time block always holds its tasks',
+    changes: [
+      'You asked why Night routine wasn’t around its own tasks. The evening had slid 4 minutes, and Bloom dropped a block’s whole arrangement if its start was off by even a minute. The same happened if one task in it was moved, made longer or taken off the day. It was every block, not just this one.',
+      'Now when a block moves, its tasks come along. If one of them has its own time, the block stretches to reach it, so that night reads 9:24 to 11:39 with both tasks inside.',
+      'A task made longer pushes the next one along. One moved more than half an hour away from the block, or taken off the day, leaves on its own, and the rest stay in.',
+      'The “Its scheduled start changed” note under Components is gone. Today, Calendar and reminders all follow the same rule.',
+      'Looked at on Today in a test copy at phone width. Not tried on your iPhone.',
+    ],
+  },
+  {
+    date: '2026-12-28',
     summary: 'Drag a photo or food from the line onto a task or a step',
     changes: [
       'Press and hold a photo or a food on the line, then drag it onto a task, a step, or a step inside a step. The one it will go on lights up. It shows there the way food does, and food can be dragged the same way.',

@@ -1894,14 +1894,8 @@ export default function Today({ putOnTask = null, changeFx = null, rateFx = null
   const partSpan = (id, base) => {
     const host = partHosts[id]
     if (!host) return base
-    // Keep the film around every remaining component, even if its duration
-    // was subsequently edited. A removed task does not hold the end open.
-    const ends = host.parts.map(p => {
-      const row = (commitments || []).find(c => c.id === p.id && c.date === dateKey) || repeatRow(p.id)
-      const clock = placedPartClock(row, p)
-      return clock ? hhmmToMins(clock) + p.dur : null
-    }).filter(x => x != null)
-    return ends.length ? Math.max(1, Math.max(host.until ?? 0, ...ends) - host.start) : base
+    // Around every component it holds that day, as resolveContainerDay reads them.
+    return Math.max(1, Math.max(host.until ?? 0, host.end) - host.start)
   }
   // Taken off the day while Work ran over (After work, below): they wait in
   // Saved tasks until you're home, not on the timeline.
