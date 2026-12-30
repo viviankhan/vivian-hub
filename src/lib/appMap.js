@@ -27,7 +27,7 @@ export const APP_MAP = [
   page('Thoughts', 'thoughts', 'thoughts board ideas sticky notes'),
   page('Papers', 'papers', 'papers pdf reading walkthrough listen narrate journal club'),
   page('MCAT', 'mcat', 'mcat exam test study milestones progress readings deadlines medical school'),
-  page('Events', 'events', 'events trips multi-day vacation', 'Settings → Events'),
+  page('Events & time off', 'events', 'events trips multi-day vacation days off pto holiday retreat remote', 'Calendar → Events & time off'),
   page('Recurring', 'recurring', 'recurring repeating routines habits every day weekly', 'Settings → Recurring'),
   page('Insights', 'informatics', 'insights informatics stats statistics charts trends'),
   page('Records', 'records', 'records trackers folders logs export totals', 'Settings → Records'),

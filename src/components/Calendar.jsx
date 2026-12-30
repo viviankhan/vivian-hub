@@ -22,6 +22,7 @@ import { iconColorOn } from '../lib/glyphs.jsx'
 import RecurringFilter from './RecurringFilter.jsx'
 import { getRecurringFilter, RECURRING_FILTER_EVENT, visibleRecurring } from '../lib/viewFilter.js'
 import CalendarLegend from './CalendarLegend.jsx'
+import EventsManager from './EventsManager.jsx'
 import DayCoin from './DayCoin.jsx'
 import { saveTaskToSaved } from '../lib/savedTasks.js'
 import { importedKey, assumedDuration, isTimed, courseOf, spreadGroupKey, planSpread } from '../lib/importedTasks.js'
@@ -70,7 +71,7 @@ function endTimeFrom(start, mins) {
   return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`
 }
 
-export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}}), commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, markNotDone, isNotDone = null, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {} }) {
+export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}}), commitments, vacations, events, log, categories, jumpTo, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, todos, weekState, syncToggle, markNotDone, isNotDone = null, recurringTasks, recurringExceptions, skipRecurringOccurrence, pushUndo, addRecurringTask, updateRecurringTask, deleteRecurringTask, routines = [], taskTemplates = [], addTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, openInToday, dayBadges = {}, doneDays = {}, ownEvents = [], addEvent, deleteEvent, addVacation, deleteVacation, openEvents = false, onEventsOpened }) {
   // Where each repeating task was moved to on a day, a block's order included.
   const dayMoves = date => ({ ...savedMoves(date), ...containerDayFor(date).partMoves })
   // monthOffset shifts by whole months from the current month: 0 = this month,
@@ -87,6 +88,9 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
     return { stepMarks: stepMarks(t, date, { above: said, save: markNotDone }), notDoneOn: said, onNotDone: () => markNotDone({ id:t.id, once:!!t.date, date, title:t.text || splitTimePrefix(t.label || '').title || 'Task', cat:t.cat, mins:t.durationMins || null }, !said) }
   }
   const [adding, setAdding] = useState(false)
+  // Events & time off, the sheet. Search and the bottom bar open it too.
+  const [managing, setManaging] = useState(false)
+  useEffect(() => { if (openEvents) { setManaging(true); onEventsOpened?.() } }, [openEvents])
   // Redraw when block parts load or change (they live in their own synced store).
   const [, setPartsVer] = useState(0)
   useEffect(() => {
@@ -482,7 +486,9 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
   const selectedBlocks = selected ? blocksOn(selected) : []
 
   // Multi-day events covering a given date (for the colored bands + detail).
-  const eventsOn = (dateStr) => (events || []).filter(ev => dateStr >= ev.startDate && dateStr <= ev.endDate)
+  // Time off is a band too, first, in the theme's color.
+  const timeOff = (vacations || []).map(v => ({ ...v, label: v.label || 'Time off', off: true, allDay: true, icon: 'glyph:beach', color: 'var(--teal)' }))
+  const eventsOn = (dateStr) => [...timeOff, ...(events || [])].filter(ev => dateStr >= ev.startDate && dateStr <= ev.endDate)
   const selectedSpans = selected ? eventsOn(selected) : []
   // Piles worth spreading: two or more imported items from the same class, due
   // on the selected day, not yet ticked off or added to the schedule. Only for
@@ -519,7 +525,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
           <div className="serif" style={{ fontSize:18, fontWeight:600, color:'var(--text)', minWidth:150, textAlign:'center' }}>{monthName} {year}</div>
           <button onClick={()=>goMonth(1)} title="Next month" style={calNavBtn}>›</button>
         </div>
-        <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+        <div style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap' }}>
           {monthOffset !== 0 && (
             <button onClick={()=>{ setMonthOffset(0); setSelected(null) }}
               style={{ fontSize:11, padding:'7px 12px', borderRadius:9, border:'1px solid var(--teal)', background:'#F0FDFB', color:'var(--teal)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
@@ -527,6 +533,10 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
             </button>
           )}
           <RecurringFilter routines={routines} rows={recurringTasks} />
+          <button onClick={()=>setManaging(true)} data-testid="events-open"
+            style={{ display:'inline-flex', alignItems:'center', gap:6, fontSize:11, padding:'7px 11px', borderRadius:9, border:'1px solid var(--border)', background:'white', color:'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
+            <Icon value="glyph:beach" size={14} color="currentColor" />Events & time off
+          </button>
           <button onClick={()=>setAdding(true)}
             style={{ fontSize:11, padding:'7px 14px', borderRadius:9, border:'none', background:'var(--forest)', color:'var(--green-light)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
             + Add
@@ -578,7 +588,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
                   return (
                     <div key={'sp'+j} title={ev.label}
                       style={{ display:'flex', alignItems:'center', gap:2, height:13, marginTop:2, paddingLeft:3, overflow:'hidden',
-                        background:`${ev.color}`, color:iconColorOn(ev.color),
+                        background: ev.off ? 'color-mix(in srgb, var(--teal) 34%, var(--cream))' : ev.color, color: ev.off ? 'var(--forest)' : iconColorOn(ev.color),
                         borderTopLeftRadius:isStart?4:0, borderBottomLeftRadius:isStart?4:0,
                         borderTopRightRadius:isEnd?4:0, borderBottomRightRadius:isEnd?4:0,
                         marginLeft:isStart?0:-5, marginRight:isEnd?0:-5 }}>
@@ -667,7 +677,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
             const impDone = impKey ? !!(todos?.[impKey] || weekState?.[impKey]) : false
             const impAdopted = impKey ? !!importedAdoptions[impKey] : false
             return (
-            <div key={'sp'+i} style={{ display:'flex', gap:10, alignItems:'center', padding:'9px 12px', borderRadius:8, marginBottom:6, background:`${ev.color}18`, borderLeft:`4px solid ${ev.color}`, border:`1px solid ${ev.color}44`, opacity: impDone ? .6 : 1 }}>
+            <div key={'sp'+i} style={{ display:'flex', gap:10, alignItems:'center', padding:'9px 12px', borderRadius:8, marginBottom:6, background:`color-mix(in srgb, ${ev.color} 9%, transparent)`, borderLeft:`4px solid ${ev.color}`, border:`1px solid color-mix(in srgb, ${ev.color} 27%, transparent)`, opacity: impDone ? .6 : 1 }}>
               {ev.external && syncToggle && (
                 <TaskCheck name={ev.label} done={impDone} missed={!!isNotDone?.(impKey, selected)} color={ev.color} size={20}
                   onDone={next => syncToggle(impKey, ev.label || 'Busy', null, null, next, { day:selected })} onMissed={missOn({ id:impKey, once:true, title:ev.label || 'Busy', cat:'', time:ev.allDay ? '' : ev.startTime, ticked:impDone })} />
@@ -676,7 +686,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:13, color:'var(--text)', fontWeight:600, textDecoration: impDone ? 'line-through' : 'none' }}>{ev.label}</div>
                 <div style={{ fontSize:10, color:ev.color, fontWeight:600, letterSpacing:.5 }}>
-                  {(ev.external ? (ev.calendarName || 'Subscribed calendar') : 'Event')} · {ev.allDay || !ev.startTime ? 'all day' : `${fmt12(ev.startTime)}${ev.endTime ? '–'+fmt12(ev.endTime) : ''}`}
+                  {(ev.external ? (ev.calendarName || 'Subscribed calendar') : ev.off ? 'Time off' : 'Event')} · {ev.allDay || !ev.startTime ? 'all day' : `${fmt12(ev.startTime)}${ev.endTime ? '–'+fmt12(ev.endTime) : ''}`}
                   {ev.location ? ` · ${ev.location}` : ''}
                 </div>
               </div>
@@ -764,6 +774,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       </div>
 
       {shiftPlan && <ShiftChooser plan={shiftPlan} routines={routines} onApply={applyCalendarShift} onCancel={()=>setShiftPlan(null)} />}
+      {managing && <EventsManager events={ownEvents} addEvent={addEvent} deleteEvent={deleteEvent} day={selected || ''}
+        vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} onClose={() => setManaging(false)} />}
       {adding && (
         <AddItemModal
           routines={routines}

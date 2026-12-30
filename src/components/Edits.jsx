@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-30',
+    summary: 'Events and time off are on Calendar now',
+    changes: [
+      '“Events & time off” is a button at the top of Calendar. It’s the same thing that was in Settings, which no longer has it. Search and the bottom bar still open it.',
+      'Tap a day first and it starts on that day.',
+      'Time off now shows on the month as a band, and when you tap a day. It said it did before, but it never had.',
+    ],
+  },
+  {
+    date: '2026-12-30',
     summary: 'A later morning stops at 7:30, unless you’ve barely slept',
     changes: [
       'After a late goodnight, Bloom starts your morning later, but no later than 7:30 AM, weekends and days off too.',

@@ -166,7 +166,7 @@ one thing is held or reached in several places, and fixes patched one place or a
   and the Thought journal.
 - Focus Now on a task is above its steps. It shows on the current task, an overdue one, and the next one with steps when nothing
   is on. Vivian (2026-12-26), of showing it on every task with steps: "leave those, just don't add it anywhere else".
-- The side menu has the pages opened often. Recurring, Events and Records are in Settings, one list in groups; Saved tasks is in +.
+- The side menu has the pages opened often. Recurring and Records are in Settings, one list in groups; Saved tasks is in +. Events and time off are on Calendar: "I think it should be in calendar" (2026-12-30).
 - Labels are managed only in the label row of a task's sheet (Edit labels), not in Settings.
 - What's in good morning and goodnight, and the weather's settings, are in Settings → Morning & night.
 

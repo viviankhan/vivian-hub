@@ -12,7 +12,7 @@
 //     apps show no work or your calendar says so, it's called possible
 //     (ChatGPT, comms #45): Work steps aside, and nothing is claimed.
 //   • Neither is clear: Bloom asks once, for all such days together.
-// What you add in Events → Time off, or answer, always wins; the newest does.
+// What you add in Calendar → Events & time off, or answer, always wins; the newest does.
 // On a day off the repeating Work block, its commutes, After Work, and
 // anything repeating at your work place are hidden, the same way as a repeat
 // you took off for one day. Nothing is deleted, meds are never touched, and a

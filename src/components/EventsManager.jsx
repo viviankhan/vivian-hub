@@ -1,10 +1,12 @@
 // src/components/EventsManager.jsx
-// The "Events" tab. Holds two kinds of multi-day spans:
+// Events & time off: a sheet on Calendar. Holds two kinds of multi-day spans:
 //   • Events (e.g. "Immunology Retreat") — a colored band on the calendar
 //     that does NOT block scheduling tasks within it.
-//   • Vacations / time off — spans that pause recurring tasks (as before).
+//   • Vacations / time off — spans that take Work off (lib/timeOff.js), a band too.
+// With a day picked on the calendar, both start on it.
 import { useState } from 'react'
 import { IconPicker, Icon, InlineIcon } from './IconPicker.jsx'
+import SheetHead from './SheetHead.jsx'
 import DateField from './DateField.jsx'
 import TimeField from './TimeField.jsx'
 import ColorSwatchRow from './ColorSwatchRow.jsx'
@@ -38,11 +40,11 @@ const fieldLabel = { fontSize:10, color:'var(--muted)', letterSpacing:1, textTra
 const nowBtn = { fontSize:10.5, fontWeight:700, letterSpacing:.4, border:'none', background:'none', cursor:'pointer', color:'var(--teal)', padding:0, whiteSpace:'nowrap' }
 
 // ── Multi-day events ───────────────────────────────────────────
-function EventSection({ events, addEvent, deleteEvent }) {
+function EventSection({ events, addEvent, deleteEvent, day }) {
   const [open, setOpen] = useState(false)
   const [label, setLabel] = useState('')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [startDate, setStartDate] = useState(day)
+  const [endDate, setEndDate] = useState(day)
   const [allDay, setAllDay] = useState(true)
   const [startTime, setStartTime] = useState('')
   const [endTime, setEndTime] = useState('')
@@ -54,7 +56,7 @@ function EventSection({ events, addEvent, deleteEvent }) {
   const [confirmId, setConfirmId] = useState(null)
   const [justDeleted, setJustDeleted] = useState(null)
 
-  const reset = () => { setLabel(''); setStartDate(''); setEndDate(''); setAllDay(true); setStartTime(''); setEndTime(''); setColor(DEFAULT_EVENT_COLOR); setIcon(''); setOpen(false) }
+  const reset = () => { setLabel(''); setStartDate(day); setEndDate(day); setAllDay(true); setStartTime(''); setEndTime(''); setColor(DEFAULT_EVENT_COLOR); setIcon(''); setOpen(false) }
   const canSave = label.trim() && startDate && endDate && endDate >= startDate
   // "Start now" / "End now" set the respective time to the current wall clock.
   // Only meaningful when that day is today (or not yet chosen) — same idea as
@@ -91,9 +93,9 @@ function EventSection({ events, addEvent, deleteEvent }) {
     <div style={{ marginBottom:24 }}>
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:8 }}>
         <div style={{ display:'inline-flex', alignItems:'center', gap:6, fontSize:11, color:'var(--muted)', letterSpacing:1.5, textTransform:'uppercase', fontWeight:600 }}><Icon value="glyph:calendar" size={14} color="currentColor" />Events</div>
-        <button onClick={() => setOpen(o => !o)}
-          style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid var(--border)', background: open ? 'var(--forest)' : 'white', color: open ? 'var(--green-light)' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-          {open ? 'Cancel' : '+ Add event'}
+        <button onClick={() => setOpen(o => !o)} aria-expanded={open}
+          style={{ fontSize:11, padding:'6px 13px', borderRadius:20, border:'1px solid var(--glass-edge)', background:'var(--glass)', boxShadow:'var(--glass-lift)', color:'var(--teal)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
+          + Add event
         </button>
       </div>
       <div style={{ fontSize:11, color:'var(--muted)', marginBottom:10 }}>Multi-day happenings like a retreat or conference. Shown as a colored band on the calendar — you can still schedule tasks during them.</div>
@@ -104,10 +106,10 @@ function EventSection({ events, addEvent, deleteEvent }) {
 
       {/* Undo bar for the last deleted event */}
       {justDeleted && (
-        <div style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'#EAF5F8', border:'1px solid #A8D8E4', borderRadius:10, marginBottom:6 }}>
+        <div style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'var(--glass)', border:'1px solid var(--glass-edge)', borderRadius:10, marginBottom:6 }}>
           <span style={{ fontSize:12, color:'var(--text)', flex:1 }}>Deleted <b>{justDeleted.label}</b>.</span>
           <button onClick={undoDelete}
-            style={{ fontSize:11, padding:'5px 12px', borderRadius:16, border:'none', background:'#4A9EB5', color:'white', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}><InlineIcon id="undo" /> Undo</button>
+            style={{ fontSize:11, padding:'5px 12px', borderRadius:16, border:'none', background:'var(--teal)', color:'var(--cream)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}><InlineIcon id="undo" /> Undo</button>
           <button onClick={() => setJustDeleted(null)}
             style={{ background:'none', border:'none', cursor:'pointer', color:'#9CA3AF', fontSize:15, padding:'0 2px' }}>✕</button>
         </div>
@@ -139,7 +141,7 @@ function EventSection({ events, addEvent, deleteEvent }) {
       ))}
 
       {open && (
-        <div style={{ background:'white', borderRadius:12, border:'1px solid var(--border)', padding:'14px 16px', marginTop:4 }}>
+        <div style={{ background:'var(--glass)', borderRadius:12, border:'1px solid var(--glass-edge)', padding:'14px 16px', marginTop:4 }}>
           <div style={{ display:'flex', gap:8, alignItems:'center', marginBottom:10 }}>
             <IconPicker value={icon} onChange={setIcon} allowClear size={36} />
             <input value={label} onChange={e => setLabel(e.target.value)} placeholder="Event name (e.g. Immunology Retreat)" style={{ ...inp, marginBottom:0, flex:1 }} />
@@ -189,9 +191,8 @@ function EventSection({ events, addEvent, deleteEvent }) {
           <div style={{ marginBottom:12 }}>
             <ColorSwatchRow value={color} onChange={setColor} size={26} />
           </div>
-          <button onClick={submit} disabled={!canSave}
-            style={{ width:'100%', background: canSave ? 'var(--forest)' : '#E5E7EB', color: canSave ? 'var(--green-light)' : '#9CA3AF', border:'none', borderRadius:10, padding:'10px', fontSize:13, fontWeight:600, cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif' }}>
-            Save event
+          <button className="rail-log" onClick={submit} disabled={!canSave}>
+            Save
           </button>
         </div>
       )}
@@ -200,11 +201,11 @@ function EventSection({ events, addEvent, deleteEvent }) {
 }
 
 // ── Vacations / time off (moved here from the Commitments tab) ──
-function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
+function VacationSection({ vacations, addVacation, deleteVacation, pushUndo, day }) {
   const [open, setOpen] = useState(false)
   const [label, setLabel] = useState('')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
+  const [startDate, setStartDate] = useState(day)
+  const [endDate, setEndDate] = useState(day)
 
   // Hold one and each shows a × (PickerRemove.jsx).
   const removing = usePickerRemoveMode((vacations || []).length)
@@ -213,7 +214,7 @@ function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
     pushUndo?.(`removed “${v.label || 'Time off'}”`, () => addVacation(v))
   }
 
-  const reset = () => { setLabel(''); setStartDate(''); setEndDate(''); setOpen(false) }
+  const reset = () => { setLabel(''); setStartDate(day); setEndDate(day); setOpen(false) }
   const canSave = startDate && endDate && endDate >= startDate
   const submit = () => {
     if (!canSave) return
@@ -224,10 +225,10 @@ function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
   return (
     <div style={{ marginBottom:16 }}>
       <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:8 }}>
-        <div style={{ display:'inline-flex', alignItems:'center', gap:6, fontSize:11, color:'var(--muted)', letterSpacing:1.5, textTransform:'uppercase', fontWeight:600 }}><Icon value="glyph:beach" size={14} color="currentColor" />Vacation / Time Off</div>
-        <button onClick={() => setOpen(o => !o)}
-          style={{ fontSize:11, padding:'5px 12px', borderRadius:20, border:'1px solid var(--border)', background: open ? '#4A9EB5' : 'white', color: open ? 'white' : 'var(--muted)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
-          {open ? 'Cancel' : '+ Add vacation'}
+        <div style={{ display:'inline-flex', alignItems:'center', gap:6, fontSize:11, color:'var(--muted)', letterSpacing:1.5, textTransform:'uppercase', fontWeight:600 }}><Icon value="glyph:beach" size={14} color="currentColor" />Time off</div>
+        <button onClick={() => setOpen(o => !o)} aria-expanded={open}
+          style={{ fontSize:11, padding:'6px 13px', borderRadius:20, border:'1px solid var(--glass-edge)', background:'var(--glass)', boxShadow:'var(--glass-lift)', color:'var(--teal)', cursor:'pointer', fontFamily:'DM Sans,sans-serif', fontWeight:600 }}>
+          + Add time off
         </button>
       </div>
       <div style={{ fontSize:11, color:'var(--muted)', marginBottom:10 }}>Work, its commutes and anything repeating at your work place come off these days. Meds and everything else stay. Call it “Remote” to take off only the commute.</div>
@@ -237,10 +238,10 @@ function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
       )}
       <PickerRemoveBar mode={removing} />
       {(vacations || []).map(v => (
-        <HoldRow key={v.id} data-testid="vacation-row" mode={removing} style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'#EAF5F8', borderRadius:10, border:'1px solid #A8D8E4', marginBottom:6 }}>{control => <>
+        <HoldRow key={v.id} data-testid="vacation-row" mode={removing} style={{ display:'flex', alignItems:'center', gap:10, padding:'9px 14px', background:'var(--glass)', borderRadius:10, border:'1px solid var(--glass-edge)', marginBottom:6 }}>{control => <>
           <div style={{ flex:1, minWidth:0 }}>
             <div style={{ fontSize:13, fontWeight:600, color:'var(--text)' }}>{v.label}</div>
-            <div style={{ fontSize:11, color:'#2A7A90', marginTop:2 }}>{fmtRange(v.startDate, v.endDate)} · {/\b(remote(ly)?|wfh)\b/i.test(v.label || '') ? 'no commute' : 'work off'}</div>
+            <div style={{ fontSize:11, color:'var(--teal)', marginTop:2 }}>{fmtRange(v.startDate, v.endDate)} · {/\b(remote(ly)?|wfh)\b/i.test(v.label || '') ? 'no commute' : 'work off'}</div>
           </div>
           {control.shown ? <PickerRemoveButton control={control} label={v.label || 'Time off'} onRemove={() => remove(v)} />
             : <button onClick={() => remove(v)} aria-label={`Delete ${v.label || 'Time off'}`}
@@ -249,7 +250,7 @@ function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
       ))}
 
       {open && (
-        <div style={{ background:'white', borderRadius:12, border:'1px solid #A8D8E4', padding:'14px 16px', marginTop:4 }}>
+        <div style={{ background:'var(--glass)', borderRadius:12, border:'1px solid var(--glass-edge)', padding:'14px 16px', marginTop:4 }}>
           <input value={label} onChange={e => setLabel(e.target.value)} placeholder='Label (e.g. Bonaire Trip, Spring Break)' style={{ ...inp, marginBottom:10 }} />
           <div style={{ display:'flex', gap:8, marginBottom:12 }}>
             <div style={{ flex:1, minWidth:0 }}>
@@ -264,9 +265,8 @@ function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
           {endDate && startDate && endDate < startDate && (
             <div style={{ fontSize:11, color:'#DC2626', marginBottom:8 }}>End date must be on or after start date.</div>
           )}
-          <button onClick={submit} disabled={!canSave}
-            style={{ width:'100%', background: canSave ? 'linear-gradient(135deg, #4A9EB5, #7BBFD4)' : '#E5E7EB', color: canSave ? 'white' : '#9CA3AF', border:'none', borderRadius:10, padding:'9px', fontSize:13, fontWeight:600, cursor: canSave ? 'pointer' : 'default', fontFamily:'DM Sans,sans-serif' }}>
-            Save vacation block
+          <button className="rail-log" onClick={submit} disabled={!canSave}>
+            Save
           </button>
         </div>
       )}
@@ -274,13 +274,14 @@ function VacationSection({ vacations, addVacation, deleteVacation, pushUndo }) {
   )
 }
 
-export default function EventsManager({ events, addEvent, deleteEvent, vacations, addVacation, deleteVacation, pushUndo }) {
+export default function EventsManager({ events, addEvent, deleteEvent, vacations, addVacation, deleteVacation, pushUndo, day = '', onClose }) {
   return (
-    <div>
-      <div className="page-title">Events</div>
-      <div className="page-sub">Multi-day events and time off — both show on your Calendar.</div>
-      <EventSection events={events} addEvent={addEvent} deleteEvent={deleteEvent} />
-      <VacationSection vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} />
+    <div className="mind-scrim" onClick={onClose}>
+      <div className="mind-sheet" role="dialog" aria-label="Events & time off" data-testid="events-sheet" onClick={e => e.stopPropagation()}>
+        <SheetHead title="Events & time off" onClose={onClose} />
+        <VacationSection vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} day={day} />
+        <EventSection events={events} addEvent={addEvent} deleteEvent={deleteEvent} day={day} />
+      </div>
     </div>
   )
 }

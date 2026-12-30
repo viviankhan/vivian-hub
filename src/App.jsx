@@ -79,7 +79,6 @@ import Edits       from './components/Edits.jsx'
 import History     from './components/History.jsx'
 import VersionHistory from './components/VersionHistory.jsx'
 import RecurringTasksManager from './components/RecurringTasksManager.jsx'
-import EventsManager from './components/EventsManager.jsx'
 import ExternalCalendars from './components/ExternalCalendars.jsx'
 import Insights from './components/Insights.jsx'
 import Informatics from './components/Informatics.jsx'
@@ -212,7 +211,7 @@ const TABS = [
   { id:'mcat',        label:'MCAT',        glyph:'gradcap' },
   { id:'taskmenu',    label:'Saved tasks', glyph:'clipboard', off:true },   // not a page: opens the list on Today (see setTab)
   { id:'recurring',   label:'Recurring',   glyph:'repeat', off:true },
-  { id:'events',      label:'Events',      glyph:'ticket', off:true },
+  { id:'events',      label:'Events',      glyph:'ticket', off:true },      // not a page: opens Events & time off on Calendar (see setTab)
   { id:'records',     label:'Records',     glyph:'book', off:true },
 ]
 const MENU_TABS = TABS.filter(t => !t.off)
@@ -316,7 +315,6 @@ function SettingsDrawer({ open, onClose, daybreak = null, pushUndo, settingsTab,
       ['reminders','Reminders','and saved places'],
       ['calendars','Calendars','Google, Apple, Outlook'],
       ['recurring','Recurring','repeating tasks', true],
-      ['events','Events','trips, time off', true],
       ['records','Records','money, hours, miles', true],
       ['taskmenu','Task editor rows',''],
     ]],
@@ -474,6 +472,7 @@ export default function App() {
     try {
       const saved = localStorage.getItem('vivian_last_tab')
       if (saved === 'taskmenu') return 'today'   // it was a page once; openSaved below opens the list
+      if (saved === 'events') return 'calendar'
       return TABS.some(t => t.id === saved) ? saved : 'today'
     } catch { return 'today' }
   })
@@ -482,8 +481,11 @@ export default function App() {
   const [openSaved, setOpenSaved] = useState(() => {
     try { return localStorage.getItem('vivian_last_tab') === 'taskmenu' } catch { return false }
   })
+  // Events and time off are a sheet on Calendar, reached the same way.
+  const [openEvents, setOpenEvents] = useState(false)
   const setTab = useCallback(id => {
-    if (id === 'taskmenu') { setOpenSaved(true); setShownTab('today') } else { setOpenSaved(false); setShownTab(id) }
+    setOpenSaved(id === 'taskmenu'); setOpenEvents(id === 'events')
+    setShownTab(id === 'taskmenu' ? 'today' : id === 'events' ? 'calendar' : id)
   }, [])
   useEffect(() => {
     try { localStorage.setItem('vivian_last_tab', tab) } catch {}
@@ -668,7 +670,7 @@ export default function App() {
     if (id === 'settings') { if (source === 'menu') setNavOpen(false); openSettings(); return }
     // The bar acts as the finger lifts, and the list opens over it: without this
     // the same tap's click would land on the list's own bottom button.
-    if (id === 'taskmenu') eatClick()
+    if (id === 'taskmenu' || id === 'events') eatClick()
     setSettingsOpen(false); setTab(id)
     if (source === 'menu') setNavOpen(false)
   }
@@ -4255,14 +4257,13 @@ export default function App() {
           jumpTo={todayJump} onJumpConsumed={() => setTodayJump(null)} openSaved={openSaved} onSavedOpened={() => setOpenSaved(false)}
           onOpenWellness={() => setTab('wellness')} /></ScreenGuard>}
         {tab==='calendar' && <ScreenGuard name="calendar"><Calendar    {...sharedProps} jumpTo={jumpTo} dayBadges={mindWatch.badges} doneDays={mindWatch.doneDays}
+          ownEvents={events} openEvents={openEvents} onEventsOpened={() => setOpenEvents(false)}
           openInToday={(date, taskId) => { openingAnItem(); setTodayJump({ date, taskId, nonce: Date.now() }); setTab('today') }} /></ScreenGuard>}
         {tab==='thoughts' && <ScreenGuard name="thoughts"><ThoughtsBoard addCommitment={addCommitment} addRecurringTask={addRecurringTaskFn}
           categories={categories} routines={routines} taskTemplates={taskTemplates} labelModel={labelModel}
           appendLog={appendLog} pushUndo={pushUndo} /></ScreenGuard>}
         {papersMounted && <ScreenGuard name="papers"><Papers hidden={tab !== 'papers'} onShow={() => { setSettingsOpen(false); setTab('papers') }} /></ScreenGuard>}
         {tab==='mcat' && <ScreenGuard name="mcat"><McatReport /></ScreenGuard>}
-        {tab==='events' && <ScreenGuard name="events"><EventsManager events={events} addEvent={addEvent} deleteEvent={deleteEvent}
-          vacations={vacations} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} /></ScreenGuard>}
         {tab==='recurring' && <ScreenGuard name="recurring"><RecurringTasksManager recurringTasks={{ tasks: recurringTasksEnriched }}
           addRecurringTask={addRecurringTaskFn} updateRecurringTask={updateRecurringTaskFn}
           deleteRecurringTask={deleteRecurringTaskFn} clearRecurringTasks={clearRecurringTasksFn} pushUndo={pushUndo}
