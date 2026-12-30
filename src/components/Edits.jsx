@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-30',
+    summary: 'The coin jar stays full until you say goodnight',
+    changes: [
+      'The jar used to empty at midnight. Now it keeps the day’s coins until you say goodnight, however late that is. The finished tasks behind it stay too.',
+      'Anything you finish for the new day before then drops in after goodnight.',
+      'If you never say goodnight, the new day’s jar starts when you wake.',
+    ],
+  },
+  {
+    date: '2026-12-30',
     summary: 'A later morning stops at 7:30, unless you’ve barely slept',
     changes: [
       'After a late goodnight, Bloom starts your morning later, but no later than 7:30 AM, weekends and days off too.',

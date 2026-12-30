@@ -174,6 +174,15 @@ export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => fals
   return null
 }
 
+// Whose coins are in the jar at the bottom of Today. Vivian (2026-12-30), of it empty at
+// 12:33 AM: "That jar should stay full until I do the goodnight thing". So past midnight it
+// is still the day before's until that goodnight is said (seen). With none said, the new
+// day's starts at good morning or when you wake (wakeOn → ms; 6 AM when that isn't known).
+export function jarDay({ now = Date.now(), seen = () => false, mornings = {}, wakeOn = () => null } = {}) {
+  const today = dayKeyOf(now), before = shiftDay(today, -1)
+  return seen(before) || mornings[today] || now >= (wakeOn(today) ?? atHour(today, 6)) ? today : before
+}
+
 // The goodnights still ahead, for the notification queue: [{ date, at }].
 export function upcomingGoodnights({ now = Date.now(), bedtime = '', days = 7, seen = () => false, lead = GOODNIGHT_LEAD_MIN, askAt = null } = {}) {
   if (!askAt && !HHMM.test(String(bedtime || ''))) return []
