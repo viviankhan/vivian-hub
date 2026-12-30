@@ -1024,7 +1024,7 @@ export function useMindWatch({
       const medal = nightParts.includes('coin'), { badge } = goodnightCoin(normalizeBadge(badges?.[nightDate]), recap)
       // Later than the sleep you need allows: the morning goes later, as far as there's room, and the alarm with it (lib/morningFit.js laterMorning).
       const asleepAt = Date.now(), had = readShifts?.(next) || {}
-      const later = readShifts && saveShifts && upNext?.date === next ? laterMorning({ rows, day0: new Date(next + 'T00:00:00').getTime(), asleep: asleepAt, need: need.mins, shifts: had, lengthOf: usualLen, trips }) : null
+      const later = readShifts && saveShifts && upNext?.date === next ? laterMorning({ rows, day0: new Date(next + 'T00:00:00').getTime(), asleep: asleepAt, need: need.mins, shifts: had, lengthOf: usualLen, trips, latest: rules.latestWake ? clockOffsetMins(rules.latestWake) : null }) : null
       const up = later ? alarmLabel(later.at) : upNext?.label
       if (later) {
         saveShifts(next, later.shifts)
@@ -1985,7 +1985,11 @@ function MindSettings({ rules, onRules, need = null, nextWake = null, you = null
           <span>Sleep I need (hours)</span>
           <input type="number" min="4" max="12" value={rules.sleepNeedHours} onChange={e => onRules({ sleepNeedHours: Number(e.target.value) || 8 })} />
         </label>
-        <p className="mind-note" data-testid="ms-need">{need?.fallback === false ? `Bloom goes by ${careHm(need.mins)}: what came before your better days in the last 4 weeks.` : 'Bloom goes by this until your better days clearly follow longer nights.'} Say goodnight too late for that much, and it starts your morning later, as far as there’s room before Work or anything else on.</p>
+        <p className="mind-note" data-testid="ms-need">{need?.fallback === false ? `Bloom goes by ${careHm(need.mins)}: what came before your better days in the last 4 weeks.` : 'Bloom goes by this until your better days clearly follow longer nights.'} Say goodnight too late for that much, and it starts your morning later, as far as there’s room before Work or anything else on, and never past the time below. If that still leaves less than 5 hours, it goes as late as your first fixed task allows, and the rest of the day moves with it. A morning you move yourself stays where you put it.</p>
+        <label className="mind-field">
+          <span>Up by, after a late night</span>
+          <TimeField className="mind-time" value={rules.latestWake} data-testid="ms-latest" onChange={v => v && onRules({ latestWake: v })} style={{ width: 120, margin: 0 }} />
+        </label>
       </Section>
 
       <Section id="places" open={open} onOpen={go} testid="ms-places" title="Places & study" summary={rules.logPlaces ? 'Logging places' : 'Places off'}>

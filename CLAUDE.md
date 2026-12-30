@@ -411,7 +411,9 @@ should be my 'start now?' And then enter focus mode for that." The last page is 
 
 Vivian (2026-12-29): "It'd be awesome if bloom could approximate the max amount of sleep I need get to best tackle the day and adjust my schedule based off of that while setting the alarm and adjusting my morning
 schedule accordingly". So a goodnight said too late for the sleep she needs moves the wake-up and what runs on from it later (`laterMorning` in `morningFit.js`), and the alarm reads the same time. Claude asked whether Work could slide and whether the
-evening could move earlier; she closed the question, so Claude chose the careful side of both: Work and everything outside that run keep their times, and the evening isn't touched. Those two are still hers to say.
+evening could move earlier; she closed the question, so Claude chose the careful side of both, but for a very short night (below): Work and everything outside that run keep their times, and the evening isn't touched. Those two are still hers to say.
+Then (2026-12-30): "I feel bad if I don't wake up around 7:30 the latest". So Bloom doesn't plan a wake-up past that, on any day (`latestWake` in `mind.js`, in Sleep & evenings). Then: "extreme lack of sleep means that I get pushed to the minimum time needed before my first fixed task", "Unless I specify
+otherwise". So when 7:30 still leaves under 5 hours (Claude's number), only fixed things and what's put on that day hold it, and the rest, Work too unless it's marked fixed, slides with it. What she moved herself always wins.
 The need is her setting until her nights show otherwise by the test Insights uses (`learnedSleep`): short nights before most days don't mean she needs little.
 
 ## Bedtime and meds

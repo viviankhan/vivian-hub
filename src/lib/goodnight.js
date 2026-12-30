@@ -32,7 +32,7 @@ export function sleepClock(wake) {
   const t = (((h * 60 + m - SLEEP_BEFORE_WAKE_MIN) % 1440) + 1440) % 1440
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
 }
-// Open Bloom up to this long after bedtime and the goodnight is still there.
+// Open Bloom up to this long after bedtime and the goodnight is still there (longer when your waking time is known: goodnightDue).
 export const GOODNIGHT_OPEN_MIN = 180
 // No bedtime until you set one: Bloom doesn't guess when you go to bed.
 const HHMM = /^\d{1,2}:\d{2}$/
@@ -167,7 +167,9 @@ export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => fals
     const known = bedMs != null && Number.isFinite(at), near = known ? at - NEAR_BED_MIN * MIN : atHour(date, 20)
     if (ready && now >= near && now < (wakeOn(shiftDay(date, 1)) ?? atHour(date, 30)) && ready(date)) return seen(date) ? null : { date, at: known ? Math.min(at, now) : now, bedMs: known ? bedMs : now }
     if (!Number.isFinite(bedMs)) continue
-    if (now >= at && now < bedMs + GOODNIGHT_OPEN_MIN * MIN) return seen(date) ? null : { date, at, bedMs }
+    // Still up long after that: it stays until an hour before you'd wake, as the later morning after a very short night is made there.
+    const until = Math.max(bedMs + GOODNIGHT_OPEN_MIN * MIN, (wakeOn(shiftDay(date, 1)) ?? 0) - 60 * MIN)
+    if (now >= at && now < until) return seen(date) ? null : { date, at, bedMs }
   }
   return null
 }
