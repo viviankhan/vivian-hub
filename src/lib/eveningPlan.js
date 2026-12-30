@@ -15,17 +15,20 @@
 
 import { energyOf } from './energy.js'
 import { shuffleP } from './scientist.js'
+import { ratedLate } from './study.js'
 const addDay = (key, n) => {
   const [y, m, d] = String(key).split('-').map(Number)
   const t = new Date(y, m - 1, d + n, 12)
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
 }
 
-// Each day's check-ins in one reading: the average mood and energy (1–5).
+// Each day's check-ins in one reading: the average mood and energy (1–5). One rated at
+// 12:30 AM carries the new date but comes before that night's sleep, so nothing rated late
+// at night is set beside the night or the busy day before it (ratedLate, lib/study.js).
 export function dayReadings(checkins = []) {
   const by = {}
   for (const c of checkins || []) {
-    if (!c || !c.date) continue
+    if (!c || !c.date || ratedLate(c)) continue
     const r = by[c.date] || (by[c.date] = { mood: [], energy: [] })
     if (Number.isFinite(c.mood)) r.mood.push(c.mood)
     if (energyOf(c) != null) r.energy.push(energyOf(c))

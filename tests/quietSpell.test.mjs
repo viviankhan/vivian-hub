@@ -44,6 +44,13 @@ for (const x of t) { x.bed = 1400; x.away = 60 }
 const y = (driver) => pairsFor(t, { driver, outcome: 'mood', lag: 0, cut: null }).find(p => p.date === key(1)).y
 assert.deepEqual([y('bed'), y('away')], [3, 2])
 
+// Energy, health and feelings the same: what was logged at 12:30 AM came before that night's sleep.
+{ const cs = Array.from({ length: 12 }, (_, i) => [at(i + 1, 14, 4, { energy: 4, energyPicked: true, health: 4 }), at(i + 1, 0, 1, { energy: 1, energyPicked: true, health: 1, emotions: ['regret'] })]).flat()
+  const t = dayTable({ checkins: cs, today, now: new Date(2026, 5, 30, 12).getTime(), days: 20 }); for (const x of t) { x.quiet = 400; x.away = 60 }
+  const y = (driver, outcome) => pairsFor(t, { driver, outcome, lag: 0, cut: null }).find(p => p.date === key(1)).y
+  assert.deepEqual(['energy', 'body', 'feel:regret'].map(k => y('quiet', k)), [4, 4, 0])
+  assert.deepEqual(['energy', 'body', 'feel:regret'].map(k => y('away', k)), [2.5, 2.5, 1]) }
+
 // Said on Mind: what was recorded, and no word on how those days felt.
 const f = areaFacts({ portrait: { table: table(hush), theories: [], changes: [], strata: { rows: [] }, body: [], values: { rows: [] }, helped: { rows: [] }, mood: null }, today, checkins: rows, events: talk }).mind
 const quiet = f.find(x => x.id === 'quiet')

@@ -154,6 +154,10 @@ export function dayTable(input) {
     // The day's mood without what was rated late at night or about being late: the one sleep is compared with.
     const byDay = ms.filter(c => !ratedLate(c)).map(c => Number(c.moodFine ?? c.mood)).filter(v => v > 0)
     row.moodDay = byDay.length ? mean(byDay) : ms.length ? null : row.mood
+    // Energy and health the same way: what was rated at 12:30 AM came before that night's sleep, not after it.
+    const day = ms.filter(c => !ratedLate(c)), energyBy = day.map(energyOf).filter(has), bodyBy = day.map(c => Number(c.health)).filter(x => x > 0)
+    row.energyDay = energyBy.length ? mean(energyBy) : energy.length ? null : row.energy
+    row.bodyDay = bodyBy.length ? mean(bodyBy) : null
     row.people = things.social[date] ?? null
     for (const t of THEMES) row['did:' + t.id] = yes(e => t.re.test(`${e.title} ${e.desc || ''}`) || (t.id === 'people' && (e.people || []).length > 0))
     row.wrote = date >= wroteFrom && (r || es.length) ? (wrote.has(date) ? 1 : 0) : null
@@ -173,7 +177,10 @@ export function dayTable(input) {
     for (const [k, m] of ate) row[k] = m.had.has(date) ? 1 : m.not.has(date) ? 0 : null
     for (const k of things.keys) row[k] = things.on[k][date] ?? null
     for (const g of topGenres) row['genre:' + g] = genreOn(genres[date], g)
-    for (const id of topFeelings) row['feel:' + id] = ms.length ? (ms.some(c => (c.emotions || []).includes(id)) ? 1 : 0) : null
+    for (const id of topFeelings) {
+      const tagged = (cs) => (cs.length ? (cs.some(c => (c.emotions || []).includes(id)) ? 1 : 0) : null)
+      row['feel:' + id] = tagged(ms); row['feel:' + id + 'Day'] = tagged(day)
+    }
     for (const k of more.keys) row[k] = more.cols[k][date] ?? null
     out.push(row)
   }
@@ -310,10 +317,10 @@ const outcomesOf = (table) => [
 // A shuffle that gives the same answer every time for the same days.
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 
-// When you slept and woke is compared with moods rated by day. One rated while up late can be about being up late,
+// When you slept and woke is compared with moods, energy, health and feelings logged by day. One rated while up late can be about being up late,
 // and then lateness would be compared with itself.
 const SLEEP = ['bed', 'wake', 'quiet']
-export const columnOf = (key, other, table) => (key === 'mood' && SLEEP.includes(other) && table[0]?.moodDay !== undefined ? 'moodDay' : key)
+export const columnOf = (key, other, table) => (SLEEP.includes(other) && (['mood', 'energy', 'body'].includes(key) || key.startsWith('feel:')) && table[0]?.[key + 'Day'] !== undefined ? key + 'Day' : key)
 // The two sides of one comparison: [{ x: 0|1, y, date, g }].
 export function pairsFor(table, { driver: from, outcome: to, lag, cut }, { after = '', before = '9999' } = {}) {
   const driver = columnOf(from, to, table), outcome = columnOf(to, from, table)

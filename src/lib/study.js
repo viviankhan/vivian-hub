@@ -79,11 +79,13 @@ export function dayRecords({ sessions = [], checkins = [], arrivals = {}, today,
       const ns = Math.max(x.s, start), ne = Math.min(x.e, start + 5 * HOUR)
       if (ne > ns) night += ne - ns
     }
-    const ms = checkins.map(c => ({ at: Date.parse(c.ts), v: Number(c.moodFine ?? c.mood) })).filter(c => c.at >= start && c.at < start + DAY && has(c.v))
+    const ms = checkins.map(c => ({ at: Date.parse(c.ts), v: Number(c.moodFine ?? c.mood), late: ratedLate(c) })).filter(c => c.at >= start && c.at < start + DAY && has(c.v))
     const rec = {
       date: key, dow: new Date(start + 12 * HOUR).getDay(), weekend: [0, 6].includes(new Date(start + 12 * HOUR).getDay()),
       wake, bed, phone: use.length ? Math.round(phone / MIN) : null, night: use.length ? Math.round(night / MIN) : null, video: use.length ? Math.round(video / MIN) : null, ai: use.length ? Math.round(ai / MIN) : null,
       mood: ms.length ? mean(ms.map(m => m.v)) : null, moods: ms.map(m => ({ hour: new Date(m.at).getHours(), v: m.v })),
+      // Without what was rated late at night: 12:30 AM is before that night's sleep, not after it.
+      moodDay: mean(ms.filter(m => !m.late).map(m => m.v)),
       arrive: has(arrivals[key]) ? arrivals[key] : null,
     }
     // A day counts once there is a sign of you in it: the phone, a mood, an
@@ -141,7 +143,7 @@ export function findings(records) {
       const no = pairs.filter(([a, b]) => test(a) === false && has(pick(b))).map(([, b]) => pick(b))
       if (yes.length >= 3 && no.length >= 3 && Math.abs(mean(yes) - mean(no)) >= min) add(id, 3, say(mean(yes), mean(no), yes.length, no.length), yes.length + no.length, yes.length >= 5 && Math.abs(mean(yes) - mean(no)) >= min * 2, note)
     }
-    cmp('night-mood', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.mood, (y, n) => `After nights when your phone was still active past 12:30 AM, you rated your mood ${rated(y)} on average the next day, compared with ${beside(n, y)} after earlier nights.`)
+    cmp('night-mood', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => (b.moodDay !== undefined ? b.moodDay : b.mood), (y, n) => `After nights when your phone was still active past 12:30 AM, you rated your mood ${rated(y)} on average the next day, compared with ${beside(n, y)} after earlier nights.`)
     cmp('night-wake', a => (has(a.bed) ? a.bed >= 24 * 60 + 30 : null), b => b.wake, (y, n) => `After nights your phone was active past 12:30 AM, your first recorded phone activity the next day tended to be around ${clock(y)}, compared with ${clock(n)} after earlier nights.`, 30)
     cmp('low-phone', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.phone, (y, n) => `You recorded about ${dur(y)} of phone time the day after a low mood rating, compared with ${dur(n)} after other days.`, 30, 'Low means a day rated between low and okay, or under.')
     cmp('mood-holds', a => (has(a.mood) ? a.mood <= 2.5 : null), b => b.mood, (y, n) => `After a low day, your next day’s mood was ${rated(y)} on average, compared with ${beside(n, y)} after the other days.`, 0.5)

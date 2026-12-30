@@ -17,6 +17,12 @@ assert.equal(learnedSleep(month(long.map(m => m - 160), m => (m > 290 ? 4 : 2)))
 // Mood and energy readings average across a day.
 assert.deepEqual(dayReadings([{ date: 'd', mood: 2, energy: 4 }, { date: 'd', mood: 4 }]).d, { mood: 3, energy: 4 })
 
+// Rated at 12:30 AM, it came before that night's sleep, so it says nothing about how the sleep went.
+const half = (n, more) => ({ date: day(n), ts: new Date(2026, 10, n, 0, 30).toISOString(), ...more })
+assert.deepEqual(dayReadings([half(5, { mood: 1, energy: 1 }), { date: day(5), ts: new Date(2026, 10, 5, 15).toISOString(), mood: 4, energy: 4 }])[day(5)], { mood: 4, energy: 4 })
+const plain = month(long, () => 3), early = long.map((m, i) => half(i + 2, { mood: m > 450 ? 5 : 1 }))
+assert.equal(learnedSleep({ nights: plain.nights, checkins: early }).fallback, true, 'only rated before sleeping: your setting')
+
 // Load: the day after a busy day reads lower.
 const days = {}, ck = []
 for (let i = 1; i <= 12; i++) { const busy = i % 3 === 0; days[day(i)] = busy ? 14 : 6; ck.push({ date: day(i + 1), mood: busy ? 2 : 4, energy: busy ? 2 : 4 }) }

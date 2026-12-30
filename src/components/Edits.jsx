@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-30',
+    summary: 'Sleep is only compared with how you felt after it',
+    changes: [
+      'Something you rated at 12:30 AM has the new day’s date, so Bloom could read it as how you felt after sleep you hadn’t had yet. Now it doesn’t.',
+      'This covers how much sleep Bloom thinks you need, how you are after a busy day, and what Insights says about sleep with your mood, energy, health and feelings.',
+      'Everything you logged is still there, and Insights still uses it for everything else.',
+    ],
+  },
+  {
+    date: '2026-12-30',
     summary: 'Events and time off are on Calendar now',
     changes: [
       '“Events & time off” is a button at the top of Calendar. It’s the same thing that was in Settings, which no longer has it. Search and the bottom bar still open it.',

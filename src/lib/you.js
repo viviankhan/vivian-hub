@@ -204,13 +204,15 @@ function habitLines({ table, sessions, now }) {
   return out
 }
 
+// Energy rated by day: one rated after midnight came before that night's sleep, not after it.
+const energyAfter = (r) => (r?.energyDay !== undefined ? r.energyDay : r?.energy)
 function capacityLines({ table, health, doneAt, lengths, today }) {
   const out = [], before = table.filter(r => r.date < today)
   // Today first: last night against your own nights, and what followed those.
   const nights = before.map(r => r.quiet).filter(has), last = table.find(r => r.date === today)?.quiet
   if (nights.length >= 12 && has(last)) {
     const cut = quant(nights, 0.33), short = before.filter(r => has(r.quiet) && r.quiet <= cut), rest = before.filter(r => has(r.quiet) && r.quiet > cut)
-    const e = [short, rest].map(rs => rs.map(r => r.energy).filter(has))
+    const e = [short, rest].map(rs => rs.map(energyAfter).filter(has))
     // Clearly under the usual night, not level with it.
     if (last <= cut && last <= quant(nights, 0.5) * 0.85) {
       const tell = e[0].length >= YOU.side && e[1].length >= YOU.side && mean(e[1]) - mean(e[0]) >= 0.3
@@ -222,7 +224,7 @@ function capacityLines({ table, health, doneAt, lengths, today }) {
   if (done.length >= 10 && full > mid) out.push(line('load', `You usually finish or log around ${plural(mid, 'thing')} on the days you keep track. On your busiest quarter of recorded days, it was ${full} or more.`, `${plural(done.length, 'day')} with something logged. Steps you tick off inside a task count too.`, { big: String(mid), label: 'things on a usual day' }))
   if (done.length >= 20) {
     const cut = quant(done, 0.75), next = new Map(table.map(r => [r.date, r])), a = [], b = []
-    for (const r of before) { if (!has(r.done)) continue; const n = next.get(dayKey(new Date(r.date + 'T12:00:00').getTime() + DAY)); if (has(n?.energy)) (r.done >= cut ? a : b).push(n.energy) }
+    for (const r of before) { if (!has(r.done)) continue; const n = next.get(dayKey(new Date(r.date + 'T12:00:00').getTime() + DAY)); const v = energyAfter(n); if (has(v)) (r.done >= cut ? a : b).push(v) }
     if (a.length >= YOU.side && b.length >= YOU.side && Math.abs(mean(a) - mean(b)) >= 0.3) out.push(line('after-full', `After your fullest recorded days, you rated your energy ${mean(a) > mean(b) ? 'higher' : 'lower'}: ${rated(mean(a), 'energy')} on average, compared with ${beside(mean(b), mean(a), 'energy')} after the others.`, `${a.length} days after a busy one, ${b.length} after others.`))
   }
   if (doneAt.length >= 20) {
