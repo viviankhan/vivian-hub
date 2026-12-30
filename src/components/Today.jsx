@@ -91,7 +91,7 @@ import { useLifelogVersion } from './DayNote.jsx'
 import { moveDose, plannedMins as doseAsked } from '../lib/medCheck.js'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { stepMarks } from '../lib/stepMarks.js'
-import { stepTicks } from '../lib/stepList.js'
+import { stepTicks, stepsWait } from '../lib/stepList.js'
 import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
 import { notDoneState, notDoneLabel, saidNotDone, missedBelow, blockSays, NOT_DONE_LABEL } from '../lib/notDone.js'
@@ -2519,7 +2519,11 @@ export default function Today({ putOnTask = null, changeFx = null, rateFx = null
   const markedNotDone = (task) => saidIt(task) || (inMissedBlock(task)
     && missedBelow(true, { done: hasCompletionRecord(task) && isDoneCheck(task.id, task.isCommitment), dose: isMedSync(task.id) }))
   const behindJar = useBehindJar()
-  const partlyDone = (task) => { const l = (task.subtasks || []).filter(s => (s.text || '').trim()); return l.some(s => s.done) && l.some(s => !s.done) }
+  const waitsOnSteps = (task) => stepsWait(task.subtasks, undefined, { autoComplete: task.autoComplete === true })
+  // A block you gave components isn't over while one of them waits for you: a
+  // task with a step open, or a dose with no answer.
+  const partsWait = (id) => tasksWithStatus.some(t => !t._slot && partPositions[t.id]?.host === id && !settled(t) && (waitsOnSteps(t) || isMedSync(t.id)))
+    || blocks.some(b => b.id !== id && partPositions[b.id]?.host === id && !saidIt(b) && !hasCompletionRecord(blockAsTask(b)) && partsWait(b.id))
   const effectiveDone = (task) => {
     if (task.openEndedTimer && task.openEndedTimer.endAt == null) return false
     if (hasCompletionRecord(task)) return isDoneCheck(task.id, task.isCommitment)
@@ -2529,11 +2533,10 @@ export default function Today({ putOnTask = null, changeFx = null, rateFx = null
     // when you answer "yes" / "taking it now" to Bloom's "Did you take it?"
     // (lib/medCheck.js). Until then it stays open.
     if (isMedSync(task.id)) return false
-    // Some of its steps ticked and some not: you were on it and didn't finish, so
-    // the clock never ticks it, on any day. It waits for your tap: one for done,
-    // two for "Didn't get to it" (Vivian, 2026-12-27: it "showed as complete even
-    // though it only had 3/5 tasks completed").
-    if (partlyDone(task)) return false
+    // A step still open, or a block with something in it still open: the clock
+    // never ticks it, on any day (lib/stepList.js stepsWait). It waits for your
+    // tap: one for done, two for "Didn't get to it".
+    if (waitsOnSteps(task) || (task.isBlockBand && partsWait(task.id))) return false
     // No record: a task auto-completes once its window has passed when it opts
     // in explicitly (task.autoComplete), belongs to a routine, or lives inside
     // a time block. The explicit flag lets tasks outside any routine do this too.

@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-30',
+    summary: 'A task with steps still open is never ticked off for you',
+    changes: [
+      'Anything inside a block used to be ticked once its time had passed, so Wind down showed as done at 0 of 5. Now, if any step is open, it waits for your tap.',
+      'A block waits too, while something in it has open steps or a dose has no answer. So Night routine isn’t crossed out over an unfinished Wind down.',
+      'It’s the same on Today, the Calendar, Insights and Ask, and for days gone by: ones Bloom had ticked by itself show an empty circle. What you ticked stays ticked, and Bloom won’t ask you about them.',
+      'Tasks with no steps still tick themselves inside a block. “Auto-complete when it’s over”, in a task’s sheet, still does what it says.',
+    ],
+  },
+  {
+    date: '2026-12-30',
     summary: 'A late goodnight gives you a later morning, and a later alarm',
     changes: [
       'When you say goodnight too late for the sleep you need, Rise and Shine and what runs on from it start later the next morning, as far as there’s room. Work, fixed things and anything put on that day keep their times, with your usual trip left before them.',

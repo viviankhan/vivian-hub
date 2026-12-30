@@ -124,7 +124,7 @@ export function missedTasks(tasks, { now = Date.now(), graceMins = 30, studyWord
   const out = []
   for (const t of tasks || []) {
     // Marked "Didn't get to it": already answered, so not asked about again.
-    if (!t || t.done || t.notDone || t.block || t.openTimer || !Number.isFinite(t.startMs)) continue
+    if (!t || t.done || t.notDone || t.block || t.openTimer || t.stepsOpen || !Number.isFinite(t.startMs)) continue
     const end = Number.isFinite(t.endMs) ? t.endMs : t.startMs + 30 * 60000
     if (end + graceMins * 60000 > now || end < oldest) continue
     out.push({ ...t, endMs: end, study: isStudy(t, studyWords) })

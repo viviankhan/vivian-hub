@@ -144,6 +144,8 @@ console.log('\n— what did I do for work last week? —')
   ok('a 10:30pm call and groceries do not', !titles.includes('Call mom') && !titles.includes('Groceries'), JSON.stringify(titles))
   ok('with the total and the notes', /Last week you finished 9 things for work, 47h 25m in all, across 5 days/.test(a.text) && a.items.some(i => /Antibody panel/.test(i.text)), a.text)
   ok('items show times and length', a.items.some(i => i.title === 'Stain cells' && /10:00 AM–11:00 PM · 13h/.test(i.meta)), JSON.stringify(a.items.find(i => i.title === 'Stain cells')))
+  const clock = wk.recurring.find(r => r.id === 'clock'), stepped = (completions) => R.doneTasks({ ...wk, completions, recurring: wk.recurring.map(r => r === clock ? { ...r, subtasks: [{ id: 's1', text: 'Badge' }] } : r) }, at(2026, 10, 26), at(2026, 11, 1), NOW).filter(t => t.title === 'Clock In').length
+  ok('one in a block with a step still open isn’t said to be done', stepped({}) === 0 && stepped({ '2026-10-27_clock~s1': true }) === 1 && stepped({ '2026-10-27_clock': true }) === 1)
   const all = R.answerRecall('what did I get done last week?', wk, NOW)
   ok('without “for work” it lists everything', (all.items || []).some(i => i.title === 'Groceries') && all.items.some(i => i.title === 'Call mom'))
 }

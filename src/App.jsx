@@ -52,7 +52,7 @@ import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { splitMins } from './lib/fitDay.js'
-import { stepOnDay, stepDates, tickedWithIt, tickedByHand } from './lib/stepList.js'
+import { stepOnDay, stepDates, tickedWithIt, tickedByHand, stepsWait } from './lib/stepList.js'
 import { insideIds, nestedWithLast } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
 import { usualTotalMins } from './lib/stepTimer.js'
@@ -1633,11 +1633,12 @@ export default function App() {
     const cut = (id, placed = false) => !!(liveOff?.has(id) || dismissed?.has(id) || (!placed && Number.isFinite(shifts['aw:' + id])))
     // Fixed time, a person or a place: an easier day leaves it alone (lib/care.js).
     const staysPut = (x) => isFixed(x) || !!x.person || !!x.location
-    const layout = []
+    const layout = [], waiting = new Set()   // waiting: a step is still open (lib/stepList.js stepsWait)
     const describe = (row, source, dur, timer = null) => {
       const clock = new Date(row.startMs)
       row.fixed = isFixed(source)
       row.where = placeOf({ ...source, title:row.title })
+      if (stepsWait(source.subtasks, s => !!s.done || completions[`${date}_${row.id}~${s.id}`] === true, { autoComplete: source.autoComplete === true })) waiting.add(row.id)
       const start = partHosts[row.id]?.start ?? (Number.isFinite(shifts[row.id]) ? shifts[row.id] : clock.getHours() * 60 + clock.getMinutes())
       layout.push({ id:row.id, start, dur:dur || 0, title:row.title, block:row.block,
         removed:row.removed, cut:row.cut, deferred:row.deferred, openTimer:row.openTimer, timer:!!timer, partsHost:!!partHosts[row.id],
@@ -1703,6 +1704,9 @@ export default function App() {
       if (!band && elsewhereDuring(placeStops, t.startMs, t.endMs, { ownPlace: t.place })) continue
       // Nor when the phone was first picked up after it had already ended (still asleep).
       { const d0 = new Date(t.startMs); d0.setHours(0, 0, 0, 0); const woke = firstUseOn(appUse, d0.getTime()); if (woke != null && t.endMs <= woke) continue }
+      // Not with a step still open, or with something inside it that has one, as on
+      // Today. It says so, and nothing asks about it: the empty circle is enough.
+      if (waiting.has(t.id) || (partHosts[t.id]?.parts || []).some(p => waiting.has(p.id) && rowsById.has(p.id) && !out.find(x => x.id === p.id)?.hasRecord)) { t.stepsOpen = true; continue }
       t.done = true; t.assumed = true
     }
     return out
