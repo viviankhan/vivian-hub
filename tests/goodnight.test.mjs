@@ -230,5 +230,14 @@ console.log('\n— sleep mode —')
   eq('a late first thing doesn’t hold it past 12 hours', at('2026-12-10T11:00', { wakeOn: () => ms('2026-12-10T13:00') }), null)
 }
 
+console.log('\n— whose coins are in the jar —')
+{ const jar = (t, x = {}) => G.jarDay({ now: ms(t), wakeOn: () => ms('2026-12-30T07:30'), ...x })
+  eq('by day, today’s', jar('2026-12-29T20:00', { wakeOn: () => ms('2026-12-29T07:30') }), '2026-12-29')
+  eq('past midnight with no goodnight, still last night’s', [jar('2026-12-30T00:33'), jar('2026-12-30T04:00')], ['2026-12-29', '2026-12-29'])
+  eq('once goodnight is said, the new day’s', jar('2026-12-30T00:40', { seen: (d) => d === '2026-12-29' }), '2026-12-30')
+  eq('goodnight before midnight leaves it till midnight', jar('2026-12-29T23:30', { seen: (d) => d === '2026-12-29', wakeOn: () => ms('2026-12-29T07:30') }), '2026-12-29')
+  eq('never said: the new day’s once you wake', [jar('2026-12-30T07:29'), jar('2026-12-30T07:30'), jar('2026-12-30T05:30', { mornings: { '2026-12-30': { at: 1 } } })], ['2026-12-29', '2026-12-30', '2026-12-30'])
+  eq('no waking time known: 6 AM', [jar('2026-12-30T05:59', { wakeOn: () => null }), jar('2026-12-30T06:00', { wakeOn: () => null })], ['2026-12-29', '2026-12-30']) }
+
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
