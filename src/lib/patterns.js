@@ -59,7 +59,8 @@ export function repeatPatterns(days, { now = Date.now(), since = 0, lastN = 5, m
     const recent = all.sort((a, b) => a.startMs - b.startMs).slice(-lastN)
     if (recent.length < minMissed) continue
     const meal = isMeal(recent[recent.length - 1])
-    const notDone = (t) => !t.done || (meal && t.assumed)
+    // Steps left open aren't a miss: an empty circle never is (lib/notDone.js).
+    const notDone = (t) => meal ? !t.done || t.assumed : !t.done && !t.stepsOpen
     const misses = recent.filter(notDone)
     if (misses.length < minMissed || !notDone(recent[recent.length - 1])) continue
     const key = `pattern:${id}:${week}`

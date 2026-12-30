@@ -1,7 +1,7 @@
 import DateField from './DateField.jsx'
 import TaskCheck, { StepBox, tapBox } from './TaskCheck.jsx'
 import { stepMarks } from '../lib/stepMarks.js'
-import { stepTicks } from '../lib/stepList.js'
+import { stepTicks, stepsWait } from '../lib/stepList.js'
 import { isMedSync } from '../lib/lifelog.js'
 import { useLifelogVersion } from './DayNote.jsx'
 import { placedPartClock } from '../lib/containerParts.js'
@@ -354,7 +354,7 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       text: o.text, label: atTime(o.label,clock), cat: o.cat,
       done: !!(todos && todos[`${dateStr}_${o.id}`]),
       _mins: hhmm(clock || o._time), _dur: o._dur || null,
-      autoComplete: !!o.autoComplete, routine: o.routine || null,
+      autoComplete: !!o.autoComplete, routine: o.routine || null, steps: o.subtasks,
       color: cat.color, icon: cat.icon, catLabel: cat.label,
     }
     })
@@ -401,6 +401,16 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
     if (todos && key in todos) return !!todos[key]
     if (!e.isRecurring && e.done) return true
     if (missedOn(e, dateStr, dayBlocks)) return false
+    // A step still open: the clock never ticks it, as on Today.
+    const open = (id, steps, auto) => stepsWait(steps, s => !!s.done || !!todos?.[`${dateStr}_${id}~${s.id}`], { autoComplete: auto === true })
+    if (open(e.id, e.steps || e.subtasks, e.autoComplete)) return false
+    // Nor one that holds others while one of those waits.
+    const inside = containerDayFor(dateStr).hosts[e.id]?.parts || []
+    if (inside.length) {
+      const rows = [...recurringOccurrencesForDate(recurringTasks, dateStr, recurringExceptions), ...(commitments || []).filter(c => c.date === dateStr)]
+      if (rows.some(r => inside.some(p => p.id === r.id) && !r.done && !todos?.[`${dateStr}_${r.id}`] && !todos?.[r.id] && !isNotDone?.(r.id, dateStr)
+        && (isMedSync(r.id) || open(r.id, r.subtasks, r.autoComplete)))) return false
+    }
     const autoRoutine = e.routine && routineIdSet.has(e.routine)
     const inBlock = e._mins != null && (dayBlocks || []).some(b => e._mins >= b.start && e._mins < b.end)
     if ((e.autoComplete === true || autoRoutine || inBlock) && e._mins != null) {

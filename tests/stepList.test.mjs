@@ -106,3 +106,16 @@ console.log('step days, exact Undo and single counting passed')
   // Undo is the same call with the old words, which puts nothing else back.
   assert.deepEqual(nameStep(nameStep([a, b], 'a', 'Floss'), 'a', 'A'), [a, b])
 }
+
+// The clock leaves a task with a step open alone.
+{
+  const { stepsWait } = await import('../src/lib/stepList.js')
+  const s = (...d) => d.map((done, i) => ({ id: 's' + i, text: 'Step ' + i, done }))
+  assert.equal(stepsWait(s(false, false)), true)          // 0 of 2
+  assert.equal(stepsWait(s(true, false)), true)           // 1 of 2
+  assert.equal(stepsWait(s(true, true)), false)
+  assert.equal(stepsWait([]), false)
+  assert.equal(stepsWait([{ id: 'x', text: ' ' }]), false)
+  assert.equal(stepsWait(s(false, false), undefined, { autoComplete: true }), false)   // its own switch
+  assert.equal(stepsWait(s(true, false), undefined, { autoComplete: true }), true)
+}

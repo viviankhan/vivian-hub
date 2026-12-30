@@ -24,6 +24,7 @@ import { medAlerts, isMedAlert } from './lifelogPure.js'
 import { WHY } from './missWhy.js'
 import { saidNotDone } from './notDone.js'
 import { doseReport, doseId, ownDoseSteps } from './doseRecords.js'
+import { stepsWait } from './stepList.js'
 
 const MOOD_LABEL = { 1: 'Rough', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' }
 const DAY = 86400000
@@ -423,7 +424,8 @@ export function doneTasks(data, from, to, now) {
       const key = `${k}_${o.id}`
       const rec0 = (data.completions || {})[key]
       const blocks = blockNamesAt(k, o._time, o._dur)
-      const done = rec0 === true || (rec0 === undefined && !(data.medIds || {})[o.id] && (o.autoComplete || o.routine || blocks.length) && isOver(k, o._time, o._dur))   // a dose is never assumed taken
+      const done = rec0 === true || (rec0 === undefined && !(data.medIds || {})[o.id] && (o.autoComplete || o.routine || blocks.length) && isOver(k, o._time, o._dur)
+        && !stepsWait(o.subtasks, s => (data.completions || {})[`${key}~${s.id}`] === true, { autoComplete: o.autoComplete }))   // a dose is never assumed taken
       if (!done) continue
       const at = startMs(k, o._time)
       out.push({ date: k, at, time: o._time || '', title: o.title || '', mins: o._dur || 0,

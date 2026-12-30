@@ -300,6 +300,7 @@ be considered the same way", in wording "soft and non punishing but clear": "Did
 - Vivian (2026-12-26): the minus "should obviously populate anything below it that isn't already marked some how", and "Anything double tapped gets that". So steps and steps inside them take two taps too (`StepBox`), and a dash is read down from what holds it (`missedBelow`), never saved on each one. A medication never takes it from what holds it.
 - Then, when Focus and days to come had been left out: "IT SHOULD WORK EVERYWHERE BRO. Why is this even segmented by ANYTHING". So every circle and box takes two taps, on any day, on any screen. The taps are `useTaps` (`TaskCheck.jsx`) and a step's marks `src/lib/stepMarks.js`; a new screen uses those, with no exceptions of its own.
 - An empty circle is never counted as missed.
+- Vivian (2026-12-30), of Wind down crossed out at 0/5: "I didn't do any of the subtasks and it showed up as complete". So time going by never ticks a task with a step open, nor a block holding one (`stepsWait` in `stepList.js`, read by Today, Calendar, `scheduledOn` and `recall.js`). Bloom doesn't ask about it either.
 
 ## The Focus page
 

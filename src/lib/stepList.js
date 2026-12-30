@@ -176,6 +176,20 @@ export function tickedByHand(list, was) {
   })
 }
 
+// Whether the clock has to leave a task alone because its steps say it isn't done.
+// Time going by ticks what's in a block or a routine, but never something with a
+// step still open: not 3 of 5 (Vivian, 2026-12-27), and not 0 of 5 ("I didn't do any
+// of the subtasks and it showed up as complete", 2026-12-30). It waits for a tap.
+// The task's own "Auto-complete when it's over" switch still ticks one with no step
+// ticked, as that is what the switch is for. Every screen that ticks by the clock
+// asks this: Today, the Calendar, App's scheduledOn and recall.js.
+//   isDone(step) → ticked that day
+export function stepsWait(steps, isDone = s => !!s.done, { autoComplete = false } = {}) {
+  const list = (steps || []).filter(s => (s?.text || '').trim())
+  const open = list.filter(s => !isDone(s)).length
+  return open > 0 && !(autoComplete && open === list.length)
+}
+
 // The ticks on a repeating task's own steps for one day, for its sheet: the same
 // ones Today shows, read and written as you tap. Ticking the last one ticks the task.
 export function stepTicks(task, date, { todos, syncToggle, taskDone = false }) {
