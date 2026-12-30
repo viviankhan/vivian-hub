@@ -407,6 +407,13 @@ bedtime ones are never asked about or offered a place (`wakeOrBed`).
 The order (2026-12-26): "The campfire should be what I see when I first open bloom, then the morning sequence, then the first block/task of the day
 should be my 'start now?' And then enter focus mode for that." The last page is `FirstUp` in `Daybreak.jsx`; Today picks the task and starts it (`src/lib/firstUp.js`).
 
+## Sleep, the alarm and a later morning
+
+Vivian (2026-12-29): "It'd be awesome if bloom could approximate the max amount of sleep I need get to best tackle the day and adjust my schedule based off of that while setting the alarm and adjusting my morning
+schedule accordingly". So a goodnight said too late for the sleep she needs moves the wake-up and what runs on from it later (`laterMorning` in `morningFit.js`), and the alarm reads the same time. Claude asked whether Work could slide and whether the
+evening could move earlier; she closed the question, so Claude chose the careful side of both: Work and everything outside that run keep their times, and the evening isn't touched. Those two are still hers to say.
+The need is her setting until her nights show otherwise by the test Insights uses (`learnedSleep`): short nights before most days don't mean she needs little.
+
 ## Bedtime and meds
 
 Vivian (2026-12-26): Bloom should "nudge me gently that I need to sleep soon" and "tell me to exit X app", and know that she

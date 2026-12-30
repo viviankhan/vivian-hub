@@ -75,5 +75,28 @@ eq('without the event: the walk moves to 9:00', C.planClashFix(items, 'walk', 'r
 eq('with the coffee at 9: Rise and Shine moves to 8:20', C.planClashFix(items, 'walk', 'rise', { walls: [{ id: 'coffee', mins: 540, dur: 60 }] }), { moves: [{ id: 'rise', from: 510, to: 500 }] })
 eq('with nowhere earlier to go, the old fix is still offered', C.planClashFix([{ id: 'rise', mins: 510, dur: 30, fixed: true }, items[1]], 'walk', 'rise', { walls: [{ id: 'coffee', mins: 540, dur: 60 }] }), { moves: [{ id: 'walk', from: 530, to: 540 }] })
 
+console.log('— a late night: the morning goes later, as far as there is room —')
+{
+  const day0 = new Date('2026-03-04T00:00:00').getTime(), t = (m) => day0 + m * 60000
+  const home = { lat: 40, lng: -75 }, office = { lat: 40.03, lng: -75 }
+  const row = (id, title, at, dur, x = {}) => ({ id, title, kind: 'recurring', startMs: t(at), endMs: t(at + dur), ...x })
+  const day = [row('sleep', 'Sleep', 10, 410, { block: true, fixed: true }), row('blk', 'Morning routine', 420, 90, { block: true }), row('rise', 'Rise and Shine', 420, 22, { done: true, assumed: true }), row('walk', 'Walk the dog', 435, 30, { place: home, done: true, assumed: true }), row('work', 'Work', 510, 500, { block: true, place: office })]
+  const go = (o = {}) => M.laterMorning({ rows: day, day0, asleep: t(90), need: 480, ...o }), at = (r) => r && r.to
+  eq('asleep at 1:30: as late as the walk and the trip to Work allow', [at(go()), go().sleep], [450, 360])
+  eq('the whole morning goes together, and its block still ends by Work', [go().shifts.rise, go().shifts.walk, go().shifts.blk, go().shifts['len:blk'], go().shifts.work], [450, 465, 450, 60, undefined])
+  eq('only as late as the sleep needs', at(go({ asleep: t(-45) })), 435)
+  eq('enough sleep already: nothing moves', go({ asleep: t(-120) }), null)
+  eq('a day with nothing after it: all of the sleep', at(go({ rows: day.slice(0, 4) })), 570)
+  eq('your real trip, when it is longer', at(go({ trips: [{ from: home, to: office, mins: 30 }] })), 435)
+  eq('how long it really takes you, when that is longer', at(go({ lengthOf: (id) => (id === 'rise' ? 55 : null) })), 440)
+  eq('something put on that day is never moved or run into', go({ rows: [...day, row('c', 'Coffee', 475, 30, { kind: 'commitment' })] }), null)
+  eq('a fixed wake-up, or one you moved: left alone', [go({ rows: day.map(r => (r.id === 'rise' ? { ...r, fixed: true } : r)) }), go({ shifts: { rise: 420 } })], [null, null])
+  eq('already ticked by hand: nothing', go({ rows: day.map(r => (r.id === 'rise' ? { ...r, assumed: false } : r)) }), null)
+  eq('up already: nothing', go({ asleep: t(430) }), null)
+  const had = { other: 700 }, made = go({ shifts: had }).shifts
+  eq('it knows its own moves from yours', [M.movedForSleep(made, 'rise'), M.movedForSleep({ ...made, rise: 480 }, 'rise'), M.movedForSleep(made, 'other')], [true, false, false])
+  eq('Undo puts it back, and keeps what you moved since', [M.undoLater(made, made, had), M.undoLater({ ...made, walk: 500, more: 9 }, made, had)], [{ other: 700 }, { other: 700, walk: 500, more: 9 }])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -290,7 +290,7 @@ export function GoodnightSheet({ recap, parts, next = null, prefs, outfits, onOu
 // itself, and a tap goes on sooner. A tap on the medal changes its symbol, and holds
 // it there until you've picked. The day itself isn't read out: Vivian (2026-12-28),
 // of its lines here, "Lame"; it's a tap on the medal by the fire (CampLife.jsx).
-//   told: { date, badge, choices, medal, shortcut, alarm }
+//   told: { date, badge, choices, medal, shortcut, alarm, up, back, swap }   up: the wake-up time, when it was made later just now; swap(back) puts it back
 function Closing({ told, nick, rare, onStep, onPick, onEnd }) {
   const steps = useMemo(() => [told.medal && 'medal', 'night'].filter(Boolean), [told]), [i, setI] = useState(0), step = steps[i]
   const [picking, setPicking] = useState(false), [tilt, setTilt] = useState(() => (needsTiltPermission() ? 'ask' : 'none')), coin = useRef(null), [to, setTo] = useState(null), badge = told.badge
@@ -311,7 +311,7 @@ function Closing({ told, nick, rare, onStep, onPick, onEnd }) {
         {tilt === 'ask' && <button type="button" className="fl-word" data-testid="goodnight-tilt" onClick={async () => setTilt((await askTilt()) ? 'on' : 'no')}>Tilt</button>}
       </div>}
     </div>}
-    {step === 'night' && <div className="cz-night"><h1 data-testid="goodnight-word">Sleep tight{nick && <>,<br />{nick}</>}</h1>{rare && <p data-testid="goodnight-over">{rare}</p>}
+    {step === 'night' && <div className="cz-night"><h1 data-testid="goodnight-word">Sleep tight{nick && <>,<br />{nick}</>}</h1>{told.up && <p><button type="button" className="cz-up" data-testid="goodnight-up" aria-label={`Up at ${told.up}. Tap for ${told.back ? 'more sleep' : 'the time you planned'}`} onClick={e => { e.stopPropagation(); told.swap(!told.back) }}>Up at {told.up}</button></p>}{rare && <p data-testid="goodnight-over">{rare}</p>}
       {link && <button type="button" className="fl-word" data-testid="goodnight-close" data-shortcut={(told.alarm ? told.alarm.name : told.shortcut) || undefined} data-alarm={told.alarm ? told.alarm.label : undefined} onClick={e => { e.stopPropagation(); onEnd(); try { window.location.href = link } catch {} }}>Done</button>}</div>}
   </div>
 }

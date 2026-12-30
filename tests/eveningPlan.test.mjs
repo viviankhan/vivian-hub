@@ -4,20 +4,15 @@ import { learnedSleep, loadLink, doneByDay, planEvening, dayReadings } from '../
 
 const day = (n) => { const t = new Date(2026, 10, n, 12); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
 
-// Sleep: fine days followed nights of 7h to 8h; short nights came before low days.
-const nights = [], checkins = []
-const sleeps = [420, 435, 450, 465, 480, 300, 330, 440, 455, 470]
-sleeps.forEach((m, i) => {
-  nights.push({ date: day(i + 1), sleepMins: m })
-  const fine = m >= 420
-  checkins.push({ date: day(i + 2), mood: fine ? 4 : 2, energy: fine ? 4 : 2 })
-})
-const s = learnedSleep({ nights, checkins })
-assert.equal(s.fallback, false)
-assert.equal(s.nights, 8)
-assert.ok(s.mins >= 420 && s.mins <= 450, 'about 7h to 7.5h: ' + s.mins)
-assert.equal(learnedSleep({ nights: nights.slice(0, 3), checkins }).fallback, true, 'too few nights: your setting')
-assert.equal(learnedSleep({ nights: nights.slice(0, 3), checkins, fallbackHours: 7.5 }).mins, 450)
+// Sleep needed: your setting, until better days clearly follow longer nights.
+const month = (slept, moodOf) => ({ nights: slept.map((m, i) => ({ date: day(i + 1), sleepMins: m })), checkins: slept.map((m, i) => ({ date: day(i + 2), mood: moodOf(m, i) })) })
+const long = [505, 370, 520, 380, 500, 360, 530, 350, 515, 375, 510, 365, 525, 385, 495, 355, 505, 370, 520, 380, 500, 360]
+const s = learnedSleep(month(long, m => (m > 450 ? 4 : 2)))
+assert.deepEqual([s.fallback, s.mins], [false, 510], 'the middle night before a better day')
+assert.deepEqual(learnedSleep({ ...month(long.slice(0, 8), m => (m > 450 ? 4 : 2)), fallbackHours: 7.5 }), { mins: 450, nights: 4, fallback: true }, 'too few nights: your setting')
+assert.equal(learnedSleep(month(long, (m, i) => (i % 4 < 2 ? 4 : 2))).fallback, true, 'no difference: your setting')
+assert.equal(learnedSleep(month(long, m => (m < 450 ? 4 : 2))).fallback, true, 'short nights before better days never bring it down')
+assert.equal(learnedSleep(month(long.map(m => m - 160), m => (m > 290 ? 4 : 2))).mins, 420, 'never under 7 hours')
 
 // Mood and energy readings average across a day.
 assert.deepEqual(dayReadings([{ date: 'd', mood: 2, energy: 4 }, { date: 'd', mood: 4 }]).d, { mood: 3, energy: 4 })

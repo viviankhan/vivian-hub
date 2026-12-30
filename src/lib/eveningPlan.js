@@ -14,6 +14,7 @@
 // the card says so in those terms.
 
 import { energyOf } from './energy.js'
+import { shuffleP } from './scientist.js'
 const addDay = (key, n) => {
   const [y, m, d] = String(key).split('-').map(Number)
   const t = new Date(y, m - 1, d + n, 12)
@@ -39,20 +40,29 @@ export function dayReadings(checkins = []) {
 const fineDay = (r) => !!r && r.mood != null && r.mood >= 3 && (r.energy == null || r.energy >= 3)
 
 // nights: [{ date (the evening it began), sleepMins }]; checkins as stored.
-// → { mins, nights, fallback } where mins is the sleep that came before most
-//   of your fine days (the lower quarter of those nights, so 3 in 4 had at
-//   least this). Too few nights to tell: the fallback (your setting).
-export function learnedSleep({ nights = [], checkins = [], fallbackHours = 8, minNights = 5 } = {}) {
-  const read = dayReadings(checkins)
-  const before = []
+// How much sleep you need: your own setting, until your nights say otherwise.
+// They do when better days came after longer nights by half an hour or more, with
+// enough of each kind, and by more than chance would give (shuffleP, the test
+// Insights uses). Then it's the middle night before a better day, kept between 7
+// and 9½ hours. Sleeping little before most days isn't needing little, so short
+// nights alone never bring it down.
+// → { mins, nights, fallback }  fallback: it's the setting
+export const NEED = { each: 7, gap: 30, least: 420, most: 570, chance: 0.05 }
+export function learnedSleep({ nights = [], checkins = [], fallbackHours = 8 } = {}) {
+  const read = dayReadings(checkins), rows = []
   for (const n of nights || []) {
     if (!n || !n.date || !Number.isFinite(n.sleepMins) || n.sleepMins < 180) continue
-    if (fineDay(read[addDay(n.date, 1)])) before.push(n.sleepMins)
+    const date = addDay(n.date, 1), r = read[date]
+    if (r && r.mood != null) rows.push({ date, slept: n.sleepMins, fine: fineDay(r), mood: r.mood, prev: read[n.date]?.mood ?? null })
   }
-  if (before.length < minNights) return { mins: Math.round(fallbackHours * 60), nights: before.length, fallback: true }
-  before.sort((a, b) => a - b)
-  const q = before[Math.floor((before.length - 1) * 0.25)]
-  return { mins: Math.ceil(q / 15) * 15, nights: before.length, fallback: false }
+  const mid = (xs) => { const v = [...xs].sort((a, b) => a - b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2 }
+  const fine = rows.filter(r => r.fine).map(r => r.slept), rest = rows.filter(r => !r.fine).map(r => r.slept)
+  const setting = { mins: Math.round(fallbackHours * 60), nights: fine.length, fallback: true }
+  if (fine.length < NEED.each || rest.length < NEED.each || mid(fine) - mid(rest) < NEED.gap) return setting
+  const usual = mid(rows.map(r => r.slept))
+  const p = shuffleP(rows.map(r => ({ date: r.date, x: r.slept >= usual ? 1 : 0, v: r.slept, y: r.mood, prev: r.prev, weekend: [0, 6].includes(new Date(r.date + 'T12:00:00').getDay()) })))
+  if (!(p < NEED.chance)) return setting
+  return { mins: Math.min(NEED.most, Math.max(NEED.least, Math.ceil(mid(fine) / 15) * 15)), nights: fine.length, fallback: false }
 }
 
 // days: { 'YYYY-MM-DD': number of things done that day }. Compares the next

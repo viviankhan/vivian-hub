@@ -12,6 +12,9 @@ In this order (lib/goodnight.js `wakeFor`):
    if that is earlier.
 3. Nothing on the morning and no up-by time: no alarm. The Shortcut leaves your alarms alone.
 
+Say goodnight too late for the sleep you need, and that wake-up goes later first, as far as there's room before the
+morning's first set thing (lib/morningFit.js `laterMorning`). The alarm gets the later time.
+
 Goodnight comes eight and a half hours before the same time.
 
 You'll find these in **How you're running → settings → Sleep & evenings**: Alarm Shortcut, Minutes to get ready, and a

@@ -32,7 +32,7 @@ import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { firstUpFrom, publishFirstUp } from '../lib/firstUp.js'
-import { isWakeUp, morningOpenShifts, morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
+import { isWakeUp, movedForSleep, morningOpenShifts, morningRunIn, morningKeepKey, holdsItsTime } from '../lib/morningFit.js'
 import { placeOf, presence, isTimerStep, findPlaceClashes, canShareTime } from '../lib/placeClash.js'
 import { fitDay, noteFit, fitted, fitTouched, seenFit, undoFit, FIT, inTheWay, sortUndo, noteSplit, splitParts, splitTouched, seenSplit, undoSplit, refitSplits } from '../lib/fitDay.js'
 import FitNote, { MoveHistory } from './FitNote.jsx'
@@ -1948,14 +1948,16 @@ export default function Today({ putOnTask = null, changeFx = null, rateFx = null
   // computer and the phone agree without either having to "apply" it.
   {
     const woke = firstUseOn(appUse, new Date(dateKey + 'T00:00:00').getTime())
+    // A morning Bloom made later for sleep still follows you when you're up later than that.
+    const forSleep = new Set(templateTodosAll.filter(o => moved[o.id] != null && movedForSleep(timeOverrides, o.id)).map(o => o.id))
     if (woke != null) {
-      arrivalShift = wakeShifts(templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null, fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
+      arrivalShift = wakeShifts(templateTodosAll.map(o => ({ id: o.id, base: forSleep.has(o.id) ? moved[o.id] : o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, moved: moved[o.id] != null && !forSleep.has(o.id), fixed: o.fixed, tag: o.tag, isBlock: !!o.block })),
         Math.round((woke - new Date(dateKey + 'T00:00:00').getTime()) / 60000))
     }
     // …and the morning itself starts when Bloom is opened (lib/morningFit.js).
     // (A block Bloom refilled this morning wasn't moved by you, so it still follows.)
     const refilled = new Set(Object.entries(partHosts).filter(([, h]) => h.auto).flatMap(([id, h]) => [id, ...h.parts.map(p => p.id)]))
-    const spot = (o, base) => ({ id: o.id, title: o.title || o.text, base, at: moved[o.id] ?? arrivalShift[o.id] ?? base, dur: o._dur || o.durationMins || 0, moved: moved[o.id] != null && !refilled.has(o.id), isBlock: !!o.block })
+    const spot = (o, base) => ({ id: o.id, title: o.title || o.text, base, at: (forSleep.has(o.id) ? arrivalShift[o.id] : null) ?? moved[o.id] ?? arrivalShift[o.id] ?? base, dur: o._dur || o.durationMins || 0, moved: moved[o.id] != null && !refilled.has(o.id) && !forSleep.has(o.id), isBlock: !!o.block })
     // Where your phone was at that minute: away from a thing's place, or not known.
     const awayFrom = (loc) => (m) => { const at = dayStart0 + m * 60000, s = (placeStops || []).filter(x => x && !x.trip && x.start <= at && (x.end ?? Infinity) >= at).at(-1); return !!s && !atPlace(s, loc) }
     const opens = appUse.filter(x => x.app === 'Bloom' && x.s >= dayStart0 && x.s < dayStart0 + 86400000).map(x => Math.floor((x.s - dayStart0) / 60000))
@@ -1964,6 +1966,7 @@ export default function Today({ putOnTask = null, changeFx = null, rateFx = null
         ...(Number.isFinite(o.location?.lat) ? { away: awayFrom(o.location) } : {}) })),
       ...todayCommitments.filter(c => c.time).map(c => ({ ...spot(c, hhmmToMins(c.time)), fixed: true, done: !!c.done })),
     ], opens) }
+    for (const id of forSleep) if (arrivalShift[id] != null) delete moved[id]
   }
   // You got to Work at 9:44, not 8:30: what was planned inside Work for the
   // day (Clock In, the thaw, checking email) starts from when you got there,
@@ -6217,7 +6220,7 @@ export default function Today({ putOnTask = null, changeFx = null, rateFx = null
       <div data-testid="bus-evening-sleep" className="offer-sub">
         {tomorrowFirst && busBedMins != null && <>Asleep by {clock(busBedMins)} gives you {hrs(busSleep.mins)} before {tomorrowFirst.title} at {tomorrowFirst.firstLabel}. {busSleep.fallback
           ? `${hrs(busSleep.mins)} is your sleep setting.`
-          : `Your fine days in the last 4 weeks mostly came after ${hrs(busSleep.mins)} or more of sleep.`}</>}
+          : `Your better days in the last 4 weeks came after about ${hrs(busSleep.mins)} of sleep.`}</>}
         {busMargin > 0 && busLoad && <> After your busiest days, your next-day check-ins averaged mood {busLoad.busy.mood} vs {busLoad.rest.mood}, so this leaves 30 minutes free before bed.</>}
       </div>
       <div>

@@ -17,7 +17,8 @@
 //   isBlock:   a time block; auto: an event that only became a block because
 //              something sits inside it
 
-import { BEDTIME_FROM } from './fixed.js'
+import { BEDTIME_FROM, splitRoom } from './fixed.js'
+import { distanceMeters } from './geofence.js'
 
 export const MORNING_FROM = 4 * 60     // nothing before 4 AM counts as the morning
 export const MORNING_UNTIL = 12 * 60   // the wake-up starts before noon
@@ -148,4 +149,72 @@ export function morningOpenShifts(items, opens) {
 // or the event moves, it is checked again.
 export function morningKeepKey(r) {
   return r ? `wake:${r.wake.id}@${r.wake.mins}>${r.event.id}@${r.event.mins}` : null
+}
+
+// ── Sleeping in after a late night ──
+// Vivian (2026-12-29): "approximate the max amount of sleep I need ... adjust my
+// schedule based off of that while setting the alarm and adjusting my morning
+// schedule accordingly". Said at goodnight: when the planned wake-up is sooner
+// than the sleep you need, it and the morning that follows it go later, as far
+// as there's room and no further. Nothing else on the day is moved: the first
+// thing that isn't part of that run (Work, a class, anything put on that day)
+// keeps its time, with the trip there left before it. Never earlier, and never
+// a wake-up you moved yourself.
+//   rows:    that day, as App's scheduledOn gives it
+//   day0:    its midnight (ms); asleep: when you're going to sleep (ms)
+//   need:    minutes of sleep needed
+//   shifts:  that day's moved times ({ id: minutes })
+//   lengthOf(id) → how long it really takes you, when that's known
+//   trips:   usualTrips() (lib/leaveTimes.js)
+// → { id, from, to, at (ms), sleep (minutes), shifts: the day's moved times with these in } or null
+export const LATER_LEAST = 10
+const TRIP_SAME_M = 150
+export function laterMorning({ rows = [], day0, asleep, need, shifts = {}, lengthOf = () => null, trips = [] } = {}) {
+  if (!Number.isFinite(asleep) || !Number.isFinite(need) || !Number.isFinite(day0)) return null
+  const mins = (ms) => Math.round((ms - day0) / 60000)
+  const list = rows.filter(r => r && Number.isFinite(r.startMs) && !r.removed && !r.cut && !r.canceled && !r.deferred && !r.notDone)
+    .map(r => { const at = mins(r.startMs), dur = Math.max(0, mins(r.endMs) - at); return { ...r, at, dur, end: at + (r.block ? dur : Math.max(dur, lengthOf(r.id) || 0)) } })
+    .sort((a, b) => a.at - b.at)
+  // Inside a time block a task is taken as done ahead of time (`assumed`); that isn't a tick.
+  const can = (r) => r.kind === 'recurring' && !r.fixed && !(r.done && !r.assumed) && !Number.isFinite(shifts[r.id])
+  const wake = list.find(r => !r.block && isWakeUp(r.title) && r.at >= MORNING_FROM && r.at < MORNING_UNTIL)
+  if (!wake || !can(wake) || asleep >= day0 + wake.at * 60000) return null
+  // What runs on from it, as morningRunIn reads it.
+  const run = [wake]; let end = wake.end
+  for (const r of list) {
+    if (r === wake || r.block || r.at < wake.at || !can(r)) continue
+    if (r.at > end + CHAIN_GAP) break
+    run.push(r); end = Math.max(end, r.end)
+  }
+  const around = list.filter(r => r.block && can(r) && r.at >= wake.at - 30 && r.at <= wake.at + CHAIN_GAP && r.end >= wake.at + wake.dur)
+  const known = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
+  const from = run.map(r => r.place).filter(known).at(-1)
+  const near = (a, b) => known(a) && known(b) && distanceMeters(a, b) <= TRIP_SAME_M
+  const travel = (w) => {
+    const spot = (p) => (known(p) ? { key: `${p.lat},${p.lng}`, ...p } : null)
+    const been = known(w.place) ? trips.filter(t => near(t.to, w.place) && (!from || near(t.from, from))).map(t => t.mins) : []
+    return Math.max(splitRoom(spot(from), spot(w.place)), ...been)
+  }
+  // The night's own block (Sleep, begun before the wake-up) isn't in the way.
+  const walls = list.filter(r => !run.includes(r) && !around.includes(r) && r.at >= wake.at)
+  const room = Math.min(MORNING_UNTIL - wake.at, ...walls.map(w => w.at - travel(w) - end))
+  const wanted = Math.ceil((asleep - day0) / 60000 + need - wake.at)
+  const later = Math.floor(Math.min(room, Math.ceil(wanted / 5) * 5) / 5) * 5
+  if (!(later >= LATER_LEAST)) return null
+  const next = { ...shifts }, wall = Math.min(...walls.map(w => w.at))
+  for (const r of [...run, ...around]) { next[r.id] = r.at + later; next[SLEPT + r.id] = r.at + later }
+  // The block around it still ends by the first thing that keeps its time.
+  for (const b of around) if (b.end + later > wall && b.end <= wall) { next['len:' + b.id] = b.dur - later; next['lenok:' + b.id] = 1 }
+  const to = wake.at + later
+  return { id: wake.id, from: wake.at, to, at: day0 + to * 60000, sleep: Math.floor((day0 + to * 60000 - asleep) / 60000), shifts: next }
+}
+// Moved by Bloom for sleep, not by you: a morning later still (up late, or Bloom
+// opened late) goes on moving it. True while it's at the time Bloom gave it.
+const SLEPT = 'slept:'
+export const movedForSleep = (shifts, id) => Number.isFinite(shifts?.[id]) && shifts[SLEPT + id] === shifts[id]
+// Undo: only what is still where Bloom put it goes back; the rest of the day's moves stay.
+export function undoLater(shifts, made, before = {}) {
+  const next = { ...shifts }
+  for (const k of Object.keys(made)) if (made[k] !== before[k] && next[k] === made[k]) { if (k in before) next[k] = before[k]; else delete next[k] }
+  return next
 }

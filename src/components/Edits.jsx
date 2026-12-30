@@ -11,6 +11,17 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-30',
+    summary: 'A late goodnight gives you a later morning, and a later alarm',
+    changes: [
+      'When you say goodnight too late for the sleep you need, Rise and Shine and what runs on from it start later the next morning, as far as there’s room. Work, fixed things and anything put on that day keep their times, with your usual trip left before them.',
+      'The fire says “Up at 7:30 AM”. Tap it to go back to the time you planned, and again for the later one.',
+      'The alarm Shortcut and sleep mode go by the same time. Wake later than that, and the morning still moves with you.',
+      'How much you need is your own setting (8 hours to start) until your better days clearly follow longer nights. It’s in How you’re running → settings → Sleep & evenings.',
+      'The iPhone alarm only changes once the Bloom Alarm Shortcut is made and named there (ALARM.md has the steps).',
+    ],
+  },
+  {
     date: '2026-12-29',
     summary: 'A short drive home is no longer logged as a walk',
     changes: [

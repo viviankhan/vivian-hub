@@ -26,6 +26,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PromptCheckIn, { AskClose, PromptSheet, SleepSheetClose } from './PromptCheckIn.jsx'
 import { MomentSheet, momentValues } from './DayRail.jsx'
 import { savePhotos } from '../lib/photos.js'
+import { learnedSleep } from '../lib/eveningPlan.js'
+import { laterMorning, undoLater } from '../lib/morningFit.js'
 import { nudgeFor, sleepPlan, bodyAskFor, appAskFor, justCheckedIn, automaticMoodAllowed } from '../lib/mind.js'
 import { setSleepPlan, setWakeAlarm } from '../lib/storage.js'
 import { Closet } from './Wardrobe.jsx'
@@ -120,6 +122,7 @@ const unusedFaces = () => { try { return JSON.parse(localStorage.getItem('bloom_
 const NONE = Object.freeze({})
 export function useMindWatch({
   ready, now, todayVisible = true,
+  readShifts = null, saveShifts = null, trips = [], usualLen = () => null,   // a day's moved times, and what the morning takes
   scheduledOn, planVer = null, placeStops = [], placeEvents = [],
   checkins = [], persistCheckins, effects = null, episodes = [], log = [],
   emotionPrefs = null, timeLogs = [], addTimeLog, markDone, markDidnt = null, askedElsewhere = null, persistEpisodes = null, addTask = null, openUntimedOn = null, doneUnlistedOn = null, nightDoneOn = null,
@@ -654,14 +657,16 @@ export function useMindWatch({
     try { navigator.serviceWorker?.addEventListener('message', onMsg) } catch {}
     return () => { try { navigator.serviceWorker?.removeEventListener('message', onMsg) } catch {} }
   }, [])
+  // How much sleep you need (lib/eveningPlan.js learnedSleep): your setting, or what your better days came after.
+  const need = useMemo(() => learnedSleep({ nights, checkins, fallbackHours: rules.sleepNeedHours }), [nights, checkins, rules.sleepNeedHours])
   // When you'd need to be asleep for the coming morning's first thing. Kept
   // on the server too, so the phone can be told while Bloom is closed.
   const needBy = useMemo(() => {
     const scheduledOn = scheduledRef.current
     if (!scheduledOn || !ready) return null
     const date = new Date(now).getHours() >= 12 ? shiftDay(today, 1) : today
-    return sleepPlan({ tasks: scheduledOn(date).filter(t => !t.block), date, needHours: rules.sleepNeedHours })
-  }, [planVer, ready, today, rules.sleepNeedHours, Math.floor(now / 3600000)])   // eslint-disable-line react-hooks/exhaustive-deps
+    return sleepPlan({ tasks: scheduledOn(date).filter(t => !t.block), date, needHours: need.mins / 60 })
+  }, [planVer, ready, today, need.mins, Math.floor(now / 3600000)])   // eslint-disable-line react-hooks/exhaustive-deps
   // When to ask on the night that ends `date`, read from the schedule (lib/goodnight.js sleepAskMs).
   // The blob's "Zzz" can come sooner than that (zzzFromMs).
   const nightPlan = useCallback((date) => {
@@ -1017,8 +1022,18 @@ export function useMindWatch({
     // To the fire: the medal is saved and the day said back there. With sleep mode off, Bloom opens again after "Sleep tight".
     const fire = () => {
       const medal = nightParts.includes('coin'), { badge } = goodnightCoin(normalizeBadge(badges?.[nightDate]), recap)
-      setTold({ date: nightDate, since: Date.now(), badge, medal, choices: recap.choices,
-        shortcut: rules.sleepShortcut, alarm: rules.alarmShortcut && upNext ? { name: rules.alarmShortcut, label: upNext.label } : null })
+      // Later than the sleep you need allows: the morning goes later, as far as there's room, and the alarm with it (lib/morningFit.js laterMorning).
+      const asleepAt = Date.now(), had = readShifts?.(next) || {}
+      const later = readShifts && saveShifts && upNext?.date === next ? laterMorning({ rows, day0: new Date(next + 'T00:00:00').getTime(), asleep: asleepAt, need: need.mins, shifts: had, lengthOf: usualLen, trips }) : null
+      const up = later ? alarmLabel(later.at) : upNext?.label
+      if (later) {
+        saveShifts(next, later.shifts)
+        pushUndo?.(`Your morning starts at ${up}, for ${careHm(later.sleep)} of sleep`, () => saveShifts(next, undoLater(readShifts(next), later.shifts, had)), { sentence: true })
+      }
+      setTold({ date: nightDate, since: asleepAt, badge, medal, choices: recap.choices, up: later ? up : '',
+        // A tap on that time puts the morning back as planned, and another makes it later again.
+        swap: later ? (back) => { const day = readShifts(next); saveShifts(next, back ? undoLater(day, later.shifts, had) : { ...day, ...Object.fromEntries(Object.entries(later.shifts).filter(([k, v]) => had[k] !== v)) }); const t = back ? upNext.label : up; setTold(x => x && ({ ...x, up: t, back, alarm: x.alarm && { ...x.alarm, label: t } })) } : null,
+        shortcut: rules.sleepShortcut, alarm: rules.alarmShortcut && upNext ? { name: rules.alarmShortcut, label: up } : null })
       if (medal) saveBadge(nightDate, badge)
       markAnswered([...(medal ? [] : [`goodnight:${nightDate}`]), ...(sleeps ? [`asleep:${nightDate}`] : [])]); closeBedtime()
     }
@@ -1243,7 +1258,7 @@ export function useMindWatch({
       onLastfm={(patch) => saveMind(m => ('lb' in patch ? { ...m, listenbrainz: { user: patch.lb } } : { ...m, lastfm: { ...(m.lastfm || {}), ...patch } }))}
       phases={mind.phases} fixes={mind.nightFix || {}} nights={nights} onNightFix={saveNightFix} onPhase={setPhase}
       onRules={(patch) => saveMind(m => ({ ...m, rules: { ...m.rules, ...patch } }))}
-      you={mind.you} liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} />
+      you={mind.you} liftLines={mind.liftLines} onLiftLines={(v) => saveMind(m => ({ ...m, liftLines: v }))} nextWake={upNext} need={need} />
   </>) : null
   // What the blob on Today needs to show its "Zzz" thought: the night that is due and how to start it.
   // `due` is when the thought shows. It is never a button in the blob's menu; sooner than that, goodnight opens from Settings.
@@ -1701,7 +1716,7 @@ const stateWord = (s) => STATE_WORDS[s] || STATE_WORDS.unknown
 // A reason, cut to chip length: the bracketed detail and lead-in words go (the full sentence is the chip's title).
 const shortWhy = (t) => String(t).replace(/\s*\([^)]*\)\s*$/, '').replace(/^You logged /, '').replace(/^Played /, '')
 
-function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], feelChoices = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, you = null, liftLines = null, onLiftLines, nextWake = null }) {
+function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = [], web = {}, webSource = null, onWebSource, music = {}, songTags = {}, songFeels = [], feelChoices = [], onTagSong, lastfm, musicNote, onSyncMusic, onLastfm, phases = {}, fixes = {}, nights = [], onNightFix, onPhase, onRules, you = null, liftLines = null, onLiftLines, need = null, nextWake = null }) {
   const [open, setOpen_] = useState(() => { try { return localStorage.getItem('bloom_mind_open') === '1' } catch { return false } })
   const setOpen = (v) => { setOpen_(v); try { localStorage.setItem('bloom_mind_open', v ? '1' : '0') } catch {} }
   const [settings, setSettings] = useState(false)
@@ -1824,7 +1839,7 @@ function MindCard({ read, days, today, lastNight, usualBed, rules, sessions = []
             {details && (!musicOn || !webSource) && <button type="button" className="mind-ghost" data-testid="music-connect" onClick={() => { setSettings(!musicOn ? 'music' : 'web') }}>＋ Connect {[!musicOn && 'music', !webSource && 'websites'].filter(Boolean).join(' · ')}</button>}
             {<button type="button" className="mind-ghost icon" data-testid="mind-settings" aria-label={settings ? 'Hide settings' : 'Settings'} aria-expanded={settings} onClick={() => setSettings(v => !v)}><InlineIcon id="settings" /> Settings</button>}
           </div>
-          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} nextWake={nextWake} you={you} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
+          {settings && <MindSettings focus={settings} rules={rules} onRules={onRules} need={need} nextWake={nextWake} you={you} liftLines={liftLines} onLiftLines={onLiftLines} lastfm={lastfm} musicNote={musicNote} onSyncMusic={onSyncMusic} onLastfm={onLastfm} webSource={webSource} onWebSource={onWebSource} />}
         </div>
       )}
     </section>
@@ -1921,7 +1936,7 @@ function AlarmSettings({ rules, onRules, nextWake }) {
   </>)
 }
 
-function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
+function MindSettings({ rules, onRules, need = null, nextWake = null, you = null, liftLines = null, onLiftLines, lastfm, musicNote, onSyncMusic, onLastfm, webSource, onWebSource, focus = null }) {
   const [open, setOpen] = useState(typeof focus === 'string' ? focus : null)
   const panel = useRef(null)
   useEffect(() => {
@@ -1970,6 +1985,7 @@ function MindSettings({ rules, onRules, nextWake = null, you = null, liftLines =
           <span>Sleep I need (hours)</span>
           <input type="number" min="4" max="12" value={rules.sleepNeedHours} onChange={e => onRules({ sleepNeedHours: Number(e.target.value) || 8 })} />
         </label>
+        <p className="mind-note" data-testid="ms-need">{need?.fallback === false ? `Bloom goes by ${careHm(need.mins)}: what came before your better days in the last 4 weeks.` : 'Bloom goes by this until your better days clearly follow longer nights.'} Say goodnight too late for that much, and it starts your morning later, as far as there’s room before Work or anything else on.</p>
       </Section>
 
       <Section id="places" open={open} onOpen={go} testid="ms-places" title="Places & study" summary={rules.logPlaces ? 'Logging places' : 'Places off'}>

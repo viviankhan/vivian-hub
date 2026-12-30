@@ -55,6 +55,7 @@ import { splitMins } from './lib/fitDay.js'
 import { stepOnDay, stepDates, tickedWithIt, tickedByHand } from './lib/stepList.js'
 import { insideIds, nestedWithLast } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
+import { usualTotalMins } from './lib/stepTimer.js'
 import { medsToMark } from './lib/medName.js'
 import { coverageOf } from './lib/coverage.js'
 import { withLast, waits } from './lib/fromLast.js'
@@ -1505,6 +1506,10 @@ export default function App() {
     try { window.dispatchEvent(new Event(DAY_MOVES_EVENT)); window.dispatchEvent(new Event('bloom-day-edits')) } catch {}
   }, [])
   const [opening, setOpening] = useState(0)
+  // How long a task's steps really take you, added up (lib/stepTimer.js), once each has been timed.
+  const stepRuns = useRef([])
+  useEffect(() => { if (!loading) getStepTimes().then(v => { stepRuns.current = v.runs }).catch(() => {}) }, [loading, opening])
+  const usualLen = useCallback((id) => { const t = recurringTasksEnriched.find(x => x.id === id); return t?.subtasks?.length ? usualTotalMins(stepRuns.current, id, t.subtasks) : null }, [recurringTasksEnriched])
   useEffect(() => {
     const h = () => { if (!document.hidden) setOpening(n => n + 1) }
     document.addEventListener('visibilitychange', h)
@@ -3491,6 +3496,7 @@ export default function App() {
     checkins: wlCheckins, persistCheckins: persistWlCheckins,
     effects: wlEffects, episodes: wlEpisodes, persistEpisodes: persistWlEpisodes, log,
     persistEffects: persistWlEffects, persistEmotionPrefs: persistWlEmotions, game: wlGame, persistGame: persistWlGame,
+    readShifts, saveShifts, trips, usualLen,
     addTask: (c) => addCommitment(c, { silent: true }), openUntimedOn, doneUnlistedOn, nightDoneOn,
     emotionPrefs: wlEmotions, timeLogs, addTimeLog: addTimeLog,
     // "It did happen": tick it, the same as tapping its circle on the timeline.
