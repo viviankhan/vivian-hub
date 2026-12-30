@@ -412,6 +412,12 @@ export function setExtraReminders(source, list) {
 // again every few minutes while it's still so; after HOLD_FOR_MS without a word
 // (Bloom put away mid-task) the hold lapses, and the plan speaks again.
 export const HOLD_FOR_MS = 15 * 60 * 1000
+// How far ahead the hold reaches. The cloud queue is written once and can't lapse
+// by itself when Bloom is put away: with a task that has no end running and Bloom
+// closed, nothing unpinned was queued for the rest of that day (found 2026-12-30).
+// So what starts this far off or more keeps its alerts; while Bloom is open the
+// queue is rewritten every few minutes, and holds it once it's near.
+export const HOLD_REACH_MS = 2 * 60 * 60 * 1000
 let underWay = null
 export function setUnderWay(u) {
   const next = u && u.id && u.date && Number.isFinite(u.start) ? { id: u.id, date: u.date, start: u.start, at: Date.now() } : null
@@ -426,6 +432,7 @@ function heldBack({ id, date, time, fixed }, now) {
   if (!underWay || now - underWay.at >= HOLD_FOR_MS || date !== underWay.date) return false
   if (id === underWay.id) return true
   if (fixed || !time) return false
+  if (toEpoch(date, time) - now >= HOLD_REACH_MS) return false
   const [h, m] = String(time).split(':').map(Number)
   return Number.isFinite(h) && h * 60 + (m || 0) > underWay.start
 }

@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-30',
+    summary: 'A running task no longer holds back the whole evening’s reminders',
+    changes: [
+      'If you started something with no end time and closed Bloom, the reminders for everything after it that day never went out. Now only what’s in the next two hours waits.',
+      'Your reminder settings are the same.',
+    ],
+  },
+  {
+    date: '2026-12-30',
     summary: 'Sleep is only compared with how you felt after it',
     changes: [
       'Something you rated at 12:30 AM has the new day’s date, so Bloom could read it as how you felt after sleep you hadn’t had yet. Now it doesn’t.',

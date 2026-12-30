@@ -291,6 +291,23 @@ NOW = at(7, 5) + N.HOLD_FOR_MS
 ok('a quarter of an hour with no word from Today: the plan speaks again', N.buildScheduledPushes([], [], [walk('08:00')]).length === 1)
 N.setUnderWay(null)
 
+// A task with no end is started in the afternoon, then Bloom is closed.
+console.log('\n— a task with no end is running when Bloom is closed —')
+reset([0])
+NOW = at(16, 43)
+N.setUnderWay({ id: 'c-errand', date: DAY, start: 16 * 60 + 43 })
+const evening = { id: `rec:r-evening@${DAY}`, leadId: 'r-evening', date: DAY, time: '21:30', text: 'Evening task', durationMins: 5, fixed: false, arrive: { place: { lat: 44, lng: -92, radius: 100, name: 'Home' } } }
+const errand = { id: 'c-errand', text: 'Errand', date: DAY, time: '16:43', durationMins: null, fixed: false }
+const walk2 = (time) => ({ id: `rec:r-wind@${DAY}`, leadId: 'r-wind', date: DAY, time, text: 'Wind down', durationMins: 130, arrive: null, fixed: false })
+const nightQueue = N.buildScheduledPushes([], [errand], [walk('17:30'), walk2('21:35'), evening])
+ok('tonight\'s arrival reminder is still queued, at their time and on getting there', nightQueue.filter(q => /r-evening/.test(q.tag)).length === 2)
+ok('and so is Wind down', nightQueue.some(q => /r-wind/.test(q.tag)))
+ok('what comes soon after it still waits', !nightQueue.some(q => /r-walk/.test(q.tag)))
+NOW = at(19, 45)
+N.setUnderWay({ id: 'c-errand', date: DAY, start: 16 * 60 + 43 })
+ok('still at it with Bloom open near the time: held', !N.buildScheduledPushes([], [errand], [evening]).some(q => /r-evening/.test(q.tag)))
+N.setUnderWay(null)
+
 unlinkSync(shimPath)
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)
