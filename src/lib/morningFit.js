@@ -17,7 +17,7 @@
 //   isBlock:   a time block; auto: an event that only became a block because
 //              something sits inside it
 
-import { BEDTIME_FROM, splitRoom } from './fixed.js'
+import { BEDTIME_FROM, splitRoom, stepAround } from './fixed.js'
 import { distanceMeters } from './geofence.js'
 
 export const MORNING_FROM = 4 * 60     // nothing before 4 AM counts as the morning
@@ -166,10 +166,19 @@ export function morningKeepKey(r) {
 //   shifts:  that day's moved times ({ id: minutes })
 //   lengthOf(id) → how long it really takes you, when that's known
 //   trips:   usualTrips() (lib/leaveTimes.js)
+//   latest:  the latest you want to be up, minutes past midnight (null: no limit). Vivian
+//            (2026-12-30): "I feel bad if I don't wake up around 7:30 the latest".
+// But "extreme lack of sleep means that I get pushed to the minimum time needed
+// before my first fixed task" (2026-12-30). So when even that wake-up leaves
+// less than VERY_SHORT, the latest time doesn't count, and only what is fixed or put
+// on that day is in the way. The rest of the day slides by as much, the way it does
+// when you sleep in (lib/fixed.js), and what lands on something fixed goes after it.
 // → { id, from, to, at (ms), sleep (minutes), shifts: the day's moved times with these in } or null
 export const LATER_LEAST = 10
+export const VERY_SHORT = 5 * 60 // the same "short night" as lib/mind.js
+const MOST_LATER = 240            // as wakeShifts: more than this isn't a lie-in
 const TRIP_SAME_M = 150
-export function laterMorning({ rows = [], day0, asleep, need, shifts = {}, lengthOf = () => null, trips = [] } = {}) {
+export function laterMorning({ rows = [], day0, asleep, need, shifts = {}, lengthOf = () => null, trips = [], latest = null } = {}) {
   if (!Number.isFinite(asleep) || !Number.isFinite(need) || !Number.isFinite(day0)) return null
   const mins = (ms) => Math.round((ms - day0) / 60000)
   const list = rows.filter(r => r && Number.isFinite(r.startMs) && !r.removed && !r.cut && !r.canceled && !r.deferred && !r.notDone)
@@ -191,20 +200,35 @@ export function laterMorning({ rows = [], day0, asleep, need, shifts = {}, lengt
   const from = run.map(r => r.place).filter(known).at(-1)
   const near = (a, b) => known(a) && known(b) && distanceMeters(a, b) <= TRIP_SAME_M
   const travel = (w) => {
+    // A meeting with no place of its own, inside Work: the trip is to Work.
+    const place = known(w.place) ? w.place : list.find(b => b.block && b !== w && known(b.place) && b.at <= w.at && b.end > w.at)?.place
     const spot = (p) => (known(p) ? { key: `${p.lat},${p.lng}`, ...p } : null)
-    const been = known(w.place) ? trips.filter(t => near(t.to, w.place) && (!from || near(t.from, from))).map(t => t.mins) : []
-    return Math.max(splitRoom(spot(from), spot(w.place)), ...been)
+    const been = known(place) ? trips.filter(t => near(t.to, place) && (!from || near(t.from, from))).map(t => t.mins) : []
+    return Math.max(splitRoom(spot(from), spot(place)), ...been)
   }
   // The night's own block (Sleep, begun before the wake-up) isn't in the way.
   const walls = list.filter(r => !run.includes(r) && !around.includes(r) && r.at >= wake.at)
-  const room = Math.min(MORNING_UNTIL - wake.at, ...walls.map(w => w.at - travel(w) - end))
+  const roomTo = (until, ws) => Math.min(until - wake.at, ...ws.map(w => w.at - travel(w) - end))
   const wanted = Math.ceil((asleep - day0) / 60000 + need - wake.at)
-  const later = Math.floor(Math.min(room, Math.ceil(wanted / 5) * 5) / 5) * 5
+  const fit = (room) => Math.floor(Math.min(room, Math.ceil(wanted / 5) * 5) / 5) * 5
+  let later = fit(roomTo(latest ?? MORNING_UNTIL, walls)), slid = {}
+  if (day0 + (wake.at + Math.max(0, later)) * 60000 - asleep < VERY_SHORT * 60000) {
+    const firm = walls.filter(r => !r.dose && !can(r))
+    const most = fit(Math.min(MOST_LATER, roomTo(MORNING_UNTIL, firm)))
+    if (most > Math.max(0, later)) {
+      later = most
+      const rest = walls.filter(r => can(r) && r.at < BEDTIME_FROM && r.at + later < 24 * 60)
+      // Work starts no later than the fixed meeting inside it.
+      const slideTo = (r) => Math.min(r.at + later, ...(r.block ? firm.filter(f => f.at >= r.at && f.at < r.end).map(f => f.at) : []))
+      slid = stepAround(Object.fromEntries(rest.map(r => [r.id, slideTo(r)])), rest.map(r => ({ id: r.id, dur: r.dur, isBlock: r.block })), firm.filter(r => !r.block).map(r => ({ start: r.at, end: r.at + r.dur })))
+    }
+  }
   if (!(later >= LATER_LEAST)) return null
-  const next = { ...shifts }, wall = Math.min(...walls.map(w => w.at))
+  const next = { ...shifts }, wall = Math.min(...walls.map(w => slid[w.id] ?? w.at))
+  for (const [id, m] of Object.entries(slid)) { next[id] = m; next[SLEPT + id] = m }
   for (const r of [...run, ...around]) { next[r.id] = r.at + later; next[SLEPT + r.id] = r.at + later }
   // The block around it still ends by the first thing that keeps its time.
-  for (const b of around) if (b.end + later > wall && b.end <= wall) { next['len:' + b.id] = b.dur - later; next['lenok:' + b.id] = 1 }
+  for (const b of around) if (b.end + later > wall && b.end <= wall) { next['len:' + b.id] = wall - (b.at + later); next['lenok:' + b.id] = 1 }
   const to = wake.at + later
   return { id: wake.id, from: wake.at, to, at: day0 + to * 60000, sleep: Math.floor((day0 + to * 60000 - asleep) / 60000), shifts: next }
 }

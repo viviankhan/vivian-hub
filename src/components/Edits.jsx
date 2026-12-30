@@ -22,6 +22,26 @@ const EDIT_LOG = [
   },
   {
     date: '2026-12-30',
+    summary: 'The coin jar stays full until you say goodnight',
+    changes: [
+      'The jar used to empty at midnight. Now it keeps the day’s coins until you say goodnight, however late that is. The finished tasks behind it stay too.',
+      'Anything you finish for the new day before then drops in after goodnight.',
+      'If you never say goodnight, the new day’s jar starts when you wake.',
+    ],
+  },
+  {
+    date: '2026-12-30',
+    summary: 'A later morning stops at 7:30, unless you’ve barely slept',
+    changes: [
+      'After a late goodnight, Bloom starts your morning later, but no later than 7:30 AM, weekends and days off too.',
+      'When even that leaves less than 5 hours of sleep, it goes as late as it can and still leave time to get ready and get there before your first fixed task, up to 4 hours later. Everything not marked fixed, Work included, moves with it.',
+      '“Zzz” stays by the blob until an hour before you’d wake. It used to go away 3 hours after bedtime, so on the latest nights there was no goodnight to say.',
+      'A morning you move yourself stays where you put it, and a tap on “Up at” at the fire still puts it back.',
+      'The time is “Up by, after a late night” in How you’re running → settings → Sleep & evenings.',
+    ],
+  },
+  {
+    date: '2026-12-30',
     summary: 'A late goodnight gives you a later morning, and a later alarm',
     changes: [
       'When you say goodnight too late for the sleep you need, Rise and Shine and what runs on from it start later the next morning, as far as there’s room. Work, fixed things and anything put on that day keep their times, with your usual trip left before them.',

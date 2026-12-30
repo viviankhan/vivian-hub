@@ -369,6 +369,7 @@ remembering these selections and applying them to similar events", and "it only 
 
 Then (2026-12-27), of finished tasks still sitting in the Anytime list at the top: "Those completed anytime tasks should go behind the jar at the bottom". So today's go under the jar's canvas (`useBehindJar` in
 `Ground.jsx`), as the same rows; they can sink into the snow, "Selecting the list of tasks Pops out", centered ("Center it smh"), and there a tap edits one. "The jar should be in front of the tasks": out or not, the list never covers the jar. Then: "the jar is higher up" with the box behind it, so the ground under the jar always comes up to `HIGH`. "Didn't get to it" ones stay in the list, and so do another day's, as the jar is today's.
+Then (2026-12-30), of it empty at 12:33 AM: "That jar should stay full until I do the goodnight thing". So past midnight the jar is still the day before's, until its goodnight is said or, with none, until she wakes (`jarDay` in `src/lib/goodnight.js`).
 
 Then (2026-12-27): "The jar itself needs better snow and water or weather physics. The weather can get in the jar. Leaves during fall and petals in the spring can accumulate over time". So what falls over the jar goes in it (`jarWeather.js`), how much is
 there comes from what really fell and the time of year (`src/lib/ground.js`), and nothing in it ever hides all the coins. And of the box of finished tasks when it's out: "layered in front" "Of everything".
@@ -412,7 +413,9 @@ should be my 'start now?' And then enter focus mode for that." The last page is 
 
 Vivian (2026-12-29): "It'd be awesome if bloom could approximate the max amount of sleep I need get to best tackle the day and adjust my schedule based off of that while setting the alarm and adjusting my morning
 schedule accordingly". So a goodnight said too late for the sleep she needs moves the wake-up and what runs on from it later (`laterMorning` in `morningFit.js`), and the alarm reads the same time. Claude asked whether Work could slide and whether the
-evening could move earlier; she closed the question, so Claude chose the careful side of both: Work and everything outside that run keep their times, and the evening isn't touched. Those two are still hers to say.
+evening could move earlier; she closed the question, so Claude chose the careful side of both, but for a very short night (below): Work and everything outside that run keep their times, and the evening isn't touched. Those two are still hers to say.
+Then (2026-12-30): "I feel bad if I don't wake up around 7:30 the latest". So Bloom doesn't plan a wake-up past that, on any day (`latestWake` in `mind.js`, in Sleep & evenings). Then: "extreme lack of sleep means that I get pushed to the minimum time needed before my first fixed task", "Unless I specify
+otherwise". So when 7:30 still leaves under 5 hours (Claude's number), only fixed things and what's put on that day hold it, and the rest, Work too unless it's marked fixed, slides with it. What she moved herself always wins.
 The need is her setting until her nights show otherwise by the test Insights uses (`learnedSleep`): short nights before most days don't mean she needs little.
 
 ## Bedtime and meds

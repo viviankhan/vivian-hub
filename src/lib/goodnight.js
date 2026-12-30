@@ -32,7 +32,7 @@ export function sleepClock(wake) {
   const t = (((h * 60 + m - SLEEP_BEFORE_WAKE_MIN) % 1440) + 1440) % 1440
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
 }
-// Open Bloom up to this long after bedtime and the goodnight is still there.
+// Open Bloom up to this long after bedtime and the goodnight is still there (longer when your waking time is known: goodnightDue).
 export const GOODNIGHT_OPEN_MIN = 180
 // No bedtime until you set one: Bloom doesn't guess when you go to bed.
 const HHMM = /^\d{1,2}:\d{2}$/
@@ -167,9 +167,20 @@ export function goodnightDue({ now = Date.now(), bedtime = '', seen = () => fals
     const known = bedMs != null && Number.isFinite(at), near = known ? at - NEAR_BED_MIN * MIN : atHour(date, 20)
     if (ready && now >= near && now < (wakeOn(shiftDay(date, 1)) ?? atHour(date, 30)) && ready(date)) return seen(date) ? null : { date, at: known ? Math.min(at, now) : now, bedMs: known ? bedMs : now }
     if (!Number.isFinite(bedMs)) continue
-    if (now >= at && now < bedMs + GOODNIGHT_OPEN_MIN * MIN) return seen(date) ? null : { date, at, bedMs }
+    // Still up long after that: it stays until an hour before you'd wake, as the later morning after a very short night is made there.
+    const until = Math.max(bedMs + GOODNIGHT_OPEN_MIN * MIN, (wakeOn(shiftDay(date, 1)) ?? 0) - 60 * MIN)
+    if (now >= at && now < until) return seen(date) ? null : { date, at, bedMs }
   }
   return null
+}
+
+// Whose coins are in the jar at the bottom of Today. Vivian (2026-12-30), of it empty at
+// 12:33 AM: "That jar should stay full until I do the goodnight thing". So past midnight it
+// is still the day before's until that goodnight is said (seen). With none said, the new
+// day's starts at good morning or when you wake (wakeOn → ms; 6 AM when that isn't known).
+export function jarDay({ now = Date.now(), seen = () => false, mornings = {}, wakeOn = () => null } = {}) {
+  const today = dayKeyOf(now), before = shiftDay(today, -1)
+  return seen(before) || mornings[today] || now >= (wakeOn(today) ?? atHour(today, 6)) ? today : before
 }
 
 // The goodnights still ahead, for the notification queue: [{ date, at }].

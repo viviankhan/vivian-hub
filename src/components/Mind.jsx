@@ -79,7 +79,7 @@ import { fetchGenres, genreDays, mergeGenreDays } from '../lib/genres.js'
 import { mealGaps, isMealTitle } from '../lib/meals.js'
 import { walkName, loggedTitle, plannedWalk } from '../lib/walkName.js'
 import { dayFacts, roughStretch, easierDay, careFor, carePushes, weekView, isHunger, MEALS as CARE_MEALS, hmText as careHm, saysNotYet, addMeal, mealTexts, slotAt as foodSlotFor } from '../lib/care.js'
-import { asleepNow, campOpen, goodnightCoin, morningReady, wakeFor, goodnightDue, zzzFromMs, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
+import { asleepNow, campOpen, goodnightCoin, morningReady, wakeFor, goodnightDue, jarDay, zzzFromMs, nightReminders, sleepClock, sleepAskMs, nextWake, alarmLabel, shortcutRunLink, dayRecap, normalizeBadge, liftPrompt, parseLiftReply, liftLineCount, normalizeLiftLines } from '../lib/goodnight.js'
 import { setExtraReminders } from '../lib/notifications.js'
 import { confidentGlyph } from '../lib/glyphs.jsx'
 import { coinsFrom, jarOf, totalOf, usualTotal, worthKey } from '../lib/coinJar.js'
@@ -733,8 +733,9 @@ export function useMindWatch({
   const [naming, setNaming] = useState(false)
   const badges = mind?.badges
   const nightSeen = useCallback((date) => !!(mind?.badges || {})[date] || `goodnight:${date}` in (mind?.answered || {}), [mind?.badges, mind?.answered])
+  const wakesOn = (date) => wakeFor({ ...nightPlan(shiftDay(date, -1)), date })?.at ?? null
   const nightDue = useMemo(() => (mind && rules.goodnight ? goodnightDue({ now, askAt, fromAt: (date) => zzzFromMs(nightPlan(date)), seen: nightSeen,
-    ready: ready && nightDoneOn ? (date) => nightDoneOn(date, now) : null, wakeOn: (date) => wakeFor({ ...nightPlan(shiftDay(date, -1)), date })?.at ?? null }) : null), [mind, rules.goodnight, askAt, nightPlan, ready, nightDoneOn, now, nightSeen])
+    ready: ready && nightDoneOn ? (date) => nightDoneOn(date, now) : null, wakeOn: wakesOn }) : null), [mind, rules.goodnight, askAt, nightPlan, ready, nightDoneOn, now, nightSeen])
   // Asked for from settings: the day that is ending (before 5 AM that is still yesterday).
   const nightDate = nightBegun || nightDue?.date || (nightForced ? (new Date(now).getHours() < 5 ? shiftDay(today, -1) : today) : null)
   // The day said back, as it stands now (lib/goodnight.js dayRecap). Time blocks
@@ -767,10 +768,12 @@ export function useMindWatch({
   }
   const coinsOn = (date) => coinsFrom(doneOn(date), { hers: mind?.worth, goal: (t) => (goals?.length ? goals.findIndex(g => g.id === matchGoal({ title: t.title }, goals)) : -1) })
   const usual = useMemo(() => (mind && ready ? usualTotal(Array.from({ length: 21 }, (_, i) => totalOf(coinsOn(shiftDay(today, -1 - i))))) : null), [today, ready, !!mind, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
+  // The day before's until its goodnight is said, however late that is (lib/goodnight.js jarDay).
+  const jarDate = useMemo(() => jarDay({ now, seen: nightSeen, mornings: mind?.mornings, wakeOn: wakesOn }), [Math.floor(now / 60000), today, nightSeen, mind?.mornings, nightPlan])   // eslint-disable-line react-hooks/exhaustive-deps
   const jarNow = useMemo(() => {
     if (usual == null) return null
-    return { ...jarOf(coinsOn(today), usual), date: today }
-  }, [usual, today, planVer, doneUnlistedOn, scheduledOn, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
+    return { ...jarOf(coinsOn(jarDate), usual), date: jarDate }
+  }, [usual, jarDate, planVer, doneUnlistedOn, scheduledOn, mind?.worth, goals])   // eslint-disable-line react-hooks/exhaustive-deps
   const jar = useMemo(() => jarNow && { ...jarNow, onWorth: (title, n) => saveMind(m => ({ ...m, worth: { ...(m.worth || {}), [worthKey(title)]: n } })) }, [jarNow, saveMind])
   const recap = useMemo(() => (nightDate && mind ? recapFor(nightDate) : null),
     [nightDate, !!mind, mind?.liftLines, planVer, askAt, checkins, timeLogs, log, Math.floor(now / 60000)])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -1024,7 +1027,7 @@ export function useMindWatch({
       const medal = nightParts.includes('coin'), { badge } = goodnightCoin(normalizeBadge(badges?.[nightDate]), recap)
       // Later than the sleep you need allows: the morning goes later, as far as there's room, and the alarm with it (lib/morningFit.js laterMorning).
       const asleepAt = Date.now(), had = readShifts?.(next) || {}
-      const later = readShifts && saveShifts && upNext?.date === next ? laterMorning({ rows, day0: new Date(next + 'T00:00:00').getTime(), asleep: asleepAt, need: need.mins, shifts: had, lengthOf: usualLen, trips }) : null
+      const later = readShifts && saveShifts && upNext?.date === next ? laterMorning({ rows, day0: new Date(next + 'T00:00:00').getTime(), asleep: asleepAt, need: need.mins, shifts: had, lengthOf: usualLen, trips, latest: rules.latestWake ? clockOffsetMins(rules.latestWake) : null }) : null
       const up = later ? alarmLabel(later.at) : upNext?.label
       if (later) {
         saveShifts(next, later.shifts)
@@ -1985,7 +1988,11 @@ function MindSettings({ rules, onRules, need = null, nextWake = null, you = null
           <span>Sleep I need (hours)</span>
           <input type="number" min="4" max="12" value={rules.sleepNeedHours} onChange={e => onRules({ sleepNeedHours: Number(e.target.value) || 8 })} />
         </label>
-        <p className="mind-note" data-testid="ms-need">{need?.fallback === false ? `Bloom goes by ${careHm(need.mins)}: what came before your better days in the last 4 weeks.` : 'Bloom goes by this until your better days clearly follow longer nights.'} Say goodnight too late for that much, and it starts your morning later, as far as there’s room before Work or anything else on.</p>
+        <p className="mind-note" data-testid="ms-need">{need?.fallback === false ? `Bloom goes by ${careHm(need.mins)}: what came before your better days in the last 4 weeks.` : 'Bloom goes by this until your better days clearly follow longer nights.'} Say goodnight too late for that much, and it starts your morning later, as far as there’s room before Work or anything else on, and never past the time below. If that still leaves less than 5 hours, it goes as late as your first fixed task allows, and the rest of the day moves with it. A morning you move yourself stays where you put it.</p>
+        <label className="mind-field">
+          <span>Up by, after a late night</span>
+          <TimeField className="mind-time" value={rules.latestWake} data-testid="ms-latest" onChange={v => v && onRules({ latestWake: v })} style={{ width: 120, margin: 0 }} />
+        </label>
       </Section>
 
       <Section id="places" open={open} onOpen={go} testid="ms-places" title="Places & study" summary={rules.logPlaces ? 'Logging places' : 'Places off'}>

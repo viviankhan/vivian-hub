@@ -44,6 +44,7 @@ export const DEFAULT_MIND_RULES = {
   logPlaces: true,
   goodnight: true,           // Bloom asks to go to sleep 8½ hours before you wake: a check-in, a recap, a goodnight (lib/goodnight.js)
   wakeTime: '',              // when you wake. Unset until you pick one; nothing is shown or sent before that
+  latestWake: '07:30',       // a late goodnight never plans a wake-up past this (lib/morningFit.js laterMorning)
   sleepShortcut: '',         // the name of a Shortcut on the phone that Bloom opens after goodnight (blank: none)
   alarmShortcut: '',         // the name of a Shortcut that sets the iPhone alarm; Bloom hands it the wake time (blank: none)
   readyMins: 60,             // time to get ready: the alarm is this long before the morning's first thing
@@ -74,6 +75,7 @@ export function normalizeMind(blob) {
       logPlaces: r.logPlaces !== false,
       goodnight: r.goodnight !== false,
       wakeTime: hhmm(r.wakeTime, DEFAULT_MIND_RULES.wakeTime),
+      latestWake: hhmm(r.latestWake, DEFAULT_MIND_RULES.latestWake),
       sleepShortcut: String(r.sleepShortcut || '').trim().slice(0, 60),
       alarmShortcut: String(r.alarmShortcut || '').trim().slice(0, 60),
       readyMins: num(r.readyMins, 0, 180, DEFAULT_MIND_RULES.readyMins),
