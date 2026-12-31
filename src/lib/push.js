@@ -17,6 +17,7 @@
 
 import { supabase, isUsingSupabase, stableSignature } from './storage.js'
 import { buildScheduledPushes } from './notifications.js'
+import { readTable } from './paging.js'
 
 // The VAPID public key identifies our push sender. It is NOT a secret (it ships
 // to every browser), so it can live in the code; an env var can override it.
@@ -139,7 +140,7 @@ export async function ensureBackgroundPush() {
 // so deleted/rescheduled items don't linger. No-op unless background push is on.
 // Debounced form of syncScheduledPushes. The App re-runs the reminder sync on
 // every task/event edit; each run rewrites this device's whole future push
-// queue (a delete + bulk upsert). A burst of edits therefore hammered the DB
+// queue (a bulk upsert, then clearing what's gone). A burst of edits therefore hammered the DB
 // with full-queue rewrites. Collapsing them into one write after the edits
 // settle is strictly safe — the sync is idempotent, it always replaces the
 // entire future queue — and cuts that write IO sharply.
@@ -154,7 +155,7 @@ export function syncScheduledPushesDebounced(events, commitments, recurring = []
 }
 
 // Signature of the future queue we last successfully wrote this session, so a
-// rebuild that comes out identical can skip the delete+upsert entirely. Starts
+// rebuild that comes out identical can skip the write entirely. Starts
 // null on each load, so the queue is still authoritatively re-asserted once per
 // session before dedup kicks in.
 let lastQueueSig = null
@@ -163,7 +164,7 @@ export async function syncScheduledPushes(events, commitments, recurring = []) {
   const id = deviceId()
   const rows = buildScheduledPushes(events, commitments, recurring)
     .map(r => ({ ...r, device_id: id, sent: false }))
-  // Skip the whole delete+upsert when the queue we'd write is identical to the
+  // Skip the whole write when the queue we'd write is identical to the
   // one we last wrote. The App re-runs the reminder sync on every task/event/
   // meta edit, but most edits don't change the timed-reminder set at all
   // (checking off an un-timed task, editing notes, a foreground resync) —
@@ -172,21 +173,48 @@ export async function syncScheduledPushes(events, commitments, recurring = []) {
   // identical rewrite leaves the DB in exactly the same state.
   const sig = stableSignature(JSON.stringify(rows))
   if (sig === lastQueueSig) return
-  const nowISO = new Date().toISOString()
+  // One write at a time, or the clearing up at the end of one could take away what
+  // the next one just saved. Of those waiting, only the newest runs.
+  const turn = ++queueTurn
+  const before = queueWriting
+  let finished
+  queueWriting = new Promise(resolve => { finished = resolve })
   try {
-    // Clear the still-future queue for this device, then write the current set.
-    // Past-but-undelivered rows are left alone so a just-due reminder isn't
-    // dropped before the next Edge Function run picks it up.
-    await supabase.from('scheduled_pushes')
-      .delete().eq('device_id', id).eq('sent', false).gt('at', nowISO)
-    if (rows.length) {
-      const { error } = await supabase.from('scheduled_pushes')
-        .upsert(rows, { onConflict: 'device_id,tag' })
-      // Don't record the signature on a failed write, so the next sync retries.
-      if (error) { console.warn('[push] queue reminders failed:', error.message); return }
-    }
-    lastQueueSig = sig
+    await Promise.race([before, new Promise(resolve => setTimeout(resolve, QUEUE_WAIT_MS))])
+    if (turn !== queueTurn || sig === lastQueueSig) return
+    if (await writeQueue(supabase, id, rows)) lastQueueSig = sig
   } catch (e) {
     console.warn('[push] syncScheduledPushes failed:', e)
+  } finally {
+    finished()
   }
+}
+let queueTurn = 0
+let queueWriting = Promise.resolve()
+const QUEUE_WAIT_MS = 20 * 1000
+
+// Save the new queue first, and only then take away what is no longer in it. It
+// used to be the other way round, in two requests: Bloom opened for a few seconds
+// (2026-12-31, 2:02 PM) cleared the queue and was put away before the new one was
+// sent, so nothing at all was queued for that night. Now being cut short leaves at
+// worst an alert that has since moved, until Bloom is next opened.
+// Past-but-undelivered rows are left alone so a just-due reminder isn't dropped
+// before the next Edge Function run picks it up.
+export async function writeQueue(db, deviceId, rows, nowISO = new Date().toISOString()) {
+  if (rows.length) {
+    const { error } = await db.from('scheduled_pushes').upsert(rows, { onConflict: 'device_id,tag' })
+    // Nothing is cleared after a failed write, and the next sync tries again.
+    if (error) { console.warn('[push] queue reminders failed:', error.message); return false }
+  }
+  const queued = await readTable(db, 'scheduled_pushes', { columns: 'tag', order: ['tag'],
+    where: q => q.eq('device_id', deviceId).eq('sent', false).gt('at', nowISO) })
+  if (queued.status === 'partial') { console.warn('[push] read queue failed:', queued.error?.message); return false }
+  const keep = new Set(rows.map(r => r.tag))
+  const stale = queued.rows.map(r => r.tag).filter(t => !keep.has(t))
+  for (let i = 0; i < stale.length; i += 40) {
+    const { error: e } = await db.from('scheduled_pushes')
+      .delete().eq('device_id', deviceId).eq('sent', false).in('tag', stale.slice(i, i + 40))
+    if (e) { console.warn('[push] clear old reminders failed:', e.message); return false }
+  }
+  return true
 }

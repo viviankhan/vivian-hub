@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-31',
+    summary: 'Opening Bloom for a moment no longer clears your reminders',
+    changes: [
+      'Bloom used to clear the reminders waiting for your phone before it saved the new ones. Opened for a few seconds and closed, it lost them all. Now it saves first.',
+      'Your reminder settings are the same.',
+    ],
+  },
+  {
+    date: '2026-12-31',
     summary: 'Once you say a day is off, the card goes away',
     changes: [
       'You tapped “Day off” and the card stayed, said it back to you and asked again. Now it leaves once you answer, and so does the one for remote work. It’s the same on past days.',
