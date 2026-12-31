@@ -11,6 +11,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2026-12-31',
+    summary: 'Once you say a day is off, the card goes away',
+    changes: [
+      'You tapped “Day off” and the card stayed, said it back to you and asked again. Now it leaves once you answer, and so does the one for remote work. It’s the same on past days.',
+      'Tapped the wrong one? Undo is at the bottom right after. Later, or for more days off, it’s in Calendar → Events & time off.',
+      'If your phone was near work on a day you said was off, the card still says so.',
+    ],
+  },
+  {
     date: '2026-12-30',
     summary: 'A drive you log yourself isn’t added again as a “Car ride”',
     changes: [

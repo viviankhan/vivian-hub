@@ -28,7 +28,7 @@ import PlacesDay from './PlacesDay.jsx'
 import { elsewhereDuring } from '../lib/placeLog.js'
 import { guessFixed, isFixed, fixedFor, arrivalShifts, wakeShifts, saneMoves, stepAround } from '../lib/fixed.js'
 import { slidePlan, followersOf, closeGapTargets, pullUpTargets, catchUpDelta, isSleepItem, manualScheduleShift, sleepEndAt, runsIntoTargets } from '../lib/slideDay.js'
-import { WorkOffNote, WorkOffAsk } from './WorkOff.jsx'
+import { WorkOffNote, WorkOffAsk, saysWorkOff } from './WorkOff.jsx'
 import { afterWorkWindow, refillPlan } from '../lib/afterWork.js'
 import { findClashes, planClashFix, clashesForTime, keepKey } from '../lib/clashes.js'
 import { firstUpFrom, publishFirstUp } from '../lib/firstUp.js'
@@ -1534,7 +1534,7 @@ function WeekStrip({ viewDate, setViewDate, today, commitments, categories, done
 }
 
 // ── Main ───────────────────────────────────────────────────────
-export default function Today({ jarDate = null, putOnTask = null, changeFx = null, rateFx = null, endFx = null, campfire = null, nameAsk = null, blobAsk = null, medAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, editInventory = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, onPhoto = null, pics = [], onOpenPic = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
+export default function Today({ jarDate = null, putOnTask = null, changeFx = null, rateFx = null, endFx = null, campfire = null, nameAsk = null, blobAsk = null, medAsk = null, weatherChip = null, foods = null, onOpenMeal = null, editSteps = null, editInventory = null, moveStepTick = () => {}, offers = [], arrangedAt = () => 0, workDaysOff = {}, workOffAsk = null, putWorkBack, workUnsure = () => {}, addVacation = null, deleteVacation = null, containerRecipes = null, saveContainerRecipe = null, containerDayFor = () => ({where:{}, hosts:{}, savedHosts:{}, hostStarts:{}, inactive:{} }), containerPartRows, saveContainerParts, events = [], onLogFood = null, onPhoto = null, pics = [], onOpenPic = null, placesExtras = null, appUse = [], plays = [], nowSong = null, songFeels = [], rateSong = null, bedtime = null, sleepPlan = null, nights = [], sleepBadges = {}, sleepNeedHours = 8, todos, weekState, syncToggle, markNotDone: saveNotDone = () => {}, isNotDone = null, clearCompletion, pushUndo, asOneUndo = run => run(), commitments, addCommitment, updateCommitment, deleteCommitment, moveCommitmentToThoughts, addEvent, appendLog, scheduled, scheduledOn, categories, recurringTasks, recurringExceptions, occStarted = {}, occEnded = {}, placesReady = true, occExact = {}, placeStops = [], usualLeaveMins = null, skipRecurringOccurrence, unskipRecurringOccurrence, deleteRecurringTask, addRecurringTask, updateRecurringTask, routines = [], updateRoutine, deleteRoutine, taskTemplates = [], addTaskTemplate = null, updateTaskTemplate = null, deleteTaskTemplate = null, labelModel = null, externalEvents = [], externalCalendars = [], toggleCalendar, importedAdoptions = {}, adoptImportedEvent, markImportedAdopted,
   wlCheckins = [], persistWlCheckins, wlEffects, persistWlEffects, wlEpisodes = [], persistWlEpisodes, wlGame, persistWlGame, wlEmotions, persistWlEmotions, onOpenWellness,
   wlRules, wlAbsence = null, onResolveAbsence, onLaterAbsence, momentLogged = null, onEditMoment = null,
   jumpTo = null, onJumpConsumed, openSaved = null, onSavedOpened }) {
@@ -6368,8 +6368,8 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
     fitSplitNote && { key: 'fit-split', kind: 'fit-note', about: onDay(fitSplits.map(p => p.id)), until: lineAt(Math.max(...fitSplits.map(p => p.at))), node: fitSplitNote },
     showBusEvening && busEveningLine(),
     showOffWork && !showBusEvening && offWorkEvening(),
-    dayOff && !dayOff.putBack && { key: 'work-off', topic: 'work', kind: dayOff.maybe ? 'work-maybe' : 'work', node: <WorkOffNote now day={dayOff} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} /> },
-    workOffAsk && addVacation && !(dayOff?.maybe && !dayOff.putBack) && { key: 'work-ask', topic: 'work', kind: 'work-ask', node: <WorkOffAsk ask={workOffAsk} today={dateKey} onNo={putWorkBack} onUnsure={workUnsure} addVacation={addVacation} /> },
+    saysWorkOff(dayOff) && { key: 'work-off', topic: 'work', kind: dayOff.maybe ? 'work-maybe' : 'work', node: <WorkOffNote now day={dayOff} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} /> },
+    workOffAsk && addVacation && !(dayOff?.maybe && !dayOff.putBack) && { key: 'work-ask', topic: 'work', kind: 'work-ask', node: <WorkOffAsk ask={workOffAsk} today={dateKey} onNo={putWorkBack} onUnsure={workUnsure} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} /> },
     (shorter || shortNoteUp) && { key: 'shorter', kind: 'shorter', about: onDay([shortNoteUp ? shortId : shorter.id]), node: shorterNote },
     (earlierShown || triedRow) && { key: 'earlier', kind: 'earlier', node: earlierNote },
     ...medNotes.map(a => ({ key: 'med-note:' + a.id, kind: 'med-note', testId: 'med-alerts', text: a.text,
@@ -6436,7 +6436,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
       <BandActionsHost />
       {timing && doNowUp && doNowCard()}
       {isToday ? <><QuietOffers lines={lines} />{offDayStrip}</> : <>
-        <WorkOffNote now={false} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} />
+        <WorkOffNote now={false} key={dateKey} day={workDaysOff[dateKey]} date={dateKey} onPutBack={putWorkBack} addVacation={addVacation} deleteVacation={deleteVacation} pushUndo={pushUndo} />
         {hiddenLine && <FoldLine {...hiddenLine} />}
       </>}
       {anytimeDone.length > 0 && createPortal(anytimeList(anytimeDone, true), behindJar)}

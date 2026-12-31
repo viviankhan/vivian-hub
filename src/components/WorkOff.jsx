@@ -11,14 +11,31 @@ const list = (a) => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', '
 const newId = (i = 0) => 'v-' + (Date.now() + i)
 const REMOTELY = 'Working remotely'
 
+// Saves an answer, then says so in the Undo message.
+export async function tellOff(spans, { today, addVacation, deleteVacation, pushUndo }) {
+  const rows = spans.map((v, i) => ({ id: newId(i), ...v }))
+  for (const v of rows) await addVacation(v)
+  if (!deleteVacation) return
+  const one = rows.length === 1 && rows[0], name = (d) => d === today ? 'today' : dayName(d)
+  const days = !one ? 'those days' : one.startDate === one.endDate ? name(one.startDate) : `${name(one.startDate)} to ${name(one.endDate)}`
+  pushUndo?.(`marked ${days} as ${rows[0].label === REMOTELY ? 'remote' : 'off'}`, () => { rows.forEach(v => deleteVacation(v.id)) })
+}
+
 const REASONS = ['Vacation', 'Sick', 'Appointment']
 
-export function WorkOffNote({ day, date, now, onPutBack, addVacation }) {
+// Whether Today has anything to say about the day. Once you've said what it was,
+// saying it back and asking again is noise (Vivian, Dec 31: "Eh? Tf"), so the
+// card goes, unless your phone was near work, which is news. The Undo message
+// takes an answer back, and so does Calendar → Events & time off.
+export const saysWorkOff = (day) => !!day && !day.putBack && (day.why !== 'told' || !!day.near)
+
+export function WorkOffNote({ day, date, now, onPutBack, addVacation, deleteVacation, pushUndo }) {
   const [open, setOpen] = useState(false)
   const [until, setUntil] = useState('')
-  if (!day || day.putBack) return null
+  if (!saysWorkOff(day)) return null
   const remote = day.mode === 'remote', told = day.why === 'told'
-  const say = (label) => addVacation({ id: newId(), label, startDate: date, endDate: date })
+  const tell = (label, endDate = date) => tellOff([{ label, startDate: date, endDate }], { today: now ? date : '', addVacation, deleteVacation, pushUndo })
+  const say = (label) => tell(label)
   const where = day.place ? `at ${day.place}` : day.away ? 'far from work' : 'away from work'
   if (day.maybe) return (
     <section className="work-off" data-testid="work-off">
@@ -44,19 +61,19 @@ export function WorkOffNote({ day, date, now, onPutBack, addVacation }) {
       </div>
       {open && <div className="work-off-more">
         <label>Last day off<DateField value={until} onChange={setUntil} aria-label="Last day off" /></label>
-        <button type="button" disabled={!until || until <= date} onClick={() => { addVacation({ id: newId(), label: day.label || 'Time off', startDate: date, endDate: until }); setOpen(false) }}>Save</button>
+        <button type="button" disabled={!until || until <= date} onClick={() => { tell(day.label || 'Time off', until); setOpen(false) }}>Save</button>
       </div>}
     </section>
   )
 }
 
-export function WorkOffAsk({ ask, today, onNo, onUnsure, addVacation }) {
+export function WorkOffAsk({ ask, today, onNo, onUnsure, addVacation, deleteVacation, pushUndo }) {
   const [each, setEach] = useState(false)     // answering a day at a time
   const [why, setWhy] = useState(false)       // said "Day off"; the reason is optional
   if (!ask || !addVacation) return null
   const dates = each ? ask.dates.slice(0, 1) : ask.dates, only = dates.length === 1
   const names = list(dates.map(d => d === today ? 'today' : dayName(d)))
-  const save = async (label) => { setWhy(false); let i = 0; for (const v of daysToSpans(dates, label)) await addVacation({ id: newId(i++), ...v }) }
+  const save = (label) => { setWhy(false); return tellOff(daysToSpans(dates, label), { today, addVacation, deleteVacation, pushUndo }) }
   const leave = () => onNo(Object.fromEntries(dates.map(d => [d, ask.ids[d]])))
   return (
     <section className="work-off" data-testid="work-off-ask">
