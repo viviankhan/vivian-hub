@@ -1,7 +1,7 @@
 // A walk your phone logged takes the name you give your own walks
 // (src/lib/walkName.js). Dec 10: the 8:10 PM walk showed as plain "Walk".
 import assert from 'node:assert/strict'
-import { walkName, loggedTitle, plannedWalk } from '../src/lib/walkName.js'
+import { walkName, loggedTitle, plannedWalk, ownDrive } from '../src/lib/walkName.js'
 
 const day = ['Quick walk with Prince', 'Walk to Bravo Espresso', 'Walk back to work', 'Bus to the lot',
   'Walk Prince + MCAT night walk', 'MCAT morning walk: Dot structures', '7:15 AM — Walk Prince']
@@ -35,5 +35,17 @@ assert.equal(plannedWalk({ title: 'Walk', start: T(10, 10), mins: 20 }, plan), n
 assert.equal(plannedWalk({ title: 'Bus ride', start: T(7, 54), mins: 10 }, plan), null)      // only walks
 assert.equal(plannedWalk({ title: 'Walk', start: T(7, 54), mins: 0 }, plan), null)
 assert.equal(plannedWalk({ title: 'Walk', start: T(7, 54), mins: 10 }, []), null)
+
+// Dec 30: "Drive Home" 4:43 PM (115 min) also got a "Car ride" 4:45 PM (116 min).
+const car = { title: 'Car ride', start: T(16, 45), mins: 116 }
+const drive = { id: 'dh', title: 'Drive Home', startMs: T(16, 43), endMs: T(18, 38), done: true }
+assert.equal(ownDrive(car, [drive])?.id, 'dh')
+assert.equal(ownDrive(car, [{ ...drive, done: false, openTimer: true, endMs: T(17, 13) }])?.id, 'dh')   // still running, no end time
+assert.equal(ownDrive(car, [{ ...drive, done: false }]), null)                                // planned, never done
+assert.equal(ownDrive(car, [{ ...drive, endMs: T(16, 50) }]), null)                           // a short drive isn't the whole ride
+assert.equal(ownDrive(car, [{ ...drive, startMs: T(16, 0) }]), null)                          // a different start
+assert.equal(ownDrive(car, [{ ...drive, title: 'Test drive notes', startMs: T(12, 0), endMs: T(13, 0) }]), null)
+assert.equal(ownDrive(car, [{ ...drive, title: 'Dinner' }]), null)
+assert.equal(ownDrive({ ...car, title: 'Bus ride' }, [drive]), null)
 
 console.log('walkName: ok')

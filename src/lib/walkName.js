@@ -53,3 +53,23 @@ export function plannedWalk(activity, planned = []) {
     return inside * 2 >= e - s
   }) || null
 }
+
+// The same for a drive you logged yourself: "Drive Home" from 4:43 PM, and the
+// phone's check-ins showing a car from 4:45. Bloom put a "Car ride" over it
+// (Dec 30). It is that drive when they start within 15 minutes of each other and
+// at least half of the ride falls inside it. One with no end time (`openTimer`)
+// that is still going holds whatever comes after its start. Only one you really
+// did counts (ticked, or timed); a drive that was only planned doesn't hide the ride.
+//   planned: the day's items, { title, startMs, endMs, done, openTimer, block }
+const DRIVING = /\b(driv(e|es|ing)|drove)\b/i
+export function ownDrive(activity, planned = []) {
+  if (!activity || activity.title !== 'Car ride' || !Number.isFinite(activity.start)) return null
+  const s = activity.start, e = s + Math.max(0, Number(activity.mins) || 0) * 60000
+  if (!(e > s)) return null
+  return (planned || []).find(t => {
+    if (!t || t.block || !(t.done || t.openTimer) || !DRIVING.test(String(t.title || '')) || !Number.isFinite(t.startMs)) return false
+    if (Math.abs(t.startMs - s) > 15 * 60000) return false
+    const end = t.openTimer && !t.done ? Infinity : t.endMs
+    return (Math.min(e, end) - Math.max(s, t.startMs)) * 2 >= e - s
+  }) || null
+}

@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-30',
+    summary: 'A drive you log yourself isn’t added again as a “Car ride”',
+    changes: [
+      'When your check-ins show a car ride during a drive you started or ticked, Bloom keeps yours and adds nothing beside it.',
+      'Insights still counts the ride’s time from your check-ins.',
+    ],
+  },
+  {
+    date: '2026-12-30',
     summary: 'A running task no longer holds back the whole evening’s reminders',
     changes: [
       'If you started something with no end time and closed Bloom, the reminders for everything after it that day never went out. Now only what’s in the next two hours waits.',
