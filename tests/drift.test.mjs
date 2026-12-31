@@ -66,4 +66,14 @@ assert.equal(driftReminders({ items: [{ ...it, startMs: h(1), since: h(1), endMs
 const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 const cut = (f) => { const t = src(f); return t.slice(t.indexOf('// <drifting>'), t.indexOf('// </drifting>')).replace(/: (any\[\]|any|number)(?=[,)\s])/g, '').replace('export ', '').replace(/\s+/g, ' ') }
 assert.equal(cut('supabase/functions/send-reminders/index.ts'), cut('src/lib/usage.js'), 'send-reminders carries the same rule')
+
+// The mark that stops a second ask has to fit the table (60 characters), or it is
+// refused and the same question goes out every five minutes (Dec 31: make bed, four times).
+const sr = src('supabase/functions/send-reminders/index.ts')
+const driftKey = new Function('step', 'return ' + sr.match(/const driftKey = \(step: string\) => (.+)/)[1])
+const deep = '2026-12-31/r-1796277592646/st-1796800163901/ss-'
+assert.ok(driftKey(deep + 'mxhmc6ka').length <= 60 && driftKey(deep + 'my7as3wp-fxmv25').length <= 60)
+assert.notEqual(driftKey(deep + 'my7as3wp-fxmv25'), driftKey(deep + 'my7axb2k-wrarb0'))
+assert.equal(driftKey('d/wd/s2'), 'drift:d/wd/s2')
+assert.match(sr, /key = driftKey\(m\[2\]\)/)
 console.log('drift: ok')

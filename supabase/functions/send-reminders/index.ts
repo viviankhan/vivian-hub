@@ -126,11 +126,14 @@ function drifting(rows: any, since: number, now: number): any {
 // once for a step, and not twice in half an hour. From half an hour before
 // bedtime the bedtime reminders already say which app to leave.
 const DRIFT_APART_MS = 30 * 60 * 1000
+// What marks a step as asked. The table refuses a signal over 60 characters, and a
+// step inside a step runs past that, so it keeps the end, which names the step.
+const driftKey = (step: string) => 'drift:' + step.slice(-54)
 // deno-lint-ignore no-explicit-any
 async function whileDrifting(r: any): Promise<{ title: string; body: string } | null> {
   const m = /^drift:(\d+):\d+:(.+)$/.exec(String(r.tag))
   if (!m) return null
-  const now = Date.now(), since = Number(m[1]), key = `drift:${m[2]}`
+  const now = Date.now(), since = Number(m[1]), key = driftKey(m[2])
   const { data } = await supabase.from('place_events').select('task_id,at').eq('user_id', r.user_id).eq('kind', 'signal')
     .gt('at', new Date(now - 12 * 3600 * 1000).toISOString()).order('at', { ascending: false }).limit(600)
   const rows = data ?? []
@@ -141,7 +144,9 @@ async function whileDrifting(r: any): Promise<{ title: string; body: string } | 
   const { data: kept } = await supabase.from('kv_store').select('value').eq('user_id', r.user_id).eq('key', 'sleep_plan').limit(1)
   const plan = kept?.[0]?.value, bed = plan?.bedAt
   if (plan && !plan.off && Number.isFinite(bed) && now > bed - 30 * 60000 && now < (plan.firstStart ?? bed + 6 * 3600 * 1000) - 3600 * 1000) return null
-  await supabase.from('place_events').insert({ user_id: r.user_id, kind: 'signal', task_id: key })
+  // Not marked means it would be asked again in five minutes, so then don't ask.
+  const { error } = await supabase.from('place_events').insert({ user_id: r.user_id, kind: 'signal', task_id: key })
+  if (error) { console.error('[send-reminders] drift not marked:', error.message); return null }
   return { title: r.title, body: typeof on === 'string' ? r.body.replace(/ right now\?$/, ` with ${on} on?`) : r.body }
 }
 
