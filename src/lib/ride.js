@@ -49,7 +49,9 @@ export function speedMode(stop) {
   if (!stop?.trip) return ''
   const top = topSpeed(stop)
   if (top >= CAR_SPEED) return 'car'
-  if (top > WALK_MAX) return 'bike'
+  // Slow on the whole but caught at car speed for a moment (a farm lane, a
+  // crawl through town): wheels with an engine.
+  if (top > WALK_MAX) return (stop.burst || 0) >= CAR_SPEED ? 'car' : 'bike'
   return top > 0.3 ? 'walk' : ''
 }
 

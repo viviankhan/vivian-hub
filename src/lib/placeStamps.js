@@ -72,6 +72,10 @@ const TRIP_GAP_MS = 45 * 60 * 1000
 const TRIP_SPEED = 2          // m/s — faster than walking
 export const RIDE_SPEED = 3   // m/s (~11 km/h) — a vehicle, not feet
 const LEG_MIN_M = 400
+// Two check-ins seconds apart can catch a vehicle on a road too short for a
+// long leg. Kept as `burst`, apart from speed: it only ever settles bike or
+// car (lib/ride.js), so GPS wobble can't turn a walk or a stay into a ride.
+const BURST_MIN_M = 120, BURST_MIN_MS = 15 * 1000, BURST_MAX_MS = 2 * 60 * 1000
 const STILL_MS = 5 * 60 * 1000
 // How long after its last check-in a trip still reads as "on the way now".
 export const TRIP_FRESH_MS = 15 * 60 * 1000
@@ -138,10 +142,15 @@ export function checkinStops(events, places, { now = Date.now() } = {}) {
     const dt = last ? p.at - (last.lastAt ?? last.start) : 0
     const legSpeed = d >= LEG_MIN_M && dt > 0 && dt < TRIP_GAP_MS ? d / (dt / 1000) : 0
 
+    const burst = d >= BURST_MIN_M && dt >= BURST_MIN_MS && dt <= BURST_MAX_MS ? d / (dt / 1000) : 0
+
     if (last && key && last.key === key) { seen(last, p); continue }
     if (last && !key && !last.key) {
       // Still at the same unnamed spot.
-      if (!last.trip && distanceMeters(last, p) <= DEFAULT_RADIUS_M) { seen(last, p); continue }
+      if (!last.trip && distanceMeters(last, p) <= DEFAULT_RADIUS_M) {
+        if (burst > (last.burst || 0)) last.burst = burst   // may be the first seconds of a trip
+        seen(last, p); continue
+      }
       // On a trip but staying put — within one spot of where you were a few
       // minutes ago: a red light, or you've got off. (Measured from that
       // anchor, not the last check-in, so a slow walk still counts as moving.)
@@ -173,6 +182,7 @@ export function checkinStops(events, places, { now = Date.now() } = {}) {
         last.moved = (last.moved || 0) + distanceMeters(last.trip ? { lat: last.aLat, lng: last.aLng } : last, p)   // progress, from the last anchor
         last.trip = true
         if (legSpeed > (last.speed || 0)) last.speed = legSpeed
+        if (burst > (last.burst || 0)) last.burst = burst
         last.aLat = p.lat; last.aLng = p.lng; last.aAt = p.at
         seen(last, p)
         continue
@@ -202,7 +212,7 @@ export function checkinStops(events, places, { now = Date.now() } = {}) {
     // A stop starts at a check-in, and one that ended isn't credited with a later one.
     st.days = [...new Set([localDay(st.start), ...(st.days || [])])].filter(k => st.end == null || k <= localDay(st.end)).sort()
     if (st.trip) { st.seenAt = st.lastAt; if (st.end == null) { st.lat = st.pLat; st.lng = st.pLng } st.speed = Math.round((st.speed || 0) * 10) / 10; st.moved = Math.round(st.moved || 0) }
-    if (!st.trip) { delete st.track; delete st.from }
+    if (!st.trip) { delete st.track; delete st.from; delete st.burst }
     delete st.lastAt; delete st.pLat; delete st.pLng; delete st.aLat; delete st.aLng; delete st.aAt
   }
   return stops

@@ -172,6 +172,10 @@ console.log('\n— riding —')
     road('2026-12-09T14:39', HOME.lat + 0.011, HOME.lng - 0.002), road('2026-12-09T14:41', HOME.lat, HOME.lng)])
   const last = short.findLast(x => x.trip)
   eq('a short drive home counts the leg that ends at the door', [R.speedMode(last), short.at(-1).key != null], ['car', true])
+  // Down a farm lane and stop: 2.4 m/s over the long leg, but 6 m/s between two check-ins 23 seconds apart.
+  const lane = seenAs([ping('2026-12-10T08:45', HOME), road('2026-12-10T08:59:22', HOME.lat - 0.0055, HOME.lng - 0.0104), road('2026-12-10T08:59:45', HOME.lat - 0.0067, HOME.lng - 0.0099), road('2026-12-10T09:04:32', HOME.lat - 0.0095, HOME.lng - 0.0022)], ms('2026-12-10T09:30')).findLast(x => x.trip)
+  eq('a slow trip caught once at car speed is the car, not a bike', [R.speedMode({ ...lane, burst: 0 }), R.speedMode(lane)], ['bike', 'car'])
+  eq('a short jump alone never makes a walk a ride', R.speedMode({ trip: true, speed: 1.3, moved: 800, start: 0, seenAt: 600000, burst: 9 }), 'walk')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

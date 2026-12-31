@@ -45,6 +45,9 @@ import { Illumination, MakeTime } from 'astronomy-engine'
 const HOUR = 3600000, LONG = 20 * HOUR
 const keyOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const midnight = (key) => new Date(key + 'T00:00:00').getTime()
+// The clock's next midnight, not 24 hours on: the day the clocks go back has 25,
+// and walking a session on by 24 never got past its last hour.
+const nextMidnight = (key) => { const d = new Date(midnight(key)); d.setDate(d.getDate() + 1); return d.getTime() }
 
 export function conditionDays({ episodes = [], effects = [], checkins = [], now = Date.now() } = {}) {
   const fx = new Map((effects || []).map(f => [f.id, f])), out = { sore: {}, well: {}, each: {}, names: {}, looks: {} }, ids = new Map(), known = (k) => { out.sore[k] ??= 0; out.well[k] ??= 0 }
@@ -192,7 +195,7 @@ export function appMinutes(sessions = [], app = 'Bloom') {
   const out = {}
   for (const s of sessions || []) {
     if (!Number.isFinite(s?.s) || !Number.isFinite(s?.e)) continue
-    for (let a = s.s; a < s.e;) { const k = keyOf(a), end = Math.min(s.e, midnight(k) + 86400000); known(out, k); if (s.app === app) sum(out, k, (end - a) / MIN); a = end }
+    for (let a = s.s; a < s.e;) { const k = keyOf(a), end = Math.min(s.e, nextMidnight(k)); known(out, k); if (s.app === app) sum(out, k, (end - a) / MIN); a = end }
   }
   for (const k of Object.keys(out)) out[k] = Math.round(out[k])
   return out

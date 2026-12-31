@@ -119,3 +119,11 @@ const tbl = Array.from({ length: 20 }, (_, i) => ({ date: D(i + 1), mood: +ups[i
 const near = around('sym:' + look.id, { table: tbl, effects: lvFx, episodes: many, today: D(28) })
 assert.equal(near.days, 20); assert.ok(near.more.some(f => f.driver === 'mood') && /curliness higher/i.test(near.more[0].head + near.more[0].text), 'tapped, it goes by the rating')
 console.log('Neutral conditions: all passed')
+
+// The clocks go back on Nov 1, 2026 in the US: a session in that day's last hour ends, and is counted once.
+{
+  const { appMinutes } = await import('../src/lib/dayInputs.js')
+  const start = new Date(2026, 10, 1, 23, 30).getTime()
+  assert.deepEqual(appMinutes([{ s: start, e: start + 3600000, app: 'Bloom' }]), { '2026-11-01': 30, '2026-11-02': 30 })
+  console.log('A 25-hour day: passed')
+}
