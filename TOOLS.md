@@ -55,7 +55,7 @@ Where each page and setting is: `appMap.js` (what search reads). Names below are
 | Log food, or change a meal | `FoodLog.jsx` | From a photo: `FoodPhoto.jsx`, `foodGuess.js` |
 | Put a photo or a meal on a task, a step, or a step inside one | Hold it on the line and drag it there: `DragMark` in `OnTask.jsx`, on every food and photo on the line (`putOnTask` from `Mind.jsx`; rules `putOn.js`) | It shows there as a row (`OnTask`), which can be dragged on to another, or off it. On the line it shows at that task's time (`lineMins`), beside its step while the steps are open (`seenAt`), and at its own when it's on none. What it's on says what it was for: nothing asks for a label. Clothes on a step about setting out tomorrow's are tomorrow's outfit (`putLook` in `looks.js`) |
 | Log a photo of anything | The blob's Photo (in the bubble it shares with food), `PhotoLog.jsx` | It works out clothes, food or other. Clothes go to `Wardrobe.jsx` |
-| Write a thought | The Thought journal, `Journal.jsx` | Sticky notes are `ThoughtsBoard.jsx` |
+| Write a thought, or change or copy a saved one | The Thought journal, `Journal.jsx` | A saved one is changed in its own card. Sticky notes are `ThoughtsBoard.jsx` |
 | Say what she did in time that's gone by (Log time so far, Log what happened) | The task sheet, set to that stretch and saved as done: `fillGap` in `Today.jsx` | Never the mood sheet; how she felt is the blob's |
 | Rate a song | `FeelSheet` in `NowPlaying.jsx` | |
 | Say what she did in an app | `AppAskSheet` in `Mind.jsx` | It becomes a finished task at that time |

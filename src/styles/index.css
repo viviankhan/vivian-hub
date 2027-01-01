@@ -2706,6 +2706,10 @@ button.papers-drop { width: 100%; text-align: left; font-family: inherit; color:
   font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
 .mind-chip.on { border-color: var(--forest); background: color-mix(in srgb, var(--forest) 12%, #fff); }
 .mind-links { display: flex; justify-content: center; gap: 18px; margin-top: 12px; flex-wrap: wrap; }
+/* On a saved thought: copy, edit, delete. Small to look at, easy to hit. */
+.jr-acts { display: inline-flex; flex: none; margin: -9px -9px -5px 0; }
+.jr-acts button { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: none; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.jr-save { flex: none; margin: -9px -9px -5px 0; padding: 9px; border: none; background: none; color: var(--text); font: 700 12.5px 'DM Sans', sans-serif; cursor: pointer; }
 .mind-links.left { justify-content: flex-start; }
 .mind-link { border: none; background: none; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; padding: 6px 2px; }
 .mind-sheet > .mind-link { display: block; margin: 10px auto 0; }
