@@ -39,6 +39,14 @@ const EDIT_LOG = [
     ],
   },
   {
+    date: '2027-01-01',
+    summary: 'A task for later isn’t marked done when you start from a past gap',
+    changes: [
+      'Tap a gap that’s already over, make a “+ New inbox task” from there and give it a later day: it stays open until you tick it.',
+      'The same if you change the gap’s own task to a later day. What you log in the gap itself is still marked done.',
+    ],
+  },
+  {
     date: '2026-12-31',
     summary: 'A subtask you add mid-task no longer ends the task',
     changes: [

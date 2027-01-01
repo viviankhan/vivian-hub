@@ -1,5 +1,6 @@
 // When does adding a task mean "this already happened"? (src/lib/alreadyOver.js)
-import { isAlreadyOver, endMins, shouldBackfillSchedule } from '../src/lib/alreadyOver.js'
+import { readFileSync } from 'node:fs'
+import { isAlreadyOver, endMins, shouldBackfillSchedule, fillsPastGap } from '../src/lib/alreadyOver.js'
 
 let pass = 0, fail = 0
 const eq = (name, got, want) => {
@@ -43,6 +44,19 @@ eq('do not backfill until last extra slot ends', shouldBackfillSchedule({ ...ite
 const midnight = new Date(2026, 11, 2, 0, 10)
 eq('last night still running after midnight', isAlreadyOver({date:'2026-12-01',time:'23:45',durationMins:45}, midnight), false)
 eq('last night ended after midnight but before now', isAlreadyOver({date:'2026-12-01',time:'23:45',durationMins:20}, midnight), true)
+
+// Logging a past gap ticks what filled it, and nothing else.
+const gap = { time:'09:00', dur:30, done:true }
+eq('what you did in the gap is done', fillsPastGap(gap, {date:today}, today), true)
+eq('moved to tomorrow, it is not', fillsPastGap(gap, {date:'2026-12-03'}, today), false)
+eq('with no day it goes to the Inbox, not done', fillsPastGap(gap, {date:null}, today), false)
+eq('one still going is not done', fillsPastGap(gap, {date:today,openEndedTimer:true}, today), false)
+eq('a gap still ahead', fillsPastGap({time:'18:00',dur:30}, {date:today}, today), false)
+eq('an ordinary new task', fillsPastGap(null, {date:today}, today), false)
+// "+ New inbox task" opened from that sheet saves past the gap's rule.
+const read = f => readFileSync(new URL('../src/components/' + f, import.meta.url), 'utf8')
+eq('the Inbox editor has its own save', read('AddItemModal.jsx').includes('(savedList.onAddInbox || onSave)(task, reminderMins)'), true)
+eq('and Today gives it the plain one', read('Today.jsx').includes('savedList={{ onAddInbox:saveNew,'), true)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

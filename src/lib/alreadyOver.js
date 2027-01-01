@@ -62,3 +62,9 @@ export function shouldBackfillSchedule(before, changes, now = new Date()) {
     || JSON.stringify(slots(before)) !== JSON.stringify(slots(next))
   return moved && isAlreadyOver(next, now)
 }
+
+// Tapping a past gap on the day opens a new task for what you did in it, so that
+// task is saved as done. Given another day it isn't what filled the gap, and one
+// that's still going isn't over.
+export const fillsPastGap = (preset, task, day) =>
+  !!preset?.done && !!task?.date && task.date === day && !task.done && !task.openEndedTimer

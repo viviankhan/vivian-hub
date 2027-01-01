@@ -98,6 +98,7 @@ import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
 import { notDoneState, notDoneLabel, saidNotDone, missedBelow, blockSays, NOT_DONE_LABEL } from '../lib/notDone.js'
 import { saveTaskToSaved, savedTaskLook } from '../lib/savedTasks.js'
+import { fillsPastGap } from '../lib/alreadyOver.js'
 import { visibleBlockParts, BLOCK_PARTS_UI_ENABLED, partOccId, parsePartOccId, layoutParts, partFromTask, editBlockParts, addPartTo, movePartIn, setPartMins, loadBlockParts, blockPartsSnapshot, BLOCK_PARTS_EVENT } from '../lib/blockParts.js'
 import BlockPartsSheet from './BlockPartsSheet.jsx'
 import NowPlaying, { Cover } from './NowPlaying.jsx'
@@ -5485,8 +5486,10 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // New items are real commitments dated today, so they show on the Calendar
   // and Week and can carry their own reminder times. (Older local-only custom
   // tasks still render from customTasks for backward compatibility.)
-  const handleAdd = async (commitment, reminderMins) => {
-    if (addPreset?.done && commitment?.date && !commitment.done && !commitment.openEndedTimer) commitment = { ...commitment, done: true }   // filling in a break that already happened
+  const handleAdd = (commitment, reminderMins) =>
+    saveNew(fillsPastGap(addPreset, commitment, dateKey) ? { ...commitment, done: true } : commitment, reminderMins)
+  // A new Inbox task comes straight here: it's its own task, never what filled the gap.
+  const saveNew = async (commitment, reminderMins) => {
     if (!addCommitment || (await addCommitment(commitment)) === false) return false
     setItemReminders(commitment.id, reminderMins)
     // Scheduled onto another day (the sheet's date was changed) → follow it
@@ -7001,7 +7004,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
         categories={categories} routines={routines} templates={taskTemplates} labelModel={labelModel}
         onSave={handleAdoptEdited} onSaveRecurring={addRecurringTask} onClose={()=>setImportRow(null)}
         title="Add to my schedule"/>}
-      {addingTask&&<AddItemModal startSaved={!!addPreset?.saved} savedList={{ onAdd:addTaskTemplate, onUpdate:updateTaskTemplate,
+      {addingTask&&<AddItemModal startSaved={!!addPreset?.saved} savedList={{ onAddInbox:saveNew, onAdd:addTaskTemplate, onUpdate:updateTaskTemplate,
         unscheduled: isToday ? anytimeTasks.filter(t => t.isCommitment && !effectiveDone(t)) : [],
         afterWork: isToday ? parkedToday.filter(c => !c.done) : [],
         onOpenExisting: task => {
