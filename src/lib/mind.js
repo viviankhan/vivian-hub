@@ -276,7 +276,8 @@ export function bodyAskFor({ today, now = Date.now(), checkins = [], phone = nul
 // these "are mentally harmful to look at"). `hidden` are ones you took off.
 // "No idea" answers the question without naming anything, so it's
 // never a task's name or an offered one: the stretch keeps the app's name.
-const NO_IDEA = /^(?:sorry,?\s+)?(?:honestly,?\s+)?(?:i\s+)?(?:(?:really\s+|honestly\s+)?(?:do\s?n[’']?t|do not|can[’']?t|cannot|can not)\s+(?:really\s+|even\s+)?(?:remember|recall|know)|idk|dunno|no idea|not sure|forgot)(?:,?\s+(?:honestly|really|tbh|anymore|sorry))?[\s.!?…]*$/i
+// A thinking sound in front ("Hmm.. I don’t remember") names nothing either.
+const NO_IDEA = /^(?:(?:h+m+|u+h*m+|u+h+|e+r+m*|well|oh|welp)\b[\s.,…!-]*)*(?:sorry,?\s+)?(?:honestly,?\s+)?(?:i\s+)?(?:(?:really\s+|honestly\s+)?(?:do\s?n[’']?t|do not|can[’']?t|cannot|can not)\s+(?:really\s+|even\s+)?(?:remember|recall|know)|idk|dunno|no idea|not sure|forgot)(?:,?\s+(?:honestly|really|tbh|anymore|sorry))?[\s.!?…]*$/i
 export const appAnswerName = (what, app) => (NO_IDEA.test(String(what || '').trim()) ? app : what)
 export function appAskLabels(labels = {}, hidden = []) {
   const off = new Set(hidden || [])

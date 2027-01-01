@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2027-01-01',
+    summary: '“Hmm.. I don’t remember” isn’t a task’s name either',
+    changes: [
+      'A “no idea” answer that starts with “hmm”, “um” or “well” now keeps the app’s name too, like the plain ones already do.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: 'Undo a new task and you’re back where you were making it',
     changes: [
       'Tap Undo right after making a task and its sheet opens again with everything you’d put in, so you can fix it and save. Close it to leave the task undone.',
