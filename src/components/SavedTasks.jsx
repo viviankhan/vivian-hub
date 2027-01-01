@@ -16,7 +16,9 @@
 //
 // A task on the day joins Saved tasks from its edit sheet: ⋯ → Save to Saved
 // tasks. Or make one here: "+ New saved task" uses the normal task editor.
-// Made while a folder is open, it goes in that folder.
+// Made while a folder is open, it goes in that folder. Inbox tasks has the same
+// button, "+ New inbox task": the same editor, with no day. Both stay at the top,
+// above the list (Vivian, 2027-01-01).
 //
 // Hold any row for half a second (or tap its ⋯) and every row that can go
 // shows a ×, and a saved task shows Edit. Today and After work rows only
@@ -65,7 +67,7 @@ function SavedRow({ kind, item, componentPick = false, where = '', onPick, onEdi
   </div>
 }
 
-export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnly = false, hidden = false, onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onOpenExisting = null, onInboxSaved = null, onUpdate = null, onDelete = null, onAdd = null, categories = [], initialDate, startList = 'saved', startSearch = false, onClose }) {
+export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnly = false, hidden = false, onChooseComponent = null, templates = [], unscheduled = [], afterWork = [], inbox = [], onPlaceTemplate, onOpenExisting = null, onInboxSaved = null, onUpdate = null, onDelete = null, onAdd = null, onAddInbox = null, inboxEditor = {}, categories = [], initialDate, startList = 'saved', startSearch = false, onClose }) {
   const [pick, setPick] = useState(null)        // { kind: 'task'|'inbox', item } for fallback rows
   const viewport = useVisibleViewport()
   const [list, setList] = useState(onChooseComponent ? 'saved' : startList)   // 'saved' | 'inbox'
@@ -76,6 +78,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
   const view = searching ? 'search' : 'list'
   const [folder, setFolder] = useState('')      // '' = every folder
   const [making, setMaking] = useState(false)   // the editor for a new saved task is open
+  const [makingInbox, setMakingInbox] = useState(false)   // the same, for a new Inbox task
   const [editing, setEditing] = useState(null)  // the saved task open in the editor
   // Hold any row and every row that can go shows a × (PickerRemove.jsx).
   const removing = usePickerRemoveMode((onDelete ? templates.length : 0) + inbox.length)
@@ -99,7 +102,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
   const foundLoose = alsoMatching(unscheduled, q)
   const count = groups.reduce((n, g) => n + g.items.length, 0) + inboxRows.length + foundAfterWork.length + foundLoose.length
   const empty = !count && !showLoose && !showAfterWork
-  useLayoutEffect(() => { if (rows.current) rows.current.scrollTop = at.current[view] }, [view, making, editing, pick, hidden])
+  useLayoutEffect(() => { if (rows.current) rows.current.scrollTop = at.current[view] }, [view, making, makingInbox, editing, pick, hidden])
   const toTop = (which) => { at.current[which] = 0; if (rows.current && which === view) rows.current.scrollTop = 0 }
   const openList = (id) => { removing.done(); setList(id); toTop('list'); toTop('search') }
   const searchName = onlySaved ? 'Search saved tasks' : 'Search saved and inbox tasks'
@@ -123,6 +126,10 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
       categories={categories}
       onSaveTemplate={async tpl => { const saved = await onAdd(tpl); if (saved === false) return false; if (onChooseComponent) { setQuery(''); setSearching(false); setFolder('') } return saved }}
       onClose={() => setMaking(false)} />
+  )
+  if (makingInbox) return (
+    <AddItemModal {...inboxEditor} newInbox title="New inbox task" categories={categories}
+      onSave={onAddInbox} onClose={() => { toTop('list'); setMakingInbox(false) }} />
   )
   if (editing) return (
     <AddItemModal key={editing.id} savedTemplate={editing} categories={categories} templateFolders={folders}
@@ -168,6 +175,12 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
               ))}
             </div>
           )}
+          {/* Above the list, so it never scrolls away. A search needs the room for its results. */}
+          {!searching && (onInbox ? onAddInbox : onAdd) && <div className="saved-make">
+            {onInbox
+              ? <button type="button" className="saved-alt" data-testid="inbox-new" onClick={() => { removing.done(); setMakingInbox(true) }}>+ New inbox task</button>
+              : <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => { removing.done(); setMaking(true) }}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}
+          </div>}
           <PickerRemoveBar mode={removing} />
           <div className="song-rows saved-rows" ref={rows} onScroll={e => { at.current[view] = e.currentTarget.scrollTop }}>
             {showLoose && (
@@ -190,7 +203,7 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
             )}
             {empty && <div className="mind-sub" role="status">{q ? `Nothing matches “${q}”.`
               : onInbox ? 'No tasks waiting. A task saved without a date waits here.'
-              : 'Nothing saved yet. Make one with “+ New saved task” below, or open a task on your day, tap ⋯, then “Save to Saved tasks”.'}</div>}
+              : 'Nothing saved yet. Make one with “+ New saved task” above, or open a task on your day, tap ⋯, then “Save to Saved tasks”.'}</div>}
             {groups.map(g => (
               <div key={g.folder || '-'} className="saved-group">
                 {headed && g.folder && folders.length > 0 && <div className="app-sep"><InlineIcon id="folder" /> {g.folder}</div>}
@@ -205,10 +218,6 @@ export default function SavedTasks({ onFill = null, onPickInbox = null, savedOnl
               </div>
             )}
           </div>
-          {/* While searching the space goes to the results; Back is up by the field. */}
-          {!searching && <div className="mind-links saved-footer">
-            {onAdd && !onInbox && <button type="button" className="saved-alt" data-testid="saved-new" onClick={() => setMaking(true)}>+ New saved task{openFolder ? ` in ${openFolder}` : ''}</button>}
-          </div>}
       </div>
     </div>
   )
