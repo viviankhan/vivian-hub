@@ -3193,8 +3193,10 @@ html.line-holding, html.line-holding * { -webkit-user-select: none; user-select:
 .saved-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .saved-sheet > :not(.saved-rows) { flex-shrink: 0; }
 .saved-sheet .saved-rows { min-height: min(80px, 20dvh); }
-.saved-sheet .saved-footer { margin-top: 6px; }
-.saved-footer:empty { display: none; }
+/* The day on a new task's date row: filled while the task has it, an outline once it's off. */
+.day-toggle { margin: -8px 0; min-height: 36px; padding: 0 13px; border: 1px solid color-mix(in srgb, var(--teal) 40%, transparent); border-radius: 999px; background: none; color: var(--muted); font: 600 13px/1 'DM Sans', sans-serif; cursor: pointer; }
+.day-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--teal) 18%, var(--cream)); color: var(--go-ink); }
+.saved-make { display: flex; justify-content: center; margin-top: 12px; }
 
 /* While a check-in sheet is open, Undo waits at the top of the screen, clear of its buttons. */
 body:has(:is(.mind-sheet, .rail-overlay > .rail-sheet):not([data-put-by])) .bloom-feedback-stack { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }

@@ -5456,7 +5456,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // and Week and can carry their own reminder times. (Older local-only custom
   // tasks still render from customTasks for backward compatibility.)
   const handleAdd = async (commitment, reminderMins) => {
-    if (addPreset?.done && commitment && !commitment.done && !commitment.openEndedTimer) commitment = { ...commitment, done: true }   // filling in a break that already happened
+    if (addPreset?.done && commitment?.date && !commitment.done && !commitment.openEndedTimer) commitment = { ...commitment, done: true }   // filling in a break that already happened
     if (!addCommitment || (await addCommitment(commitment)) === false) return false
     setItemReminders(commitment.id, reminderMins)
     // Scheduled onto another day (the sheet's date was changed) → follow it

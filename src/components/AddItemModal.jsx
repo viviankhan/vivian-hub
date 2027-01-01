@@ -313,7 +313,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, newInbox = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -761,6 +761,15 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
 
   // Which grouped row is expanded for editing (only one open at a time). On the
   // recurring page the Repeat row opens by default so the days are right there.
+  // A new task's day is also a switch: tap “Today” to take the day off (it's then
+  // saved to the Inbox), tap it again to put the same day back.
+  const lastDay = useRef('')
+  const canGoUndated = !existing && !rec && !savedTemplate && !componentOnly && !lockDate && !requireDate && !repeatOn && !block && (!date || !!relativeDay(date))
+  const toggleDay = (e) => {
+    e.stopPropagation()
+    if (date) { lastDay.current = date; setDate('') }
+    else setDate(relativeDay(lastDay.current) ? lastDay.current : localTodayStr())
+  }
   const [expanded, setExpanded] = useState(openTime ? 'time' : (defaultRepeat || isRecEdit) ? 'repeat' : null)
   const toggleRow = (k) => setExpanded(e => (e === k ? null : k))
   // Header ⋯ menu (edit mode only). `why` is the reason being typed for
@@ -776,6 +785,14 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const canUseTemplates = !isEdit && !isRecEdit && Array.isArray(templates) && templates.length > 0
   const inboxTasks = useInboxTasks()
   const canUseInbox = !isEdit && !isRecEdit && !!onPickInbox
+  // A new Inbox task is saved the way any new task is. Given a day after all, it
+  // isn't in the Inbox, so the sheets close and the day shows it (unless a task
+  // has been started here).
+  const addInbox = async (task, reminderMins) => {
+    const saved = await onSave(task, reminderMins)
+    if (saved !== false && task.date && !label.trim()) onClose()
+    return saved
+  }
   const [picker, setPicker] = useState(startSaved ? { list:'saved', search:false } : null)   // { list: 'saved'|'inbox', search }
   // Opened from a link to Saved tasks: the list comes first with no new task
   // behind it. Tapping a saved task starts one; closing the list closes it all.
@@ -1544,7 +1561,9 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     // Date
     date: (
       <DetailRow icon={<CalIcon />} text={date ? prettyDate(date) : 'Add a date'} textMuted={!date}
-        hint={relativeDay(date)} open={expanded==='date'}
+        hint={canGoUndated ? (
+          <button type="button" className="day-toggle" data-testid="day-toggle" aria-pressed={!!date} onClick={toggleDay}>{relativeDay(date || lastDay.current) || 'Today'}</button>
+        ) : relativeDay(date)} open={expanded==='date'}
         onClick={lockDate ? undefined : () => toggleRow('date')}>
         <div style={{ fontSize:10, color:'var(--muted)', letterSpacing:1, textTransform:'uppercase', marginBottom:4 }}>Type it</div>
         <DateField typed value={date} onChange={setDate} style={inp} />
@@ -2298,7 +2317,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             ? 'This occurrence already has a saved copy. Nothing was overwritten, and your edits are still here. To make changes, edit the saved copy instead of the repeating task.'
             : 'Couldn’t save this task. Your edits are still here. Try again.'}</p>}
           <button type="button" onClick={askOrSave} disabled={!canSave} className="rail-log">
-            {(date && saveLabel) || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : 'Save') : (isEdit || isRecEdit) ? 'Save' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : (addToDayLabel(date) || title))))}
+            {(date && saveLabel) || (editingTemplate ? (newTemplate ? 'Add to Saved tasks' : 'Save') : (isEdit || isRecEdit) ? 'Save' : (block ? 'Add time block' : (repeatOn ? 'Add recurring task' : !date ? 'Save to inbox' : (addToDayLabel(date) || title))))}
           </button>
           </div>
         </div>
@@ -2338,6 +2357,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
             templates={templates} inbox={canUseInbox ? inboxTasks : []} categories={cats} onDelete={onDeleteTemplate} initialDate={date}
             onFill={t => { applyTemplate(t); setPicker(null); setListOnly(false) }}
             hidden={hidden} onPickInbox={onPickInbox}
+            onAddInbox={canUseInbox ? addInbox : null} inboxEditor={{ routines, labelModel, clashCheck, onSaveRecurring: onSaveRecurring && (t => { onSaveRecurring(t); if (!label.trim()) onClose() }) }}
             onOpenExisting={savedList.onOpenExisting && (t => { const opened = savedList.onOpenExisting(t); if (opened) onClose(); return opened })}
             onClose={listOnly ? onClose : () => setPicker(null)} />
         </div>
@@ -2377,7 +2397,7 @@ export function InboxTaskEditor({ task, initialDay = null, initialTime = null, l
 // with that task's editor; closing goes back to the unsaved creation draft.
 export default function AddItemModal(props) {
   const [adopted, setAdopted] = useState(null)
-  const canAdopt = !props.componentOnly && !props.existing && !props.existingRecurring && !props.savedTemplate && !!props.onSave && !props.presetText
+  const canAdopt = !props.componentOnly && !props.newInbox && !props.existing && !props.existingRecurring && !props.savedTemplate && !!props.onSave && !props.presetText
   return <>
     <AddItemSheet {...props} hidden={props.hidden || !!adopted} onPickInbox={canAdopt ? setAdopted : null} />
     {adopted && <InboxTaskEditor task={adopted} initialDay={props.presetDate || localTodayStr()}

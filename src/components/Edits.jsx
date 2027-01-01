@@ -11,6 +11,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 
 const EDIT_LOG = [
   {
+    date: '2027-01-01',
+    summary: 'New saved and inbox tasks start at the top, and no day means the Inbox',
+    changes: [
+      '“+ New saved task” is above the list now, and stays there while you scroll.',
+      'Inbox tasks has one too, in the same spot: “+ New inbox task”. It’s the same task editor with no day on it, and the new one shows first in the list.',
+      'On a new task, tap “Today” to take the day off it. With no day, the button says “Save to inbox” and that’s where it goes. Tap “Today” again to put it back.',
+    ],
+  },
+  {
     date: '2026-12-31',
     summary: 'A subtask you add mid-task no longer ends the task',
     changes: [
