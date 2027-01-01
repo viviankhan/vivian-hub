@@ -5,9 +5,11 @@
 // carry a mood and photos. Entries feed Informatics and the ✨ assistant
 // ("what was I thinking about at work this week?").
 // ─────────────────────────────────────────────────────────────
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { InlineIcon } from './IconPicker.jsx'
-import { getJournal, addJournalEntry, deleteJournalEntry, placeNow } from '../lib/lifelog.js'
+import { Glyph } from '../lib/glyphs.jsx'
+import GrowField from './GrowField.jsx'
+import { getJournal, addJournalEntry, changeJournalEntry, deleteJournalEntry, placeNow } from '../lib/lifelog.js'
 import { MOODS, moodMeta } from '../lib/wellness.js'
 import { savePhotos } from '../lib/photos.js'
 import { PhotoPicker, PhotoStrip } from './PhotoAttach.jsx'
@@ -36,6 +38,19 @@ function writeDraft(d) {
   } catch {}
 }
 
+// The five moods, for a new thought and for one being changed.
+function MoodChips({ value, onChange, snug = false }) {
+  return (
+    <div style={{ display:'flex', gap:snug ? 4 : 6, flexWrap:'wrap', marginTop:10 }} role="group" aria-label="Mood (optional)">
+      {MOODS.map(m => (
+        <button key={m.v} type="button" onClick={() => onChange(value === m.v ? null : m.v)} aria-pressed={value === m.v}
+          style={{ padding:snug ? '6px 10px' : '6px 12px', borderRadius:14, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif',
+            border: value === m.v ? '1px solid transparent' : '1px solid var(--border)', background: value === m.v ? m.color : 'white', color:'var(--text)' }}>{m.label}</button>
+      ))}
+    </div>
+  )
+}
+
 // `reading`: opened to look back, so the keyboard stays down.
 export default function Journal({ onClose, reading = false }) {
   const v = useLifelogVersion()
@@ -54,6 +69,48 @@ export default function Journal({ onClose, reading = false }) {
   const where = placeNow()
 
   useEffect(() => { getJournal().then(j => setEntries(j || [])).catch(() => {}) }, [v])
+
+  // Changing one already saved: its words and mood, right in its own card. It's
+  // kept when you leave the box, pick a mood, tap Save, or close the sheet or
+  // Bloom, so nothing typed is lost. Emptied words aren't kept; ✕ deletes.
+  const [edit, setEdit] = useState(null)   // { id, text, mood }
+  const [note, setNote] = useState(null)   // { id, copied } or { id, err }
+  const editing = useRef(null), kept = useRef(null), noteTimer = useRef(0)
+  const change = (next) => { editing.current = next; setEdit(next) }
+  const keep = async () => {
+    const e = editing.current, was = kept.current
+    if (!e || !was || e.id !== was.id) return true
+    const words = e.text.trim() || was.text
+    if (words === was.text && e.mood === was.mood) return true
+    kept.current = { id: e.id, text: words, mood: e.mood }
+    try { await changeJournalEntry(e.id, { text: words, mood: e.mood }); return true }
+    catch {
+      if (kept.current?.id === e.id) kept.current = was
+      setNote({ id: e.id, err: 'Couldn’t save that. Check your connection and try again.' })
+      return false
+    }
+  }
+  const startEdit = async (j) => {
+    if (editing.current?.id === j.id || !await keep()) return
+    setConfirmDel(null); setNote(null)
+    kept.current = { id: j.id, text: j.text || '', mood: j.mood ?? null }
+    change({ ...kept.current })
+  }
+  const finishEdit = async () => { const id = editing.current?.id; if (await keep() && editing.current?.id === id) { setNote(null); change(null) } }
+  const keepNow = useRef(keep); keepNow.current = keep
+  useEffect(() => {
+    const leaving = () => { keepNow.current() }
+    const hidden = () => { if (document.hidden) leaving() }
+    window.addEventListener('pagehide', leaving); document.addEventListener('visibilitychange', hidden)
+    return () => { window.removeEventListener('pagehide', leaving); document.removeEventListener('visibilitychange', hidden); clearTimeout(noteTimer.current); leaving() }
+  }, [])
+  const copy = async (j) => {
+    clearTimeout(noteTimer.current)
+    try {
+      await navigator.clipboard.writeText(j.text)
+      setNote({ id: j.id, copied: true }); noteTimer.current = setTimeout(() => setNote(null), 1800)
+    } catch { setNote({ id: j.id, err: 'Couldn’t copy. Tap the pencil to select the words yourself.' }) }
+  }
 
   const canSave = !!text.trim() || photos.length > 0
   const save = async () => {
@@ -86,13 +143,7 @@ export default function Journal({ onClose, reading = false }) {
           <textarea value={text} onChange={e => setText(e.target.value)} autoFocus={!reading} rows={4}
             placeholder="Anything at all. Nobody else sees this."
             style={{ width:'100%', fontSize:15, padding:'12px 14px', borderRadius:12, border:'1px solid var(--border)', fontFamily:'DM Sans,sans-serif', outline:'none', lineHeight:1.55, resize:'vertical', background:'white', color:'var(--text)', boxSizing:'border-box' }} />
-          <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:10 }} role="group" aria-label="Mood (optional)">
-            {MOODS.map(m => (
-              <button key={m.v} type="button" onClick={() => setMood(mood === m.v ? null : m.v)} aria-pressed={mood === m.v}
-                style={{ padding:'6px 12px', borderRadius:14, fontSize:12.5, fontWeight:600, cursor:'pointer', fontFamily:'DM Sans,sans-serif',
-                  border: mood === m.v ? '1px solid transparent' : '1px solid var(--border)', background: mood === m.v ? m.color : 'white', color:'var(--text)' }}>{m.label}</button>
-            ))}
-          </div>
+          <MoodChips value={mood} onChange={setMood} />
           <div style={{ marginTop:10 }}><PhotoPicker photos={photos} onChange={setPhotos} /></div>
           {err && <div style={{ fontSize:12, color:'#B42318', marginTop:8 }}>{err}</div>}
           <button onClick={save} disabled={!canSave || busy} data-testid="journal-save" className="rail-log">
@@ -103,19 +154,31 @@ export default function Journal({ onClose, reading = false }) {
             <div style={{ marginTop:20 }}>
               <div style={{ fontSize:11, letterSpacing:1.2, textTransform:'uppercase', color:'var(--muted)', fontWeight:700, marginBottom:8 }}>Recent</div>
               {entries.slice(0, 30).map(j => (
-                <HoldRow key={j.id} data-testid="journal-entry" onHold={() => setConfirmDel(j.id)} style={{ background:'white', border:'1px solid var(--border)', borderRadius:12, padding:'10px 12px', marginBottom:8 }}>
-                  <div style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:11, color:'var(--muted)' }}>
+                <HoldRow key={j.id} data-testid="journal-entry" onHold={() => { if (edit?.id !== j.id) setConfirmDel(j.id) }} onClick={() => { if (confirmDel !== j.id) startEdit(j) }} style={{ background:'white', border:'1px solid var(--border)', borderRadius:12, padding:'10px 12px', marginBottom:8 }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:8, fontSize:11, color:'var(--muted)' }}>
                     <span>{fmtStamp(j.at)}{j.place ? ` · ${j.place}` : ''}{j.mood ? ` · ${moodMeta(j.mood).label}` : ''}</span>
-                    {confirmDel === j.id ? (
+                    {edit?.id === j.id ? (
+                      <button type="button" className="jr-save" data-testid="journal-edit-save" onClick={finishEdit}>Save</button>
+                    ) : confirmDel === j.id ? (
                       <span style={{ display:'inline-flex', gap:8 }}>
                         <button onClick={() => setConfirmDel(null)} style={{ border:'none', background:'none', color:'var(--muted)', fontSize:11, cursor:'pointer', padding:0 }}>Keep</button>
                         <button onClick={() => { deleteJournalEntry(j.id); setConfirmDel(null) }} style={{ border:'none', background:'none', color:'#B42318', fontSize:11, fontWeight:700, cursor:'pointer', padding:0 }}>Delete</button>
                       </span>
                     ) : (
-                      <button onClick={() => setConfirmDel(j.id)} aria-label="Delete thought" style={{ border:'none', background:'none', color:'#B8BEC6', fontSize:12, cursor:'pointer', padding:0 }}>✕</button>
+                      <span className="jr-acts">
+                        {j.text && <button type="button" onClick={() => copy(j)} aria-label={note?.id === j.id && note.copied ? 'Copied' : 'Copy thought'} data-testid="journal-copy"><Glyph id={note?.id === j.id && note.copied ? 'check' : 'copy'} size={15} /></button>}
+                        <button type="button" onClick={() => startEdit(j)} aria-label="Edit thought" data-testid="journal-edit"><Glyph id="pencil" size={15} /></button>
+                        <button type="button" onClick={() => setConfirmDel(j.id)} aria-label="Delete thought">✕</button>
+                      </span>
                     )}
                   </div>
-                  {j.text && <div style={{ fontSize:14, color:'var(--text)', lineHeight:1.5, marginTop:4, whiteSpace:'pre-wrap', wordBreak:'break-word' }}>{j.text}</div>}
+                  {edit?.id === j.id ? <>
+                    <GrowField value={edit.text} onChange={e => change({ ...edit, text: e.target.value })} onBlur={keep} autoFocus aria-label="Thought"
+                      onFocus={e => { const n = e.target.value.length; e.target.setSelectionRange(n, n) }}
+                      style={{ width:'100%', fontSize:14, lineHeight:1.5, marginTop:4, padding:0, border:'none', outline:'none', background:'transparent', color:'var(--text)', fontFamily:'inherit' }} />
+                    <MoodChips snug value={edit.mood} onChange={m => { change({ ...edit, mood: m }); keep() }} />
+                  </> : j.text && <div style={{ fontSize:14, color:'var(--text)', lineHeight:1.5, marginTop:4, whiteSpace:'pre-wrap', wordBreak:'break-word' }}>{j.text}</div>}
+                  {note?.id === j.id && note.err && <div role="alert" style={{ fontSize:12, color:'#B42318', marginTop:6 }}>{note.err}</div>}
                   {j.photos?.length > 0 && <div style={{ marginTop:6 }}><PhotoStrip ids={j.photos} /></div>}
                 </HoldRow>
               ))}
