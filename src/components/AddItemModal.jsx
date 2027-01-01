@@ -799,7 +799,7 @@ function AddItemSheet({ refill = null, hostProps = null, startSaved = false, onF
   // isn't in the Inbox, so the sheets close and the day shows it (unless a task
   // has been started here).
   const addInbox = async (task, reminderMins) => {
-    const saved = await onSave(task, reminderMins)
+    const saved = await (savedList.onAddInbox || onSave)(task, reminderMins)
     if (saved !== false && task.date && !label.trim()) onClose()
     return saved
   }

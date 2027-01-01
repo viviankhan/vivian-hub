@@ -28,6 +28,22 @@ const EDIT_LOG = [
   },
   {
     date: '2027-01-01',
+    summary: 'Take meds reminds you wherever you are',
+    changes: [
+      'Take meds had “Remind on arrival” at Home on it, so its reminder only went out at home and never at Mom’s. That place is off it now, so tonight’s reminder comes wherever you are.',
+      'A phone with Bloom open from before can no longer save its older copy of a repeating task’s details over a change made since. Only what that phone itself changed is saved.',
+    ],
+  },
+  {
+    date: '2027-01-01',
+    summary: 'No After Work on a day you took Work off',
+    changes: [
+      'Take Work off one day and that day’s After Work goes with it. It used to stay on the evening by itself.',
+      'It stays if you’ve put tasks inside it or started it, and it comes back if you put Work back.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: 'After midnight, it’s still tonight',
     changes: [
       'Move an evening task like Wind down to now at 12:23 AM and the timeline puts it there, at the end of that night. It used to stay drawn at its usual time.',
@@ -52,6 +68,14 @@ const EDIT_LOG = [
       'In the Thought journal, tap a saved thought or its pencil to change the words or the mood, right in its card. It keeps its time and place.',
       'The two little squares copy its words. They turn into a check once it’s copied.',
       'If you close the journal before tapping Save, what you changed is still kept.',
+    ],
+  },
+  {
+    date: '2027-01-01',
+    summary: 'A task for later isn’t marked done when you start from a past gap',
+    changes: [
+      'Tap a gap that’s already over, make a “+ New inbox task” from there and give it a later day: it stays open until you tick it.',
+      'The same if you change the gap’s own task to a later day. What you log in the gap itself is still marked done.',
     ],
   },
   {

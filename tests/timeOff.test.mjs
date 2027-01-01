@@ -105,6 +105,18 @@ ok('weekends have no Work to take off', none(run({ stops: [home(at(25, 18))], no
   ok('a holiday is never asked about', !run({ stops: [home(at(24, 18))], now: at(25, 14) }).ask)
   ok('put back on a holiday stays', !run({ stops: [home(at(24, 18))], now: at(25, 14), exceptions: { ['w@' + day(25)]: false } }).skips['w@' + day(25)])
 }
+{
+  const hand = (o) => run({ now: at(16, 8), exceptions: { ['w@' + day(17)]: true }, ...o })
+  const r = hand()
+  ok('Work taken off by hand takes After Work with it, and only that', r.skips['aw@' + day(17)] && !['bus', 'lm', 'med', 'wo', 'walk'].some(id => r.skips[id + '@' + day(17)]) && !r.skips['aw@' + day(16)], JSON.stringify(r.skips))
+  ok('and no note or question comes of it', none(r, day(17)))
+  ok('After Work put back by hand stays', !hand({ exceptions: { ['w@' + day(17)]: true, ['aw@' + day(17)]: false } }).skips['aw@' + day(17)])
+  ok('so does one you ticked, one with tasks in it, and one on a day Work is its own task', !hand({ recorded: (id, d) => id === 'aw' && d === day(17) }).skips['aw@' + day(17)]
+    && !hand({ keepIds: new Set(['aw']) }).skips['aw@' + day(17)] && !hand({ workElse: (d) => d === day(17) }).skips['aw@' + day(17)])
+  ok('a day gone by is left as it was', !hand({ now: at(18, 8) }).skips['aw@' + day(17)])
+  const two = [...tasks, { ...work, id: 'w2', label: '1:00 PM — Work' }]
+  ok('another Work block still on that day keeps it', !hand({ tasks: two }).skips['aw@' + day(17)])
+}
 const H = (d) => holidayOn(d)
 ok('moving holidays land right', H('2026-11-26')?.name === 'Thanksgiving' && H('2027-05-31')?.name === 'Memorial Day' && H('2027-09-06')?.name === 'Labor Day' && H('2027-01-18')?.name === 'Martin Luther King Jr. Day')
 ok('weekend holidays are observed', H('2026-07-03')?.name === 'Independence Day (observed)' && H('2027-07-05')?.major && H('2027-12-24')?.name === 'Christmas (observed)' && H('2027-12-31')?.name === 'New Year’s Day (observed)')
