@@ -91,7 +91,7 @@ import { useLifelogVersion } from './DayNote.jsx'
 import { moveDose, plannedMins as doseAsked } from '../lib/medCheck.js'
 import { isMedSync, setDayNote, snapshot as lifelogSnapshot } from '../lib/lifelog.js'
 import { stepMarks } from '../lib/stepMarks.js'
-import { stepTicks, stepsWait } from '../lib/stepList.js'
+import { stepTicks, stepsWait, stillOn } from '../lib/stepList.js'
 import { noteKey } from '../lib/lifelogPure.js'
 import { doseAnswer } from '../lib/doseRecords.js'
 import { notDoneState, notDoneLabel, saidNotDone, missedBelow, blockSays, NOT_DONE_LABEL } from '../lib/notDone.js'
@@ -2679,7 +2679,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
       routine:c.routine||null, autoComplete:!!c.autoComplete,
       fixed:currentOpenTimer(c) && c.openEndedTimer.endAt == null && c.openEndedTimer.startAt <= Date.now() ? true : c.fixed,
       during:Array.isArray(c.during)?c.during:[],
-      startedAt:c.startedAt||null,
+      startedAt:c.startedAt||null, createdAt:c.createdAt,
       openEndedTimer:currentOpenTimer(c),
       subtasks:Array.isArray(c.subtasks)?c.subtasks:[],
       subCount:Array.isArray(c.subtasks)?c.subtasks.length:0,
@@ -2842,7 +2842,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   const marksOf = (task) => canMarkNotDone(task) ? stepMarks(task, dateKey, { above: !effectiveDone(task) && markedNotDone(task), save: saveNotDone }) : null
   // …and of an open task sheet, whichever day it is for.
   const sheetTicks = (task, date) => {
-    const row = sheetRow(task.id, date), t = stepTicks(task, date, { todos, syncToggle, taskDone: row ? effectiveDone(row) : (todos || {})[`${date}_${task.id}`] === true })
+    const row = sheetRow(task.id, date), t = stepTicks(task, date, { todos, syncToggle, row, taskDone: row ? effectiveDone(row) : (todos || {})[`${date}_${task.id}`] === true })
     return t && { ...t, set: (s, next) => { if (row) markManualCheck(row, s.id); t.set(s, next) } }
   }
   const sheetMarks = (task, date) => marksOf(sheetRow(task.id, date)) || stepMarks(task, date, { above: !!isNotDone?.(task.id, date), save: saveNotDone })
@@ -5677,7 +5677,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
       if (!sub) return
       const next = !sub.done
       syncToggle(`${task.id}~${subId}`, sub.text, task.tag, dateKey, next, { quiet: true })
-      if (next && task.subtasks.every(s => s.id === subId || s.done) && !effectiveDone(task)) {
+      if (next && task.subtasks.every(s => s.id === subId || s.done) && !effectiveDone(task) && !stillOn(task, dateKey, task.subtasks)) {
         // Every step is ticked by now, so what's left open inside one was opened on purpose.
         syncToggle(task.id, task.title || task.label, task.tag, dateKey, true, { keepSteps: true })
       }
@@ -6934,7 +6934,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
         onRun={(run)=>{ saveStepTimes(p=>({ ...p, runs: addRun(p.runs, { ...run, day: dateKey }) })); if (!run.parent) keepStudyTime(focusLive || focusTask, run) }}
         onOrder={orderOf(focusLive || focusTask)}
         onAddSub={(sid, text, scope)=>addNestedStep(focusLive || focusTask, sid, text, scope)}
-        onAddStep={(focusLive || focusTask).subtasks?.length ? (sid, text, scope)=>addNextStep(focusLive || focusTask, sid, text, scope) : null} addStepAsks={repeats(focusLive || focusTask)} repeating={repeats(focusLive || focusTask)} taskDone={effectiveDone(focusLive || focusTask)}
+        onAddStep={(focusLive || focusTask).subtasks?.length ? (sid, text, scope)=>addNextStep(focusLive || focusTask, sid, text, scope) : null} addStepAsks={repeats(focusLive || focusTask)} repeating={repeats(focusLive || focusTask)} stillOn={()=>stillOn(focusLive || focusTask, dateKey, (focusLive || focusTask).subtasks)} taskDone={effectiveDone(focusLive || focusTask)}
         shelf={shelfFor(focusLive || focusTask)}
         onRemoveSub={(sid, cid)=>removeNestedStep(focusLive || focusTask, sid, cid)}
         onRemoveStep={canRemoveStep(focusLive || focusTask) ? (sid, scope)=>removeStep(focusLive || focusTask, sid, scope) : null}

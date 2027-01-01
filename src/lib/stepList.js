@@ -190,9 +190,30 @@ export function stepsWait(steps, isDone = s => !!s.done, { autoComplete = false 
   return open > 0 && !(autoComplete && open === list.length)
 }
 
+// Whether ticking the last step leaves the task going. Ticking it finishes the task,
+// but not when every step it has was put in while it was on: "I added a subtask, get
+// soup and bread, then checked the subtask off. However, I'm still eating lunch"
+// (Vivian, 2026-12-28). One step that was there before it began, and the last tick
+// finishes it as always (Wind down). Once its time is up, so does this.
+// A step's id holds when it was made; one that doesn't say counts as there before. So
+// do the steps of a task made just now: they came with it, and the last one finishes it.
+export function stepMadeAt(step) {
+  const m = /^st-(?:(\d{13})|([0-9a-z]{8}))/.exec(String(step?.id || ''))
+  return m ? (m[1] ? Number(m[1]) : parseInt(m[2], 36)) : null
+}
+//   task: what the screen has of it, so its time is _time, time or the one its label opens with
+export function stillOn(task, date, steps, now = Date.now()) {
+  const list = (steps || []).filter(s => (s?.text || '').trim())
+  const time = task?._time || task?.time || /^(\d{1,2}:\d{2})\b/.exec(task?.label || '')?.[1], mins = Number(task?._dur || task?.durationMins)
+  const made = Date.parse(task?.createdAt)
+  if (!list.length || !date || !time || !(mins > 0) || !made) return false
+  const began = new Date(task.startedAt ?? NaN).getTime() || new Date(`${date}T${String(time).slice(0, 5).padStart(5, '0')}:00`).getTime(), ends = began + mins * 60000
+  return now >= began && now < ends && list.every(s => { const at = stepMadeAt(s); return at != null && at >= began && at > made && at <= now })
+}
+
 // The ticks on a repeating task's own steps for one day, for its sheet: the same
 // ones Today shows, read and written as you tap. Ticking the last one ticks the task.
-export function stepTicks(task, date, { todos, syncToggle, taskDone = false }) {
+export function stepTicks(task, date, { todos, syncToggle, taskDone = false, row = null }) {
   if (!task || !date || !syncToggle) return null
   const done = (id) => (todos || {})[`${date}_${task.id}~${id}`] === true
   return {
@@ -202,7 +223,7 @@ export function stepTicks(task, date, { todos, syncToggle, taskDone = false }) {
       const cat = task.tag || task.cat || null
       syncToggle(`${task.id}~${step.id}`, step.text, cat, date, !!next, { quiet: true })
       const due = (task.subtasks || []).filter(s => stepOnDay(s, date))
-      if (next && !taskDone && due.length && due.every(s => s.id === step.id || done(s.id))) syncToggle(task.id, task.title || task.label, cat, date, true, { keepSteps: true })
+      if (next && !taskDone && due.length && due.every(s => s.id === step.id || done(s.id)) && !stillOn(row ? { ...row, createdAt: row.createdAt || task.createdAt } : task, date, due)) syncToggle(task.id, task.title || task.label, cat, date, true, { keepSteps: true })
     },
   }
 }

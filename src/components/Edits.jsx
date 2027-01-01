@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2026-12-31',
+    summary: 'A subtask you add mid-task no longer ends the task',
+    changes: [
+      'Add a subtask while you’re in something like lunch, tick it, and lunch keeps going until its time is up or you tick it.',
+      'A task that already had subtasks still finishes on the last one, like Wind down.',
+    ],
+  },
+  {
+    date: '2026-12-31',
     summary: 'Opening Bloom for a moment no longer clears your reminders',
     changes: [
       'Bloom used to clear the reminders waiting for your phone before it saved the new ones. Opened for a few seconds and closed, it lost them all. Now it saves first.',

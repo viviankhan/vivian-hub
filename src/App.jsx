@@ -52,7 +52,7 @@ import { addedMoments, savedWords } from './lib/quickLog.js'
 import { MomentDetails } from './components/DayRail.jsx'
 import { workOff, withWorkOff, setWorkOffSkips, unsureKey } from './lib/timeOff.js'
 import { splitMins } from './lib/fitDay.js'
-import { stepOnDay, stepDates, tickedWithIt, tickedByHand, stepsWait } from './lib/stepList.js'
+import { stepOnDay, stepDates, tickedWithIt, tickedByHand, stepsWait, stillOn } from './lib/stepList.js'
 import { insideIds, nestedWithLast } from './lib/nestedSteps.js'
 import { getStepTimes } from './lib/storage.js'
 import { usualTotalMins } from './lib/stepTimer.js'
@@ -2944,6 +2944,7 @@ export default function App() {
         setCommitments_(prev => {
           const cur = prev.find(x => x.id === id)
           if (!cur || !!cur.done === allDone) return prev
+          if (allDone && stillOn({ ...cur, ...core, startedAt: startedAt ?? beforeMeta.startedAt }, core.date || cur.date, subtasks)) return prev
           dbUpdateCommitment(id, { done: allDone }).catch(reportSaveError)
           setCompletions_(cp => { const n = { ...cp, [id]: allDone }; setCompletion(id, allDone).catch(reportSaveError); return n })
           return prev.map(x => x.id === id ? { ...x, done: allDone } : x)

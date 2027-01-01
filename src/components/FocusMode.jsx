@@ -24,7 +24,7 @@ function addMin(time, mins) {
   const t = (h * 60 + m + mins) % 1440
   return `${two(Math.floor(t / 60))}:${two(t % 60)}`
 }
-export default function FocusMode({ pushUndo = null, markAt = null, onMissed = null, title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, timerFrom = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, onRename = null, onRenameSub = null, onPlanMinutes = null, shelf = null, addStepAsks, repeating = false, taskDone = false, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
+export default function FocusMode({ pushUndo = null, markAt = null, onMissed = null, title, icon, color = '#4A9EB5', time, durationMins, preview = false, startedAt = null, timerFrom = null, onStart = null, pauses = [], pausedAt = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey = '', sessionKey = '', onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, onRename = null, onRenameSub = null, onPlanMinutes = null, shelf = null, addStepAsks, repeating = false, taskDone = false, stillOn = null, onDone, onPause, onResume, onEndNow, endNowTrims = false, onClose }) {
   const [now, setNow] = useState(Date.now())
   const [openedAt] = useState(Date.now())
   const tapDone = useTwoTaps(() => onDone(), onMissed)
@@ -97,7 +97,7 @@ export default function FocusMode({ pushUndo = null, markAt = null, onMissed = n
         <button type="button" className="fs-x" aria-label="Exit focus" onClick={onClose}>✕</button>
         <FocusSteps pushUndo={pushUndo} markAt={markAt} onMissed={onMissed} shelf={shelf} title={title} color={bg} totalMins={effDur} planned={time ? `${fmt12(time)}${effDur ? ` – ${fmt12(addMin(time, effDur))} · ${effDur} min` : ''}` : ''}
           steps={steps} subSteps={subSteps} runs={runs} plannedMins={plannedMins} recordedMsByStep={recordedMsByStep} taskKey={taskKey} sessionKey={sessionKey} preview={preview} onStart={onStart} paused={paused} pausedAt={pausedAt}
-          onPause={onPause} onResume={onResume} onClose={onClose} onFinish={onDone} onEndNow={onEndNow && !done ? count => onEndNow({ elapsedMins: doneMin, count }) : null} taskDone={taskDone} repeating={repeating}
+          onPause={onPause} onResume={onResume} onClose={onClose} onFinish={onDone} onEndNow={onEndNow && !done ? count => onEndNow({ elapsedMins: doneMin, count }) : null} taskDone={taskDone} stillOn={stillOn} repeating={repeating}
           onStepDone={onStepDone} onStepUndo={onStepUndo} onSubDone={onSubDone} onSubUndo={onSubUndo} onRun={onRun} onOrder={onOrder} onAddSub={onAddSub} addStepAsks={addStepAsks}
           onRemoveSub={onRemoveSub} onRemoveStep={onRemoveStep} onOwnStep={onOwnStep} onAddStep={onAddStep} onRename={onRename} onRenameSub={onRenameSub} onPlanMinutes={onPlanMinutes} />
       </div>

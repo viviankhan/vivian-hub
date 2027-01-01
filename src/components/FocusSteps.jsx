@@ -73,7 +73,7 @@ function FocusCheck({ done, missed, held, name, testId, onDone, onMissed }) {
   </button>
 }
 
-export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, onRename = null, onRenameSub = null, onPlanMinutes = null, addStepAsks = false, repeating = false, onAllDone }) {
+export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = null, shelf = null, title, color, planned = '', totalMins = null, onEndNow = null, steps = [], subSteps = {}, runs = [], plannedMins = {}, recordedMsByStep = {}, taskKey, sessionKey, preview = false, onStart = null, paused: onBreak, pausedAt, onPause = null, onResume = null, onClose = null, onFinish = null, taskDone = false, stillOn = null, onStepDone, onStepUndo, onSubDone, onSubUndo, onRun, onOrder = null, onAddSub, onRemoveSub = null, onRemoveStep = null, onOwnStep = null, onAddStep = null, onRename = null, onRenameSub = null, onPlanMinutes = null, addStepAsks = false, repeating = false, onAllDone }) {
   // Not started yet: the clock waits, as it does on a break, and no time is
   // kept. Boxes still tick, on the day's own list.
   const paused = onBreak || preview
@@ -443,6 +443,7 @@ export default function FocusSteps({ pushUndo = null, markAt = null, onMissed = 
   useEffect(() => {
     if (!allDone) { wasOpen.current = true; return }
     if (!wasOpen.current || preview) return
+    if (!taskDone && stillOn?.()) return   // only steps put in meanwhile are done: the task goes on (lib/stepList.js)
     wasOpen.current = false
     const quick = document.hidden || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const t = setTimeout(() => { if (!alive.current) return; if (onFinish && !taskDone) onFinish(count); else onClose?.() }, quick ? 900 : 3000)
