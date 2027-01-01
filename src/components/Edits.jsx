@@ -12,6 +12,13 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2027-01-01',
+    summary: 'A thought that couldn’t be saved stays open',
+    changes: [
+      'If saving a changed thought fails, its card stays open with your words in it, so Save can try again. Before, it closed.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: 'Change or copy a thought you’ve saved',
     changes: [
       'In the Thought journal, tap a saved thought or its pencil to change the words or the mood, right in its card. It keeps its time and place.',
