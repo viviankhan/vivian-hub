@@ -187,4 +187,13 @@ console.log('— running behind, with something fixed ahead —')
   eq('a saved or declined offer ends the daily slot', allow({[k + ':done']:at},at+8000000), false)
 }
 
+console.log('— after midnight is still that night —')
+const { nightMins } = await import('../src/lib/dayMovesPure.js')
+eq('an evening task moved to 12:23 AM is that night', nightMins(23, 1320), 1463)
+eq('a morning task, an evening time, or nothing moved is left alone', [nightMins(23, 420), nightMins(1290, 1320), nightMins(300, 1320), nightMins(undefined, 1320)], [23, 1290, 300, undefined])
+eq('and being up since 7 no longer drops it', F.saneMoves({ w: nightMins(23, 1320) }, [{ id: 'w', base: 1320, dur: 130 }], 450), { w: 1463 })
+const { nextStepDay, stepOnDay } = await import('../src/lib/stepList.js')
+const every2 = { id: 's', text: 'Water the fern', repeat: { freq: 'daily', interval: 2, since: '2026-12-26', startDate: '2026-12-26' } }
+eq('every 2 days: not on the 31st, next on the 1st', [stepOnDay(every2, '2026-12-31'), nextStepDay(every2, '2026-12-31')], [false, '2027-01-01'])
+
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

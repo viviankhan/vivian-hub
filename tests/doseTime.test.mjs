@@ -1,12 +1,19 @@
 // When a dose was taken: only what you said (lib/doseTime.js).
 import assert from 'node:assert/strict'
-import { cantTakeLine, doseTakenAt, doseLabel, readTakenAt, boxNow } from '../src/lib/doseTime.js'
+import { cantTakeLine, doseTakenAt, doseTakenMins, doseLabel, readTakenAt, boxNow } from '../src/lib/doseTime.js'
 import { oneAnswer } from '../src/lib/lifelogPure.js'
 let n = 0
 const t = (name, fn) => { fn(); n++; console.log('  ok  ', name) }
 const at = new Date(2026, 10, 6, 8, 42).toISOString(), date = '2026-11-06'
 t('a time you gave', () => assert.equal(doseLabel({ done: true, note: { takenAt: at }, date }), 'Taken at 8:42 AM'))
 t('with its day when that is another one', () => assert.equal(doseLabel({ done: true, note: { takenAt: at }, date: '2026-11-05' }), 'Taken at 8:42 AM on Fri, Nov 6'))
+t('where it goes on the timeline: when it was taken, past midnight too', () => {
+  const late = new Date(2026, 10, 7, 0, 17).toISOString()
+  assert.equal(doseTakenMins({ done: true, note: { takenAt: at }, date }), 522)
+  assert.equal(doseTakenMins({ done: true, note: { takenAt: late }, date }), 1457)
+  assert.equal(doseTakenMins({ done: false, note: { takenAt: late }, date }), null)
+  assert.equal(doseTakenMins({ done: true, note: { takenAt: at }, date: '2026-11-05' }), null)
+})
 t('ticked, no time', () => assert.equal(doseLabel({ done: true, note: null, date }), 'Taken · time not recorded'))
 t('not ticked, or skipped: nothing about taking it, even with an old time left behind', () => {
   assert.equal(doseLabel({ done: false, note: { takenAt: at }, date }), '')

@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2027-01-01',
+    summary: 'After midnight, it’s still tonight',
+    changes: [
+      'Move an evening task like Wind down to now at 12:23 AM and the timeline puts it there, at the end of that night. It used to stay drawn at its usual time.',
+      'When you say you took a dose at another time, the timeline shows the time you said.',
+      'Focus Now works on that night’s tasks until you go to sleep.',
+      'A subtask that isn’t due that day is faded in the task editor and says when it’s next, so it matches the timeline.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: 'New saved and inbox tasks start at the top, and no day means the Inbox',
     changes: [
       '“+ New saved task” is above the list now, and stays there while you scroll.',
