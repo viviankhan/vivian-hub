@@ -128,6 +128,8 @@ import { bloomAppSessions } from './lib/bloomUsePure.js'
 import { getSavedPlaces, getRecentPlaces, onSavedPlaces } from './lib/places.js'
 import { startVisitTracking, setExtraPlaces, setCheckinStops, getVisits, VISITS_EVENT } from './lib/visits.js'
 import { LIFELOG_EVENT, loadLifelog, isMedSync, getMedIds, setMedTask, setDayNote, getDayNote, snapshot as lifelogSnapshot } from './lib/lifelog.js'
+import { nightMins } from './lib/dayMovesPure.js'
+import { doseTakenMins } from './lib/doseTime.js'
 import { noteKey, doseMarks, dosePlan } from './lib/lifelogPure.js'
 import { doseRecords, doseAnswer, doseId, ownDoseSteps } from './lib/doseRecords.js'
 import { NOT_DONE_LABEL, saidNotDone, missedBelow } from './lib/notDone.js'
@@ -1367,17 +1369,23 @@ export default function App() {
         return { ...c, startedAt:stamp?.start ?? c.startedAt, endedAt:stamp?.end ?? c.endedAt,
           recorded:completions[c.recurring ? `${date}_${c.id}` : c.id] === true }
       }
+      const moves = readDay('vivian_timeshift_' + date, {}), notes = lifelogSnapshot().dayNotes || {}
+      // A dose you gave a time for is at that time, wherever it was planned.
+      for (const t of recurringTasksEnriched) {
+        const at = isMedSync(t.id) ? doseTakenMins({ done:completions[`${date}_${t.id}`] === true, note:notes[noteKey(date, t.id)], date }) : null
+        if (at != null) moves[t.id] = at % 1440
+      }
       const rows = [
         ...commitments.filter(c => c.date === date).map(c => wired({ ...c, ...commitmentMeta[c.id] })),
         ...recurringOccurrencesForDate(recurringTasksEnriched,date,scheduleExceptions).map(o =>
           wired({ ...o, recurring:true, time:o._time, durationMins:o._dur, startedAt:occStartedAll[occKey(o.id,date)], endedAt:occEndedAll[occKey(o.id,date)] })),
       ]
       const projected = resolveContainerDay(containerParts,date,{ rows,
-        moves:readDay('vivian_timeshift_' + date, {}), removed:readDay('vivian_deleted_' + date, []) })
+        moves, removed:readDay('vivian_deleted_' + date, []) })
       cache.set(date,projected)
       return projected
     }
-  }, [containerParts, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, placeByOcc, occStartedAll, occEndedAll, dayEditsVer])
+  }, [containerParts, commitments, commitmentMeta, recurringTasksEnriched, scheduleExceptions, completions, placeByOcc, occStartedAll, occEndedAll, dayEditsVer, lifelogVer])
   // Parts inside blocks (lib/blockParts.js) for the next week, as Today lays
   // them out: each part's time from its block's start (moved for the day, if
   // it was), and the tasks they were made from, which Today hides on those
@@ -1451,6 +1459,8 @@ export default function App() {
         // A dose Bloom moved to when you opened it was already asked about: no new reminder.
         const ov = shifts['medto:' + o.id] === shifts[o.id] ? shifts['medwas:' + o.id] ?? shifts[o.id] : shifts[o.id]
         const time = Number.isFinite(ov) ? `${String(Math.floor(ov / 60)).padStart(2, '0')}:${String(ov % 60).padStart(2, '0')}` : o._time
+        // Moved past midnight: it's reminded of that night, which is the next date.
+        const [oh, om] = o._time.split(':').map(Number), on = Number.isFinite(ov) && nightMins(ov, oh * 60 + (om || 0)) >= 1440 ? dayKey(new Date(day).setHours(36)) : key
         // A med with no answer yet also gets "Did you take it?" a little after
         // its time (lib/medCheck.js); answering drops it from the queue.
         // "Remind me when I get there" (set on the task's place): reminded on
@@ -1463,7 +1473,7 @@ export default function App() {
         const answer = isMedSync(o.id) ? doseAnswer({ done: completions[`${key}_${o.id}`], note: lifelogSnapshot().dayNotes[noteKey(key, o.id)] }) : null
         if (answer === 'unavailable') continue
         const medCheck = !arrive && isMedSync(o.id) && !answer
-        out.push({ id: `rec:${o.id}@${key}`, leadId: o.id, date: key, time, text: o.title || o.text || 'Task', durationMins: splitMins(shifts, o.id, time) ?? containerDayFor(key).where[o.id]?.dur ?? o._dur, medCheck, arrive, fixed: isFixed(o) })
+        out.push({ id: `rec:${o.id}@${key}`, leadId: o.id, date: on, time, text: o.title || o.text || 'Task', durationMins: splitMins(shifts, o.id, time) ?? containerDayFor(key).where[o.id]?.dur ?? o._dur, medCheck, arrive, fixed: isFixed(o) })
       }
     }
     return out
@@ -1641,7 +1651,7 @@ export default function App() {
       row.fixed = isFixed(source)
       row.where = placeOf({ ...source, title:row.title })
       if (stepsWait(source.subtasks, s => !!s.done || completions[`${date}_${row.id}~${s.id}`] === true, { autoComplete: source.autoComplete === true })) waiting.add(row.id)
-      const start = partHosts[row.id]?.start ?? (Number.isFinite(shifts[row.id]) ? shifts[row.id] : clock.getHours() * 60 + clock.getMinutes())
+      const start = partHosts[row.id]?.start ?? (row.kind !== 'recurring' && Number.isFinite(shifts[row.id]) ? shifts[row.id] : clock.getHours() * 60 + clock.getMinutes() + (row.startMs >= at('24:00') ? 1440 : 0))
       layout.push({ id:row.id, start, dur:dur || 0, title:row.title, block:row.block,
         removed:row.removed, cut:row.cut, deferred:row.deferred, openTimer:row.openTimer, timer:!!timer, partsHost:!!partHosts[row.id],
         inRoutine:!!source.routine && routineIdSet.has(source.routine), during:source.during, ownSteps:hasOwnSteps(row.id, source.subtasks, row.kind === 'recurring'),
@@ -1673,7 +1683,7 @@ export default function App() {
     }
     for (const o of recurringOccurrencesForDate(recurringTasksEnriched, date, scheduleExceptions)) {
       if (!o._time || removed.has(o.id) || isMedSync(o.id) || o.location?.remindOnArrival) continue
-      const ov = shifts[o.id]
+      const [oh, om] = o._time.split(':').map(Number), ov = o.block ? shifts[o.id] : nightMins(shifts[o.id], oh * 60 + (om || 0))
       const startMs = Number.isFinite(ov) ? at(`${Math.floor(ov / 60)}:${ov % 60}`) : at(o._time)
       // Ticked, or answered some other way (skipped on purpose): not a miss.
       out.push({ key: `${date}_${o.id}`, id: o.id, kind: 'recurring', date, title: o.title || o.text || 'Task', cat: o.cat || '', catName: catName(o.cat), icon: o.icon || catIcon(o.cat),
@@ -1787,7 +1797,7 @@ export default function App() {
       // Medications and "when I get home" tasks aren't in scheduledOn.
       const others = recurringOccurrencesForDate(recurringTasksEnriched, day, scheduleExceptions)
         .filter(o => o._time && !o.block && !gone.has(o.id) && (isMedSync(o.id) || o.location?.remindOnArrival))
-        .map(o => { const [h, m] = o._time.split(':').map(Number), startMs = new Date(dy, dm - 1, dd, 0, Number.isFinite(moves[o.id]) ? moves[o.id] : h * 60 + (m || 0)).getTime(); return { id: o.id, title: o.title || o.text, startMs, endMs: startMs + (o._dur || 0) * 60000 } })
+        .map(o => { const [h, m] = o._time.split(':').map(Number), startMs = new Date(dy, dm - 1, dd, 0, Number.isFinite(moves[o.id]) ? nightMins(moves[o.id], h * 60 + (m || 0)) : h * 60 + (m || 0)).getTime(); return { id: o.id, title: o.title || o.text, startMs, endMs: startMs + (o._dur || 0) * 60000 } })
       const all = [...rows, ...others], blocks = rows.filter(r => r.block)
       const inside = (b) => hosts[b.id] ? hosts[b.id].parts.map(p => p.id) : all.filter(x => !x.block && x.startMs >= b.startMs && x.startMs < b.endMs).map(x => x.id)
       const held = new Set(blocks.flatMap(inside))

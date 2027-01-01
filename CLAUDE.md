@@ -315,6 +315,10 @@ shrinks ti accommodate the extra or less time it took", and "The full completed 
 Vivian (2026-12-27): "focus now is supposed to shift that task to the time the focus now starts". So tapping Focus Now starts the task and moves it to now, meds and components
 of a block included (`openFocus` and `startInBlock` in `Today.jsx`), and asks nothing.
 
+Vivian (2027-01-01), of an evening task moved to now after midnight and still drawn at its usual time, and then "Why can I not focus this?": until she sleeps it's still that night. So an evening task moved to before 4 AM is at the end of its day (`nightMins` in
+`src/lib/dayMovesPure.js`), and that day's page can still be focused and started from (`stillNight` in `Today.jsx`, the jar's own rule). A dose is drawn when she said she took it (`doseTakenMins`). Of steps that differed between the timeline and the task sheet ("If they were properly linked to each other this wouldn't be an issue"): one that
+isn't due that day is faded in the sheet with its next day (`nextStepDay`), never hidden.
+
 ## When to leave
 
 Vivian (2026-12-29): Bloom "should be extrapolating how long my transition times are so that it can do a reminder like 'you have [a meeting] at 9. It normally takes you x mins after leaving your apartment to get there.'" So the

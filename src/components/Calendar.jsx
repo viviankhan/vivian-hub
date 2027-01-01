@@ -18,6 +18,7 @@ import { autoBlockIds, hasOwnSteps } from '../lib/autoBlocks.js'
 import { recurringOccurrencesForDate, splitTimePrefix, occKey } from '../lib/occurrences.js'
 import { blockPartsSnapshot, loadBlockParts, BLOCK_PARTS_EVENT, BLOCK_PARTS_UI_ENABLED, dayParts } from '../lib/blockParts.js'
 import { DAY_MOVES_EVENT, pushDayMoves } from '../lib/dayMoves.js'
+import { nightMins } from '../lib/dayMovesPure.js'
 import { iconColorOn } from '../lib/glyphs.jsx'
 import RecurringFilter from './RecurringFilter.jsx'
 import { getRecurringFilter, RECURRING_FILTER_EVENT, visibleRecurring } from '../lib/viewFilter.js'
@@ -353,7 +354,8 @@ export default function Calendar({ containerDayFor = () => ({where:{},hosts:{}})
       id: o.id, date: dateStr, isRecurring: true,
       text: o.text, label: atTime(o.label,clock), cat: o.cat,
       done: !!(todos && todos[`${dateStr}_${o.id}`]),
-      _mins: hhmm(clock || o._time), _dur: o._dur || null,
+      // Moved past midnight, it's still that night: last on its day, not first.
+      _mins: nightMins(hhmm(clock || o._time), hhmm(o._time)), _dur: o._dur || null,
       autoComplete: !!o.autoComplete, routine: o.routine || null, steps: o.subtasks,
       color: cat.color, icon: cat.icon, catLabel: cat.label,
     }

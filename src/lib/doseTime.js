@@ -14,6 +14,16 @@ export function doseTakenAt({ done, note } = {}) {
   return Number.isFinite(at) ? at : null
 }
 
+// The same, in minutes from the start of the dose's own day (12:17 AM that night is
+// 1457), for where it goes on the timeline. Null when it was taken before that day, or
+// later than the night after it: then it stays where it was planned.
+export function doseTakenMins({ done, note, date } = {}) {
+  const at = doseTakenAt({ done, note })
+  if (at == null || !date) return null
+  const mins = Math.floor((at - new Date(date + 'T00:00:00').getTime()) / 60000)
+  return mins >= 0 && mins < 1440 + 4 * 60 ? mins : null
+}
+
 // "Taken at 8:42 AM", with the day when it isn't the dose's own day.
 export function doseLabel({ done, note, date } = {}) {
   if (done !== true || note?.skipped) return ''

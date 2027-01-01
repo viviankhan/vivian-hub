@@ -59,6 +59,17 @@ export function ruleOnDay(step, day) {
   return !rule || recurringActiveOn({ ...rule, last: step.last, fromLast: step.fromLast }, day)
 }
 
+// The next day after `day` it comes up, or null when that's over two months off.
+export function nextStepDay(step, day) {
+  const d = new Date(day + 'T12:00:00')
+  for (let i = 0; i < 62; i++) {
+    d.setDate(d.getDate() + 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (stepOnDay(step, key)) return key
+  }
+  return null
+}
+
 // The steps as they stand on `day`: in the order they were dragged into for that
 // day, if they were. One added since comes after those.
 export function inDayOrder(list, day) {
