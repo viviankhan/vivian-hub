@@ -12,6 +12,15 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2027-01-01',
+    summary: 'Undo a new task and you’re back where you were making it',
+    changes: [
+      'Tap Undo right after making a task and its sheet opens again with everything you’d put in, so you can fix it and save. Close it to leave the task undone.',
+      'It works wherever you made it: Today, Calendar, Thoughts or Recurring. A new repeating task has an Undo now too; it didn’t before.',
+      'A task added with one tap, like a saved one, never had a sheet, so Undo only takes it away.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: 'A thought that couldn’t be saved stays open',
     changes: [
       'If saving a changed thought fails, its card stays open with your words in it, so Save can try again. Before, it closed.',

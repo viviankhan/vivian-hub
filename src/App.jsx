@@ -42,6 +42,8 @@ import useSavedRepeats from './lib/useSavedRepeats.js'
 import { getContainerPartRows, compareSetContainerPart } from './lib/containerPartStorage.js'
 import { containerPartKey, containerLayoutMap, partsForDay, resolveContainerDay, placedPartClock, ownTime } from './lib/containerParts.js'
 import { setOpenComponents } from './lib/openComponents.js'
+import { takeMade, wasMade } from './lib/madeTask.js'
+import AddItemModal from './components/AddItemModal.jsx'
 import { setDayRows, minsOn } from './lib/nextTo.js'
 import { RECIPE_KEY, withRecipe, recipeFill, missingRecipes } from './lib/containerRecipes.js'
 import { occKey, recurringOccurrencesForDate, splitTimePrefix, withDetachedExceptions } from './lib/occurrences.js'
@@ -759,6 +761,10 @@ export default function App() {
     setOpenComponents(({ id, date, kind }) => { setTodayJump({ date, components:{ id, date, kind }, nonce: Date.now() }); setTab('today') })
     return () => setOpenComponents(null)
   }, [])
+
+  // Undoing a task you just made opens its sheet again, filled in (lib/madeTask.js).
+  const [madeAgain, setMadeAgain] = useState(null)
+  const backToMaking = (id) => { const sheet = takeMade(id); if (!sheet) return; setMadeAgain({ ...sheet, key: id }); return 'open' }
 
   // "completions" replaces the old separate todos/weekState blobs — every
   // consumer already reads todos[k] || weekState[k], which were confirmed to
@@ -2120,6 +2126,7 @@ export default function App() {
     try {
       const created = await addRecurringTask(task)
       setRecurringTaskRows(prev => [...prev, created])
+      if (wasMade(task.id)) pushUndo('added “' + (splitTimePrefix(task.label || '').title || 'task') + '”', () => { deleteRecurringTaskFn(created.id); return backToMaking(task.id) })
       // Repeat rule extras (freq/interval/monthDay/durationMins) + routine group
       // aren't table columns — stash them in the synced recurring_meta blob
       // keyed by row id.
@@ -2519,6 +2526,7 @@ export default function App() {
     undoingRef.current = true
     let result = null
     try { result = entry.undo() } finally { setTimeout(() => { undoingRef.current = false }, 0) }
+    if (result === 'open') { clearTimeout(undoTimerRef.current); setUndoToast(null); return }   // the sheet it was made in is back, which says it
     showToast(result === 'changed' ? 'You’ve changed this step since then.' : entry.sentence ? 'Undone.' : 'Undid: ' + entry.label)
   }, [showToast])
   useEffect(() => {
@@ -2637,7 +2645,7 @@ export default function App() {
         setLog_(prev => [...prev, entry])
         addLogEntry(entry).catch(reportSaveError)
       }
-      if (!opts.noUndo) pushUndo('added “' + (created.text || 'task') + '”', () => deleteCommitment(created.id))
+      if (!opts.noUndo) pushUndo('added “' + (created.text || 'task') + '”', () => { deleteCommitment(created.id); return backToMaking(created.id) })
       if (!opts.silent) recordChange({ kind: 'add', entity: 'task', label: 'Added “' + (created.text || 'task') + '”', inverse: { op: 'delete', entity: 'task', id: created.id } })
       const hasCats = Array.isArray(cats) && cats.length > 1
       const hasRecord = recordValues && Object.keys(recordValues).length > 0
@@ -4327,6 +4335,9 @@ export default function App() {
         onOpenTab={(t) => setTab(t)}
         onGo={goToPlace}
         onJump={date => { openingAnItem(); setTab('calendar'); setJumpTo({ date, nonce: Date.now() }) }} />
+
+      {madeAgain && <AddItemModal key={madeAgain.key} {...madeAgain.props} refill={madeAgain.held} startSaved={false} categories={categories} routines={routines}
+        templates={taskTemplates} labelModel={labelModel} onClose={() => setMadeAgain(null)} />}
 
       <InboxCheer cheer={inboxCheerShown} onDone={() => setInboxCheerShown(null)} />
 
