@@ -46,6 +46,8 @@ import { energyOf } from '../lib/energy.js'
 import { useHoldDrag, minsAtY, snapMins } from '../lib/holdDrag.js'
 import { firstUseOn } from '../lib/usage.js'
 import { pushDayMoves, dayMovesPulled, DAY_MOVES_EVENT } from '../lib/dayMoves.js'
+import { nightMins, NIGHT_FROM, NIGHT_UNTIL } from '../lib/dayMovesPure.js'
+import { doseTakenMins } from '../lib/doseTime.js'
 import { taskLook, layersFor, pillPath, bandClip, veilCss } from '../lib/dayLayers.js'
 import { isVideoApp } from '../lib/usage.js'
 import { foodOnTasks } from '../lib/meals.js'
@@ -179,7 +181,7 @@ function artForMins(m) {
   return (lead === 8 || lead === 11 || lead === 18) ? 'an' : 'a'
 }
 function fmtTimeLabel(mins) {
-  const h=Math.floor(mins/60), m=mins%60
+  const h=Math.floor(mins/60)%24, m=mins%60   // past midnight (24:23) is 12:23 AM
   return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`
 }
 // Structured-style range: drop the meridiem on the start when it matches the end
@@ -206,6 +208,9 @@ function minsToHHMM(m) {
   const mm = Math.max(0, Math.min(23*60+59, Math.round(m)))
   return `${String(Math.floor(mm/60)).padStart(2,'0')}:${String(mm%60).padStart(2,'0')}`
 }
+// A row's start as kept on the row: past midnight runs on (24:23), so it sorts after the evening.
+const rowClock = (m) => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(Math.round(m)%60).padStart(2,'0')}`
+const wallClock = (t) => { const m = hhmmToMins(t); return m >= 1440 ? rowClock(m % 1440) : t }
 function shiftLabelTime(label, newMins) {
   const newTime = fmtTimeLabel(newMins)
   // Replace the leading time — "9:50 AM — ", "~9:50 AM — ", or a 24-hour
@@ -991,7 +996,7 @@ function TimelineBlock({ focusRun = null, underLayer = false, stepMins = null, p
   }
   // Finished with pauses in it (Focus): how much of that was work.
   if (isDone && focusRun && task._time && timeLine) {
-    const t = task.openEndedTimer, s = t?.endAt != null ? t.startAt : new Date(`${dateKey}T${String(task._time).slice(0, 5)}:00`).getTime(), e = t?.endAt ?? s + (task._dur || 0) * 60000
+    const t = task.openEndedTimer, s = t?.endAt != null ? t.startAt : new Date(`${dateKey}T00:00:00`).getTime() + hhmmToMins(task._time) * 60000, e = t?.endAt ?? s + (task._dur || 0) * 60000
     if (breakMins(focusRun, s, e) >= 1) timeLine += ` · ${durParen(workedMins(focusRun, s, e)).slice(1, -1)} worked`
   }
 
@@ -1789,6 +1794,10 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
     return () => window.removeEventListener('bloom-focus-steps', on)
   }, [])
   const isToday = viewDate === today
+  // Past midnight and still up: last night's page is still the day you're in, until its
+  // goodnight is said or you wake (the coin jar's own rule, jarDay in lib/goodnight.js).
+  const stillNight = !isToday && viewDate === jarDate && viewDate === addDays(today, -1) && now < NIGHT_UNTIL
+  const nowHere = isToday ? now : stillNight ? now + 1440 : null   // now, in this page's minutes
   useLifelogVersion()   // re-read once the medication list loads or changes
 
   // Per-day local collections (custom tasks, deletions, time overrides) are
@@ -1925,13 +1934,24 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   const woke0 = firstUseOn(appUse, dayStart0)
   const wokeMin0 = woke0 == null ? null : Math.round((woke0 - dayStart0) / 60000)
   const arrivedMins = (x) => { if (!x.startExact || !x.startedAt) return null; const d = new Date(x.startedAt); return d.getTime() >= dayStart0 && d.getTime() < dayStart0 + 86400000 ? d.getHours() * 60 + d.getMinutes() : null }
-  const moved = saneMoves(timeOverrides, templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
+  const usualStart = (id) => { const o = templateTodosAll.find(x => x.id === id); return o?._time ? hhmmToMins(o._time) : null }
+  const nightly = { ...timeOverrides }
+  for (const o of templateTodosAll) if (nightly[o.id] != null && !o.block) nightly[o.id] = nightMins(nightly[o.id], usualStart(o.id))
+  const moved = saneMoves(nightly, templateTodosAll.map(o => ({ id: o.id, base: o._time ? hhmmToMins(o._time) : null, dur: o._dur || 0, isBlock: !!o.block, arrived: o.block ? arrivedMins(o) : null })), wokeMin0)
   // A part inside a block has no time of its own: it always sits where the
   // block's order puts it (below). A time saved for one by an older shift is
   // left out, so it can't pin the part after the block or the order changes.
   for (const o of templateTodosAll) if (o.isPart) delete moved[o.id]
   // A repeating task that is a component is where its block puts it.
   Object.assign(moved, partMoves)
+  // A dose you gave a time for is where you took it, not where it was planned.
+  const tookAt = {}
+  for (const x of [...templateTodosAll, ...todayCommitments]) {
+    if (!isMedSync(x.id)) continue
+    const key = x._time !== undefined ? `${dateKey}_${x.id}` : x.id
+    const at = doseTakenMins({ done: (todos || {})[key] === true || (weekState || {})[key] === true || x.done === true, note: lifelogSnapshot().dayNotes?.[noteKey(dateKey, x.id)], date: dateKey })
+    if (at != null) tookAt[x.id] = moved[x.id] = at
+  }
   let arrivalShift = {}
   const blockStart = (id, baseMins) => partHosts[id]?.start ?? (moved[id] != null ? moved[id] : arrivalShift[id] != null ? arrivalShift[id] : baseMins)
   // A located block (Work at the office) runs on where you are, not the clock:
@@ -2555,12 +2575,12 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
       // for the whole of it (at the climbing gym through "Walk Prince"): then
       // the clock doesn't get to tick it. Tap it if it did happen.
       const end = task._lastEnd ?? (task._mins + (task._dur || 0))
-      if ((isToday ? now >= end : isPastDay) && !task.isBlockBand
+      if ((nowHere != null ? nowHere >= end : isPastDay) && !task.isBlockBand
         && elsewhereDuring(placeStops, dayStartMs + task._mins * 60000, dayStartMs + end * 60000, { ownPlace: task.location })) return false
       // …and not when the phone says you were still asleep: it was first
       // picked up after this had already ended.
       if (wokeMs != null && dayStartMs + end * 60000 <= wokeMs) return false
-      if (isToday) return now >= end
+      if (nowHere != null) return nowHere >= end
       return isPastDay
     }
     return false
@@ -2624,12 +2644,12 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // local template/custom todos that have no stored time — otherwise a stale
   // override would fight the real time and scramble the ordering.
   const applyOverrides = (tasks) => tasks.map(t=>{
-    const ov = t.isCommitment ? undefined : (moved[t.id] !== undefined ? moved[t.id] : arrivalShift[t.id])
+    const ov = t.isCommitment ? (t._slot ? undefined : tookAt[t.id]) : (moved[t.id] !== undefined ? moved[t.id] : arrivalShift[t.id])
     if (ov !== undefined) {
       // Move both the shown label and the authoritative start time, so a
       // rescheduled recurring/local task actually re-sorts on the timeline
       // (taskMins prefers _time when present).
-      return { ...t, label: shiftLabelTime(t.label, ov), _time: minsToHHMM(ov) }
+      return { ...t, label: shiftLabelTime(t.label, ov), _time: rowClock(ov) }
     }
     return t
   })
@@ -2834,7 +2854,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // Saved in one place for the whole app (App.jsx markNotDone).
   const markNotDone = (task, on = true) => {
     if (!canMarkNotDone(task)) return
-    saveNotDone({ id: task.id, once: !!task.isCommitment, date: dateKey, title: task.title || stripTimePrefix(task.label || task.text || '') || 'Task', cat: task.tag, time: task._time || '',
+    saveNotDone({ id: task.id, once: !!task.isCommitment, date: dateKey, title: task.title || stripTimePrefix(task.label || task.text || '') || 'Task', cat: task.tag, time: task._time ? wallClock(task._time) : '',
       mins: task._dur || task.durationMins || null, ticked: hostLogged.has(task.id) || tickedByHand(task) }, on)
   }
 
@@ -2851,6 +2871,8 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
     if (effectiveDone(task)) return 'past'
     if (markedNotDone(task) || doseClosed(task)) return 'missed'   // answered: not overdue, not next
     // On any day other than today there's no "now" — nothing is current/overdue.
+    // Still that night: what's left of the evening can be current, or late, and started.
+    if (stillNight && task._mins >= NIGHT_FROM && !task.openEndedTimer) return task._mins > nowHere ? 'upcoming' : nowHere < task._mins + (task._dur || 30) ? 'current' : 'overdue'
     if (!isToday) return task._mins===null ? 'anytime' : 'upcoming'
     if (task._mins===null) return 'anytime'
     if (task.openEndedTimer && task.openEndedTimer.endAt == null) return Date.now() >= task.openEndedTimer.startAt ? 'current' : 'upcoming'
@@ -3369,7 +3391,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
     return shineOnce(t.id, [t.routine, ...(b ? [b, ...ancestorsOf(b).reverse()].map(x => x.id) : [])])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTask])
-  const nowTaskKey = (() => { const t = isToday ? renderTimed.find(x => x._status==='current' && x._dur && x._mins!=null && !effectiveDone(x)) : null; return t ? (t._key||t.id) : null })()
+  const nowTaskKey = (() => { const t = nowHere != null ? renderTimed.find(x => x._status==='current' && x._dur && x._mins!=null && !effectiveDone(x)) : null; return t ? (t._key||t.id) : null })()
   // What sits inside a task (the MCAT session during the walk, a task drawn
   // inside it) taken as its steps, for a task with no checklist of its own.
   //   insideSteps: one step each, its own checklist as sub-steps (Focus Now)
@@ -4513,7 +4535,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // Focus Now has already timed or paused it. Its planned time coming round
   // doesn't count: that is the plan, not you starting.
   const isRunning = (task) => {
-    if (!isToday || !task) return false
+    if (nowHere == null || !task) return false
     if (runningOpen(task)) return true
     const key = pauseKeyFor(task), rec = focusPauses[key]
     if (rec?.startedAt != null) return (rec.slot || 0) === (task._slot || 0)
@@ -4577,8 +4599,16 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   }
   const handleShiftToNow = (task, { ask = true } = {}) => {
     const mins = task?._mins ?? parseTimeMins(task?.label)
-    if (mins == null || !isToday) return
+    if (mins == null || nowHere == null) return
     heldTap()
+    // After midnight, last night's: it moves to now by itself, as nothing is planned after it.
+    // A one-off, or something from before the evening, starts where it is.
+    if (stillNight) {
+      const can = repeats(task) && !task._slot && !task.isPart && !partHosts[task.id] && !isFixed(task) && !tickedByHand(task) && nightMins(now, usualStart(task.id)) >= 1440
+      if (can && Math.abs(nowHere - mins) >= 2) beginTask(task, () => moveOccurrenceForDay(task.id, now))
+      else if (!isRunning(task) || focusPauses[pauseKeyFor(task)]?.pausedAt) beginTask(task)
+      return
+    }
     // Starting a part now moves its whole block, so the part starts now and
     // the others keep their order around it.
     const row = task.isPart ? blockRowOf(task.partOf) : task
@@ -5268,7 +5298,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
     }
     openedDone.current = effectiveDone(task)
     setFocusTask(task)
-    if (isToday && !isRunning(task) && !effectiveDone(task)) handleShiftToNow(task, { ask:false })
+    if (nowHere != null && !isRunning(task) && !effectiveDone(task)) handleShiftToNow(task, { ask:false })
   }
   // The last page of good morning (lib/firstUp.js): Start begins that task and opens Focus on it.
   const firstUp = doNow ? firstUpFrom(doNow.item || doNow.upcoming, now) : null, firstTask = firstUp && doNowTask
@@ -5281,7 +5311,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // editor to close, and for an answer if saving an edited time asked about
   // the tasks after it, so it opens on the task as it is now.
   const focusableNow = (id) => {
-    const t = isToday ? renderTasks.find(x => x.id === id && x._status === 'current' && x._mins != null) : null
+    const t = nowHere != null ? renderTasks.find(x => x.id === id && (x._status === 'current' || (stillNight && x._status === 'overdue')) && x._mins != null) : null
     return t && !effectiveDone(t) ? t : null
   }
   useEffect(() => {
@@ -5313,7 +5343,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // detached into a one-off. Undoable.
   const moveOccurrenceForDay = (id, mins) => {
     const prev = timeOverrides
-    const next = { ...prev, [id]: mins }
+    const next = isMedSync(id) && stillNight ? moveDose(prev, id, doseAsked(id, prev) ?? usualStart(id), mins) : { ...prev, [id]: mins }
     setTimeOverrides(next)
     localStorage.setItem('vivian_timeshift_'+dateKey, JSON.stringify(next))
     if (pushUndo) pushUndo('moved the task', () => {
@@ -5416,7 +5446,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
   // A fixed time and a component of a block keep the length they have.
   const finishStarted = (task, note = null, opts = {}) => {
     const key = pauseKeyFor(task), rec = focusPausesNow.current[key]
-    const mins = !isToday || !isRunning(task) || runningOpen(task) || isFixed(task) || task.isPart || task.isBlock || partPositions[task.id] || partHosts[task.id] ? null
+    const mins = nowHere == null || !isRunning(task) || runningOpen(task) || isFixed(task) || task.isPart || task.isBlock || partPositions[task.id] || partHosts[task.id] ? null
       : spentMinutes(task._mins, ((rec?.pausedAt ?? Date.now()) - dayStartMs) / 60000, task._dur)
     asOneUndo(() => {
       syncToggle(task.id, task.label, task.tag, task.isCommitment ? null : dateKey, true, { ...opts, note })
@@ -5706,7 +5736,8 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
         // If this day carries a local time move (from a one-day nudge or a
         // routine shift), open the editor showing THAT moved time — not the
         // series' original — so re-saving doesn't quietly revert today's move.
-        const ov = timeOverrides[tmpl.id]
+        // `moved` is what the timeline draws, so the two always say the same time.
+        const ov = moved[tmpl.id]
         const forEdit = ov !== undefined ? { ...tmpl, label: shiftLabelTime(tmpl.label, ov) } : tmpl
         setEditingRecDate(dateKey); setEditingRec(forEdit); return
       }
@@ -6803,7 +6834,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
                   openTimerBusy={timerBusy[task.id]}
                   onDragTo={partPositions[task.id] || (task.openEndedTimer && task.openEndedTimer.endAt == null && task.openEndedTimer.startAt <= Date.now()) ? null : (mins) => dragMoveTo(task, mins)}
                   stepMins={stepMinsFor(task)} plannedMins={plannedMinutesFor(task)} onPlanMinutes={(sid, minutes)=>setPlannedMinutes(task,sid,minutes)} doneStepMs={doneStepMsFor(task)} focusChecklist={task.subtasks?.length ? task.subtasks : insideSteps(task)} nowStep={nowStepFor(task)} subStepsMap={subStepsOf(task)} onSubStep={(sid, cid, next) => { markManualCheck(task, subKey(sid, cid)); setSubStep(task, sid, cid, next) }} onRemoveNested={(sid, cid)=>removeNestedStep(task,sid,cid)} onRenameStep={(sid, text)=>renameStep(task,sid,text)} onRenameNested={(sid, cid, text)=>renameNestedStep(task,sid,cid,text)} onRemoveStep={canRemoveStep(task) ? (sid, scope)=>removeStep(task,sid,scope) : null} onOwnStep={(sid, cid, scope)=>makeOwnStep(task,sid,cid,scope)} onAddNested={(sid, text, scope) => addNestedStep(task, sid, text, scope)} asksDays={repeats(task)} splitOffer={toSplit?.task.id === task.id ? toSplit : null} onSplit={splitStep} onKeepTogether={keepStepWhole}
-                  task={task} categories={categories} status={task._status} now={now}
+                  task={task} categories={categories} status={task._status} now={nowHere ?? now}
                   routineTint={myTint} tintOpacity={inBlockId ? filmOpacity(task._mins, tEnd, blockById(inBlockId)) : 0.5} outerTints={myOuter}
                   filmTop={!prevSameRoutine && !joinHead && !routineIsBand} filmBottom={!nextSameRoutine && !joinTail}
                   bandLabel={(isFirstInBand && !joinHead) ? (myBand?.label || null) : null}
@@ -6814,7 +6845,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
                   prevColor={colorOf(prev)} nextColor={colorOf(next)}
                   isDone={task._status==='past'}
                   notDone={notDoneOf(task)} held={!saidIt(task)} onMissed={canMarkNotDone(task) ? on => markNotDone(task, on) : null} marks={marksOf(task)}
-                  elapsed={isToday && task._mins!==null && task._mins<=now}
+                  elapsed={nowHere != null && task._mins!==null && task._mins<=nowHere}
                   dateKey={dateKey}
                   pauseData={focusPauses[`${dateKey}:${task.id}`] || null} focusRun={focusRuns[`${dateKey}:${task.id}`] || null}
                   offerStartNow={!!nextUpcomingRow && (task._key||task.id)===(nextUpcomingRow._key||nextUpcomingRow.id)}
@@ -6915,7 +6946,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
         title={focusTask.title || stripTimePrefix(focusTask.label)}
         icon={focusTask.icon || (categories||[]).find(x=>x.id===focusTask.tag)?.icon || ''}
         color={focusTask.color || (categories||[]).find(x=>x.id===focusTask.tag)?.color || TAG_COLORS[focusTask.tag] || 'var(--teal)'}
-        time={(focusLive || focusTask)._time}
+        time={wallClock((focusLive || focusTask)._time)}
         durationMins={(focusLive || focusTask)._dur}
         pauses={(focusPauses[pauseKeyFor(focusTask)]||{}).pauses || []}
         pausedAt={(focusPauses[pauseKeyFor(focusTask)]||{}).pausedAt || null}
@@ -7033,12 +7064,23 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
         onSaveOccurrence={async (origDate, occ, reminderMins, { labelGuessed } = {})=>{
           const pivotId = editingRec.id
           const newMins = occ.time ? hhmmToMins(occ.time) : null
+          const shown = moved[pivotId] != null ? moved[pivotId] % 1440 : null
           // Time-only change that stays on the same day → just move it for today
           // and keep it in its series (so it still repeats and keeps its
           // can be deleted for one day or for all), instead of detaching it into a one-off.
           // A day change (occ.date !== origDate) always detaches so it can land
           // on the new day and vacate the old one.
           if (occ.date === origDate && origDate === dateKey && newMins !== null && occurrenceOnlyMovedTime(editingRec, occ, reminderMins, { labelGuessed })) {
+            if (shown === newMins) { setEditingRec(null); setEditingRecDate(null); return pivotId }   // saved as it was
+            // A dose you said when you took: a new time here is when you took it.
+            if (tookAt[pivotId] != null) {
+              const was = lifelogSnapshot().dayNotes?.[noteKey(dateKey, pivotId)]?.takenAt
+              const put = (at) => setDayNote(dateKey, pivotId, { takenAt: at }, { title: stripTimePrefix(editingRec.label || '') })
+              try { await put(new Date(Math.min(Date.now(), dayStartMs + nightMins(newMins, usualStart(pivotId)) * 60000)).toISOString()) } catch { return false }
+              pushUndo?.('changed when you took it', () => { put(was).catch(() => {}) })
+              setEditingRec(null); setEditingRecDate(null)
+              return pivotId
+            }
             moveOccurrenceForDay(pivotId, newMins)
             setEditingRec(null); setEditingRecDate(null)
             maybePromptShift(pivotId, newMins)
@@ -7048,6 +7090,8 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
           // alert, moved to another day, …) detaches: hide the series on its
           // ORIGINAL date and add a one-off commitment carrying the edits, on
           // whatever day it now lands (occ.date). Other days stay as-is.
+          // A one-off is on the day its clock says: past midnight, that's the next one.
+          if (occ.date === origDate && origDate === dateKey && newMins !== null && nightMins(newMins, usualStart(pivotId)) >= 1440) occ = { ...occ, date: addDays(origDate, 1) }
           if (!addCommitment || (await addCommitment(occ, { inlineConflict: true, quietError: true })) === false) return false
           skipRecurringOccurrence && skipRecurringOccurrence(editingRec.id, origDate)
           if (occ.date === dateKey && occ.block) keepAfterWorkEdit(occ.id, occ.text, labelStartMins(editingRec.label), newMins)
@@ -7069,6 +7113,12 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
             const endDate=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`
             updateRecurringTask(tmpl.id, { ...tmpl, endDate })
           }
+          // The sheet opened on this day's own time. Left alone, it stays this day's and the series keeps its usual one.
+          const shown = origDate === dateKey ? moved[editingRec.id] : undefined
+          if (tmpl && shown !== undefined && labelStartMins(newSeries.label) === shown % 1440 && labelStartMins(tmpl.label) !== null) {
+            newSeries = { ...newSeries, label: shiftLabelTime(newSeries.label, labelStartMins(tmpl.label)) }
+            if (timeOverrides[editingRec.id] !== undefined) saveFit({ ...timeOverrides, [newSeries.id]: timeOverrides[editingRec.id] })
+          }
           addRecurringTask && addRecurringTask(newSeries)
           if (reminderMins != null) setItemReminders(newSeries.id, reminderMins)
           setEditingRec(null); setEditingRecDate(null)
@@ -7087,11 +7137,11 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
           //    the task looked like it wouldn't change);
           //  • time untouched → keep the day's move, and don't let its moved
           //    time leak into every other day of the series.
-          const ov = timeOverrides[pivotId]
+          const ov = editingRecDate === dateKey ? moved[pivotId] : undefined
           let saved = t
           if (ov !== undefined) {
             const tmpl = (recurringTasks||[]).find(x=>x.id===pivotId)
-            if (labelStartMins(t.label) !== ov) clearOverrideFrom(pivotId, dateKey)
+            if (labelStartMins(t.label) !== ov % 1440) clearOverrideFrom(pivotId, dateKey)
             else if (tmpl && labelStartMins(tmpl.label) !== null) saved = { ...t, label: shiftLabelTime(t.label, labelStartMins(tmpl.label)) }
           }
           updateRecurringTask&&updateRecurringTask(saved.id,saved); setEditingRec(null); setEditingRecDate(null)

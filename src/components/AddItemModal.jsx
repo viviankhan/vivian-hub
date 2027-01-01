@@ -47,7 +47,7 @@ import SubtaskReorder from './SubtaskReorder.jsx'
 import RepeatFields, { repeatSummary, ordinal, weekdayOf, WEEKDAY_ORDER } from './RepeatFields.jsx'
 import { useEditorNested } from '../lib/useEditorNested.js'
 import { waits } from '../lib/fromLast.js'
-import { stepInUse, stepOnDay, inDayOrder, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
+import { stepInUse, stepOnDay, nextStepDay, ruleOnDay, inDayOrder, stepDates, stepRule, withStepRule } from '../lib/stepList.js'
 import { NestedStepEntry, NestedStepRows } from './NestedStepControls.jsx'
 import { addWords } from './addWords.js'
 import { Glyph } from '../lib/glyphs.jsx'
@@ -602,6 +602,15 @@ function AddItemSheet({ refill = null, hostProps = null, startSaved = false, onF
   const existingReminders = isEdit ? getItemReminders(existing.id) : presetRem
   const [useDefault, setUseDefault] = useState(firstValue(refill, 'useDefault', !existingReminders))
   const [reminders, setReminders]   = useState(firstValue(refill, 'reminders', existingReminders || []))
+
+  // A step that isn't due on the day this is open on. The day's own list leaves it out
+  // (Vivian, 2027-01-01, of a step due every 2 days looking open here and missing there: "the
+  // task lists look different"), so here it's faded, with when it's next. Never hidden.
+  const notDue = (s) => {
+    const saved = isRecEdit && occurrenceDate && rec?.subtasks?.find(x => x.id === s.id)
+    return !!saved && !stepOnDay({ ...s, last: saved.last }, occurrenceDate)
+  }
+  const nextDue = (s) => { const d = nextStepDay({ ...s, last: rec?.subtasks?.find(x => x.id === s.id)?.last }, occurrenceDate); return d ? `next ${new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' })}` : 'not this day' }
 
   // ── Sub-checkbox helpers ─────────────────────────────────────
   const addSub = () => {
@@ -2226,11 +2235,12 @@ function AddItemSheet({ refill = null, hostProps = null, startSaved = false, onF
             {hasComponents && <h3 className="routine-editor-heading">Subtasks</h3>}
             {subtasks.map((s, i) => hiddenStep(s) ? null : (
               <Fragment key={s.id}>
-              <div className={`subtask-editor-row${onSaveNested || repeatFor === s.id ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid var(--glass-edge)' }}>
+              <div data-testid={notDue(s) ? 'step-not-due' : undefined} className={`subtask-editor-row${notDue(s) ? ' not-due' : ''}${onSaveNested || repeatFor === s.id ? ' subtask-with-nesting' : ''}`} style={{ display:'flex', alignItems:'center', gap:8, padding:'8px 0', borderBottom:'1px solid var(--glass-edge)' }}>
                 <StepBox done={stepDone(s)} {...stepMarks?.of(s.id, stepDone(s))} color={ROW_ACCENT} name={s.text} onDone={() => toggleSub(s.id)}
                   onMissed={stepMarks ? on => { if (on && s.done && !live(s.id)) toggleSub(s.id); stepMarks.set(s.id, s.text, on) } : null} />
                 <GrowField value={s.text} onChange={e => editSub(s.id, e.target.value)}
                   style={{ flex:1, minWidth:0, fontSize:14, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', textDecoration: stepDone(s) ? 'line-through' : 'none', color: stepDone(s) ? 'var(--muted)' : 'var(--text)' }} />
+                {notDue(s) && !stepDone(s) && <span className="step-next">{nextDue(s)}</span>}
                 {repeatPill(s.id, s)}
                 <button onClick={() => removeSub(s.id)} aria-label="Remove subtask" style={stepX}>✕</button>
                 {!onSaveNested && subtasks.length > 1 && <SubtaskReorder first={i === 0} last={i === subtasks.length - 1} onMove={dir => moveSub(s.id, dir)} />}
@@ -2240,6 +2250,7 @@ function AddItemSheet({ refill = null, hostProps = null, startSaved = false, onF
                     open on (the same ticks as the checklist on Today). */}
                 <NestedStepRows items={insideStep(s.id)} onReorder={list => setNestedOrder(p => ({ ...p, [s.id]: list.map(({ id, text }) => ({ id, text })) }))} row={(c, hold) => {
                   const key = `${s.id}/${c.id}`, ticks = onToggleNested && !c.fresh
+                  const off = isRecEdit && occurrenceDate && !c.fresh && !notDue(s) && !ruleOnDay({ ...c, ...nestedNow(s, c) }, occurrenceDate) ? ' not-due' : ''
                   const remove = c.fresh ? () => setNestedDraft(p => ({ ...p, [s.id]:p[s.id].filter(x => x.id !== c.id) })) : onRemoveNested && (() => onRemoveNested(s.id, c.id))
                   // Its words are typed here, as a step's are above. A press on them
                   // still lifts the row to drag it; once you're in the box, a hold
@@ -2248,7 +2259,7 @@ function AddItemSheet({ refill = null, hostProps = null, startSaved = false, onF
                     onPointerDown={e => { if (document.activeElement === e.currentTarget) e.stopPropagation() }}
                     style={{ flex:1, minWidth:0, fontSize:13, padding:'2px 0', border:'none', background:'transparent', fontFamily:'DM Sans,sans-serif', outline:'none', userSelect:'text', WebkitUserSelect:'text', textDecoration:c.done ? 'line-through' : 'none', color:c.done ? 'var(--muted)' : 'var(--text)' }} />
                   return <>
-                    {ticks ? <div {...hold} className="editor-nested-item" data-testid="editor-nested-item">
+                    {ticks ? <div {...hold} className={`editor-nested-item${off}`} data-testid="editor-nested-item">
                       <StepBox done={!!c.done} {...stepMarks?.of(key, !!c.done, { stepDone: stepDone(s) })} color={ROW_ACCENT} size={16} radius={5} mark={9} name={`${c.text}, inside ${s.text}`} onDone={next => onToggleNested(s.id, c.id, next)}
                         onMissed={stepMarks ? on => stepMarks.set(key, c.text, on) : null} />{said}</div>
                       : <div {...hold} className="editor-nested-item" data-testid="editor-nested-item"><span aria-hidden="true" className="editor-nested-box">{c.done ? '✓' : ''}</span>{said}</div>}
