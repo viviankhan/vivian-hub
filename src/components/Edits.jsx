@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2027-01-01',
+    summary: 'No After Work on a day you took Work off',
+    changes: [
+      'Take Work off one day and that day’s After Work goes with it. It used to stay on the evening by itself.',
+      'It stays if you’ve put tasks inside it or started it, and it comes back if you put Work back.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: 'After midnight, it’s still tonight',
     changes: [
       'Move an evening task like Wind down to now at 12:23 AM and the timeline puts it there, at the end of that night. It used to stay drawn at its usual time.',

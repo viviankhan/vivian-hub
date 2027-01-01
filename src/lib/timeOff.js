@@ -192,10 +192,11 @@ const closeToHoliday = (date) => {
 //   recorded:   (id, date) → true when that day's row was ticked or started
 //   startOf:    (id, date) → minutes, when a day's Work was moved
 //   sessions:   lib/usage.js appSessions()     logged: see workSigns
+//   workElse:   (date) → true when Work is on that day some other way, as a task of its own
 // Returns { days: { date: { mode:'off'|'remote', why:'told'|'noticed', label, ids, putBack,
 //             maybe: not settled yet, near: you said so but your phone was near work } }, skips,
 //           ask: null | { dates, ids:{ date: ids }, from, to, place } }
-export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [], events = [], sessions = [], logged = [], now = Date.now(), keepIds, isMed, recorded = () => false, startOf = () => null } = {}) {
+export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [], events = [], sessions = [], logged = [], now = Date.now(), keepIds, isMed, recorded = () => false, startOf = () => null, workElse = () => false } = {}) {
   const { works, rows } = workRows(tasks, { keepIds, isMed })
   const days = {}, skips = {}
   if (!rows.length) return { days, skips, ask: null }
@@ -240,6 +241,16 @@ export function workOff({ tasks = [], vacations = [], exceptions = {}, stops = [
     // Some work logged, but not much: a holiday doesn't settle that, so ask.
     else if ((because || far) && sign.did < TIME_OFF.someMins) add(date, 'off', { ...facts, label: because || 'Away', maybe: sign.sign !== 'none' && !inCalendar(date, events) })
     else if (i < TIME_OFF.askDays && !exceptions[unsureKey(date)]) found.push({ date, ids, ...seen })
+  }
+  // Work taken off a day by hand (its repeat removed for that day), from today on:
+  // After Work has nothing to follow, so it goes too. The rest of the day is as it
+  // was left, nothing is asked, and putting Work back brings After Work back.
+  const evenings = rows.filter(isAfterWork)
+  const byHand = new Set(works.flatMap(w => Object.keys(exceptions).filter(k => exceptions[k] === true && k.startsWith(w.id + '@')).map(k => k.slice(w.id.length + 1))))
+  for (const date of evenings.length ? byHand : []) {
+    const usual = works.filter(t => recurringActiveOn(t, date))
+    if (date < dayAt(0) || !usual.length || dueOn(date).length || workElse(date) || usual.some(t => recorded(t.id, date))) continue
+    for (const t of evenings) if (rowsOn(date).includes(t) && exceptions[occKey(t.id, date)] !== false) skips[occKey(t.id, date)] = true
   }
   if (!found.length) return { days, skips, ask: null }
   // One question for the lot, not one a day.

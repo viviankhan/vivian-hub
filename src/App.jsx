@@ -1336,6 +1336,7 @@ export default function App() {
     logged:commitments.filter(c => c.done && c.time && c.date).map(c => { const s = new Date(`${c.date}T${String(c.time).slice(0, 5)}:00`).getTime(); return { title:c.text, cat:c.cat, s, e:s + (c.durationMins || 15) * 60000 } })
       .concat(timeLogs.filter(t => t?.date && t.mins > 0).map(t => ({ title:t.title, cat:t.cat, date:t.date, mins:t.mins, s:t.startMs, e:Number.isFinite(t.startMs) ? t.startMs + t.mins * 60000 : undefined }))),
     recorded:(id, date) => !!completions[`${date}_${id}`] || !!occStartedAll[occKey(id, date)],
+    workElse:(date) => commitments.some(c => c.date === date && /^\s*work\s*$/i.test(c.text || '')),
     startOf:(id, date) => { try { const v = JSON.parse(localStorage.getItem('vivian_timeshift_' + date) || '{}')?.[id]; return Number.isFinite(v) ? v : null } catch { return null } },
   })), [loading, recurringTasksEnriched, vacations, events, externalSpans, savedExceptions, placeStops, stopsNow, appUse, commitments, timeLogs, containerRecipes, completions, occStartedAll, dayEditsVer])
   const workDaysOff = useMemo(() => JSON.parse(workOffText), [workOffText])
