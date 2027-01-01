@@ -2155,7 +2155,7 @@ export default function App() {
             ...(cleanDuring(during).length ? { during: cleanDuring(during) } : {}),
             ...(checklist?.length ? { subtasks: checklist } : {}),
           } }
-          setRecurringMeta(next).catch(reportSaveError)
+          setRecurringMeta(next, prev).catch(reportSaveError)
           return next
         })
       }
@@ -2231,7 +2231,7 @@ export default function App() {
     setRecurringMeta_(prev => {
       if (!(id in prev)) return prev
       const n = { ...prev }; delete n[id]
-      setRecurringMeta(n).catch(reportSaveError)
+      setRecurringMeta(n, prev).catch(reportSaveError)
       return n
     })
     try { await deleteRecurringTask(id) } catch (e) { reportSaveError(e) }
@@ -2353,7 +2353,7 @@ export default function App() {
         }
         return touched ? next : null
       }
-      setRecurringMeta_(prev => { const next = unfile(prev); if (next) setRecurringMeta(next).catch(reportSaveError); return next || prev })
+      setRecurringMeta_(prev => { const next = unfile(prev); if (next) setRecurringMeta(next, prev).catch(reportSaveError); return next || prev })
       setCommitmentMeta_(prev => { const next = unfile(prev); if (next) setCommitmentMeta(next, prev).catch(reportSaveError); return next || prev })
       if (routines.length) persistRoutines([])
     })()
@@ -2389,7 +2389,7 @@ export default function App() {
     const cIds = (commitments || []).filter(c => (!c.date || c.date >= today) && guessFixed({ text: c.text, cat: c.cat, cats: commitmentMeta[c.id]?.cats })).map(c => c.id)
     const rIds = (recurringTaskRows || []).filter(r => (!r.endDate || r.endDate >= today) && guessFixed({ label: r.label, cat: r.cat })).map(r => r.id)
     if (cIds.length) setCommitmentMeta_(prev => { const next = stamp(prev, cIds); if (next) setCommitmentMeta(next, prev).catch(reportSaveError); return next || prev })
-    if (rIds.length) setRecurringMeta_(prev => { const next = stamp(prev, rIds); if (next) setRecurringMeta(next).catch(reportSaveError); return next || prev })
+    if (rIds.length) setRecurringMeta_(prev => { const next = stamp(prev, rIds); if (next) setRecurringMeta(next, prev).catch(reportSaveError); return next || prev })
   }, [loading])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const addRoutineFn = useCallback((name, tint) => {
@@ -2412,7 +2412,7 @@ export default function App() {
     setRoutines_(prev => prev.some(r => r.id === group.id) ? prev : persistRoutines([...prev, group]))
     setRecurringMeta_(prev => {
       const next = refile(prev, filings?.recurring)
-      if (next) setRecurringMeta(next).catch(reportSaveError)
+      if (next) setRecurringMeta(next, prev).catch(reportSaveError)
       return next || prev
     })
     setCommitmentMeta_(prev => {
@@ -2448,7 +2448,7 @@ export default function App() {
     }
     setRecurringMeta_(prev => {
       const next = unfile(prev, snapFilings.recurring)
-      if (next) setRecurringMeta(next).catch(reportSaveError)
+      if (next) setRecurringMeta(next, prev).catch(reportSaveError)
       return next || prev
     })
     setCommitmentMeta_(prev => {
@@ -4091,7 +4091,7 @@ export default function App() {
     const { name, lat, lng, radius } = sg.place
     setRecurringMeta_(prev => {
       const next = { ...prev, [sg.taskId]: { ...(prev[sg.taskId] || {}), location: { name, lat, lng, radius: radius || null, autoStart: false } } }
-      setRecurringMeta(next).catch(reportSaveError)
+      setRecurringMeta(next, prev).catch(reportSaveError)
       return next
     })
   }, [])

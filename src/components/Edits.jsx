@@ -12,6 +12,14 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2027-01-01',
+    summary: 'Take meds reminds you wherever you are',
+    changes: [
+      'Take meds had “Remind on arrival” at Home on it, so its reminder only went out at home and never at Mom’s. That place is off it now, so tonight’s reminder comes wherever you are.',
+      'A phone with Bloom open from before can no longer save its older copy of a repeating task’s details over a change made since. Only what that phone itself changed is saved.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: 'No After Work on a day you took Work off',
     changes: [
       'Take Work off one day and that day’s After Work goes with it. It used to stay on the evening by itself.',
