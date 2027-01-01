@@ -58,6 +58,7 @@ import SavedTasks, { SearchGlyph } from './SavedTasks.jsx'
 import DayNote from './DayNote.jsx'
 import { getMedIds, setMedTask } from '../lib/lifelog.js'
 import { namesMeds } from '../lib/medName.js'
+import { noteMade, firstValue } from '../lib/madeTask.js'
 
 const DEFAULT_CATEGORIES = [{ id:'other', label:'Other', color:'#8899AA' }]
 
@@ -313,7 +314,7 @@ const SaveIcon = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="no
 const TrashIcon2 = () => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 7h15M9 7V5.2A1.2 1.2 0 0 1 10.2 4h3.6A1.2 1.2 0 0 1 15 5.2V7M6.5 7l1 12.5h9L17.5 7"/></svg>)
 const TargetIcon = () => (<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>)
 
-function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, newInbox = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
+function AddItemSheet({ refill = null, hostProps = null, startSaved = false, onFocus = null, savedList = {}, savedTemplate = null, onSaveTemplate = null, templateFolders = [], newTemplate = false, newInbox = false, requireDate = false, onPutBack = null, saveLabel = null, hidden = false, components = null, componentOnly = false, protectLayout = false, saveBusy = false, openTime = false, nestedSteps: givenNested = null, onSaveNested: givenSaveNested = null, onToggleNested = null, stepTicks = null, onRemoveNested = null, onPickInbox = null, existing = null, existingRecurring = null, occurrenceDate = null, onSaveOccurrence = null, onSaveFuture = null, onDeleteOccurrence = null, onDeleteFuture = null, presetDate = null, presetText = '', presetTime = '', presetDur = null, presetIcon = null, presetColor = null, presetCat = '', presetCats = null, presetDescription = '', presetSubtasks = null, presetReminders = null, lockDate = false, defaultRepeat = false, categories = [], routines = [], templates = [], onDeleteTemplate = null, labelModel = null, onSave, onSaveRecurring = null, onDelete = null, onDuplicate = null, onMoveToThoughts = null, onSaveToSaved = null, onNotDone = null, onCancelTask = null, onMoveToInbox = null, onDeleteWhy = null, onMarkDone = null, notDoneOn = false, stepMarks = null, clashCheck = null, onClose, title = 'Add to calendar' }) {
   const cats = (categories && categories.length) ? categories : DEFAULT_CATEGORIES
   const isEdit = !!existing
   const editingTemplate = !!savedTemplate
@@ -337,36 +338,36 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const [primarySaveError, setPrimarySaveError] = useState('')
   const [scopePrompt, setScopePrompt] = useState(false)   // save-time "this event / all events" chooser
   const recSplit = rec ? splitTimePrefix(rec.label ?? rec.text ?? '') : { time:null, title:'' }
-  const [label, setLabel]         = useState(existing?.text ?? (rec ? recSplit.title : presetText) ?? '')
+  const [label, setLabel]         = useState(firstValue(refill, 'label', existing?.text ?? (rec ? recSplit.title : presetText) ?? ''))
   // For a recurring-occurrence edit (opened from Today/Calendar) the date shows
   // the day you tapped — the occurrence — not the template's start date, so the
   // picker doesn't mysteriously jump back to when the series began. When editing
   // the template itself (Recurring tab, no occurrenceDate) it's the start date.
-  const [date, setDate]           = useState(existing?.date ?? (occurrenceDate || rec?.startDate) ?? presetDate ?? '')
-  const [time, setTime]           = useState(existing?.time ?? (rec ? (recSplit.time || '') : (presetTime || '')) ?? '')  // start
-  const [endTime, setEndTime]     = useState(() => {
+  const [date, setDate]           = useState(firstValue(refill, 'date', existing?.date ?? (occurrenceDate || rec?.startDate) ?? presetDate ?? ''))
+  const [time, setTime]           = useState(firstValue(refill, 'time', existing?.time ?? (rec ? (recSplit.time || '') : (presetTime || '')) ?? ''))  // start
+  const [endTime, setEndTime]     = useState(firstValue(refill, 'endTime', () => {
     if (existing?.time && existing?.durationMins) return addMinutes(existing.time, existing.durationMins)
     if (rec && recSplit.time && rec.durationMins) return addMinutes(recSplit.time, rec.durationMins)
     // A gap-fill preset arrives with a start time + a duration to occupy — derive
     // the end so the sheet opens already sized to the break.
     if (presetTime && presetDur) return addMinutes(presetTime, presetDur)
     return ''
-  })
+  }))
   // One or more category labels. The first stays the "primary" — it drives the
   // color dot, scheduling behavior, and everything that still reads a single
   // `cat`. Extra labels are purely additional tags. A brand-new task starts
   // with NO label — we only ever fill one in when it can be predicted from
   // past tasks (see `predictedCat` below), never a blind default.
-  const [selectedCats, setSelectedCats] = useState(() => {
+  const [selectedCats, setSelectedCats] = useState(firstValue(refill, 'selectedCats', () => {
     if (Array.isArray(existing?.cats) && existing.cats.length) return existing.cats
     if (Array.isArray(presetCats) && presetCats.length) return presetCats
     const explicit = existing?.cat || rec?.cat || rec?.tag || presetCat
     return explicit ? [explicit] : []
-  })
+  }))
   // Once you touch the labels yourself, stop auto-predicting from the title.
   // (Editing something that already carries a label counts as chosen. A block's
   // preset category counts as chosen too.)
-  const [catsTouched, setCatsTouched] = useState(!!(editingTemplate || existing?.cat || rec?.cat || rec?.tag || presetCat || (existing?.cats && existing.cats.length) || (Array.isArray(presetCats) && presetCats.length)))
+  const [catsTouched, setCatsTouched] = useState(firstValue(refill, 'catsTouched', !!(editingTemplate || existing?.cat || rec?.cat || rec?.tag || presetCat || (existing?.cats && existing.cats.length) || (Array.isArray(presetCats) && presetCats.length))))
   // A prediction from history — only offered for a still-untouched, unlabeled
   // task, and only when the model is confident. Otherwise null (stays unlabeled).
   const validCatIds = new Set(cats.map(c => c.id))
@@ -451,8 +452,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     setSelectedCats(prev => prev.filter(c => c !== labelDraft.id))
     setLabelDraft(null)
   }
-  const [description, setDescription] = useState(existing?.description ?? rec?.note ?? presetDescription ?? '')
-  const [subtasks, setSubtasks]   = useState(() =>
+  const [description, setDescription] = useState(firstValue(refill, 'description', existing?.description ?? rec?.note ?? presetDescription ?? ''))
+  const [subtasks, setSubtasks]   = useState(firstValue(refill, 'subtasks', () =>
     // A repeating task's checklist is its template (meds, each maybe limited
     // to some weekdays). Its ticks are the day's own (stepTicks below).
     rec && Array.isArray(rec.subtasks) ? rec.subtasks.map(s => ({ ...stepDates(s), id: s.id, text: s.text || '', days: Array.isArray(s.days) && s.days.length ? s.days : null, done: false }))
@@ -462,13 +463,13 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         text: typeof t === 'string' ? t : (t?.text || ''),
       })).filter(s => s.text.trim())
     : Array.isArray(presetSubtasks) ? presetSubtasks.map((t, i) => ({ id: 'st-' + Date.now() + '-' + i, text: (typeof t === 'string' ? t : (t?.text || '')).trim(), done: false })).filter(s => s.text)
-    : [])
+    : []))
   // The steps this sheet was opened with: Save takes off only what it showed (App.jsx keeps the rest).
   const stepsSeen = useRef(rec && Array.isArray(rec.subtasks) ? rec.subtasks.map(s => s.id).filter(Boolean) : [])
-  const [nestedDraft, setNestedDraft] = useState({})
-  const [nestedRules, setNestedRules] = useState({})   // how often a saved one comes, changed here: { stepId: { id: entry } }
-  const [nestedOrder, setNestedOrder] = useState({})   // the ones you dragged: { stepId: [entry, …] }
-  const [nestedText, setNestedText] = useState({})     // words typed over a saved one: { stepId: { id: text } }
+  const [nestedDraft, setNestedDraft] = useState(firstValue(refill, 'nestedDraft', {}))
+  const [nestedRules, setNestedRules] = useState(firstValue(refill, 'nestedRules', {}))   // how often a saved one comes, changed here: { stepId: { id: entry } }
+  const [nestedOrder, setNestedOrder] = useState(firstValue(refill, 'nestedOrder', {}))   // the ones you dragged: { stepId: [entry, …] }
+  const [nestedText, setNestedText] = useState(firstValue(refill, 'nestedText', {}))     // words typed over a saved one: { stepId: { id: text } }
   // Any task's steps can hold steps, wherever the sheet is opened. A saved task
   // and a new component can't keep them.
   const ownNested = useEditorNested(existing || rec, occurrenceDate || existing?.date || localTodayStr(), !givenSaveNested && !editingTemplate && !componentOnly)
@@ -505,23 +506,23 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   const hiddenStep = (s) => { const day = occurrenceDate || localTodayStr(); return !!rec && !stepInUse(s, day) }
   // Who this commitment is to — "I told Sam I'd…". A one-off commitment field
   // (recurring templates don't carry a person). Shown under More options.
-  const [person, setPerson]       = useState(existing?.person ?? savedTemplate?.person ?? '')
+  const [person, setPerson]       = useState(firstValue(refill, 'person', existing?.person ?? savedTemplate?.person ?? ''))
   // The secondary settings (time block, alerts, person, location) collapse under
   // a "More options" button so the sheet stays short. Auto-open when editing
   // something that already uses one of them, so nothing set is hidden.
-  const [moreOpen, setMoreOpen]   = useState(() => {
+  const [moreOpen, setMoreOpen]   = useState(firstValue(refill, 'moreOpen', () => {
     const it = existing || rec || savedTemplate
     return !!(it && (it.block || it.person || it.location || getItemReminders(it.id))) ||
       (!isEdit && Array.isArray(presetReminders) && presetReminders.length > 0)
-  })
+  }))
   const [alertPickerOpen, setAlertPickerOpen] = useState(false)
 
   // ── Record keeping ───────────────────────────────────────────
   // Values for the fields the picked record labels ask for, keyed by field id.
   // They ride along on the saved task, and App turns them into a real entry in
   // each linked folder — so the task lands on the day AND in the books, once.
-  const [recordValues, setRecordValues] = useState(() =>
-    (existing?.recordValues && typeof existing.recordValues === 'object') ? { ...existing.recordValues } : {})
+  const [recordValues, setRecordValues] = useState(firstValue(refill, 'recordValues', () =>
+    (existing?.recordValues && typeof existing.recordValues === 'object') ? { ...existing.recordValues } : {}))
   const setRecordValue = (id, v) => setRecordValues(prev => ({ ...prev, [id]: v }))
   // Which record folder is open in the label menu (see the Labels row below).
   // Opening the row with a record label already picked shows that folder open,
@@ -545,17 +546,17 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // duration. `manualDur` holds the length when there's no end time to derive
   // it from (e.g. a duration with no fixed start). The quick presets are
   // user-editable and stored per-device.
-  const [lengthPicked, setLengthPicked] = useState(false)   // a length chosen since the start was last set
-  const [manualDur, setManualDur] = useState(existing?.durationMins ?? rec?.durationMins ?? presetDur ?? null)
+  const [lengthPicked, setLengthPicked] = useState(firstValue(refill, 'lengthPicked', false))   // a length chosen since the start was last set
+  const [manualDur, setManualDur] = useState(firstValue(refill, 'manualDur', existing?.durationMins ?? rec?.durationMins ?? presetDur ?? null))
   const [durText, setDurText]     = useState('')
   // More time frames on the same day — the same task done in pieces (9–10 and
   // 11–1). The Start/End above is the first piece; each extra one is its own
   // start/end pair, and the task shows on the timeline once per piece while
   // staying one task (one checkbox, one set of subtasks).
-  const [extraSlots, setExtraSlots] = useState(() =>
+  const [extraSlots, setExtraSlots] = useState(firstValue(refill, 'extraSlots', () =>
     (Array.isArray(existing?.extraSlots) ? existing.extraSlots : [])
       .filter(x => x && x.time)
-      .map((x, i) => ({ key: 'sl-' + i, start: x.time, end: x.durationMins ? addMinutes(x.time, x.durationMins) : '' })))
+      .map((x, i) => ({ key: 'sl-' + i, start: x.time, end: x.durationMins ? addMinutes(x.time, x.durationMins) : '' }))))
   const [presets, setPresets]     = useState(() => getDurationPresets())
   const [editingPresets, setEditingPresets] = useState(false)
   const [newPreset, setNewPreset] = useState('')
@@ -563,7 +564,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // ── Location ─────────────────────────────────────────────────
   // An optional place. When the device arrives within its radius, the task's
   // progress auto-starts regardless of the time it's set for (see App wiring).
-  const [location, setLocation] = useState(existing?.location ?? rec?.location ?? null)
+  const [location, setLocation] = useState(firstValue(refill, 'location', existing?.location ?? rec?.location ?? null))
   const [locBusy, setLocBusy]   = useState(false)
   const [locErr, setLocErr]     = useState('')
   // Type-to-search a place (geocoded), so a location can be set without being there.
@@ -591,7 +592,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // When on, this item isn't a task — it's a labeled window (e.g. "Work") that
   // draws a soft film behind the day's timeline for its time span; tasks
   // scheduled inside it stay normal. Can be one-off or repeat (e.g. weekdays).
-  const [block, setBlock] = useState(existing?.block ?? rec?.block ?? false)
+  const [block, setBlock] = useState(firstValue(refill, 'block', existing?.block ?? rec?.block ?? false))
   // Reminders: default (use global) unless the user customizes. When editing,
   // prefill from the item's saved override; for a brand-new task the AI paste
   // flow can seed reminder leads (minutes before the start).
@@ -599,8 +600,8 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     ? [...new Set(presetReminders.filter(n => Number.isFinite(n)))].sort((a, b) => b - a)
     : null
   const existingReminders = isEdit ? getItemReminders(existing.id) : presetRem
-  const [useDefault, setUseDefault] = useState(!existingReminders)
-  const [reminders, setReminders]   = useState(existingReminders || [])
+  const [useDefault, setUseDefault] = useState(firstValue(refill, 'useDefault', !existingReminders))
+  const [reminders, setReminders]   = useState(firstValue(refill, 'reminders', existingReminders || []))
 
   // A step that isn't due on the day this is open on. The day's own list leaves it out
   // (Vivian, 2027-01-01, of a step due every 2 days looking open here and missing there: "the
@@ -651,21 +652,21 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   })
 
   // Optional per-task color. Empty = inherit the primary label's color.
-  const [color, setColor] = useState(existing?.color ?? rec?.color ?? presetColor ?? '')
+  const [color, setColor] = useState(firstValue(refill, 'color', existing?.color ?? rec?.color ?? presetColor ?? ''))
   // Optional per-task icon (glyph / emoji / uploaded image). Empty = auto:
   // suggest one from the title, then inherit the label's icon, then a letter.
-  const [icon, setIcon] = useState(existing?.icon ?? rec?.icon ?? presetIcon ?? '')
+  const [icon, setIcon] = useState(firstValue(refill, 'icon', existing?.icon ?? rec?.icon ?? presetIcon ?? ''))
   const [showColorIcon, setShowColorIcon] = useState(false)
   // Once you pick or clear an icon yourself, stop auto-suggesting from the
   // title. (Editing a task that already has an icon counts as "chosen".)
-  const [iconTouched, setIconTouched] = useState(!!(existing?.icon || rec?.icon))
+  const [iconTouched, setIconTouched] = useState(firstValue(refill, 'iconTouched', !!(existing?.icon || rec?.icon)))
   const chooseIcon = (v) => { setIcon(v); setIconTouched(true) }
   // The icon actually shown/saved: your explicit pick if any, otherwise a
   // live suggestion matched from the title until you touch it.
   const autoIcon = (!iconTouched && !icon) ? suggestGlyph(label) : null
   const effectiveIcon = icon || autoIcon || ''
   // In-app alert sound for this item's reminders (device-local).
-  const [sound, setSound] = useState(() => getItemSound(existing?.id) || 'chime')
+  const [sound, setSound] = useState(firstValue(refill, 'sound', () => getItemSound(existing?.id) || 'chime'))
 
   // ── Repeat ───────────────────────────────────────────────────
   // Turning this on makes the item a recurring task instead of a one-off — it
@@ -674,14 +675,14 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // recurring template, and when editing a one-off (so you can convert an
   // existing task into a series) — anywhere the parent handed us onSaveRecurring.
   const canRepeat = !!onSaveRecurring || isRecEdit
-  const [repeatFreq, setRepeatFreq] = useState(rec ? (rec.freq || 'weekly') : (defaultRepeat ? 'weekly' : 'once'))   // once | daily | weekly | monthly | yearly
-  const [repeatInterval, setRepeatInterval] = useState(rec?.interval && rec.interval > 1 ? rec.interval : 1)
-  const [repeatDays, setRepeatDays] = useState(() => {
+  const [repeatFreq, setRepeatFreq] = useState(firstValue(refill, 'repeatFreq', rec ? (rec.freq || 'weekly') : (defaultRepeat ? 'weekly' : 'once')))   // once | daily | weekly | monthly | yearly
+  const [repeatInterval, setRepeatInterval] = useState(firstValue(refill, 'repeatInterval', rec?.interval && rec.interval > 1 ? rec.interval : 1))
+  const [repeatDays, setRepeatDays] = useState(firstValue(refill, 'repeatDays', () => {
     if (rec && Array.isArray(rec.days) && (rec.days.length || waits(rec))) return rec.days
     const wd = weekdayOf(existing?.date || rec?.startDate || presetDate || '')
     return wd ? [wd] : ['monday']
-  })
-  const [repeatEnd, setRepeatEnd] = useState(rec?.endDate || '')
+  }))
+  const [repeatEnd, setRepeatEnd] = useState(firstValue(refill, 'repeatEnd', rec?.endDate || ''))
   const repeatOn = repeatFreq !== 'once'
   const toggleRepeatDay = (d) => setRepeatDays(prev =>
     prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d])
@@ -743,24 +744,24 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
   // Routine group this recurring task belongs to ('' = none). Files it under a
   // Morning/Night (or custom) group in the Recurring tab + tints its timeline
   // block with that group's film.
-  const [routine, setRoutine] = useState(existing?.routine ?? rec?.routine ?? '')
+  const [routine, setRoutine] = useState(firstValue(refill, 'routine', existing?.routine ?? rec?.routine ?? ''))
   // Auto-complete: when on, the recurring task ticks itself off once its
   // window has passed — works for any task, not just those in a routine.
-  const [autoComplete, setAutoComplete] = useState(!!(existing?.autoComplete ?? rec?.autoComplete))
+  const [autoComplete, setAutoComplete] = useState(firstValue(refill, 'autoComplete', !!(existing?.autoComplete ?? rec?.autoComplete)))
   // Fixed time: stays put when the day is shifted (lib/fixed.js). Unset until
   // you touch it, so class and meeting labels keep counting as fixed.
-  const [fixed, setFixed] = useState(existing?.fixed ?? rec?.fixed ?? null)
+  const [fixed, setFixed] = useState(firstValue(refill, 'fixed', existing?.fixed ?? rec?.fixed ?? null))
   // Happens during this (lib/during.js): names of things that sit inside this
   // task and last as long as it does (the MCAT session inside the walk).
-  const [during, setDuring] = useState(() => cleanDuring(existing?.during ?? rec?.during))
+  const [during, setDuring] = useState(firstValue(refill, 'during', () => cleanDuring(existing?.during ?? rec?.during)))
   // Medication: kept in its own synced list (lifelog.js) rather than on the
   // task, and assumed taken unless un-ticked — so turning it on turns on
   // auto-complete too.
   const medId = existing?.id || rec?.id || null
   // What you set it to; until then, what the name says (lib/medName.js).
-  const [medSaid, setMedSaid] = useState(() => (medId ? lifelogSnapshot().medIds[medId] : null) ?? null)
+  const [medSaid, setMedSaid] = useState(firstValue(refill, 'medSaid', () => (medId ? lifelogSnapshot().medIds[medId] : null) ?? null))
   const isMed = medSaid ?? (!block && namesMeds(label))
-  const medTouched = useRef(false)
+  const medTouched = useRef(firstValue(refill, 'medPicked', false)())
   useEffect(() => {
     if (!medId) return
     getMedIds().then(m => { if (!medTouched.current) setMedSaid(m[medId] ?? null) }).catch(() => {})
@@ -1153,6 +1154,13 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
     else submit().finally(() => { componentsNext.current = null })
   }
 
+  // What a new task's sheet holds as it's saved, so that Undo can bring it back (lib/madeTask.js).
+  const noteNew = (id) => {
+    if (!hostProps || isEdit || isRecEdit || componentOnly || editingTemplate) return
+    const held = { label, date, time, endTime, selectedCats, catsTouched, description, subtasks, nestedDraft, nestedRules, nestedOrder, nestedText, person, moreOpen, recordValues, lengthPicked, manualDur, extraSlots, location, block, useDefault, reminders, color, icon, iconTouched, sound, repeatFreq, repeatInterval, repeatDays, repeatEnd, routine, autoComplete, fixed, during, medSaid, medPicked: medTouched.current }
+    noteMade(id, { props: hostProps, held })
+  }
+
   const submit = async (scope) => {
     if (!canSave || primarySavePending.current) return
     if (editingTemplate) {
@@ -1253,6 +1261,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         ? (rec.startDate || date || localTodayStr())
         : (date || localTodayStr())
       const recurringTask = buildRecurringTask(isRecEdit ? rec.id : ('r-' + Date.now()), startDate)
+      noteNew(recurringTask.id)
       saveMed(recurringTask.id)
       onSaveRecurring(recurringTask)
       saveNested(recurringTask.id, startDate, 'task')
@@ -1308,6 +1317,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
         : existing?.openEndedTimer?.endAt != null ? undefined : existing?.openEndedTimer ? null : undefined,
       ...(finishedTimer || {}),
     }
+    noteNew(commitment.id)
     primarySavePending.current = true
     setSavingOccurrence(true)
     setPrimarySaveError('')
@@ -2154,7 +2164,7 @@ function AddItemSheet({ startSaved = false, onFocus = null, savedList = {}, save
               {timeProg
                 ? <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{timeProg.remaining}m remaining</div>
                 : (time && <div style={{ fontSize:12.5, color:headerSub, fontWeight:600, marginBottom:1 }}>{fmt12(time)}{endTime && durationMins ? ` – ${fmt12(endTime)}` : ''}</div>)}
-              <GrowField value={label} onChange={e => setLabel(e.target.value.replace(/\s*\n\s*/g, ' '))} aria-label="Name" enterKeyHint="done" placeholder={newTemplate ? 'Name this task' : block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && (!editingTemplate || newTemplate)}
+              <GrowField value={label} onChange={e => setLabel(e.target.value.replace(/\s*\n\s*/g, ' '))} aria-label="Name" enterKeyHint="done" placeholder={newTemplate ? 'Name this task' : block ? 'Name this block (e.g. Work)' : "What's happening?"} autoFocus={!isEdit && !refill && (!editingTemplate || newTemplate)}
                 onKeyDown={e => { if (e.key !== 'Enter' || e.nativeEvent.isComposing) return; e.preventDefault(); if (canSave) askOrSave() }}
                 className="add-title-input"
                 style={{ width:'100%', background:'transparent', border:'none', borderRadius:0, borderBottom:`1px solid ${headerHair}`, color:headerFg, fontSize:28, lineHeight:1.15, fontWeight:600, fontFamily:"'Cormorant Garamond', Georgia, serif", outline:'none', padding:'1px 0',
@@ -2410,7 +2420,7 @@ export default function AddItemModal(props) {
   const [adopted, setAdopted] = useState(null)
   const canAdopt = !props.componentOnly && !props.newInbox && !props.existing && !props.existingRecurring && !props.savedTemplate && !!props.onSave && !props.presetText
   return <>
-    <AddItemSheet {...props} hidden={props.hidden || !!adopted} onPickInbox={canAdopt ? setAdopted : null} />
+    <AddItemSheet {...props} hostProps={props} hidden={props.hidden || !!adopted} onPickInbox={canAdopt ? setAdopted : null} />
     {adopted && <InboxTaskEditor task={adopted} initialDay={props.presetDate || localTodayStr()}
       initialTime={props.presetTime} lockDate={props.lockDate} categories={props.categories}
       routines={props.routines} labelModel={props.labelModel} clashCheck={props.clashCheck}

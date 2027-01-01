@@ -75,28 +75,37 @@ export default function Journal({ onClose, reading = false }) {
   // Bloom, so nothing typed is lost. Emptied words aren't kept; ✕ deletes.
   const [edit, setEdit] = useState(null)   // { id, text, mood }
   const [note, setNote] = useState(null)   // { id, copied } or { id, err }
-  const editing = useRef(null), kept = useRef(null), noteTimer = useRef(0)
+  const editing = useRef(null), kept = useRef(null), sending = useRef(null), noteTimer = useRef(0)
   const change = (next) => { editing.current = next; setEdit(next) }
-  const keep = async () => {
-    const e = editing.current, was = kept.current
-    if (!e || !was || e.id !== was.id) return true
-    const words = e.text.trim() || was.text
-    if (words === was.text && e.mood === was.mood) return true
-    kept.current = { id: e.id, text: words, mood: e.mood }
-    try { await changeJournalEntry(e.id, { text: words, mood: e.mood }); return true }
-    catch {
-      if (kept.current?.id === e.id) kept.current = was
-      setNote({ id: e.id, err: 'Couldn’t save that. Check your connection and try again.' })
+  // Sent at once, but it only counts as kept when the save has gone through. Asked
+  // again for the same words while that's under way, it waits for that same save.
+  const keep = () => {
+    const e = editing.current, last = sending.current || kept.current
+    if (!e || !last || e.id !== last.id) return Promise.resolve(true)
+    const next = { id: e.id, text: e.text.trim() || last.text, mood: e.mood }
+    if (next.text === last.text && next.mood === last.mood) return last.done || Promise.resolve(true)
+    sending.current = next
+    next.done = changeJournalEntry(e.id, { text: next.text, mood: next.mood }).then(() => {
+      if (sending.current === next) { sending.current = null; kept.current = { id: next.id, text: next.text, mood: next.mood } }
+      return true
+    }, () => {
+      if (sending.current === next) { sending.current = null; setNote({ id: e.id, err: 'Couldn’t save that. Check your connection and try again.' }) }
       return false
-    }
+    })
+    return next.done
+  }
+  // True once everything typed is saved, including anything typed while it saved.
+  const settle = async () => {
+    for (let e; (e = editing.current);) { if (!await keep()) return false; if (editing.current === e) return true }
+    return true
   }
   const startEdit = async (j) => {
-    if (editing.current?.id === j.id || !await keep()) return
+    if (editing.current?.id === j.id || !await settle()) return
     setConfirmDel(null); setNote(null)
     kept.current = { id: j.id, text: j.text || '', mood: j.mood ?? null }
     change({ ...kept.current })
   }
-  const finishEdit = async () => { const id = editing.current?.id; if (await keep() && editing.current?.id === id) { setNote(null); change(null) } }
+  const finishEdit = async () => { const id = editing.current?.id; if (await settle() && editing.current?.id === id) { setNote(null); change(null) } }
   const keepNow = useRef(keep); keepNow.current = keep
   useEffect(() => {
     const leaving = () => { keepNow.current() }
