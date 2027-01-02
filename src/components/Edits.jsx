@@ -12,6 +12,16 @@ const withIcons = (text) => text.split(EMOJI).map((bit, i) => { const id = i % 2
 const EDIT_LOG = [
   {
     date: '2027-01-01',
+    summary: 'Shower shows once, not by itself and again in Wind down',
+    changes: [
+      'Shower was its own task at 9:35 PM and also a step in Wind down. Bloom counted them as one thing once you’d done it, but still put both on the day. Now, when it’s in Wind down’s list, that’s the only place it is, on every screen and in reminders.',
+      'On a night without Wind down, or if you take Shower out of its list, Shower is on the day by itself. One you already ticked by itself stays.',
+      'The tab beside Focus no longer offers something that’s already in the list.',
+      'The Wind down in your Saved tasks had Shower twice as well. A step added for one night doesn’t go into a saved copy any more.',
+    ],
+  },
+  {
+    date: '2027-01-01',
     summary: '“Hmm.. I don’t remember” isn’t a task’s name either',
     changes: [
       'A “no idea” answer that starts with “hmm”, “um” or “well” now keeps the app’s name too, like the plain ones already do.',

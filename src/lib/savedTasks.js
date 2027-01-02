@@ -25,11 +25,12 @@ export function plannedLength(task) {
 }
 
 // A saved task built from a task on the day: its name, length, labels, look,
-// notes, steps and person, with no date or time. Steps come back unticked.
+// notes, steps and person, with no date or time. Steps come back unticked, and
+// one that was added for a single day isn't among them.
 export function templateFromTask(task, now = new Date()) {
   const cats = (Array.isArray(task?.cats) && task.cats.length) ? task.cats.filter(Boolean)
     : (task?.cat || task?.tag) ? [task.cat || task.tag] : []
-  const subtasks = (Array.isArray(task?.subtasks) ? task.subtasks : []).filter(s => !s?.gone)
+  const subtasks = (Array.isArray(task?.subtasks) ? task.subtasks : []).filter(s => !s?.gone && !s?.only)
     .map(s => clean(typeof s === 'string' ? s : s?.text)).filter(Boolean)
     .map(text => ({ text }))
   return {

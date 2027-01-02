@@ -125,12 +125,23 @@ export function withDetachedExceptions(exceptions, commitments) {
   return result
 }
 
+// Whether a task is on that day as a step of another one (`heldIn`, from
+// fromLast.js withHeld), so it isn't there a second time by itself. When the one
+// it is a step of is off that day it stands by itself, and so does one that was
+// done by itself.
+export function heldOn(task, dateStr, exceptions = {}) {
+  if (!task.heldIn || task.last?.some(x => x.from === dateStr && !x.other)) return false
+  return task.heldIn.some(({ host, steps, copies }) => copies.includes(dateStr)
+    || (recurringActiveOn(host, dateStr) && !exceptions[occKey(host.id, dateStr)] && steps.some(s => stepOnDay(s, dateStr))))
+}
+
 // All non-skipped recurring occurrences for one date, given the raw template
 // rows and the synced exceptions map.
 export function recurringOccurrencesForDate(rows, dateStr, exceptions = {}) {
   return (rows || [])
     .filter(t => recurringActiveOn(t, dateStr))
     .filter(t => !exceptions[occKey(t.id, dateStr)])
+    .filter(t => !heldOn(t, dateStr, exceptions))
     .map(t => recurringOccurrence(t, dateStr))
 }
 

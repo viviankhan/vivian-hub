@@ -60,7 +60,7 @@ import { getStepTimes } from './lib/storage.js'
 import { usualTotalMins } from './lib/stepTimer.js'
 import { medsToMark } from './lib/medName.js'
 import { coverageOf } from './lib/coverage.js'
-import { withLast, waits } from './lib/fromLast.js'
+import { withLast, withHeld, waits } from './lib/fromLast.js'
 import { hasOwnSteps } from './lib/autoBlocks.js'
 import { DEFAULT_ABSENCE_RULE, normalizeRule, checkInGap } from './lib/absence.js'
 import { loadPresence, startPresence, markAbsenceHandled, markAbsenceLater } from './lib/presence.js'
@@ -1240,7 +1240,11 @@ export default function App() {
     const names = Object.fromEntries(recurringTaskRows.map(r => [r.id, splitTimePrefix(r.label || '').title]))
     return withLast({ meta: savedRecurringMeta, completions, dayNotes, medIds, log, names, commitments: commitments.map(c => ({ ...c, subtasks: commitmentMeta[c.id]?.subtasks })) })
   }, [savedRecurringMeta, completions, log, commitments, commitmentMeta, lifelogVer, recurringTaskRows])
-  const recurringTasksEnriched = useMemo(() => recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), [recurringTaskRows, recurringMeta])
+  // And where a task is already a step of another one, so it's on the day once.
+  const recurringTasksEnriched = useMemo(() => withHeld(recurringTaskRows.map(t => ({ ...t, ...(recurringMeta[t.id] || {}) })), {
+    medIds: lifelogSnapshot().medIds, nameOf: t => splitTimePrefix(t.label || '').title,
+    commitments: commitments.map(c => ({ id: c.id, date: c.date, subtasks: commitmentMeta[c.id]?.subtasks })),
+  }), [recurringTaskRows, recurringMeta, commitments, commitmentMeta, lifelogVer])
   const savedRepeats = useSavedRepeats({ loading, series:recurringTasksEnriched, completions,
     exceptions:savedExceptions, manualTemplates:manualTaskTemplates })
   const taskTemplates = [...manualTaskTemplates, ...savedRepeats.generated]

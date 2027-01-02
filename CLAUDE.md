@@ -181,6 +181,9 @@ Then (2026-12-27), of how often: "not specifying a day should default to adding 
 picked is allowed, for a task, a step or one inside a step (`nestedWithLast`), and waits until it's done (`waits` in `src/lib/fromLast.js`). However many days it waits, it counts once (`doseRecords.js`), and once done it must not show
 again within the week.
 
+Vivian (2027-01-01): "Why tf did have shower and then shower again in the checklist of wind down". So a task counted from its last time that is also a step of another task is on the day once, as that step
+(`withHeld` in `src/lib/fromLast.js`), and by itself only when the other one is off that day or doesn't have it.
+
 Then (2026-12-27), of the Medication switch: "that should just be figured out by bloom lowk like by its name though it can be toggled as well". That is `src/lib/medName.js`; what the switch was set to
 always wins. The line that adds a step says what the list is of (`src/lib/listKind.js`, `addWords.js`), "Add subtask" when it can't tell.
 
