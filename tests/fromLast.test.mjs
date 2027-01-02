@@ -66,6 +66,33 @@ ok('nothing set to count this way: the same object back', (() => { const m = { x
   ok('and is left as it was', m.t === P.t)
 }
 
+// The Shower task and Wind down's Shower step are due together: on the day once, as the step.
+{
+  const { withHeld } = await import('../src/lib/fromLast.js')
+  const { recurringOccurrencesForDate, occKey } = await import('../src/lib/occurrences.js')
+  const step = { id: 'st', text: 'Shower', repeat: { freq: 'daily', interval: 2, since: '2026-12-26', startDate: '2026-12-26' } }
+  const base = { s: { label: '9:35 PM — Shower', startDate: '2026-12-24', freq: 'daily', interval: 2, fromLast: '2026-12-24' }, w: { label: '10:00 PM — Wind down', startDate: '2026-12-26', freq: 'daily', subtasks: [{ id: 'd', text: 'Dental' }, step] } }
+  const title = t => t.label.split(' — ')[1]
+  const on = (day, { meta = base, completions = {}, skip = {}, commitments = [], medIds = {}, only } = {}) => {
+    const m = withLast({ meta, completions, commitments, medIds, names: Object.fromEntries(Object.entries(meta).map(([id, t]) => [id, title(t)])) })
+    const rows = withHeld(Object.entries(m).map(([id, t]) => ({ id, ...t })), { commitments, medIds, nameOf: title })
+    return recurringOccurrencesForDate(only ? rows.filter(only) : rows, day, skip).map(o => [o.id, ...o.subtasks.map(s => s.text)].join(' '))
+  }
+  const WITH = ['w Dental Shower']
+  is('both due: once, in Wind down', on('2026-12-28'), WITH)
+  is('two days after it was ticked there: once again', on('2026-12-30', { completions: { '2026-12-28_w~st': true } }), WITH)
+  is('a list that leaves Wind down out does not bring it back', on('2026-12-28', { only: t => t.id === 's' }), [])
+  is('before Wind down: by itself', on('2026-12-24'), ['s'])
+  is('Wind down taken off that day: by itself', on('2026-12-28', { skip: { [occKey('w', '2026-12-28')]: true } }), ['s'])
+  const copy = (subtasks) => ({ skip: { [occKey('w', '2026-12-28')]: true }, commitments: [{ id: 'occ-w-2026-12-28', date: '2026-12-28', subtasks }] })
+  is('Wind down changed for that day, Shower still in it: not by itself', on('2026-12-28', copy([{ id: 'st', text: 'Shower' }])), [])
+  is('Shower taken out of that one: by itself', on('2026-12-28', copy([{ id: 'd', text: 'Dental' }])), ['s'])
+  is('done by itself: that stays', on('2026-12-28', { completions: { '2026-12-28_s': true } }), ['s', 'w Dental'])
+  is('the step taken off for the day: by itself', on('2026-12-28', { meta: { ...base, w: { ...base.w, subtasks: [{ ...step, off: ['2026-12-28'] }] } } }), ['s', 'w'])
+  is('a plain step of that name is its own thing', on('2026-12-28', { meta: { ...base, w: { ...base.w, subtasks: [{ id: 'st', text: 'Shower' }] } } }), ['s', 'w Shower'])
+  is('a medication is never left out', on('2026-12-28', { medIds: { s: true } }), ['s', 'w Dental Shower'])
+}
+
 // Weekly, on no particular day: a week after the last one, every day until it's taken.
 {
   const { withStepRule } = await import('../src/lib/stepList.js')

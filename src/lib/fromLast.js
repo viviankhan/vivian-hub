@@ -75,7 +75,32 @@ export function lastRule(last, every, day) {
 
 // Every few days, by its own rule: counted from the last time like the task would be.
 const spaced = (s) => s?.repeat?.freq === 'daily' && (Number(s.repeat.interval) || 1) > 1
-const sameName = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()
+export const sameName = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()
+
+// A task that is also a step of another one is on the day once, as that step.
+// Vivian (2027-01-01): "Why tf did have shower and then shower again in the
+// checklist of wind down". Counted together they are always due on the same day,
+// so the Shower task and Wind down's Shower were both there. Each such task gets
+// `heldIn`, where it is a step; occurrences.js leaves it out on the days it is.
+// Only the pairs that count as one above: the step is the task's own from the
+// inventory (`of`), or has its name and is counted from the last time too.
+// Never a medication, or anything inside one.
+//   copies: a repeating task changed for one day keeps its steps in its own copy.
+export function withHeld(rows, { commitments = [], medIds = {}, nameOf = (t) => t.label } = {}) {
+  return rows.map(t => {
+    if (!t.fromLast || t.block || medIds[t.id]) return t
+    const heldIn = []
+    for (const host of rows) {
+      if (host.id === t.id || medIds[host.id]) continue
+      const steps = (host.subtasks || []).filter(s => s?.of === t.id || ((s?.fromLast || spaced(s)) && sameName(s.text, nameOf(t))))
+      if (!steps.length) continue
+      const copies = commitments.filter(c => c?.date && String(c.id).startsWith(`occ-${host.id}-`)
+        && (c.subtasks || []).some(s => s?.of === t.id || steps.some(x => x.id === s?.id))).map(c => c.date)
+      heldIn.push({ host, steps, copies })
+    }
+    return heldIn.length ? { ...t, heldIn } : t
+  })
+}
 
 export function withLast({ meta = {}, completions = {}, dayNotes = {}, medIds = {}, log = [], commitments = [], names = {} } = {}) {
   const want = []

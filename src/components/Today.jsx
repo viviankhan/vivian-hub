@@ -63,6 +63,7 @@ import { aiScheduleAvailable, recurringFromTask } from '../lib/parseEvent.js'
 import FocusMode from './FocusMode.jsx'
 import StepMinutes from './StepMinutes.jsx'
 import { NestedStepEntry, NestedStepMenu, StepNameBox, SplitOffer } from './NestedStepControls.jsx'
+import { sameName as sameStep } from '../lib/fromLast.js'
 import { putStep, takeStep, dropStep, undropStep, restoreStep, nameStep, orderSteps, orderBack, guestId, isGuest, guestSpots, placeGuest } from '../lib/stepList.js'
 import { nestedStepOn, nestedFor, nestedWithLast, addFromEditor, orderNested, orderNestedBack, alikeSteps, removeNested, restoreNested, hideNestedOn, showNestedOn, listedSteps, splitNested, unsplitNested, splitUntouched, keepWhole, renameNested } from '../lib/nestedSteps.js'
 import { whatNow, stepPlanMins } from '../lib/doNow.js'
@@ -3609,7 +3610,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
     if (back && pushUndo) pushUndo(`Added ${clean}.`, () => back() ? undefined : STEP_CHANGED, { sentence: true })
   }
   // The routine's inventory (FocusShelf): what isn't on this day, and isn't in
-  // the steps already. One that is a repeating task of its own (`of`) shows only
+  // the steps already, as itself or as a step of the same name. One that is a repeating task of its own (`of`) shows only
   // on days that task isn't on. Not for medications: a dose is never added.
   const shelfFor = (task) => {
     const fam = seriesOf(task.recurringId || task.id), tmpl = (recurringTasks || []).find(x => x.id === fam)
@@ -3618,7 +3619,7 @@ export default function Today({ jarDate = null, putOnTask = null, changeFx = nul
     const mine = (x) => guestId(x.id, dateKey)
     const onToday = (id) => { const t = (recurringTasks || []).find(x => x.id === id); return !!t && recurringActiveOn(t, dateKey) && !(recurringExceptions || {})[occKey(id, dateKey)] }
     return {
-      items: (tmpl.inventory || []).filter(x => !(task.subtasks || []).some(s => s.id === mine(x)) && !(x.of && onToday(x.of))),
+      items: (tmpl.inventory || []).filter(x => !(task.subtasks || []).some(s => s.id === mine(x) || sameStep(s.text, x.text)) && !(x.of && onToday(x.of))),
       onAdd: (x) => {
         const back = putStepAfter(task, last.id, { id: mine(x), text: x.text, ...(x.of ? { of: x.of } : {}) }, 'today', { done: false })
         // Where you last put it, if you have; otherwise at the end.

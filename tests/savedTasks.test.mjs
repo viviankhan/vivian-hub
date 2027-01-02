@@ -102,6 +102,8 @@ assert.equal(suggestion.text, 'Journal')
 assert.equal(suggestion.description, 'Three lines')
 assert.equal(suggestion.durationMins, 10)
 assert.deepEqual(suggestion.subtasks, [{ text:'Open notebook' }])
+// A step added for one day only isn't part of the routine.
+assert.deepEqual(templateFromRepeat({ ...repeat, subtasks:[{ text:'Open notebook' }, { text:'Shower' }, { text:'Shower', only:'2026-12-05' }] }).subtasks, [{ text:'Open notebook' }, { text:'Shower' }])
 assert.equal('date' in suggestion || 'time' in suggestion || 'freq' in suggestion, false)
 assert.deepEqual(savedTaskLook(suggestion, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#52AB78', icon:'book' })
 assert.deepEqual(savedTaskLook({ ...suggestion, color:'#123456', icon:'pen' }, [{ id:'writing', color:'#52AB78', icon:'book' }]), { color:'#123456', icon:'pen' })
